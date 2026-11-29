@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "postSha256": "fe262042e90709ea75b4ab9f5a1f35047bac9f10093b33e07f92b7bb0ef82fca",
+  "auditSha256": "e0e64633d778c3d0234f3bd20c1a1d2d6808d3bc9038a18045244409f44011e6",
+  "decision": "disclosed-partial",
+  "reviewer": "newsletter-automation",
+  "acknowledged": true,
+  "reviewedAt": "2026-11-29T23:38:49.403Z",
+  "gapDispositions": {
+    "swpc-xray": "Published with partial coverage disclosed to readers: Missing 509 of 10080 expected intervals; peak is only for observed coverage",
+    "wpc-short-range": "Published with partial coverage disclosed to readers: Discussion covers only part of the expected national forecast segment"
+  }
+}
