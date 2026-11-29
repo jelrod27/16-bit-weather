@@ -16,13 +16,13 @@ tags:
 heroImage: "/api/og/blog?title=This%20Week%20in%20Weather&type=severe"
 readTime: 7
 cadence: sunday_rearview
-opener_hash: 36e5e8af
+opener_hash: 42d055db
 key_phrases:
-  - five tornado warnings across coastal Virginia and Maryland in roughly five hours
-  - "circulation tracked northeast — reaching Somerset, Wicomico, and Worcester counties"
-  - unusual November occurrence for the Puget Sound basin
-  - 72 were marine warnings
-  - "days with no reports are confirmed empty, not missing"
+  - four tornado warnings across coastal Virginia and Maryland and one in Washington
+  - Maryland tornado warning issued at 2:41 p.m. EST
+  - King County tornado warning issued at 11:58 a.m. PST
+  - 72 special marine warnings in the reporting window
+  - five preliminary storm reports across seven complete SPC report days
   - two back-to-back Pacific cyclones are the dominant story
   - rare High Risk of Excessive Rainfall in effect for Tuesday along the Southern California coast
   - central U.S. low pulling cold air south through the Plains while drawing Gulf moisture into the Deep South and Tennessee Valley
@@ -38,38 +38,38 @@ images_used:
   - aurora-forecast-northern
   - cpc-temp-outlook
 image_audit:
-  - "id=derecho-damage-wakarusa-indiana-2020; lane=earthquake; anchor=days with no reports are confirmed empty, not missing.; tags=severe_storms,historical_events; caption=Farm buildings destroyed near Wakarusa, Indiana during the August 10, 2020 Midwest derecho."
-  - "id=aurora-forecast-northern; lane=space; anchor=no notable flares were logged.; tags=space_weather; caption=Latest NOAA SWPC aurora forecast for the northern hemisphere."
+  - "id=derecho-damage-wakarusa-indiana-2020; lane=earthquake; anchor=The seven complete SPC report days contained five preliminary reports.; tags=severe_storms,historical_events; caption=Farm buildings destroyed near Wakarusa, Indiana during the August 10, 2020 Midwest derecho."
+  - "id=aurora-forecast-northern; lane=space; anchor=No M- or X-class flare appeared in the available samples.; tags=space_weather; caption=Latest NOAA SWPC aurora forecast for the northern hemisphere."
   - "id=cpc-temp-outlook; lane=earthquake; anchor=more typical of mid-October than early December.; tags=biometeorology,urban_climate,tech_and_models; caption=NOAA CPC monthly temperature outlook — probabilistic anomalies."
 spotlight_active: null
 generation_retries: 0
-word_count: 1391
+word_count: 1345
 closer_used: heads-up
 ---
 
 ## Rearview
 
-The clearest story from the past week ran on Thursday, November 26, when a fast-moving system generated five tornado warnings across coastal Virginia and Maryland in roughly five hours. NWS Wakefield (AKQ) issued the first at 9:33 a.m. local time for Chesapeake, Norfolk, Portsmouth, and Virginia Beach, then followed with successive warnings through the afternoon as the circulation tracked northeast — reaching Somerset, Wicomico, and Worcester counties in Maryland by early evening. Separately, NWS Seattle (SEW) issued a tornado warning for King County, Washington at 11:58 a.m. local time that same day, an unusual November occurrence for the Puget Sound basin.
+On Thursday, November 26, the National Weather Service issued five tornado warnings across two regions. NWS Wakefield (AKQ) issued four across coastal Virginia and Maryland’s Eastern Shore. The first went out at 9:33 a.m. EST for Chesapeake, Norfolk, Portsmouth, and Virginia Beach. The Maryland warning began at 2:41 p.m. EST for Somerset, Wicomico, and Worcester counties. NWS Seattle (SEW) issued a separate warning for King County, Washington, at 11:58 a.m. PST.
 
-Flash flood warnings on November 26 covered a broad swath of central and eastern North Carolina. NWS Morehead City (MHX) flagged Carteret, Craven, Jones, and Onslow counties starting before dawn local time, while NWS Raleigh (RAH) issued two additional warnings covering Wake, Durham, Johnston, and six surrounding counties through midmorning. Earlier in the week, flash flood warnings for the San Juan metro area — Bayamón, Cataño, Guaynabo, and Toa Baja — were issued on the evening of November 22 local time, with a follow-on warning for the same municipalities the following morning.
+Flash flood warnings on November 26 covered parts of central and eastern North Carolina. NWS Morehead City (MHX) flagged Carteret, Craven, Jones, and Onslow counties before dawn, and NWS Raleigh (RAH) issued two additional warnings that morning. NWS San Juan issued two flash flood warnings for parts of the San Juan metro area earlier in the week, at 2:01 p.m. AST on November 22 and 1:37 a.m. AST on November 23.
 
-Among the 86 total polygon warnings logged across the interval (November 22–26, per available archive data), 72 were marine warnings. The five tornado warnings and five flash flood warnings were the convective highlights for the period.
+The archive recorded 86 warnings across the five tracked polygon warning types in the November 22–29 reporting window, including 72 special marine warnings, five tornado warnings, and five flash flood warnings.
 
-SPC preliminary storm reports were sparse. On November 22, two quarter-size hail reports and one wind damage report came out of Grant County, Arkansas — near Poyen and Warren — during the afternoon local time. No SPC reports were logged for November 23 through 27. On November 28, a 69 mph wind gust was recorded at the Limon ASOS (KLIC) in Lincoln County, Colorado, and a separate wind damage report came from Weld County near Greeley later that afternoon local time. These five reports represent the full validated SPC preliminary count across the seven-day interval; days with no reports are confirmed empty, not missing.
+On November 22, the Storm Prediction Center’s preliminary log recorded quarter-size hail near Poyen and wind damage near Prattsville, both in Grant County, Arkansas. It recorded a second quarter-size hail report near Warren in Bradley County. The November 23 through 27 logs contained zero reports. On November 28, a 69 mph gust was measured at Limon’s ASOS station (KLIC) in Lincoln County, Colorado. A separate wind damage report came from near Greeley in Weld County later that afternoon. The seven complete SPC report days contained five preliminary reports.
 
 ![Farm buildings destroyed near Wakarusa, Indiana during the August 10, 2020 Midwest derecho.](https://commons.wikimedia.org/wiki/Special:FilePath/2020aug-derecho-damage-Wakarusa-Indiana.jpg?width=1280)
 *NWS Northern Indiana (IWX) storm survey / NOAA*
 
-On Saturday, November 28, a M6.7 earthquake struck 62 km NNW of Yelizovo, Russia at 1:15 p.m. UTC, at a depth of 191 km — deep enough to reduce surface shaking relative to its magnitude. The same day produced a seismically active sequence near Los Angeles: a M5.01 near Manhattan Beach at 9:30 a.m. local time, followed by a M4.5 in the same area at 11:41 a.m., and a M3.95 near Hermosa Beach early Sunday morning. USGS flagged all three with tsunami flags in the catalog, though depth and magnitude context matters here — the M5.01 was at 12.82 km depth. Readers near the South Bay should check local emergency management for any updated assessments. Across the full interval, 86 M4.5+ earthquakes were recorded globally among validated observations.
+On Saturday, November 28, a M6.7 earthquake struck 62 km NNW of Yelizovo, Russia at 1:15 p.m. UTC, at a depth of 191 km — deep enough to reduce surface shaking relative to its magnitude. The same day produced a seismically active sequence near Los Angeles: a M5.01 near Manhattan Beach at 9:30 a.m. PST, followed by a M4.5 in the same area at 11:41 a.m. PST and a M3.95 near Hermosa Beach at 8:08 p.m. PST on November 28. USGS flagged all three with tsunami flags in the catalog, though depth and magnitude context matters here — the M5.01 was at 12.82 km depth. Readers near the South Bay should check local emergency management for any updated assessments. Across the full interval, 86 M4.5+ earthquakes were recorded globally among validated observations. [USGS Hermosa Beach event](https://earthquake.usgs.gov/earthquakes/eventpage/ci41582168)
 
-Geomagnetic activity was quiet through most of the week. The planetary Kp index peaked at 4.67 during the 18:00–21:00 UTC window on November 28 — minor storm threshold is Kp 5, so this remained just below it. GOES X-ray flux reached C3.9 among observed samples, with 509 one-minute intervals missing from the record; no notable flares were logged.
+NOAA’s three-hour planetary Kp series peaked at 4.67 in the 18:00–21:00 UTC block on November 28. NOAA’s Space Weather Prediction Center issued a G1 (Minor) alert at 21:03 UTC after its geomagnetic K-index reached 5 at 20:59 UTC during that same block. GOES X-ray flux reached C3.9 among observed samples, with 509 one-minute intervals missing from the record. No M- or X-class flare appeared in the available samples. [NOAA SWPC alert ALTK05, serial 2064](https://services.swpc.noaa.gov/products/alerts.json)
 
 ![Latest NOAA SWPC aurora forecast for the northern hemisphere.](https://services.swpc.noaa.gov/images/aurora-forecast-northern-hemisphere.jpg)
 *NOAA SWPC*
 
 ## Roadmap
 
-Two back-to-back Pacific cyclones are the dominant story for the opening days of December, and Southern California is facing the more serious of the two. [NOAA's short-range discussion](https://www.wpc.ncep.noaa.gov/discussions/pmdspdbody.txt), issued at 3:07 p.m. EST Sunday November 29 and valid through 7:00 p.m. EST Wednesday December 2, describes the first cyclone making landfall along the Washington coast Monday with gale-force winds sweeping the Pacific Northwest coast. The second system is the one that warrants attention: WPC has placed a rare High Risk of Excessive Rainfall in effect for Tuesday along the Southern California coast from Los Angeles to San Diego, with Flood Watches already posted for coastal areas and inland valleys. Thunderstorms with high rainfall rates are expected to stream inland through the day.
+Two back-to-back Pacific cyclones are the dominant story for the opening days of December, and Southern California is facing the more serious of the two. [NOAA's short-range discussion](https://www.wpc.ncep.noaa.gov/discussions/pmdspdbody.txt), issued at 3:07 p.m. EST on Sunday, November 29, and valid through 7:00 p.m. EST on Tuesday, December 1, describes the first cyclone making landfall along the Washington coast Monday with gale-force winds sweeping the Pacific Northwest coast. The second system is the one that warrants attention: WPC has placed a rare High Risk of Excessive Rainfall in effect for Tuesday along the Southern California coast from Los Angeles to San Diego, with Flood Watches already posted for coastal areas and inland valleys. Thunderstorms with high rainfall rates are expected to stream inland through the day.
 
 Behind the Pacific systems, a central U.S. low is tracking rapidly eastward Sunday and Monday, pulling cold air south through the Plains while drawing Gulf moisture into the Deep South and Tennessee Valley. The system will push through the Mid-Atlantic Monday morning with brief heavy showers possible, then drag cold air into New England Monday night with a potential rain-to-wet-snow transition before ending.
 
