@@ -11,10 +11,6 @@
     {
       "path": "/api/cron/bitwatch-ingest",
       "schedule": "* * * * *"
-    },
-    {
-      "path": "/api/cron/newsletter-fallback",
-      "schedule": "27 16,19 * * 0,3"
     }
   ]
 }
