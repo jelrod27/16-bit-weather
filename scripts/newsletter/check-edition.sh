@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-now="$(date -u '+%F %u')"
-read -r edition_date weekday <<< "$now"
+now="$(date -u '+%F %u %H:%M')"
+read -r edition_date weekday utc_time <<< "$now"
 case "$CADENCE" in
   sunday) prefix=sun; scheduled_day=7 ;;
   wednesday) prefix=wed; scheduled_day=3 ;;
@@ -10,15 +10,23 @@ case "$CADENCE" in
 esac
 
 if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+  printf 'GitHub cron %s reached preflight at %s %s UTC.\n' "${NEWSLETTER_CRON:-unknown}" "$edition_date" "$utc_time"
+fi
+
+if [[ "$GITHUB_EVENT_NAME" != workflow_dispatch ]]; then
   if [[ "$weekday" != "$scheduled_day" ]]; then
-    echo "Scheduled newsletter reached a runner outside its UTC edition day."
+    echo "Newsletter run reached a runner outside its UTC edition day."
+    exit 0
+  fi
+  if [[ "$GITHUB_EVENT_NAME" == push && "$utc_time" < '12:17' ]]; then
+    echo "Push arrived before the first scheduled slot."
     exit 0
   fi
 
   if [[ "$GITHUB_RUN_ATTEMPT" != '1' ]]; then
     original_date="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq '.created_at[:10]')"
     if [[ "$original_date" != "$edition_date" ]]; then
-      echo "The original scheduled run belongs to a different UTC edition day."
+      echo "The original run belongs to a different UTC edition day."
       exit 0
     fi
   fi

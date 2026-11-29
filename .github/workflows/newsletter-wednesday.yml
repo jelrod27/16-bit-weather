@@ -2,8 +2,14 @@ name: Newsletter (Wednesday Topic Deep-Dive)
 
 on:
   schedule:
-    - cron: '17 12 * * 3' # Wednesdays at 12:17 UTC
-    - cron: '43 16 * * 3' # Same-day fallback at 16:43 UTC
+    - cron: '17 12 * * 3'
+    - cron: '29 13 * * 3'
+    - cron: '37 14 * * 3'
+    - cron: '43 16 * * 3'
+    - cron: '09 18 * * 3'
+    - cron: '23 21 * * 3'
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       dry_run:
@@ -45,6 +51,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           NEWSLETTER_DRY_RUN: ${{ inputs.dry_run }}
+          NEWSLETTER_CRON: ${{ github.event.schedule }}
         run: bash scripts/newsletter/check-edition.sh
 
       - run: npm ci
@@ -112,7 +119,7 @@ jobs:
             echo "::error::The generated post filename must start with its UTC date."
             exit 1
           fi
-          if [[ "$GITHUB_EVENT_NAME" == schedule && "$candidate_date" != "$EDITION_DATE" ]]; then
+          if [[ "$GITHUB_EVENT_NAME" != workflow_dispatch && "$candidate_date" != "$EDITION_DATE" ]]; then
             echo "::warning::The candidate date differs from the UTC edition date. Review it in the run artifacts."
             exit 0
           fi
