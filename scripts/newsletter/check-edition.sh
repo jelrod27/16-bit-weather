@@ -9,13 +9,19 @@ case "$CADENCE" in
   *) echo "::error::Unknown newsletter cadence"; exit 1 ;;
 esac
 
-if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+expected_date="${EXPECTED_EDITION_DATE:-}"
+if [[ -n "$expected_date" && "$expected_date" != "$edition_date" ]]; then
+  echo "Fallback newsletter reached a runner outside its requested UTC edition date."
+  exit 0
+fi
+
+if [[ "$GITHUB_EVENT_NAME" == schedule || -n "$expected_date" ]]; then
   if [[ "$weekday" != "$scheduled_day" ]]; then
     echo "Scheduled newsletter reached a runner outside its UTC edition day."
     exit 0
   fi
 
-  if [[ "$GITHUB_RUN_ATTEMPT" != '1' ]]; then
+  if [[ "$GITHUB_EVENT_NAME" == schedule && "$GITHUB_RUN_ATTEMPT" != '1' ]]; then
     original_date="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq '.created_at[:10]')"
     if [[ "$original_date" != "$edition_date" ]]; then
       echo "The original scheduled run belongs to a different UTC edition day."
