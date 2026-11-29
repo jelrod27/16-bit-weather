@@ -10,6 +10,9 @@ on:
         description: 'Generate but do not write the post or open a PR'
         type: boolean
         default: false
+      edition_date:
+        description: 'UTC edition date for an automated fallback (YYYY-MM-DD)'
+        type: string
 
 concurrency:
   group: newsletter-wednesday-${{ github.ref }}
@@ -22,6 +25,7 @@ jobs:
     environment: production
     env:
       CADENCE: wednesday
+      EXPECTED_EDITION_DATE: ${{ inputs.edition_date }}
     permissions:
       actions: read
       contents: read
@@ -112,7 +116,7 @@ jobs:
             echo "::error::The generated post filename must start with its UTC date."
             exit 1
           fi
-          if [[ "$GITHUB_EVENT_NAME" == schedule && "$candidate_date" != "$EDITION_DATE" ]]; then
+          if [[ ( "$GITHUB_EVENT_NAME" == schedule || -n "${EXPECTED_EDITION_DATE:-}" ) && "$candidate_date" != "$EDITION_DATE" ]]; then
             echo "::warning::The candidate date differs from the UTC edition date. Review it in the run artifacts."
             exit 0
           fi

@@ -65,6 +65,7 @@ function runPublicationStep(workflow: string, {
   mergeStatus = '0',
   publicationDate = '2026-11-18',
   event = 'schedule',
+  expectedEditionDate = '',
   existingPRs = [] as PullRequestFixture[],
 } = {}): {
   status: number | null;
@@ -107,6 +108,7 @@ if (command === 'git' && args[0] === 'rev-parse' && args[1] === 'HEAD') process.
         CADENCE: workflow.match(/^\s+CADENCE: (sunday|wednesday)$/m)?.[1],
         GITHUB_REPOSITORY: 'owner/weather', EDITION_PULLS: JSON.stringify(existingPRs),
         GITHUB_RUN_ID: '42', GITHUB_EVENT_NAME: event, EDITION_DATE: '2026-11-18',
+        EXPECTED_EDITION_DATE: expectedEditionDate,
         POST_FILE: `content/blog/${publicationDate}-edition.md`, AUDIT_FILE: 'content/newsletter-audits/edition.json',
         RECEIPT_FILE: 'content/newsletter-audits/edition.review.json', TITLE: 'Weekly weather edition',
       },
@@ -136,6 +138,7 @@ function runEditionCheck({
   runAttempt = '1',
   originalDate = '2026-11-18',
   dryRun = false,
+  expectedEditionDate = '',
 }: {
   date?: string;
   cadence?: string;
@@ -145,6 +148,7 @@ function runEditionCheck({
   runAttempt?: string;
   originalDate?: string;
   dryRun?: boolean;
+  expectedEditionDate?: string;
 } = {}): { status: number | null; outputs: string } {
   const script = join(process.cwd(), 'scripts/newsletter/check-edition.sh');
   const root = mkdtempSync(join(tmpdir(), 'newsletter-edition-'));
@@ -176,6 +180,7 @@ console.log(JSON.stringify(fixture));
         GITHUB_RUN_ATTEMPT: runAttempt,
         CADENCE: cadence,
         NEWSLETTER_DRY_RUN: String(dryRun),
+        EXPECTED_EDITION_DATE: expectedEditionDate,
         FIXTURE_DATE: date,
         FIXTURE_PAGES: JSON.stringify(pages),
         API_FAILURE: String(apiFailure),
@@ -220,6 +225,15 @@ describe('newsletter edition preflight', () => {
   });
 
   it.each([
+    ['wednesday', '2026-11-18 3', '2026-11-18', '2026-11-19 4'],
+    ['sunday', '2026-11-29 7', '2026-11-29', '2026-11-30 1'],
+  ])('runs a fallback only on its requested %s edition day', (cadence, date, expectedEditionDate, lateDate) => {
+    const fallback = { cadence, event: 'workflow_dispatch', expectedEditionDate };
+    expect(runEditionCheck({ ...fallback, date })).toEqual({ status: 0, outputs: `date=${expectedEditionDate}\n` });
+    expect(runEditionCheck({ ...fallback, date: lateDate, apiFailure: true })).toEqual({ status: 0, outputs: '' });
+  });
+
+  it.each([
     ['wednesday', '2026-11-18 3', 'blog/wed-2026-11-18-42'],
     ['sunday', '2026-11-22 7', 'blog/sun-2026-11-22-42'],
   ])('skips a manual %s publishing run when an edition PR already exists', (cadence, date, branch) => {
@@ -253,6 +267,8 @@ describe.each(WORKFLOW_FILES)('%s', (workflowPath) => {
     expect(slots.map(([, minute, hour, weekday]) => [Number(minute) > 0, Number(hour), weekday]))
       .toEqual([[true, 12, day], [true, 16, day]]);
     expect(workflow).toContain('cancel-in-progress: false');
+    expect(workflow).toContain('      edition_date:');
+    expect(workflow).toContain('EXPECTED_EDITION_DATE: ${{ inputs.edition_date }}');
     expect(workflow).toContain('run: bash scripts/newsletter/check-edition.sh');
     expect(workflow.indexOf('run: bash scripts/newsletter/check-edition.sh')).toBeLessThan(
       workflow.indexOf('run: npm ci'),
@@ -308,6 +324,14 @@ describe.each(WORKFLOW_FILES)('%s', (workflowPath) => {
 
   it('leaves a candidate as an artifact if the scheduled edition day ended during generation', () => {
     const { status, calls } = runPublicationStep(workflow, { publicationDate: '2026-11-19' });
+    expect(status).toBe(0);
+    expect(calls).toEqual([]);
+  });
+
+  it('also retains a fallback candidate that crosses midnight without opening a different edition', () => {
+    const { status, calls } = runPublicationStep(workflow, {
+      event: 'workflow_dispatch', expectedEditionDate: '2026-11-18', publicationDate: '2026-11-19',
+    });
     expect(status).toBe(0);
     expect(calls).toEqual([]);
   });
