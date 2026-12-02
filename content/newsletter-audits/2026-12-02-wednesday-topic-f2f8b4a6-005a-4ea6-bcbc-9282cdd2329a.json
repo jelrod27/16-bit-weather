@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "cadence": "wednesday_topic",
+  "generatedAt": "2026-12-02T13:39:04.109Z",
+  "window": {
+    "start": "2026-11-29T13:39:04.109Z",
+    "end": "2026-12-02T13:39:04.109Z"
+  },
+  "sources": [
+    {
+      "id": "editorial-topic",
+      "label": "Curated educational topic outline: Agricultural Weather (not current observations)",
+      "url": "https://github.com/jelrod27/Weather-application-/blob/main/scripts/newsletter/topics.ts",
+      "retrievedAt": "2026-12-02T13:39:04.109Z",
+      "requested": {
+        "start": "2026-11-29T13:39:04.109Z",
+        "end": "2026-12-02T13:39:04.109Z"
+      },
+      "covered": [
+        {
+          "start": "2026-11-29T13:39:04.109Z",
+          "end": "2026-12-02T13:39:04.109Z"
+        }
+      ],
+      "status": "complete",
+      "usable": true,
+      "records": 1,
+      "observationStart": null,
+      "observationEnd": null,
+      "unit": "curated topic outlines",
+      "reasons": []
+    },
+    {
+      "id": "news-headlines",
+      "label": "Recent headline sample (up to 40; original stories require review)",
+      "url": "https://www.16bitweather.co/api/news/rss?maxItems=40&maxAge=72",
+      "retrievedAt": "2026-12-02T13:39:10.457Z",
+      "requested": {
+        "start": "2026-11-29T13:39:04.109Z",
+        "end": "2026-12-02T13:39:04.109Z"
+      },
+      "covered": [],
+      "status": "partial",
+      "usable": true,
+      "records": 40,
+      "observationStart": "2026-12-01T20:00:48.000Z",
+      "observationEnd": "2026-12-02T13:38:00.000Z",
+      "unit": "sampled headlines",
+      "reasons": [
+        "Headline aggregation does not establish original-source coverage; review any current-event claims against linked originals"
+      ]
+    }
+  ]
+}
