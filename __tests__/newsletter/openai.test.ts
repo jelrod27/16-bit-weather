@@ -45,7 +45,7 @@ it('reports authentication failure without logging the upstream error body', asy
   await expect(callNewsletterModel(request)).rejects.toThrow(/^OpenAI API 401 \(request test-request\)$/);
 });
 
-it.each(['', 'github_pat_fixture', 'sk-ant-fixture'])('rejects a missing or misplaced key before sending a request', async key => {
+it.each(['', 'github_pat_', 'sk-ant-fixture'])('rejects a missing or misplaced key before sending a request', async key => {
   process.env.OPENAI_API_KEY = key;
   const fetcher = jest.spyOn(global, 'fetch');
   await expect(callNewsletterModel(request)).rejects.toThrow(/OPENAI_API_KEY/);
