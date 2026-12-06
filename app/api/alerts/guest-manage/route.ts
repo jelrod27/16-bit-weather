@@ -24,6 +24,7 @@ function publicSubscriber(subscriber: Awaited<ReturnType<typeof findGuestByManag
   return {
     locationLabel: subscriber.locationLabel,
     enabled: subscriber.enabled,
+    verified: subscriber.verifiedAt !== null,
     notifyTornado: subscriber.notifyTornado,
     notifySevereThunderstorm: subscriber.notifySevereThunderstorm,
     notifyFlashFlood: subscriber.notifyFlashFlood,

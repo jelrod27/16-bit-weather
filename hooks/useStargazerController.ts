@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useLocationContext } from '@/components/location-context';
 import { getStargazerHref, parseStargazerCoordinates, readStargazerContext } from '@/lib/stargazer/context';
+import { formatCoordinateParam } from '@/lib/utils/coordinates';
 import type { Dispatch, FormEvent, SetStateAction } from 'react';
 import type { StargazerContext, StargazerCoordinates } from '@/lib/stargazer/context';
 import type { StargazerForecast } from '@/lib/stargazer/types';
@@ -96,7 +97,9 @@ export function useStargazerController(): UseStargazerControllerResult {
       }
       if (!current() || !coordinates) return;
       attempted.current = { context: { ...context, coordinates }, device: false, history };
-      const res = await fetch(`/api/stargazer?lat=${coordinates.lat}&lon=${coordinates.lon}&view=forecast`, { signal: controller.signal });
+      const formattedLat = formatCoordinateParam(coordinates.lat);
+      const formattedLon = formatCoordinateParam(coordinates.lon);
+      const res = await fetch(`/api/stargazer?lat=${formattedLat}&lon=${formattedLon}&view=forecast`, { signal: controller.signal });
       if (!res.ok) throw new Error('Forecast unavailable. Retry or choose a different location.');
       const payload: StargazerForecast = await res.json();
       if (!current()) return;
@@ -106,7 +109,7 @@ export function useStargazerController(): UseStargazerControllerResult {
         label: payload.location.displayName || payload.location.name || context.label,
         timeZone: payload.location.timezone };
       setSearchQuery(resolved.label);
-      loadedKey.current = JSON.stringify([String(coordinates.lat), String(coordinates.lon), resolved.label]);
+      loadedKey.current = JSON.stringify([formattedLat, formattedLon, resolved.label]);
       // Next's native history integration updates useSearchParams without a page reload.
       const href = getStargazerHref(resolved) + window.location.hash;
       if (history === 'push') window.history.pushState(null, '', href);

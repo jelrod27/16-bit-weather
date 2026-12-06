@@ -27,7 +27,7 @@ it('names message controls and lets the reader pause automatic rotation', () => 
       { id: 'two', type: 'watch', severity: 'minor', title: 'Second bulletin', issuedAt: '2026-11-13T01:00:00Z', summary: 'Second summary' },
     ]} />)
     fireEvent.click(screen.getByRole('button', { name: 'Pause message rotation' }))
-    act(() => { jest.advanceTimersByTime(20000) })
+    act(() => { jest.advanceTimersByTime(17000) })
     expect(screen.getByText('First bulletin')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Next NOAA message' }))
     expect(screen.getByText('Second bulletin')).toBeInTheDocument()

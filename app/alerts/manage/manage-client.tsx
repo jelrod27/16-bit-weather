@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { Button } from '@/components/ui/button'
@@ -9,6 +9,7 @@ import { PushOptIn } from '@/components/alerts/push-opt-in'
 type Prefs = {
   locationLabel: string
   enabled: boolean
+  verified?: boolean
   notifyTornado: boolean
   notifySevereThunderstorm: boolean
   notifyFlashFlood: boolean
@@ -23,26 +24,60 @@ export default function AlertManageClient() {
     verified ? 'Email confirmed. Enable browser alerts below if you want push on this device.' : null,
   )
   const [busy, setBusy] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
   const [prefs, setPrefs] = useState<Prefs | null>(null)
+
+  const loadSubscriber = useCallback(
+    async (isCancelled?: () => boolean): Promise<void> => {
+      if (!token) return
+      setRefreshing(true)
+      try {
+        const res = await fetch(`/api/alerts/guest-manage?token=${encodeURIComponent(token)}`)
+        const data = (await res.json()) as { error?: string; subscriber?: Prefs }
+        if (!res.ok) throw new Error(data.error ?? 'Could not load pin')
+        if (!isCancelled?.() && data.subscriber) {
+          setPrefs(data.subscriber)
+          if (data.subscriber.verified === false) {
+            setStatus(null)
+          }
+        }
+      } catch (error: unknown) {
+        if (!isCancelled?.()) {
+          setStatus(error instanceof Error ? error.message : 'Could not load pin')
+        }
+      } finally {
+        if (!isCancelled?.()) {
+          setRefreshing(false)
+        }
+      }
+    },
+    [token],
+  )
 
   useEffect(() => {
     if (!token) return
     let cancelled = false
-    fetch(`/api/alerts/guest-manage?token=${encodeURIComponent(token)}`)
-      .then(async (res) => {
-        const data = (await res.json()) as { error?: string; subscriber?: Prefs }
-        if (!res.ok) throw new Error(data.error ?? 'Could not load pin')
-        if (!cancelled && data.subscriber) setPrefs(data.subscriber)
-      })
-      .catch((error: unknown) => {
-        if (!cancelled) {
-          setStatus(error instanceof Error ? error.message : 'Could not load pin')
-        }
-      })
+    void loadSubscriber(() => cancelled)
     return () => {
       cancelled = true
     }
-  }, [token])
+  }, [token, loadSubscriber])
+
+  useEffect(() => {
+    if (!token || prefs?.verified !== false) return
+    let cancelled = false
+    const recheck = (): void => {
+      if (document.visibilityState === 'hidden') return
+      void loadSubscriber(() => cancelled)
+    }
+    window.addEventListener('focus', recheck)
+    document.addEventListener('visibilitychange', recheck)
+    return () => {
+      cancelled = true
+      window.removeEventListener('focus', recheck)
+      document.removeEventListener('visibilitychange', recheck)
+    }
+  }, [token, prefs?.verified, loadSubscriber])
 
   async function act(
     action: 'pause' | 'resume' | 'delete' | 'prefs',
@@ -58,7 +93,12 @@ export default function AlertManageClient() {
       })
       const data = (await res.json()) as { error?: string; status?: string }
       if (!res.ok) throw new Error(data.error ?? 'Update failed')
-      setStatus(data.status ?? 'updated')
+      if (action === 'delete') {
+        setPrefs(null)
+        setStatus('Pin deleted. You will no longer receive Bitwatch alerts for this pin.')
+      } else {
+        setStatus(data.status ?? 'updated')
+      }
       if (action === 'prefs' && nextPrefs) {
         setPrefs((current) => (current ? { ...current, ...nextPrefs } : current))
       }
@@ -124,18 +164,35 @@ export default function AlertManageClient() {
         ))}
       </fieldset>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" size="sm" disabled={busy} onClick={() => void act('pause')}>
+        <Button type="button" size="sm" disabled={!prefs || busy} onClick={() => void act('pause')}>
           Pause
         </Button>
-        <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => void act('resume')}>
+        <Button type="button" size="sm" variant="secondary" disabled={!prefs || busy} onClick={() => void act('resume')}>
           Resume
         </Button>
-        <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void act('delete')}>
+        <Button type="button" size="sm" variant="outline" disabled={!prefs || busy} onClick={() => void act('delete')}>
           Delete pin
         </Button>
       </div>
       {status ? <p className="text-xs text-muted-foreground">{status}</p> : null}
-      <PushOptIn guestToken={token} />
+      {prefs && prefs.verified === false ? (
+        <div className="space-y-2">
+          <p className="text-xs text-muted-foreground">
+            Confirm your email link first to enable browser alerts for this pin.
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={refreshing || busy}
+            onClick={() => void loadSubscriber()}
+          >
+            {refreshing ? 'Checking…' : 'Check confirmation status'}
+          </Button>
+        </div>
+      ) : prefs ? (
+        <PushOptIn guestToken={token} />
+      ) : null}
       <Link href="/alerts" className="underline text-primary text-xs">
         Back to Bitwatch
       </Link>

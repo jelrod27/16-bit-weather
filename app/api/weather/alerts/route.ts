@@ -17,6 +17,7 @@ import {
   fetchHarmWarningAlerts,
   NwsPointOutOfBoundsError,
 } from '@/lib/services/nws-alerts-service'
+import { parseCoordinatePair } from '@/lib/utils/coordinates'
 import { isUSLocation } from '@/lib/utils/location-utils'
 import { loadCanonicalActiveAlerts } from '@/lib/bitwatch/ingest'
 import { isSevereMonitorAlert } from '@/lib/services/severe-alert-filter'
@@ -25,13 +26,10 @@ import { isExpectedUpstreamHttpError, logRouteError } from '@/lib/error-utils'
 import { ApiError, withApiRoute } from '@/lib/api/with-api-route'
 import type { NWSAlertDetail } from '@/lib/services/nws-alerts-service'
 
-function parsePoint(raw: string | null): { lat: number; lon: number } | null {
-  if (!raw) return null
-  const parts = raw.split(',').map((s) => parseFloat(s.trim()))
-  if (parts.length !== 2 || parts.some((n) => Number.isNaN(n))) return null
-  const [lat, lon] = parts
-  if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return null
-  return { lat, lon }
+function parsePoint(raw: string): { lat: number; lon: number } | null {
+  const parts = raw.split(',')
+  if (parts.length !== 2) return null
+  return parseCoordinatePair(parts[0].trim(), parts[1].trim())
 }
 
 /** Set when the pin is outside NWS coverage, so an empty list is not "all clear". */
@@ -82,13 +80,16 @@ export async function GET(request: NextRequest) {
     const detail = url.searchParams.get('detail') === '1'
     const geojson = url.searchParams.get('geojson') === '1'
     const harm = url.searchParams.get('harm') === '1'
-    const pointParam = url.searchParams.get('point')
-    const point = parsePoint(pointParam)
-    if (pointParam != null && pointParam.trim() !== '' && !point) {
-      return NextResponse.json(
-        { error: 'Invalid point parameter; use lat,lon in decimal degrees (WGS84).' },
-        { status: 400, headers: rateLimitHeaders },
-      )
+    const pointParams = url.searchParams.getAll('point')
+    let point: { lat: number; lon: number } | null = null
+    if (pointParams.length > 0) {
+      point = pointParams.length === 1 ? parsePoint(pointParams[0]) : null
+      if (!point) {
+        return NextResponse.json(
+          { error: 'Invalid point parameter; use lat,lon in decimal degrees (WGS84).' },
+          { status: 400, headers: rateLimitHeaders },
+        )
+      }
     }
 
     let { details, freshness, coverage } = await loadDetails({ harm, point })

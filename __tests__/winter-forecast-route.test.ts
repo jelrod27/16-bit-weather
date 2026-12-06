@@ -30,6 +30,13 @@ it('returns the forecast contract and rate-limit headers with client revalidatio
   expect(service).toHaveBeenCalledWith(39.7392, -104.9903)
 })
 
+it('accepts valid near-zero exponent-notation coordinates', async () => {
+  service.mockResolvedValue({ status: 'outside_coverage', coverage: 'unsupported' } as Awaited<ReturnType<typeof fetchLocalWinterForecast>>)
+  const response = await GET(new NextRequest('http://localhost/api/winter/forecast?lat=51.5&lon=1e-7'))
+  expect(response.status).toBe(200)
+  expect(service).toHaveBeenCalledWith(51.5, 1e-7)
+})
+
 it('returns explicit outside coverage as a successful typed response', async () => {
   service.mockResolvedValue({ status: 'outside_coverage', coverage: 'unsupported' } as Awaited<ReturnType<typeof fetchLocalWinterForecast>>)
   const response = await GET(new NextRequest('http://localhost/api/winter/forecast?lat=61.2&lon=-149.9'))

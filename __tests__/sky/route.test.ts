@@ -18,6 +18,21 @@ describe('Read your sky API boundary', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  test('rejects duplicate lat or lon parameters before calling the provider', async () => {
+    const dupReq = { nextUrl: { searchParams: new URLSearchParams('lat=51.5&lat=52&lon=0') } } as Parameters<typeof GET>[0]
+    expect((await GET(dupReq)).status).toBe(400)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  test('accepts valid near-zero exponent-notation coordinates', async () => {
+    const now = Math.floor(Date.now() / 1000)
+    fetchMock.mockResolvedValueOnce({ ok: true, headers: new Headers(), json: async () => ({
+      timezone: 'UTC', current_units: { time: 'unixtime', cloud_cover: '%' }, current: { time: now, cloud_cover: 40 },
+    }) } as Response)
+    const response = await GET(request({ lat: '51.5', lon: '1e-7' }))
+    expect(response.status).toBe(200)
+  })
+
   test('uses one bounded Best Match request and returns validated current/partial information', async () => {
     const now = Math.floor(Date.now() / 1000)
     fetchMock.mockResolvedValue({ ok: true, headers: new Headers(), json: async () => ({
