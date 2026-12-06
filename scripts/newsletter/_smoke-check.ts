@@ -3,8 +3,8 @@
  * actually calling the LLM. Run via `npx tsx scripts/newsletter/_smoke-check.ts`.
  *
  * Verifies: history load, topic selection, image selection, news fetch,
- * Mesonet, SPC, SWPC, USGS, Open-Meteo. Does NOT exercise Anthropic —
- * that requires ANTHROPIC_API_KEY and burns tokens.
+ * Mesonet, SPC, SWPC, USGS, Open-Meteo. Does NOT exercise OpenAI —
+ * that requires OPENAI_API_KEY and burns tokens.
  */
 
 import { fetchPastWeekQuakes } from './data/earthquakes';

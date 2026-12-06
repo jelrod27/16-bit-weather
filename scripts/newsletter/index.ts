@@ -6,8 +6,8 @@
  *   tsx scripts/newsletter/index.ts --cadence sunday [--dry-run]
  *
  * Env:
- *   ANTHROPIC_API_KEY  required
- *   NEWSLETTER_MODEL   optional, defaults to claude-sonnet-4-6
+ *   OPENAI_API_KEY  required
+ *   NEWSLETTER_OPENAI_MODEL   optional, defaults to gpt-4.1
  */
 
 import fs from 'node:fs';
@@ -17,7 +17,7 @@ import { validateGeneratedPost } from './validate-post';
 
 import { deriveTheme } from './post-header';
 import { publishPost } from './publish';
-import { DEFAULT_MODEL } from './repetition';
+import { DEFAULT_MODEL } from './openai';
 import { runSunday } from './sunday';
 import { runWednesday } from './wednesday';
 import type { CoverageAudit } from '@/lib/newsletter/coverage';

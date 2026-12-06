@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { parseModelJsonObject } from '../newsletter/model-json';
-import type { AnthropicCacheBlock } from '../newsletter/repetition';
+import type { AnthropicCacheBlock } from './anthropic';
 import { entryFacts, kindLabel } from './brief';
 import { MAX_WORDS, MIN_SOURCES, MIN_WORDS, type DiagramPlacement } from './gates';
 import type { GroundedSource } from './grounding';

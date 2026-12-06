@@ -20,7 +20,7 @@
  * issue.
  */
 
-import { callAnthropic, DEFAULT_MODEL } from './repetition';
+import { callNewsletterModel } from './openai';
 import type { ImageEntry } from './images';
 import { imageGateFor, type ImagePlacement } from './image-selection';
 import { stripImageMarkdown } from './markdown-images';
@@ -76,9 +76,9 @@ ${catalog}`;
 
   let raw: string;
   try {
-    raw = await callAnthropic({
-      model: opts.model ?? DEFAULT_MODEL,
-      messages: [{ role: 'user', content: prompt }],
+    raw = await callNewsletterModel({
+      model: opts.model,
+      prompt,
       maxTokens: 1024,
       temperature: 0,
     });

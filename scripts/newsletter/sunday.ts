@@ -16,13 +16,12 @@ import { imageGateFor, type DraftImageGate } from './image-selection';
 import { pickCloser, type CloserChoice } from './closers';
 import { IMAGES, getActiveTopics, selectImages, type ImageAuditEntry, type ImageEntry } from './images';
 import {
-  callAnthropic,
   checkOpenerCollision,
-  DEFAULT_MODEL,
   extractKeyPhrases,
   judgeSimilarity,
   type SimilarityVerdict,
 } from './repetition';
+import { callNewsletterModel } from './openai';
 import {
   computeOpenerHash,
   getKeyPhraseDenyList,
@@ -555,13 +554,10 @@ async function generate(opts: GenerateOpts): Promise<string> {
     closer,
   } = opts;
 
-  const systemBlocks = [
-    { type: 'text' as const, text: VOICE_SYSTEM_PROMPT, cache_control: { type: 'ephemeral' as const } },
-    {
-      type: 'text' as const,
-      text: `SUNDAY CADENCE — REARVIEW + ROADMAP\n\nUse ## Rearview and ## Roadmap. Aim for 300-400 and 500-700 words only when evidence supports that detail. Short partial drafts are correct when sources are missing.\n\nRearview cites real events from the supplied data. Roadmap opens with a Lower 48 forecast pattern only where current NOAA/WPC discussions support it, then gives useful city point forecasts for validated dates. Cite the WPC discussion URLs and state their valid periods. WPC CONUS discussions do not cover Alaska or Hawaii. If a section has no data, explicitly say it is unavailable.`,
-    },
-  ];
+  const instructions = [
+    VOICE_SYSTEM_PROMPT,
+    `SUNDAY CADENCE — REARVIEW + ROADMAP\n\nUse ## Rearview and ## Roadmap. Aim for 300-400 and 500-700 words only when evidence supports that detail. Short partial drafts are correct when sources are missing.\n\nRearview cites real events from the supplied data. Roadmap opens with a Lower 48 forecast pattern only where current NOAA/WPC discussions support it, then gives useful city point forecasts for validated dates. Cite the WPC discussion URLs and state their valid periods. WPC CONUS discussions do not cover Alaska or Hawaii. If a section has no data, explicitly say it is unavailable.`,
+  ].join('\n\n');
 
   const dataBlock = formatSundayEvidence({ warnings, spcSummary, spaceSummary, quakeSummary, forecast, national, coverage });
 
@@ -599,10 +595,9 @@ TIME PRECISION:
 
   sections.push(`Return only the markdown body — no frontmatter, no fences, no commentary. Do not include a # H1 title.`);
 
-  const draft = await callAnthropic({
-    model: DEFAULT_MODEL,
-    systemBlocks,
-    messages: [{ role: 'user', content: sections.join('\n\n') }],
+  const draft = await callNewsletterModel({
+    instructions,
+    prompt: sections.join('\n\n'),
     maxTokens: 3500,
     temperature: 0.7,
   });

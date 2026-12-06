@@ -22,7 +22,7 @@
  */
 
 import { parseModelJsonObject } from '../newsletter/model-json';
-import type { AnthropicCacheBlock } from '../newsletter/repetition';
+import type { AnthropicCacheBlock } from './anthropic';
 import type { GroundedSource } from './grounding';
 import { callEducationModel } from './model';
 

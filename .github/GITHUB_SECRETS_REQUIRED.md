@@ -20,14 +20,15 @@ branches, so a `workflow_dispatch` from a feature branch cannot use them.
 
 | Name | Used by | Purpose |
 | --- | --- | --- |
-| `ANTHROPIC_API_KEY` | `newsletter-sunday.yml`, `newsletter-wednesday.yml`, `education-guide.yml` | Model calls for generated posts and guides. |
-| `CONTENT_BOT_TOKEN` | `newsletter-sunday.yml`, `newsletter-wednesday.yml`, `education-guide.yml` | Fine-grained personal access token that pushes the generated branch and opens the PR. Newsletter PRs require an editorial merge; the workflows do not request auto-merge. Education PRs retain their existing flow. Repository access: this repository only. Permissions: Contents read and write, Pull requests read and write. Required because "Allow GitHub Actions to create and approve pull requests" is off (hardening B3), so `GITHUB_TOKEN` cannot open PRs. Give it an expiry and rotate it; the jobs fail before pushing if it is missing. |
+| `OPENAI_API_KEY` | `newsletter-sunday.yml`, `newsletter-wednesday.yml` | OpenAI API key for newsletter drafting and editorial checks. |
+| `ANTHROPIC_API_KEY` | `education-guide.yml` | Anthropic API key for education guides. |
+| `CONTENT_BOT_TOKEN` | `newsletter-sunday.yml`, `newsletter-wednesday.yml`, `education-guide.yml` | GitHub fine-grained personal access token that pushes the generated branch and opens the PR. Newsletter PRs require an editorial merge; the workflows do not request auto-merge. Education PRs retain their existing flow. Repository access: this repository only. Permissions: Contents read and write, Pull requests read and write. Required because "Allow GitHub Actions to create and approve pull requests" is off (hardening B3), so `GITHUB_TOKEN` cannot open PRs. Give it an expiry and rotate it; the jobs fail before pushing if it is missing. |
 
 ## Repository variables (optional)
 
 | Name | Default if unset | Used by |
 | --- | --- | --- |
-| `NEWSLETTER_MODEL` | `claude-sonnet-4-6` | newsletter workflows |
+| `NEWSLETTER_OPENAI_MODEL` | `gpt-4.1` | newsletter workflows |
 | `EDUCATION_MODEL` | `claude-opus-5` | `education-guide.yml` |
 | `EDUCATION_EFFORT` | `medium` | `education-guide.yml` |
 

@@ -11,13 +11,12 @@ import { embedImagesInDraft, filterPlacementsByNarrativeFit, pickImagesForConten
 import { selectImages, type ImageAuditEntry, type ImageEntry } from './images';
 import { findAngleForTopic, fetchHeadlines, formatWednesdayNewsContext, type NewsAngle } from './news';
 import {
-  callAnthropic,
   checkOpenerCollision,
-  DEFAULT_MODEL,
   extractKeyPhrases,
   judgeSimilarity,
   type SimilarityVerdict,
 } from './repetition';
+import { callNewsletterModel } from './openai';
 import {
   computeOpenerHash,
   getKeyPhraseDenyList,
@@ -249,10 +248,10 @@ interface GenerateOpts {
 async function generate(opts: GenerateOpts): Promise<string> {
   const { topic, newsAngle, spotlight, denyPhrases, correction, closer } = opts;
 
-  const systemBlocks = [
-    { type: 'text' as const, text: VOICE_SYSTEM_PROMPT, cache_control: { type: 'ephemeral' as const } },
-    { type: 'text' as const, text: `TOPIC FOR THIS POST\n\nTitle: ${topic.title}\nScope: ${topic.description}\nKeywords: ${topic.keywords.join(', ')}` },
-  ];
+  const instructions = [
+    VOICE_SYSTEM_PROMPT,
+    `TOPIC FOR THIS POST\n\nTitle: ${topic.title}\nScope: ${topic.description}\nKeywords: ${topic.keywords.join(', ')}`,
+  ].join('\n\n');
 
   const sections: string[] = [];
   sections.push(`Write a 600-900 word deep-dive post on this topic. The reader should leave knowing something they did not know that morning.`);
@@ -284,10 +283,9 @@ async function generate(opts: GenerateOpts): Promise<string> {
 
   sections.push(`Return only the markdown body of the post — no frontmatter, no fences, no commentary. Do not include a # H1 title; the publish step adds that from frontmatter.`);
 
-  return callAnthropic({
-    model: DEFAULT_MODEL,
-    systemBlocks,
-    messages: [{ role: 'user', content: sections.join('\n\n') }],
+  return callNewsletterModel({
+    instructions,
+    prompt: sections.join('\n\n'),
     maxTokens: 3000,
     temperature: 0.7,
   });

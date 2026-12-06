@@ -28,19 +28,19 @@ function makePosts(count: number): BlogPost[] {
 
 describe('judgeSimilarity output room', () => {
   const originalFetch = global.fetch;
-  const originalKey = process.env.ANTHROPIC_API_KEY;
-  const requestBodies: Array<{ max_tokens: number }> = [];
+  const originalKey = process.env.OPENAI_API_KEY;
+  const requestBodies: Array<{ max_output_tokens: number }> = [];
 
   beforeEach(() => {
     requestBodies.length = 0;
-    process.env.ANTHROPIC_API_KEY = 'test-key';
+    process.env.OPENAI_API_KEY = 'test-key';
     global.fetch = jest.fn(async (_url: unknown, init?: { body?: string }) => {
       requestBodies.push(JSON.parse(init?.body ?? '{}'));
       return {
         ok: true,
         json: async () => ({
-          stop_reason: 'end_turn',
-          content: [{ type: 'text', text: '{"scores":[],"max":0,"trigger_phrases":[]}' }],
+          status: 'completed',
+          output: [{ type: 'message', content: [{ type: 'output_text', text: '{"scores":[],"max":0,"trigger_phrases":[]}' }] }],
         }),
       };
     }) as unknown as typeof fetch;
@@ -48,25 +48,26 @@ describe('judgeSimilarity output room', () => {
 
   afterEach(() => {
     global.fetch = originalFetch;
-    process.env.ANTHROPIC_API_KEY = originalKey;
+    if (originalKey === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = originalKey;
   });
 
   it('gives a full twelve-week lookback more room than the 1500 tokens that got cut off', async () => {
     await judgeSimilarity('new draft', makePosts(12));
 
-    expect(requestBodies[0].max_tokens).toBeGreaterThan(1500);
+    expect(requestBodies[0].max_output_tokens).toBeGreaterThan(1500);
   });
 
   it('asks for more room as the number of prior posts grows', async () => {
     await judgeSimilarity('new draft', makePosts(12));
     await judgeSimilarity('new draft', makePosts(2));
 
-    expect(requestBodies[0].max_tokens).toBeGreaterThan(requestBodies[1].max_tokens);
+    expect(requestBodies[0].max_output_tokens).toBeGreaterThan(requestBodies[1].max_output_tokens);
   });
 
   it('never drops below the room a small lookback already had', async () => {
     await judgeSimilarity('new draft', makePosts(1));
 
-    expect(requestBodies[0].max_tokens).toBeGreaterThanOrEqual(1500);
+    expect(requestBodies[0].max_output_tokens).toBeGreaterThanOrEqual(1500);
   });
 });

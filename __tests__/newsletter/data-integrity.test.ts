@@ -11,11 +11,11 @@ import { fetchForecastOutlook } from '../../scripts/newsletter/data/forecast';
 import { fetchNationalOutlook } from '../../scripts/newsletter/data/wpc-discussions';
 import { collectSundayEvidence, formatSundayEvidence } from '../../scripts/newsletter/data/sunday-evidence';
 import { runSunday } from '../../scripts/newsletter/sunday';
-import { callAnthropic } from '../../scripts/newsletter/repetition';
+import { callNewsletterModel } from '../../scripts/newsletter/openai';
 import { fetchHeadlines, formatWednesdayNewsContext } from '../../scripts/newsletter/news';
 
-jest.mock('../../scripts/newsletter/repetition', () => ({
-  ...jest.requireActual('../../scripts/newsletter/repetition'), callAnthropic: jest.fn(),
+jest.mock('../../scripts/newsletter/openai', () => ({
+  ...jest.requireActual('../../scripts/newsletter/openai'), callNewsletterModel: jest.fn(),
 }));
 
 const NOW = new Date('2026-10-11T12:05:00Z');
@@ -305,6 +305,6 @@ describe('archive and forecast coverage', () => {
     const onAudit = jest.fn();
     await expect(runSunday(onAudit)).rejects.toThrow(/No usable observations/);
     expect(onAudit).toHaveBeenCalledWith(expect.objectContaining({ sources: expect.any(Array) }));
-    expect(callAnthropic).not.toHaveBeenCalled();
+    expect(callNewsletterModel).not.toHaveBeenCalled();
   });
 });

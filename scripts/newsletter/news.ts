@@ -3,7 +3,7 @@
  *
  * Strategy:
  * 1. Pull aggregated headlines from production /api/news/rss.
- * 2. Ask Sonnet to identify the strongest news angle for the chosen
+ * 2. Ask the model to identify the strongest news angle for the chosen
  *    topic. If nothing fits, return null and the post leans evergreen.
  *
  * Failure here is non-fatal — we'd rather ship an evergreen post than
@@ -12,7 +12,7 @@
 
 import { inWindow, collectSource, objectRecord } from './data/source';
 
-import { callAnthropic, DEFAULT_MODEL } from './repetition';
+import { callNewsletterModel } from './openai';
 import { parseModelJsonObject } from './model-json';
 import { sanitizeForPrompt } from './util/sanitize';
 import type { SourceAudit } from './data/source';
@@ -104,7 +104,7 @@ export async function fetchHeadlines(onAudit: (audit: SourceAudit) => void = () 
 
 /**
  * Returns the strongest news angle for the given topic, or null if no
- * recent headline plausibly connects. Single Sonnet call, low temperature,
+ * recent headline plausibly connects. Single model call, low temperature,
  * structured JSON output.
  */
 export async function findAngleForTopic(
@@ -148,9 +148,8 @@ ${headlineBlock}
 
 Return JSON only, no prose.`;
 
-  const raw = await callAnthropic({
-    model: DEFAULT_MODEL,
-    messages: [{ role: 'user', content: prompt }],
+  const raw = await callNewsletterModel({
+    prompt,
     maxTokens: 600,
     temperature: 0.2,
   });
