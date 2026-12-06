@@ -1,3 +1,5 @@
+import { formatCoordinateParam, parseCoordinatePair } from '@/lib/utils/coordinates';
+
 export type StargazerEquipment = 'eyes' | 'binoculars' | 'telescope';
 
 export interface StargazerCoordinates { lat: number; lon: number }
@@ -13,13 +15,9 @@ export interface StargazerContext {
   from: 'start' | 'targets';
 }
 
-/** Read the entire decimal value; parseFloat would accept a malformed shared link. */
+/** Read a finite numeric coordinate in decimal or exponent notation; reject malformed shared links. */
 export function parseStargazerCoordinates(lat: string | null, lon: string | null): StargazerCoordinates | null {
-  const decimal = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
-  if (!lat || !lon || !decimal.test(lat) || !decimal.test(lon)) return null;
-  const coordinates = { lat: Number(lat), lon: Number(lon) };
-  return Number.isFinite(coordinates.lat) && Number.isFinite(coordinates.lon) &&
-    Math.abs(coordinates.lat) <= 90 && Math.abs(coordinates.lon) <= 180 ? coordinates : null;
+  return parseCoordinatePair(lat, lon);
 }
 
 export function isStargazerTimeZone(value: string | null | undefined): value is string {
@@ -53,9 +51,15 @@ export function getStargazerHref(
   destination: { objectId?: string; catalog?: boolean; tab?: string } = {},
 ): string {
   const params = new URLSearchParams();
-  if (context.coordinates) {
-    params.set('lat', String(context.coordinates.lat));
-    params.set('lon', String(context.coordinates.lon));
+  if (
+    context.coordinates &&
+    Number.isFinite(context.coordinates.lat) &&
+    Number.isFinite(context.coordinates.lon) &&
+    Math.abs(context.coordinates.lat) <= 90 &&
+    Math.abs(context.coordinates.lon) <= 180
+  ) {
+    params.set('lat', formatCoordinateParam(context.coordinates.lat));
+    params.set('lon', formatCoordinateParam(context.coordinates.lon));
   }
   if (context.label) params.set('q', context.label);
   if (isStargazerTimeZone(context.timeZone)) params.set('tz', context.timeZone);
@@ -73,9 +77,15 @@ export function getStargazerHref(
 
 /** Public shares omit the place label and round to a 0.1-degree grid; local links retain precision. */
 export function getStargazerShareHref(context: StargazerContext): string {
-  const coordinates = context.coordinates ? {
-    lat: Number(context.coordinates.lat.toFixed(1)),
-    lon: Number(context.coordinates.lon.toFixed(1)),
+  const valid =
+    context.coordinates &&
+    Number.isFinite(context.coordinates.lat) &&
+    Number.isFinite(context.coordinates.lon) &&
+    Math.abs(context.coordinates.lat) <= 90 &&
+    Math.abs(context.coordinates.lon) <= 180;
+  const coordinates = valid && context.coordinates ? {
+    lat: Number(formatCoordinateParam(context.coordinates.lat, 1)),
+    lon: Number(formatCoordinateParam(context.coordinates.lon, 1)),
   } : null;
   return getStargazerHref({ ...context, coordinates, label: '' });
 }

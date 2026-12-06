@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useWinterPlace } from '@/hooks/use-winter-place'
 import { useWinterResource } from '@/hooks/use-winter-resource'
+import { formatCoordinateParam } from '@/lib/utils/coordinates'
 import WinterAlerts from './winter-alerts'
 import WinterLocalForecast from './winter-local-forecast'
 import WinterNationalOutlook from './winter-national-outlook'
@@ -28,8 +29,8 @@ export default function WinterWorkspace(): ReactElement {
     return () => clearInterval(interval)
   }, [])
   const national = useWinterResource<WinterMapSnapshot>(`/api/winter/outlook?${new URLSearchParams({ product: selection.product, day: String(selection.day), threshold: String(selection.threshold) })}`)
-  const local = useWinterResource<LocalWinterForecast>(place ? `/api/winter/forecast?${new URLSearchParams({ lat: String(place.lat), lon: String(place.lon) })}` : null)
-  const alerts = useWinterResource<WinterAlertResponse>(ready ? `/api/weather/alerts${place ? `?${new URLSearchParams({ point: `${place.lat},${place.lon}` })}` : ''}` : null)
+  const local = useWinterResource<LocalWinterForecast>(place ? `/api/winter/forecast?${new URLSearchParams({ lat: formatCoordinateParam(place.lat), lon: formatCoordinateParam(place.lon) })}` : null)
+  const alerts = useWinterResource<WinterAlertResponse>(ready ? `/api/weather/alerts${place ? `?${new URLSearchParams({ point: `${formatCoordinateParam(place.lat)},${formatCoordinateParam(place.lon)}` })}` : ''}` : null)
   const alertError = alerts.error || (alerts.data?.coverage === 'outside-nws' ? 'This location is outside NWS alert coverage.' : alerts.data && !Array.isArray(alerts.data.alerts) ? 'Alert response unavailable.' : null)
   const localStale = !!local.error || local.data?.status === 'stale' || (!!local.data?.gridUpdatedAt && now - Date.parse(local.data.gridUpdatedAt) > 18 * 3600000)
 

@@ -90,6 +90,7 @@ export async function upsertGuestSubscriber(
   subscriber: GuestAlertSubscriber
   verifyToken: string | null
   manageToken: string | null
+  previousManageTokenHash?: string | null
   alreadyVerified: boolean
 }> {
   const email = input.email.trim().toLowerCase()
@@ -115,20 +116,25 @@ export async function upsertGuestSubscriber(
 
   if (row?.verified_at) {
     const manageToken = newGuestToken()
-    const { error } = await supabase
+    const { data: updated, error } = await supabase
       .from('guest_alert_subscribers')
       .update({
         manage_token_hash: hashGuestToken(manageToken),
         updated_at: now,
       } as never)
       .eq('id', row.id)
+      .eq('manage_token_hash', row.manage_token_hash)
+      .select(GUEST_SELECT)
+      .maybeSingle()
 
     if (error) throw new Error(`Guest pin update failed: ${error.message}`)
+    if (!updated) throw new GuestSubscriberConflictError()
 
     return {
-      subscriber: mapRow(row),
+      subscriber: mapRow(updated as GuestRow),
       verifyToken: null,
       manageToken,
+      previousManageTokenHash: row.manage_token_hash,
       alreadyVerified: true,
     }
   }
@@ -184,6 +190,65 @@ export async function upsertGuestSubscriber(
     manageToken,
     alreadyVerified: false,
   }
+}
+
+export type GuestVerificationInspection =
+  | { status: 'pending'; locationLabel: string }
+  | { status: 'expired' }
+  | { status: 'invalid_or_used' }
+
+/**
+ * Inspect a guest email verification token without mutating subscription state.
+ * Keeps GET requests idempotent so link scanners and prefetchers cannot consume tokens.
+ */
+export async function inspectGuestVerificationToken(
+  supabase: SupabaseClient<Database>,
+  token: string,
+): Promise<GuestVerificationInspection> {
+  const hash = hashGuestToken(token)
+  const { data, error } = await supabase
+    .from('guest_alert_subscribers')
+    .select('location_label, verified_at, verify_token_expires_at')
+    .eq('verify_token_hash', hash)
+    .maybeSingle()
+
+  if (error) throw new Error(`Guest verify lookup failed: ${error.message}`)
+  const row = data as {
+    location_label: string
+    verified_at: string | null
+    verify_token_expires_at?: string | null
+  } | null
+  if (!row || row.verified_at) return { status: 'invalid_or_used' }
+  const expiresAt = row.verify_token_expires_at ? Date.parse(row.verify_token_expires_at) : NaN
+  if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+    return { status: 'expired' }
+  }
+  return { status: 'pending', locationLabel: row.location_label }
+}
+
+/**
+ * Restore the previous manage token hash when a reissued recovery email fails to send.
+ * Compare-and-swap prevents clobbering a newer concurrent reissue.
+ */
+export async function restoreGuestManageTokenHash(
+  supabase: SupabaseClient<Database>,
+  subscriberId: string,
+  failedManageToken: string,
+  previousManageTokenHash: string,
+): Promise<boolean> {
+  const { data, error } = await supabase
+    .from('guest_alert_subscribers')
+    .update({
+      manage_token_hash: previousManageTokenHash,
+      updated_at: new Date().toISOString(),
+    } as never)
+    .eq('id', subscriberId)
+    .eq('manage_token_hash', hashGuestToken(failedManageToken))
+    .select('id')
+    .maybeSingle()
+
+  if (error) throw new Error(`Guest manage token rollback failed: ${error.message}`)
+  return Boolean(data)
 }
 
 export async function verifyGuestSubscriber(

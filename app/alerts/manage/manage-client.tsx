@@ -9,6 +9,7 @@ import { PushOptIn } from '@/components/alerts/push-opt-in'
 type Prefs = {
   locationLabel: string
   enabled: boolean
+  verified?: boolean
   notifyTornado: boolean
   notifySevereThunderstorm: boolean
   notifyFlashFlood: boolean
@@ -32,7 +33,12 @@ export default function AlertManageClient() {
       .then(async (res) => {
         const data = (await res.json()) as { error?: string; subscriber?: Prefs }
         if (!res.ok) throw new Error(data.error ?? 'Could not load pin')
-        if (!cancelled && data.subscriber) setPrefs(data.subscriber)
+        if (!cancelled && data.subscriber) {
+          setPrefs(data.subscriber)
+          if (data.subscriber.verified === false) {
+            setStatus(null)
+          }
+        }
       })
       .catch((error: unknown) => {
         if (!cancelled) {
@@ -58,7 +64,12 @@ export default function AlertManageClient() {
       })
       const data = (await res.json()) as { error?: string; status?: string }
       if (!res.ok) throw new Error(data.error ?? 'Update failed')
-      setStatus(data.status ?? 'updated')
+      if (action === 'delete') {
+        setPrefs(null)
+        setStatus('Pin deleted. You will no longer receive Bitwatch alerts for this pin.')
+      } else {
+        setStatus(data.status ?? 'updated')
+      }
       if (action === 'prefs' && nextPrefs) {
         setPrefs((current) => (current ? { ...current, ...nextPrefs } : current))
       }
@@ -124,18 +135,24 @@ export default function AlertManageClient() {
         ))}
       </fieldset>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" size="sm" disabled={busy} onClick={() => void act('pause')}>
+        <Button type="button" size="sm" disabled={!prefs || busy} onClick={() => void act('pause')}>
           Pause
         </Button>
-        <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => void act('resume')}>
+        <Button type="button" size="sm" variant="secondary" disabled={!prefs || busy} onClick={() => void act('resume')}>
           Resume
         </Button>
-        <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void act('delete')}>
+        <Button type="button" size="sm" variant="outline" disabled={!prefs || busy} onClick={() => void act('delete')}>
           Delete pin
         </Button>
       </div>
       {status ? <p className="text-xs text-muted-foreground">{status}</p> : null}
-      <PushOptIn guestToken={token} />
+      {prefs && prefs.verified === false ? (
+        <p className="text-xs text-muted-foreground">
+          Confirm your email link first to enable browser alerts for this pin.
+        </p>
+      ) : prefs ? (
+        <PushOptIn guestToken={token} />
+      ) : null}
       <Link href="/alerts" className="underline text-primary text-xs">
         Back to Bitwatch
       </Link>

@@ -166,7 +166,7 @@ it('keeps a malformed shared-hour explanation after location canonicalization', 
   expect(new URLSearchParams(window.location.search).get('at')).not.toBe('bad');
 });
 
-it.each([NaN, 1e-7])('explains an unusable device-location result (%s)', async longitude => {
+it.each([NaN, Infinity, 181])('explains an unusable device-location result (%s)', async longitude => {
   Object.defineProperty(navigator, 'geolocation', { configurable: true, value: {
     getCurrentPosition: (success: PositionCallback) => success({ coords: { latitude: 51.5, longitude } } as GeolocationPosition),
   } });
@@ -177,4 +177,17 @@ it.each([NaN, 1e-7])('explains an unusable device-location result (%s)', async l
   expect(result.current.isLoading).toBe(false);
   expect(result.current.data).toBeNull();
   expect(result.current.error).toMatch(/search for a city/i);
+});
+
+it('accepts valid near-zero device coordinates such as 1e-7', async () => {
+  Object.defineProperty(navigator, 'geolocation', { configurable: true, value: {
+    getCurrentPosition: (success: PositionCallback) => success({ coords: { latitude: 51.5, longitude: 1e-7 } } as GeolocationPosition),
+  } });
+  const { result } = renderHook(() => useStargazerController());
+  await waitFor(() => expect(result.current.isLoading).toBe(false));
+  await act(async () => result.current.handleDeviceLocation());
+  expect(result.current.isLoading).toBe(false);
+  expect(result.current.error).toBeNull();
+  expect(result.current.data).not.toBeNull();
+  expect(new URLSearchParams(window.location.search).get('lon')).toBe('0.0000001');
 });

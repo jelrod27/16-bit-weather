@@ -2,7 +2,11 @@ import { z } from 'zod'
 import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
 import { ApiError, withApiRoute } from '@/lib/api/with-api-route'
-import { GuestSubscriberConflictError, upsertGuestSubscriber } from '@/lib/services/guest-alert-subscribers'
+import {
+  GuestSubscriberConflictError,
+  restoreGuestManageTokenHash,
+  upsertGuestSubscriber,
+} from '@/lib/services/guest-alert-subscribers'
 import { sendGuestManageEmail, sendGuestVerifyEmail } from '@/lib/services/guest-alert-email'
 import { claimGuestEmailSlot } from '@/lib/services/guest-alert-email-limit'
 import { requestIp, verifyTurnstileToken } from '@/lib/security/turnstile'
@@ -84,7 +88,19 @@ export async function POST(request: NextRequest) {
           manageToken: result.manageToken,
         })
         if (!emailResult.sent) {
-          throw new ApiError(502, emailResult.reason ?? 'Could not send manage email')
+          if (result.previousManageTokenHash) {
+            try {
+              await restoreGuestManageTokenHash(
+                supabase,
+                result.subscriber.id,
+                result.manageToken,
+                result.previousManageTokenHash,
+              )
+            } catch (rollbackError) {
+              console.error('[alerts/guest-subscribe] manage token rollback failed:', rollbackError)
+            }
+          }
+          throw new ApiError(502, 'Could not send Bitwatch email')
         }
         return NextResponse.json(EMAIL_RESPONSE)
       }
@@ -100,7 +116,7 @@ export async function POST(request: NextRequest) {
         manageToken: result.manageToken ?? undefined,
       })
       if (!emailResult.sent) {
-        throw new ApiError(502, emailResult.reason ?? 'Could not send verification email')
+        throw new ApiError(502, 'Could not send Bitwatch email')
       }
 
       return NextResponse.json(EMAIL_RESPONSE)
