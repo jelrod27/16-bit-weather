@@ -164,9 +164,10 @@ describe('Bitwatch guest email confirmation UI (#742)', () => {
     )
   })
 
-  it('shows server error guidance when confirmation fails after page load', async () => {
+  it('shows terminal error guidance without retry when confirmation link was already used', async () => {
     global.fetch = jest.fn().mockResolvedValueOnce({
       ok: false,
+      status: 409,
       json: async () => ({
         error: 'This confirmation link has already been used, replaced by a newer request, or is invalid.',
       }),
@@ -178,7 +179,90 @@ describe('Bitwatch guest email confirmation UI (#742)', () => {
     await waitFor(() => {
       expect(screen.getByRole('status')).toHaveTextContent(/already been used/i)
     })
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
     expect(mockReplace).not.toHaveBeenCalled()
+  })
+
+  it('keeps a retry action after a temporary 503 failure and confirms on retry', async () => {
+    global.fetch = jest
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 503,
+        json: async () => ({ error: 'Alerts are temporarily unavailable' }),
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          ok: true,
+          locationLabel: 'Denver, CO',
+          managePath: '/alerts/manage?token=g1.abc.sig&verified=1',
+        }),
+      } as Response) as typeof fetch
+
+    render(<AlertVerifyClient token="valid-verify-token-123456" locationLabel="Denver, CO" />)
+    fireEvent.click(screen.getByRole('button', { name: /confirm email alerts/i }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent(/temporarily unavailable/i)
+    })
+    const retryButton = screen.getByRole('button', { name: /try confirming again/i })
+    fireEvent.click(retryButton)
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /email confirmed/i })).toBeInTheDocument()
+    })
+    expect(mockReplace).toHaveBeenCalledWith('/alerts/manage?token=g1.abc.sig&verified=1')
+  })
+
+  it('refreshes verification status on window focus after confirming in another tab', async () => {
+    mockSearchParams = new URLSearchParams('token=pending-manage-token-123456')
+    global.fetch = jest
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          ok: true,
+          subscriber: {
+            locationLabel: 'Denver, CO',
+            enabled: true,
+            verified: false,
+            notifyTornado: true,
+            notifySevereThunderstorm: true,
+            notifyFlashFlood: true,
+            notifyUpgrades: true,
+          },
+        }),
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          ok: true,
+          subscriber: {
+            locationLabel: 'Denver, CO',
+            enabled: true,
+            verified: true,
+            notifyTornado: true,
+            notifySevereThunderstorm: true,
+            notifyFlashFlood: true,
+            notifyUpgrades: true,
+          },
+        }),
+      } as Response) as typeof fetch
+
+    render(<AlertManageClient />)
+
+    await waitFor(() => {
+      expect(screen.getByText(/confirm your email link first/i)).toBeInTheDocument()
+    })
+    expect(screen.queryByTestId('push-opt-in')).not.toBeInTheDocument()
+
+    fireEvent(window, new Event('focus'))
+
+    await waitFor(() => {
+      expect(screen.getByTestId('push-opt-in')).toBeInTheDocument()
+    })
   })
 
   it('shows unverified guidance and hides push opt-in on /alerts/manage before confirmation even if verified=1 is spoofed', async () => {

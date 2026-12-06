@@ -11,7 +11,12 @@ import {
   upsertGuestSubscriber,
 } from '@/lib/services/guest-alert-subscribers'
 import { sendGuestManageEmail, sendGuestVerifyEmail } from '@/lib/services/guest-alert-email'
+import { logRouteError } from '@/lib/error-utils'
 import { createServiceRoleSupabaseClient } from '@/lib/supabase/service-role-client'
+
+jest.mock('@/lib/error-utils', () => ({
+  logRouteError: jest.fn(),
+}))
 
 jest.mock('@/lib/services/weather-rate-limiter', () => ({
   rateLimitRequest: jest.fn().mockResolvedValue({ allowed: true, headers: {} }),
@@ -214,6 +219,55 @@ describe('upsertGuestSubscriber and manage-link recovery lifecycle (#743)', () =
     // Previous manage link must still work; the unsent token must not.
     expect(await findGuestByManageToken(db.client, 'original-manage-token-123456')).not.toBeNull()
     expect(await findGuestByManageToken(db.client, unsentToken)).toBeNull()
+  })
+
+  it('reports rollback exceptions via logRouteError while returning the generic 502 error', async () => {
+    const db = createStatefulGuestDb()
+    let updateCalls = 0
+    const failingRollbackClient = {
+      rpc: db.rpc,
+      from: () => {
+        const inner = (db.client as { from: () => Record<string, unknown> }).from()
+        const origUpdate = inner.update as (row: Row) => unknown
+        inner.update = (row: Row) => {
+          updateCalls += 1
+          if (updateCalls === 2) {
+            return {
+              eq: () => ({
+                eq: () => ({
+                  select: () => ({
+                    maybeSingle: async () => ({ data: null, error: { message: 'db write timeout' } }),
+                  }),
+                }),
+              }),
+            }
+          }
+          return origUpdate(row)
+        }
+        return inner
+      },
+    }
+    jest.mocked(createServiceRoleSupabaseClient).mockReturnValue(failingRollbackClient as never)
+    jest.mocked(sendGuestManageEmail).mockResolvedValueOnce({ sent: false, reason: 'Resend 503' })
+
+    const response = await subscribePost(
+      new NextRequest('https://www.16bitweather.co/api/alerts/guest-subscribe', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: 'a@example.com',
+          lat: 39.74,
+          lon: -104.99,
+          locationLabel: 'Denver, CO',
+        }),
+      }),
+    )
+
+    expect(response.status).toBe(502)
+    expect(await response.json()).toEqual({ error: 'Could not send Bitwatch email' })
+    expect(logRouteError).toHaveBeenCalledWith(
+      'alerts/guest-subscribe rollback',
+      expect.any(Error),
+    )
   })
 
   it('does not let a failed rollback clobber a newer concurrent manage-link reissue', async () => {

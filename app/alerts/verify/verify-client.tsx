@@ -15,7 +15,11 @@ type VerifyState =
   | { status: 'ready' }
   | { status: 'submitting' }
   | { status: 'confirmed'; locationLabel: string; managePath: string }
-  | { status: 'error'; message: string }
+  | { status: 'error'; message: string; retryable: boolean }
+
+function isTerminalVerifyStatus(status: number): boolean {
+  return status === 400 || status === 404 || status === 409 || status === 410
+}
 
 export default function AlertVerifyClient({
   token,
@@ -32,7 +36,7 @@ export default function AlertVerifyClient({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token }),
       })
-      const data = (await res.json()) as {
+      const data = (await res.json().catch(() => ({}))) as {
         error?: string
         locationLabel?: string
         managePath?: string
@@ -41,6 +45,7 @@ export default function AlertVerifyClient({
         setState({
           status: 'error',
           message: data.error ?? 'Could not confirm this email address.',
+          retryable: !isTerminalVerifyStatus(res.status),
         })
         return
       }
@@ -54,6 +59,7 @@ export default function AlertVerifyClient({
       setState({
         status: 'error',
         message: error instanceof Error ? error.message : 'Could not confirm this email address.',
+        retryable: true,
       })
     }
   }
@@ -73,6 +79,8 @@ export default function AlertVerifyClient({
     )
   }
 
+  const showConfirmButton = state.status !== 'error' || state.retryable
+
   return (
     <div className="max-w-lg mx-auto px-4 py-16 font-mono text-center space-y-4">
       <h1 className="text-2xl font-bold uppercase">Confirm Bitwatch alerts</h1>
@@ -82,29 +90,31 @@ export default function AlertVerifyClient({
         optional upgrades. When a warning ends, that is not an all-clear.
       </p>
       {state.status === 'error' ? (
-        <div role="status" className="space-y-3">
-          <p className="text-sm text-muted-foreground">{state.message}</p>
-          <Link href="/alerts" className="inline-block underline text-primary text-sm">
-            Back to Bitwatch
-          </Link>
-        </div>
-      ) : (
-        <div className="space-y-3">
+        <p role="status" className="text-sm text-muted-foreground">
+          {state.message}
+        </p>
+      ) : null}
+      <div className="space-y-3">
+        {showConfirmButton ? (
           <Button
             type="button"
             className="font-mono"
             disabled={state.status === 'submitting'}
             onClick={() => void confirm()}
           >
-            {state.status === 'submitting' ? 'Confirming…' : 'Confirm email alerts'}
+            {state.status === 'submitting'
+              ? 'Confirming…'
+              : state.status === 'error'
+                ? 'Try confirming again'
+                : 'Confirm email alerts'}
           </Button>
-          <div>
-            <Link href="/alerts" className="underline text-primary text-xs">
-              Back to Bitwatch
-            </Link>
-          </div>
+        ) : null}
+        <div>
+          <Link href="/alerts" className="underline text-primary text-xs">
+            Back to Bitwatch
+          </Link>
         </div>
-      )}
+      </div>
     </div>
   )
 }

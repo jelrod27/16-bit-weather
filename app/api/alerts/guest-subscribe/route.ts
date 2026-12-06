@@ -2,6 +2,7 @@ import { z } from 'zod'
 import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
 import { ApiError, withApiRoute } from '@/lib/api/with-api-route'
+import { logRouteError } from '@/lib/error-utils'
 import {
   GuestSubscriberConflictError,
   restoreGuestManageTokenHash,
@@ -97,7 +98,7 @@ export async function POST(request: NextRequest) {
                 result.previousManageTokenHash,
               )
             } catch (rollbackError) {
-              console.error('[alerts/guest-subscribe] manage token rollback failed:', rollbackError)
+              logRouteError('alerts/guest-subscribe rollback', rollbackError)
             }
           }
           throw new ApiError(502, 'Could not send Bitwatch email')
