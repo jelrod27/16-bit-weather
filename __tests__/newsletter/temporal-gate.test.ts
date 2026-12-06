@@ -5,7 +5,8 @@ import path from 'node:path';
 
 import { collectSundayEvidence } from '../../scripts/newsletter/data/sunday-evidence';
 import { pickImagesForContent } from '../../scripts/newsletter/content-match';
-import { callAnthropic, judgeSimilarity } from '../../scripts/newsletter/repetition';
+import { judgeSimilarity } from '../../scripts/newsletter/repetition';
+import { callNewsletterModel } from '../../scripts/newsletter/openai';
 import { runSunday } from '../../scripts/newsletter/sunday';
 import { publishPost } from '../../scripts/newsletter/publish';
 import { validateGeneratedPost } from '../../scripts/newsletter/validate-post';
@@ -15,8 +16,9 @@ import type { SundayEvidence } from '../../scripts/newsletter/data/sunday-eviden
 jest.mock('../../scripts/newsletter/data/sunday-evidence', () => ({ ...jest.requireActual('../../scripts/newsletter/data/sunday-evidence'), collectSundayEvidence: jest.fn() }));
 jest.mock('../../scripts/newsletter/state', () => ({ ...jest.requireActual('../../scripts/newsletter/state'), loadHistory: jest.fn(() => []) }));
 jest.mock('../../scripts/newsletter/content-match', () => ({ ...jest.requireActual('../../scripts/newsletter/content-match'), pickImagesForContent: jest.fn(async () => []) }));
+jest.mock('../../scripts/newsletter/openai', () => ({ callNewsletterModel: jest.fn() }));
 jest.mock('../../scripts/newsletter/repetition', () => ({
-  ...jest.requireActual('../../scripts/newsletter/repetition'), callAnthropic: jest.fn(),
+  ...jest.requireActual('../../scripts/newsletter/repetition'),
   judgeSimilarity: jest.fn(async () => ({ max: 0, worstMatch: null, triggerPhrases: [] })), extractKeyPhrases: jest.fn(async () => []),
 }));
 
@@ -44,24 +46,24 @@ beforeEach(() => {
 
 it('holds an edition with no city forecasts before asking the model to write prose', async () => {
   jest.mocked(collectSundayEvidence).mockResolvedValue(evidenceWithoutForecasts);
-  jest.mocked(callAnthropic).mockResolvedValue(valid);
+  jest.mocked(callNewsletterModel).mockResolvedValue(valid);
   await expect(runSunday()).rejects.toThrow(/city forecast/i);
-  expect(callAnthropic).not.toHaveBeenCalled();
+  expect(callNewsletterModel).not.toHaveBeenCalled();
 });
 
 it('fails closed before image selection when temporal contradictions exhaust the generation budget', async () => {
-  jest.mocked(callAnthropic).mockResolvedValue(invalid);
+  jest.mocked(callNewsletterModel).mockResolvedValue(invalid);
   await expect(runSunday()).rejects.toThrow(/temporal/i);
-  expect(callAnthropic).toHaveBeenCalledTimes(3);
+  expect(callNewsletterModel).toHaveBeenCalledTimes(3);
   expect(pickImagesForContent).not.toHaveBeenCalled();
 });
 
 it('feeds a concrete calendar correction into the next generation attempt', async () => {
-  jest.mocked(callAnthropic).mockResolvedValueOnce(invalid).mockResolvedValue(valid);
+  jest.mocked(callNewsletterModel).mockResolvedValueOnce(invalid).mockResolvedValue(valid);
   const result = await runSunday();
   expect(result.draft).toContain('Thursday into Friday');
   expect(result.retries).toBe(1);
-  expect(callAnthropic).toHaveBeenNthCalledWith(2, expect.objectContaining({ messages: [expect.objectContaining({ content: expect.stringMatching(/expected Thursday–Friday/) })] }));
+  expect(callNewsletterModel).toHaveBeenNthCalledWith(2, expect.objectContaining({ prompt: expect.stringMatching(/expected Thursday–Friday/) }));
 });
 
 it('recovers the November 15 edition when the writer repeats Tuesday, November 11', async () => {
@@ -71,12 +73,12 @@ it('recovers the November 15 edition when the writer repeats Tuesday, November 1
     window: { start: '2026-11-08T12:00:00.000Z', end: '2026-11-15T12:00:00.000Z' },
   };
   jest.mocked(collectSundayEvidence).mockResolvedValue(readySundayEvidence(coverage));
-  jest.mocked(callAnthropic).mockResolvedValue('## Rearview\n\nStorm reports arrived Tuesday, November 11.\n\n## Roadmap\n\nThe forecast is unavailable.');
+  jest.mocked(callNewsletterModel).mockResolvedValue('## Rearview\n\nStorm reports arrived Tuesday, November 11.\n\n## Roadmap\n\nThe forecast is unavailable.');
 
   const result = await runSunday();
   expect(result.draft).toContain('Wednesday, November 11');
   expect(result.retries).toBe(0);
-  expect(callAnthropic).toHaveBeenCalledTimes(1);
+  expect(callNewsletterModel).toHaveBeenCalledTimes(1);
 });
 
 it('corrects edition weekdays again after a similarity rewrite and validates the publication bundle', async () => {
@@ -85,7 +87,7 @@ it('corrects edition weekdays again after a similarity rewrite and validates the
   jest.mocked(collectSundayEvidence).mockResolvedValue(readySundayEvidence(coverage));
   const readyCoverage = readySundayEvidence(coverage).coverage;
   const draft = '## Rearview\n\nStorm reports arrived Wednesday, November 11.\n\n## Roadmap\n\nThe forecast is unavailable.';
-  jest.mocked(callAnthropic).mockResolvedValueOnce(draft).mockResolvedValue(draft.replace('Wednesday', 'Tuesday'));
+  jest.mocked(callNewsletterModel).mockResolvedValueOnce(draft).mockResolvedValue(draft.replace('Wednesday', 'Tuesday'));
   jest.mocked(judgeSimilarity).mockResolvedValueOnce({ max: 0.9, worstMatch: null, triggerPhrases: [] });
   const result = await runSunday();
   expect(result.draft).toContain('Wednesday, November 11');
@@ -102,7 +104,7 @@ it('corrects edition weekdays again after a similarity rewrite and validates the
 });
 
 it('rechecks a similarity rewrite instead of allowing it to reintroduce a contradiction', async () => {
-  jest.mocked(callAnthropic).mockResolvedValueOnce(valid).mockResolvedValue(invalid);
+  jest.mocked(callNewsletterModel).mockResolvedValueOnce(valid).mockResolvedValue(invalid);
   jest.mocked(judgeSimilarity).mockResolvedValueOnce({ max: 0.9, worstMatch: null, triggerPhrases: [] });
   await expect(runSunday()).rejects.toThrow(/temporal/i);
   expect(pickImagesForContent).not.toHaveBeenCalled();

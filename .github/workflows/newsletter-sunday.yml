@@ -79,8 +79,8 @@ jobs:
       - name: Generate sourced national and city outlook
         if: steps.edition.outputs.date != ''
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          NEWSLETTER_MODEL: ${{ vars.NEWSLETTER_MODEL || 'claude-sonnet-4-6' }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          NEWSLETTER_OPENAI_MODEL: ${{ vars.NEWSLETTER_OPENAI_MODEL }}
         run: |
           if [ "${{ inputs.dry_run }}" = "true" ]; then
             npx tsx scripts/newsletter/index.ts --cadence sunday --dry-run
@@ -128,6 +128,10 @@ jobs:
           fi
           if [ -z "${GH_TOKEN:-}" ]; then
             echo "::error::CONTENT_BOT_TOKEN is not set in the production environment; see .github/GITHUB_SECRETS_REQUIRED.md"
+            exit 1
+          fi
+          if [[ "$GH_TOKEN" == sk-* ]]; then
+            echo "::error::CONTENT_BOT_TOKEN requires a GitHub personal access token. Put the OpenAI key in OPENAI_API_KEY."
             exit 1
           fi
           if [[ "$candidate_date" != "$EDITION_DATE" ]]; then

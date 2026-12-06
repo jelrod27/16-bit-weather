@@ -1,12 +1,9 @@
 /**
  * The Guide pipeline's model, and the one place it is chosen.
  *
- * Separate from the newsletter's `NEWSLETTER_MODEL` on purpose. The two
- * pipelines share `callAnthropic`, but a Guide is evergreen and indexed, and
- * every number in it is checked by a judge that has to find a verbatim span in
- * some 30,000 characters of source text. That job repays a stronger model; a
- * dated post does not, and one variable governing both would move the
- * newsletter's cost every time the Guides needed a better judge.
+ * Guides use Anthropic independently of the OpenAI newsletter. The judge
+ * checks each number against a verbatim span in the source text, so the
+ * education model and its reasoning budget are configured together here.
  *
  * Opus 5 thinks before it writes, and how much is the cost that matters here.
  * Left at its default effort, the first dry run spent four minutes and the
@@ -18,7 +15,7 @@
  * which withholds it from models that reject it.
  */
 
-import { callAnthropic, type CallAnthropicOptions } from '../newsletter/repetition';
+import { callAnthropic, type CallAnthropicOptions } from './anthropic';
 
 export const EDUCATION_MODEL = process.env.EDUCATION_MODEL || 'claude-opus-5';
 
@@ -61,7 +58,7 @@ const EDUCATION_TIMEOUT_MS = 10 * 60_000;
  */
 const EDUCATION_MAX_TOKENS = 32_000;
 
-export function callEducationModel(opts: CallAnthropicOptions): Promise<string> {
+export function callEducationModel(opts: Omit<CallAnthropicOptions, 'model'> & { model?: string }): Promise<string> {
   const model = opts.model ?? EDUCATION_MODEL;
   const effort = opts.effort ?? EDUCATION_EFFORT;
   assertEffortForModel(model, effort);

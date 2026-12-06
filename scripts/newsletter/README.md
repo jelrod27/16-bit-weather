@@ -17,7 +17,8 @@ scripts/newsletter/
   state.ts                 # frontmatter-based history queries (12-week lookback)
   images.ts                # 51-entry public-domain image catalog + selectImages
   validate-images.ts       # HEAD/ranged-GET validator for the catalog
-  repetition.ts            # Anthropic API wrapper, judge similarity, key-phrase extraction
+  openai.ts                # OpenAI Responses API client
+  repetition.ts            # Similarity judge and key-phrase extraction
   news.ts                  # news-angle finder hitting /api/news/rss
   wednesday.ts             # Wednesday topic pipeline
   sunday.ts                # Sunday Rearview + Roadmap pipeline
@@ -35,16 +36,16 @@ scripts/newsletter/
 
 ```bash
 # Wednesday topic deep-dive (writes a publishable blog post and source audit)
-ANTHROPIC_API_KEY=sk-... npx tsx scripts/newsletter/index.ts --cadence wednesday
+OPENAI_API_KEY=sk-... npx tsx scripts/newsletter/index.ts --cadence wednesday
 
 # Sunday rearview + roadmap
-ANTHROPIC_API_KEY=sk-... npx tsx scripts/newsletter/index.ts --cadence sunday
+OPENAI_API_KEY=sk-... npx tsx scripts/newsletter/index.ts --cadence sunday
 
 # Dry-run — generates without writing a candidate; preserves run/coverage diagnostics
-ANTHROPIC_API_KEY=sk-... npx tsx scripts/newsletter/index.ts --cadence wednesday --dry-run
+OPENAI_API_KEY=sk-... npx tsx scripts/newsletter/index.ts --cadence wednesday --dry-run
 ```
 
-`NEWSLETTER_MODEL` is optional and defaults to `claude-sonnet-4-6`.
+`NEWSLETTER_OPENAI_MODEL` is optional and defaults to `gpt-5.6-luna`. Both editions use medium reasoning effort for drafting and editorial checks. The request budget includes an additional 4,096 tokens for reasoning.
 
 ## Validate the image catalog
 
@@ -77,8 +78,8 @@ key_phrases:
   - sulfate aerosol blanket
   - VAAC bulletin radius
 similarity_max: 0.42
-similarity_judge: claude-sonnet-4-6
-model_used: claude-sonnet-4-6
+similarity_judge: gpt-5.6-luna
+model_used: gpt-5.6-luna
 images_used:
   - st-helens-eruption-1980
   - eyjafjallajokull-2010
@@ -92,7 +93,7 @@ Use `rg -l 'cadence: wednesday_topic' content/blog/*.md` to find all Wednesday p
 
 - **Valid empty archive query** → observed zero within that query scope. HTTP failures, absent payloads, malformed records and missing SPC days remain unknown. No usable Sunday evidence means a fatal run with an audit and no narrative.
 - **Image catalog starved** → Wednesday can publish without body images if the topic pool is exhausted; Sunday uses partial relevant lanes. Expand catalog (`scripts/newsletter/images.ts`) when a topic repeatedly falls back to the generated OG hero.
-- **Anthropic 429 / 5xx** → wrapper bubbles up the status. Re-run after a cool-down or upgrade rate limits.
+- **OpenAI 429 / 5xx** → wrapper bubbles up the status. Re-run after a cool-down or upgrade rate limits.
 - **Voice violations** → up to 2 regenerations. After that, post persists with violations recorded — the next run will see them in the deny list.
 - **Similarity > 0.85** → up to 2 regenerations with trigger phrases injected into deny list. Persists either way; the score lands in `similarity_max` for trend monitoring.
 - **Sunday weekday/date mismatch** → generation calculates weekday labels from explicit valid dates inside the edition's reporting window or covered city forecast days, including after a similarity rewrite. The prompt supplies both reporting-day and forecast-day calendars. Dates, event details, quoted examples and source disclosures are preserved. Invalid dates, unsupported aggregate clock claims and out-of-window contradictions still enter the existing two-retry budget and block publication if unresolved. The publication validator checks saved candidates without repairing them.
@@ -133,7 +134,7 @@ A successful generation opens a publishing PR with the public post, source audit
 
 Collectors return validated values plus a source audit. The audit records URL, retrieval time, requested interval, actual contiguous coverage, observation bounds, record count, expected/observed units and reasons for gaps. WPC text snapshots are retained in the audit because the public latest-discussion URLs change after publication. A valid zero is usable evidence. Missing, malformed, stale and unsupported data never become zero, quiet conditions or a complete weekly ranking. NWS totals here cover only unique TO.W/SV.W/FF.W/MA.W/EW.W events issued in the interval; other polygon products, watches and zone warnings are outside the labeled scope. SPC reports are preliminary reports, not a count of confirmed tornadoes.
 
-`newsletter-output/run.json` distinguishes `complete`, `partial` and `fatal`, plus the generation/validation/ready stage. Complete and partial generation return exit 0; fatal generation or validation returns exit 1. `newsletter-output/coverage.json` survives later model/validation failures. Workflows upload the run report, source audits and generated posts even on failure. Failed or invalid output never opens a PR. No key is needed for collection/tests; generation still requires the existing Anthropic key.
+`newsletter-output/run.json` distinguishes `complete`, `partial` and `fatal`, plus the generation/validation/ready stage. Complete and partial generation return exit 0; fatal generation or validation returns exit 1. `newsletter-output/coverage.json` survives later model/validation failures. Workflows upload the run report, source audits and generated posts even on failure. Failed or invalid output never opens a PR. No key is needed for collection/tests; generation still requires an OpenAI API key.
 
 - **Complete:** writes `content/blog/<post>.md`, a source audit and a content-bound `complete` receipt. The workflow opens a normal PR for editorial review and manual merge.
 - **Partial:** when core Sunday requirements pass, writes the same public post, audit and receipt bundle, using the `disclosed-partial` decision and recording each side-source limitation. The post retains its honest `partial` coverage status and reader-visible disclosure. An editor decides whether the article is ready to merge. Automatic receipts identify `newsletter-automation`, not a human reviewer.
@@ -147,7 +148,7 @@ All new or changed generated public posts must pass the same coverage gate in PR
 
 ## Editorial publishing requirements
 
-The existing `CONTENT_BOT_TOKEN` needs Contents and Pull requests read/write access to push the generated branch and open its PR, as documented in `.github/GITHUB_SECRETS_REQUIRED.md`. No admin bypass, additional token, or weaker branch protection is used.
+Store `OPENAI_API_KEY` in the production environment for generation. Use a GitHub fine-grained personal access token for `CONTENT_BOT_TOKEN`. It needs Contents and Pull requests read/write access to push the generated branch and open its PR, as documented in `.github/GITHUB_SECRETS_REQUIRED.md`. No admin bypass, additional token, or weaker branch protection is used.
 
 GitHub's protected `main` branch continues to require passing CI and preview checks, an up-to-date branch and resolved review conversations. Failed checks or unresolved review findings keep the PR open. Failure to create the PR fails the generating workflow. Dry runs never create or merge a PR; normal runs create the PR and leave merging to an editor.
 

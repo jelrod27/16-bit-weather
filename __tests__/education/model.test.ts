@@ -3,13 +3,13 @@ import {
   buildMessagesRequestBody,
   callAnthropic,
   modelAcceptsSampling,
-} from '../../scripts/newsletter/repetition';
+} from '../../scripts/education/anthropic';
 
 const messages = [{ role: 'user' as const, content: 'x' }];
 
 describe('the Guide pipeline model', () => {
   it('defaults to Opus 5, independently of the newsletter', () => {
-    // Read at import; CI sets neither EDUCATION_MODEL nor NEWSLETTER_MODEL.
+    // Read at import; CI sets neither EDUCATION_MODEL nor NEWSLETTER_OPENAI_MODEL.
     expect(EDUCATION_MODEL).toBe('claude-opus-5');
   });
 
@@ -65,7 +65,7 @@ describe('callAnthropic timeout', () => {
       });
     }) as unknown as typeof fetch;
 
-    await expect(callAnthropic({ messages, timeoutMs: 40 })).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(callAnthropic({ model: EDUCATION_MODEL, messages, timeoutMs: 40 })).rejects.toMatchObject({ name: 'AbortError' });
   });
 });
 

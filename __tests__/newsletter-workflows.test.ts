@@ -62,6 +62,7 @@ function extractShellStep(workflow: string, name: string): string {
 
 function runPublicationStep(workflow: string, {
   createStatus = '0',
+  botToken = 'fixture',
   mergeStatus = '0',
   publicationDate = '2026-11-18',
   event = 'schedule',
@@ -103,7 +104,7 @@ if (command === 'git' && args[0] === 'rev-parse' && args[1] === 'HEAD') process.
     const result = spawnSync('bash', ['-c', script], {
       cwd: root, encoding: 'utf8', env: {
         PATH: [bin, dirname(process.execPath), '/usr/bin', '/bin'].join(delimiter),
-        GH_TOKEN: 'fixture', CALL_LOG: log, CREATE_STATUS: createStatus, MERGE_STATUS: mergeStatus,
+        GH_TOKEN: botToken, CALL_LOG: log, CREATE_STATUS: createStatus, MERGE_STATUS: mergeStatus,
         CADENCE: workflow.match(/^\s+CADENCE: (sunday|wednesday)$/m)?.[1],
         GITHUB_REPOSITORY: 'owner/weather', EDITION_PULLS: JSON.stringify(existingPRs),
         GITHUB_RUN_ID: '42', GITHUB_EVENT_NAME: event, EDITION_DATE: '2026-11-18',
@@ -263,6 +264,19 @@ describe('newsletter edition preflight', () => {
 });
 describe.each(WORKFLOW_FILES)('%s', (workflowPath) => {
   const workflow = readWorkflow(workflowPath);
+
+  it('uses the OpenAI secret for generation and the GitHub bot secret for publishing', () => {
+    const generation = workflow.slice(workflow.indexOf('      - name: Generate'), workflow.indexOf('      - name: Preserve'));
+    const publishing = workflow.slice(workflow.indexOf('      - name: Open PR'));
+    expect(generation).toContain('OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}');
+    expect(generation).not.toContain('CONTENT_BOT_TOKEN');
+    expect(workflow).not.toContain('ANTHROPIC_API_KEY');
+    expect(publishing).toContain('GH_TOKEN: ${{ secrets.CONTENT_BOT_TOKEN }}');
+    expect(publishing).not.toContain('secrets.OPENAI_API_KEY');
+    const result = runPublicationStep(workflow, { botToken: 'sk-fixture' });
+    expect(result.status).toBe(1);
+    expect(result.calls).toEqual([]);
+  });
 
   it('schedules staggered opportunities and recovers from pushes to main', () => {
     const day = workflowPath.endsWith('-sunday.yml') ? '0' : '3';
