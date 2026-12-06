@@ -45,7 +45,7 @@ OPENAI_API_KEY=sk-... npx tsx scripts/newsletter/index.ts --cadence sunday
 OPENAI_API_KEY=sk-... npx tsx scripts/newsletter/index.ts --cadence wednesday --dry-run
 ```
 
-`NEWSLETTER_OPENAI_MODEL` is optional and defaults to `gpt-4.1`.
+`NEWSLETTER_OPENAI_MODEL` is optional and defaults to `gpt-5.6-luna`. Both editions use medium reasoning effort for drafting and editorial checks. The request budget includes an additional 4,096 tokens for reasoning.
 
 ## Validate the image catalog
 
@@ -78,8 +78,8 @@ key_phrases:
   - sulfate aerosol blanket
   - VAAC bulletin radius
 similarity_max: 0.42
-similarity_judge: gpt-4.1
-model_used: gpt-4.1
+similarity_judge: gpt-5.6-luna
+model_used: gpt-5.6-luna
 images_used:
   - st-helens-eruption-1980
   - eyjafjallajokull-2010

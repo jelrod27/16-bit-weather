@@ -7,7 +7,7 @@
  *
  * Env:
  *   OPENAI_API_KEY  required
- *   NEWSLETTER_OPENAI_MODEL   optional, defaults to gpt-4.1
+ *   NEWSLETTER_OPENAI_MODEL   optional, defaults to gpt-5.6-luna
  */
 
 import fs from 'node:fs';

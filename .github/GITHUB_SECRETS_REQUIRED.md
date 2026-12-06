@@ -28,7 +28,7 @@ branches, so a `workflow_dispatch` from a feature branch cannot use them.
 
 | Name | Default if unset | Used by |
 | --- | --- | --- |
-| `NEWSLETTER_OPENAI_MODEL` | `gpt-4.1` | newsletter workflows |
+| `NEWSLETTER_OPENAI_MODEL` | `gpt-5.6-luna` | newsletter workflows |
 | `EDUCATION_MODEL` | `claude-opus-5` | `education-guide.yml` |
 | `EDUCATION_EFFORT` | `medium` | `education-guide.yml` |
 

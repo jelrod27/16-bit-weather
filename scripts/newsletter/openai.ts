@@ -1,5 +1,9 @@
 /** Model used for all newsletter writing and editorial checks. */
-export const DEFAULT_MODEL = process.env.NEWSLETTER_OPENAI_MODEL || 'gpt-4.1';
+const LUNA_MODEL = 'gpt-5.6-luna';
+export const DEFAULT_MODEL = process.env.NEWSLETTER_OPENAI_MODEL || LUNA_MODEL;
+
+// The Responses API counts reasoning and visible output against a single limit.
+const LUNA_REASONING_ALLOWANCE = 4096;
 
 interface NewsletterRequest {
   prompt: string;
@@ -26,6 +30,7 @@ export async function callNewsletterModel(request: NewsletterRequest): Promise<s
   }
 
   const model = request.model ?? DEFAULT_MODEL;
+  const isLuna = model === LUNA_MODEL || model.startsWith(LUNA_MODEL + '-');
   const response = await fetch('https://api.openai.com/v1/responses', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
@@ -34,7 +39,8 @@ export async function callNewsletterModel(request: NewsletterRequest): Promise<s
       model,
       input: request.prompt,
       instructions: request.instructions,
-      max_output_tokens: request.maxTokens,
+      max_output_tokens: request.maxTokens + (isLuna ? LUNA_REASONING_ALLOWANCE : 0),
+      reasoning: isLuna ? { effort: 'medium' } : undefined,
       // GPT-4.1 supports sampling. Other model families use their own defaults.
       temperature: /^gpt-4\.1(?:$|-)/.test(model) ? request.temperature : undefined,
       store: false,

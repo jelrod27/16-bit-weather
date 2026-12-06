@@ -1,7 +1,7 @@
 /** @jest-environment node */
 import { callNewsletterModel } from '../../scripts/newsletter/openai';
 
-const request = { model: 'gpt-4.1', instructions: 'Use the supplied sources.', prompt: 'Write the outlook.', maxTokens: 3500, temperature: 0.7 };
+const request = { instructions: 'Use the supplied sources.', prompt: 'Write the outlook.', maxTokens: 3500, temperature: 0.7 };
 const originalKey = process.env.OPENAI_API_KEY;
 
 beforeEach(() => { process.env.OPENAI_API_KEY = 'fixture'; });
@@ -24,9 +24,19 @@ it('sends the newsletter prompt and instructions to OpenAI and reads message tex
   expect(url).toBe('https://api.openai.com/v1/responses');
   expect(options?.headers).toMatchObject({ Authorization: 'Bearer fixture' });
   expect(JSON.parse(String(options?.body))).toEqual({
-    model: 'gpt-4.1', instructions: request.instructions, input: request.prompt,
-    max_output_tokens: 3500, temperature: 0.7, store: false,
+    model: 'gpt-5.6-luna', reasoning: { effort: 'medium' }, instructions: request.instructions, input: request.prompt,
+    max_output_tokens: 3500 + 4096, store: false,
   });
+});
+
+it('preserves the token limit and sampling options for a GPT-4.1 override', async () => {
+  const fetcher = jest.spyOn(global, 'fetch').mockResolvedValue(Response.json({
+    status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: 'Forecast.' }] }],
+  }));
+  await callNewsletterModel({ ...request, model: 'gpt-4.1' });
+  const body = JSON.parse(String(fetcher.mock.calls[0][1]?.body));
+  expect(body).toMatchObject({ model: 'gpt-4.1', max_output_tokens: 3500, temperature: 0.7 });
+  expect(body).not.toHaveProperty('reasoning');
 });
 
 it.each([
