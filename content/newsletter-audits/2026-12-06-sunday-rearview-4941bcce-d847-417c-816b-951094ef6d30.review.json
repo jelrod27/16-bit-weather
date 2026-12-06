@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "postSha256": "c14b680ab66da96bcadb9b3eb70bbef7245434bf9deed1cc58f6e04ae6f63bd8",
+  "auditSha256": "0b5ab659b23c1d1beda835dc15e5fccd9ab77a30e7c8d1f18a27c490439a954d",
+  "decision": "disclosed-partial",
+  "reviewer": "newsletter-automation",
+  "acknowledged": true,
+  "reviewedAt": "2026-12-06T20:07:37.042Z",
+  "gapDispositions": {
+    "iem-warnings": "Published with unavailable coverage disclosed to readers: Connection timed out",
+    "swpc-xray": "Published with partial coverage disclosed to readers: Missing 491 of 10080 expected intervals; peak is only for observed coverage",
+    "wpc-short-range": "Published with partial coverage disclosed to readers: Discussion covers only part of the expected national forecast segment"
+  }
+}
