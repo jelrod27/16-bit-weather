@@ -1,13 +1,2 @@
-## What changed
-
-## Why
-
-## Tests run
-
-- [ ] `npm run lint`
-- [ ] `npm run typecheck && npm run typecheck:tests`
-- [ ] `npm test` (CI runs the same suite as `npm run test:ci`)
-- [ ] `npm run knip`
-- [ ] E2E / Lighthouse locally (only if pages or API routes changed)
-
-## Risks / follow-ups
+<!-- In one or two sentences, explain what changes for the reader or maintainer and why. -->
+<!-- Add one short verification line. Include any action, risk, or issue link the reviewer needs. -->

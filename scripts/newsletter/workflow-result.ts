@@ -28,30 +28,26 @@ function main(): void {
   if (!process.env.GITHUB_OUTPUT) throw new Error('GITHUB_OUTPUT is required');
   fs.appendFileSync(process.env.GITHUB_OUTPUT, Object.entries(values).map(([key, value]) => `${key}=${value}`).join('\n') + '\n');
   const gaps = bundle.audit.sources.filter(source => source.status !== 'complete');
-  const citySources = bundle.audit.sources.filter(source => source.id.startsWith('forecast-'));
-  const sunday = bundle.audit.cadence === 'sunday_rearview';
-  const overview = [
-    `- Article: [${String(report.title).replace(/[\r\n]/g, ' ')}](${postFile})`,
-    ...(sunday ? [
-      '- National outlook: current NOAA/WPC short-range and extended discussions available.',
-      `- City forecasts: **${citySources.filter(source => source.status === 'complete').length}/${citySources.length}** complete seven-day forecasts.`,
-    ] : []),
-    `- Source coverage: **${report.outcome}**.${gaps.length ? ` ${gaps.length} source gaps are documented below and disclosed in the article.` : ''}`,
-  ].join('\n');
+  const coverage = gaps.length
+    ? `Source coverage is **${report.outcome}**. Check the disclosures for ${gaps.map(source => source.label).join(', ')}.`
+    : `Source coverage is **${report.outcome}**.`;
+  const { GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_SERVER_URL = 'https://github.com' } = process.env;
+  const runLink = GITHUB_REPOSITORY && GITHUB_RUN_ID
+    ? ` [Source and image checks](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}#summary)`
+    : '';
   const body = [
-    sunday ? '## Sunday weather edition' : '## Wednesday weather article',
-    overview,
-    '**Editorial merge required.** Review the article for useful weather detail, clear prose and supported claims. Merging publishes it when the site deploys from `main`. The workflow opens this PR without enabling auto-merge; CI passing is not an editorial approval.',
-    '<details>\n<summary>Source coverage and publication records</summary>\n',
-    `Audit: \`${values.audit_file}\`\n\nReceipt: \`${values.receipt_file}\``,
-    coverageDisclosure(bundle.audit),
-    '</details>',
-    '<details>\n<summary>Image selection</summary>\n',
-    validation.auditMarkdown,
-    '</details>',
+    '**Editorial merge required.** Review the article in Files changed. Merging publishes it.',
+    coverage + runLink,
   ].join('\n\n');
   fs.writeFileSync('newsletter-output/pr-body.md', body + '\n');
-  if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, body + '\n');
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    const details = [
+      values.title, coverageDisclosure(bundle.audit),
+      `Audit: \`${values.audit_file}\`\n\nReceipt: \`${values.receipt_file}\``,
+      validation.auditMarkdown,
+    ].join('\n\n');
+    fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, details + '\n');
+  }
 }
 
 if (process.argv[1]?.endsWith('workflow-result.ts')) {

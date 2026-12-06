@@ -50,7 +50,7 @@ function inputFor(cadence: PublishInput['cadence']): PublishInput {
 
 let root: string;
 beforeEach(() => {
-  root = fs.mkdtempSync(path.join(os.tmpdir(), 'newsletter-integrity-'));
+  root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'newsletter-integrity-')));
   fs.mkdirSync(path.join(root, 'content/blog'), { recursive: true });
   fs.writeFileSync(path.join(root, 'content/blog', legacyName), legacyRaw);
   jest.spyOn(process, 'cwd').mockReturnValue(root);
@@ -208,18 +208,30 @@ describe('newsletter publication boundary', () => {
     fs.mkdirSync(outputDir);
     fs.writeFileSync(path.join(outputDir, 'run.json'), JSON.stringify({ ...candidate, stage: 'ready', dryRun: false }));
     const output = path.join(root, 'github-output');
-    execFileSync(path.join(REPO, 'node_modules/.bin/tsx'), [path.join(REPO, 'scripts/newsletter/workflow-result.ts')], {
-      cwd: root, env: { ...process.env, GITHUB_OUTPUT: output, TSX_TSCONFIG_PATH: path.join(REPO, 'tsconfig.json') }, stdio: 'pipe',
+    execFileSync(process.execPath, ['--import', require.resolve('tsx'), path.join(REPO, 'scripts/newsletter/workflow-result.ts')], {
+      cwd: root, stdio: 'pipe',
+      env: {
+        ...process.env, GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: path.join(root, 'step-summary'),
+        GITHUB_RUN_ID: '42', GITHUB_REPOSITORY: 'owner/repo', GITHUB_SERVER_URL: 'https://github.com',
+        TSX_TSCONFIG_PATH: path.join(REPO, 'tsconfig.json'),
+      },
     });
+    const summary = fs.readFileSync(path.join(root, 'step-summary'), 'utf8');
     const values = fs.readFileSync(output, 'utf8');
     expect(values).toContain('post_file=content/blog/');
     expect(values).toMatch(/receipt_file=content\/newsletter-audits\/[^\n]+\.review\.json/);
     const body = fs.readFileSync(path.join(outputDir, 'pr-body.md'), 'utf8');
     expect(body).toMatch(/merg(e|ing).*publish/i);
     expect(body).toContain('Editorial merge required');
-    expect(body).toContain('<details>');
+    expect(body).toContain('https://github.com/owner/repo/actions/runs/42#summary');
+    expect(body).toContain(`**${partial ? 'partial' : 'complete'}**`);
+    expect(body).not.toContain('Reporting interval:');
+    expect(summary).toContain(coverageDisclosure(coverage));
+    expect(summary).toContain('Receipt:');
     expect(body).not.toMatch(/does not publish|publishes nothing|explicit approval|draft PR/);
-    if (partial) expect(body).toContain('Request failed');
+    for (const gap of coverage.sources.filter(source => source.status !== 'complete')) {
+      expect(body).toContain(gap.label);
+    }
   });
 
   it('keeps legacy unreceipted drafts off every public discovery path', async () => {
@@ -239,7 +251,7 @@ describe('newsletter publication boundary', () => {
     const outputDir = path.join(root, 'newsletter-output');
     fs.mkdirSync(outputDir);
     fs.writeFileSync(path.join(outputDir, 'run.json'), JSON.stringify({ ...candidate, stage: 'ready', dryRun: false }));
-    expect(() => execFileSync(path.join(REPO, 'node_modules/.bin/tsx'), [path.join(REPO, 'scripts/newsletter/workflow-result.ts')], {
+    expect(() => execFileSync(process.execPath, ['--import', require.resolve('tsx'), path.join(REPO, 'scripts/newsletter/workflow-result.ts')], {
       cwd: root, env: { ...process.env, GITHUB_OUTPUT: path.join(root, 'github-output'), TSX_TSCONFIG_PATH: path.join(REPO, 'tsconfig.json') }, stdio: 'pipe',
     })).toThrow();
     expect(fs.existsSync(path.join(root, 'github-output'))).toBe(false);

@@ -8,7 +8,7 @@ reviews:
   # Keep automatic approval disabled. GitHub conversation-resolution rules still apply.
   request_changes_workflow: false
   high_level_summary: true
-  high_level_summary_placeholder: "@coderabbitai summary"
+  high_level_summary_in_walkthrough: true
   poem: false
   collapse_walkthrough: true
   sequence_diagrams: false
