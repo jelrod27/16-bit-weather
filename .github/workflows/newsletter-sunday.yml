@@ -149,5 +149,15 @@ jobs:
           git push origin "$BRANCH_NAME"
           GENERATED_HEAD="$(git rev-parse HEAD)"
           printf '\n<!-- newsletter-generated-head: %s -->\n' "$GENERATED_HEAD" >> newsletter-output/pr-body.md
+          pr_err_file="$(mktemp)"
+          trap 'rm -f "$pr_err_file"' EXIT
+          pr_status=0
           gh pr create --title "blog: $TITLE" --body-file newsletter-output/pr-body.md \
-            --base main --head "$BRANCH_NAME"
+            --base main --head "$BRANCH_NAME" 2>"$pr_err_file" || pr_status=$?
+          cat "$pr_err_file" >&2
+          if [ "$pr_status" -ne 0 ]; then
+            if grep -qiE 'Resource not accessible by personal access token|createPullRequest' "$pr_err_file"; then
+              echo "::error::CONTENT_BOT_TOKEN cannot create pull requests. Grant Pull requests (Read and write) to the fine-grained PAT in the production environment; see .github/GITHUB_SECRETS_REQUIRED.md. Branch '$BRANCH_NAME' was pushed."
+            fi
+            exit "$pr_status"
+          fi
