@@ -3,10 +3,17 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import type { ParsedRadarUrlState, RadarFrame, RadarMetadata, RadarShareLayerState, RadarTilePreferences } from '@/lib/radar'
-import { mergeRadarUrlParams, parseRadarUrlState, serializeRadarUrlParams } from '@/lib/radar'
-import { BASE_ANIMATION_INTERVAL_MS, URL_SYNC_DEBOUNCE_MS } from '@/components/radar-v2/radar-constants'
+import { isRadarForecastFrame, mergeRadarUrlParams, parseRadarUrlState, serializeRadarUrlParams } from '@/lib/radar'
+import {
+  BASE_ANIMATION_INTERVAL_MS,
+  LATEST_FRAME_DWELL_MS,
+  MAX_FRAME_LOAD_WAIT_MS,
+  URL_SYNC_DEBOUNCE_MS,
+} from '@/components/radar-v2/radar-constants'
 
 import type Map from 'ol/Map'
+
+const FRAME_LOAD_POLL_MS = 150
 
 export function useRadarUrlSnapshot(): RefObject<ParsedRadarUrlState> {
   const searchParams = useSearchParams()
@@ -26,6 +33,7 @@ export interface UseRadarUrlStateProps {
   isPlaying: boolean
   setIsPlaying: (value: boolean | ((current: boolean) => boolean)) => void
   frameIndexRef: { current: number }
+  isFrameLoadingRef?: { current: boolean }
 }
 
 export interface UseRadarUrlStateResult {
@@ -51,6 +59,7 @@ export function useRadarUrlState({
   isPlaying,
   setIsPlaying,
   frameIndexRef,
+  isFrameLoadingRef,
 }: UseRadarUrlStateProps): UseRadarUrlStateResult {
   const router = useRouter()
   const pathname = usePathname()
@@ -62,25 +71,42 @@ export function useRadarUrlState({
   const [speed, setSpeed] = useState<0.5 | 1 | 2>(1)
 
   useEffect(() => {
-    if (!isPlaying || frames.length === 0) {
-      if (timerRef.current != null) window.clearInterval(timerRef.current)
+    if (!isPlaying || frames.length <= 1) {
+      if (timerRef.current != null) window.clearTimeout(timerRef.current)
       timerRef.current = null
       return
     }
 
-    const interval = Math.max(200, BASE_ANIMATION_INTERVAL_MS / speed)
-    timerRef.current = window.setInterval(() => {
-      const liveIndex = Math.max(0, frames.length - 1)
-      const nextIndex = frameIndexRef.current >= liveIndex ? 0 : frameIndexRef.current + 1
-      frameIndexRef.current = nextIndex
-      setFrameIndex(nextIndex)
-    }, interval)
+    let cancelled = false
+    let waitedMs = 0
+    const liveIndex = Math.max(0, frames.length - 1)
+    const stepInterval = Math.max(200, BASE_ANIMATION_INTERVAL_MS / speed)
+
+    const scheduleNext = (delayMs: number) => {
+      if (cancelled) return
+      timerRef.current = window.setTimeout(() => {
+        if (cancelled) return
+        if (isFrameLoadingRef?.current && waitedMs < MAX_FRAME_LOAD_WAIT_MS) {
+          waitedMs += FRAME_LOAD_POLL_MS
+          scheduleNext(FRAME_LOAD_POLL_MS)
+          return
+        }
+        waitedMs = 0
+        const nextIndex = frameIndexRef.current >= liveIndex ? 0 : frameIndexRef.current + 1
+        frameIndexRef.current = nextIndex
+        setFrameIndex(nextIndex)
+        scheduleNext(nextIndex >= liveIndex ? LATEST_FRAME_DWELL_MS : stepInterval)
+      }, delayMs)
+    }
+
+    scheduleNext(frameIndexRef.current >= liveIndex ? LATEST_FRAME_DWELL_MS : stepInterval)
 
     return () => {
-      if (timerRef.current != null) window.clearInterval(timerRef.current)
+      cancelled = true
+      if (timerRef.current != null) window.clearTimeout(timerRef.current)
       timerRef.current = null
     }
-  }, [frames.length, isPlaying, speed, frameIndexRef, setFrameIndex])
+  }, [frames.length, isPlaying, speed, frameIndexRef, isFrameLoadingRef, setFrameIndex])
 
   const suspendUrlSync = useCallback(() => {
     // Playback must not replace a pending navigation back with another radar URL.
@@ -89,7 +115,7 @@ export function useRadarUrlState({
   }, [])
 
   useEffect(() => {
-    if (!isFullPage || !metadata || frames.length === 0) return
+    if (!isFullPage || !metadata || frames.length === 0 || isPlaying) return
     if (urlSyncTimerRef.current != null) window.clearTimeout(urlSyncTimerRef.current)
     urlSyncTimerRef.current = window.setTimeout(() => {
       if (urlSyncSuspendedRef.current) return
@@ -111,31 +137,49 @@ export function useRadarUrlState({
     return () => {
       if (urlSyncTimerRef.current != null) window.clearTimeout(urlSyncTimerRef.current)
     }
-  }, [activeLayers, frameIndex, frames.length, isFullPage, metadata, pathname, router, searchParams, tilePreferences, mapInstanceRef])
+  }, [activeLayers, frameIndex, frames.length, isFullPage, isPlaying, metadata, pathname, router, searchParams, tilePreferences, mapInstanceRef])
 
   const handlePlayPause = useCallback(() => {
-    setIsPlaying((value) => !value)
-  }, [setIsPlaying])
+    const nextPlaying = !isPlaying
+    const liveIndex = Math.max(0, frames.length - 1)
+    if (nextPlaying && frames.length > 1 && frameIndexRef.current >= liveIndex) {
+      frameIndexRef.current = 0
+      setFrameIndex(0)
+    }
+    setIsPlaying(nextPlaying)
+  }, [frames.length, frameIndexRef, isPlaying, setFrameIndex, setIsPlaying])
 
   const handleSkipToStart = useCallback(() => {
     setIsPlaying(false)
+    frameIndexRef.current = 0
     setFrameIndex(0)
-  }, [setIsPlaying, setFrameIndex])
+  }, [frameIndexRef, setIsPlaying, setFrameIndex])
 
   const handleSkipToEnd = useCallback(() => {
+    const liveIndex = Math.max(0, frames.length - 1)
     setIsPlaying(false)
-    setFrameIndex(Math.max(0, frames.length - 1))
-  }, [frames.length, setIsPlaying, setFrameIndex])
+    frameIndexRef.current = liveIndex
+    setFrameIndex(liveIndex)
+  }, [frameIndexRef, frames.length, setIsPlaying, setFrameIndex])
 
   const handleFrameChange = useCallback((index: number) => {
     setIsPlaying(false)
+    frameIndexRef.current = index
     setFrameIndex(index)
-  }, [setIsPlaying, setFrameIndex])
+  }, [frameIndexRef, setIsPlaying, setFrameIndex])
 
   const handleLiveTap = useCallback(() => {
+    let latestObservedIndex = Math.max(0, frames.length - 1)
+    for (let i = frames.length - 1; i >= 0; i -= 1) {
+      if (!isRadarForecastFrame(frames[i])) {
+        latestObservedIndex = i
+        break
+      }
+    }
     setIsPlaying(false)
-    setFrameIndex(Math.max(0, frames.length - 1))
-  }, [frames.length, setIsPlaying, setFrameIndex])
+    frameIndexRef.current = latestObservedIndex
+    setFrameIndex(latestObservedIndex)
+  }, [frameIndexRef, frames, setIsPlaying, setFrameIndex])
 
   return {
     suspendUrlSync,

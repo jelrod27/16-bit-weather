@@ -38,3 +38,19 @@ export function stormReportStyle(feature: FeatureLike): Style {
     }),
   })
 }
+
+export const selectedLocationStyle: Style[] = [
+  new Style({
+    image: new CircleStyle({
+      radius: 7,
+      fill: new Fill({ color: 'rgba(255, 255, 255, 0.96)' }),
+      stroke: new Stroke({ color: '#0f172a', width: 2.5 }),
+    }),
+  }),
+  new Style({
+    image: new CircleStyle({
+      radius: 3,
+      fill: new Fill({ color: '#1d4ed8' }),
+    }),
+  }),
+]

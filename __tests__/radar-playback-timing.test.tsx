@@ -1,0 +1,147 @@
+import { act, renderHook } from '@testing-library/react'
+import {
+  BASE_ANIMATION_INTERVAL_MS,
+  LATEST_FRAME_DWELL_MS,
+  URL_SYNC_DEBOUNCE_MS,
+} from '@/components/radar-v2/radar-constants'
+import { DEFAULT_RADAR_LAYERS, DEFAULT_RADAR_TILE_PREFERENCES, type RadarFrame, type RadarMetadata } from '@/lib/radar'
+import { useRadarUrlState } from '@/hooks/useRadarUrlState'
+
+const replaceMock = jest.fn()
+
+jest.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: replaceMock }),
+  usePathname: () => '/radar',
+  useSearchParams: () => new URLSearchParams('location=New+York'),
+}))
+
+const frames: RadarFrame[] = [
+  { timestamp: 1_700_000_000_000, isoTime: '2026-12-07T18:40:00Z', epochSeconds: 1_700_000_000, offsetMinutes: -20, isLive: false },
+  { timestamp: 1_700_000_600_000, isoTime: '2026-12-07T18:50:00Z', epochSeconds: 1_700_000_600, offsetMinutes: -10, isLive: false },
+  { timestamp: 1_700_001_200_000, isoTime: '2026-12-07T19:00:00Z', epochSeconds: 1_700_001_200, offsetMinutes: 0, isLive: true },
+]
+
+const stubMetadata = { frames } as unknown as RadarMetadata
+
+describe('useRadarUrlState playback timing and URL sync', () => {
+  beforeEach(() => {
+    jest.useFakeTimers()
+    replaceMock.mockReset()
+  })
+
+  afterEach(() => {
+    jest.useRealTimers()
+  })
+
+  it('dwells on the newest frame at load and loop rollover, and avoids router.replace during active playback', () => {
+    const frameIndexRef = { current: 2 }
+    const setFrameIndex = jest.fn((next: number) => { frameIndexRef.current = next })
+    const setIsPlaying = jest.fn()
+
+    const { rerender } = renderHook(
+      ({ isPlaying, frameIndex }: { isPlaying: boolean; frameIndex: number }) =>
+        useRadarUrlState({
+          isFullPage: true,
+          metadata: stubMetadata,
+          frames,
+          activeLayers: DEFAULT_RADAR_LAYERS,
+          tilePreferences: DEFAULT_RADAR_TILE_PREFERENCES,
+          mapInstanceRef: { current: null },
+          frameIndex,
+          setFrameIndex,
+          isPlaying,
+          setIsPlaying,
+          frameIndexRef,
+          isFrameLoadingRef: { current: false },
+        }),
+      { initialProps: { isPlaying: true, frameIndex: 2 } },
+    )
+
+    // Still anchored on newest frame after one normal step (500ms).
+    act(() => { jest.advanceTimersByTime(BASE_ANIMATION_INTERVAL_MS) })
+    expect(setFrameIndex).not.toHaveBeenCalled()
+    expect(replaceMock).not.toHaveBeenCalled()
+
+    // Wraps to frame 0 once the latest-frame dwell elapses.
+    act(() => { jest.advanceTimersByTime(LATEST_FRAME_DWELL_MS - BASE_ANIMATION_INTERVAL_MS) })
+    expect(setFrameIndex).toHaveBeenLastCalledWith(0)
+
+    // Normal 500ms step advances 0 -> 1 -> 2.
+    act(() => { jest.advanceTimersByTime(BASE_ANIMATION_INTERVAL_MS) })
+    expect(setFrameIndex).toHaveBeenLastCalledWith(1)
+    act(() => { jest.advanceTimersByTime(BASE_ANIMATION_INTERVAL_MS) })
+    expect(setFrameIndex).toHaveBeenLastCalledWith(2)
+
+    // No router.replace churn while playing.
+    expect(replaceMock).not.toHaveBeenCalled()
+
+    // Pausing on a historical frame syncs the URL after debounce.
+    rerender({ isPlaying: false, frameIndex: 1 })
+    act(() => { jest.advanceTimersByTime(URL_SYNC_DEBOUNCE_MS) })
+    expect(replaceMock).toHaveBeenCalledWith('/radar?location=New+York&frame=1', { scroll: false })
+  })
+
+  it('holds the current frame while its tiles are still loading so the timestamp stays synced', () => {
+    const frameIndexRef = { current: 0 }
+    const isFrameLoadingRef = { current: true }
+    const setFrameIndex = jest.fn((next: number) => { frameIndexRef.current = next })
+
+    renderHook(() =>
+      useRadarUrlState({
+        isFullPage: true,
+        metadata: stubMetadata,
+        frames,
+        activeLayers: DEFAULT_RADAR_LAYERS,
+        tilePreferences: DEFAULT_RADAR_TILE_PREFERENCES,
+        mapInstanceRef: { current: null },
+        frameIndex: 0,
+        setFrameIndex,
+        isPlaying: true,
+        setIsPlaying: jest.fn(),
+        frameIndexRef,
+        isFrameLoadingRef,
+      }),
+    )
+
+    act(() => { jest.advanceTimersByTime(BASE_ANIMATION_INTERVAL_MS) })
+    expect(setFrameIndex).not.toHaveBeenCalled()
+
+    isFrameLoadingRef.current = false
+    act(() => { jest.advanceTimersByTime(150) })
+    expect(setFrameIndex).toHaveBeenCalledWith(1)
+  })
+
+  it('starts immediately from frame 0 when pressing Play on the newest frame, and Latest targets the newest observation over forecast frames', () => {
+    const withForecast: RadarFrame[] = [
+      ...frames,
+      { timestamp: 1_700_001_800_000, isoTime: '2026-12-07T19:10:00Z', epochSeconds: 1_700_001_800, offsetMinutes: 10, isLive: false, isForecast: true },
+    ]
+    const frameIndexRef = { current: 3 }
+    const setFrameIndex = jest.fn((next: number) => { frameIndexRef.current = next })
+    const setIsPlaying = jest.fn()
+
+    const { result } = renderHook(() =>
+      useRadarUrlState({
+        isFullPage: true,
+        metadata: { frames: withForecast } as unknown as RadarMetadata,
+        frames: withForecast,
+        activeLayers: DEFAULT_RADAR_LAYERS,
+        tilePreferences: DEFAULT_RADAR_TILE_PREFERENCES,
+        mapInstanceRef: { current: null },
+        frameIndex: 3,
+        setFrameIndex,
+        isPlaying: false,
+        setIsPlaying,
+        frameIndexRef,
+      }),
+    )
+
+    act(() => { result.current.handlePlayPause() })
+    expect(setFrameIndex).toHaveBeenCalledWith(0)
+    expect(setIsPlaying).toHaveBeenCalledWith(true)
+
+    act(() => { result.current.handleLiveTap() })
+    expect(setFrameIndex).toHaveBeenLastCalledWith(2)
+    expect(setIsPlaying).toHaveBeenLastCalledWith(false)
+  })
+})

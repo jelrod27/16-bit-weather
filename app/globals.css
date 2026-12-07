@@ -951,6 +951,102 @@ input:focus-visible,
   position: relative;
 }
 
+/* Full-page radar: keep OpenLayers zoom and attribution clear of floating HUD bars */
+[data-radar-v2]:not([data-radar-widget='true']) .ol-zoom {
+  top: calc(5rem + env(safe-area-inset-top));
+  right: 0.75rem;
+  left: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: 0;
+  background: transparent;
+}
+
+[data-radar-v2]:not([data-radar-widget='true']) .ol-zoom button {
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elev);
+  color: var(--text);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.18);
+  cursor: pointer;
+}
+
+[data-radar-v2]:not([data-radar-widget='true']) .ol-zoom button:hover {
+  background: var(--bg);
+}
+
+[data-radar-v2]:not([data-radar-widget='true']) .ol-zoom button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+@media (min-width: 1120px) {
+  [data-radar-v2]:not([data-radar-widget='true']) .ol-zoom {
+    top: 0.75rem;
+    left: 0.75rem;
+    right: auto;
+  }
+}
+
+[data-radar-v2]:not([data-radar-widget='true']) .ol-attribution {
+  bottom: calc(8.75rem + env(safe-area-inset-bottom));
+  right: 0.75rem;
+  max-width: calc(100% - 1.5rem);
+  border-radius: 0.5rem;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elev);
+  color: var(--text);
+  padding: 0.125rem;
+}
+
+[data-radar-v2]:not([data-radar-widget='true']) .ol-attribution.ol-collapsed {
+  border-radius: 0.5rem;
+}
+
+[data-radar-v2]:not([data-radar-widget='true']) .ol-attribution button {
+  width: 2rem;
+  height: 2rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+[data-radar-v2]:not([data-radar-widget='true']) .ol-attribution button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+[data-radar-v2]:not([data-radar-widget='true']) .ol-attribution ul {
+  color: var(--text-muted);
+  text-shadow: none;
+  font-size: 0.75rem;
+  padding: 0 0.375rem;
+}
+
+[data-radar-v2]:not([data-radar-widget='true']) .ol-attribution a {
+  color: var(--primary);
+}
+
+@media (min-width: 640px) {
+  [data-radar-v2]:not([data-radar-widget='true']) .ol-attribution {
+    bottom: calc(13.5rem + env(safe-area-inset-bottom));
+  }
+}
+
 /* ═══════════════════════════════════════════════════════════
    Terminal Design System - Backward Compatibility Bridge
    Maps terminal semantic variables to shadcn variables when

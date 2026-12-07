@@ -99,7 +99,7 @@ export default function RadarClient() {
     },
     [searchParams, urlLocation],
   )
-  const targetLocation = coordinateTarget || warningId ? null : urlLocation || currentLocation
+  const targetLocation = coordinateTarget ? null : urlLocation || (warningId ? null : currentLocation)
 
   useEffect(() => {
     let cancelled = false
@@ -144,6 +144,32 @@ export default function RadarClient() {
       cancelled = true
     }
   }, [coordinateTarget, targetLocation])
+
+  const selectedPlace = useMemo(() => {
+    if (
+      weatherData?.coordinates &&
+      typeof weatherData.coordinates.lat === 'number' &&
+      Number.isFinite(weatherData.coordinates.lat) &&
+      typeof weatherData.coordinates.lon === 'number' &&
+      Number.isFinite(weatherData.coordinates.lon)
+    ) {
+      return {
+        latitude: weatherData.coordinates.lat,
+        longitude: weatherData.coordinates.lon,
+      }
+    }
+    if (
+      coordinateTarget &&
+      Number.isFinite(coordinateTarget.latitude) &&
+      Number.isFinite(coordinateTarget.longitude)
+    ) {
+      return {
+        latitude: coordinateTarget.latitude,
+        longitude: coordinateTarget.longitude,
+      }
+    }
+    return null
+  }, [coordinateTarget, weatherData])
 
   const activeTarget = useMemo(() => {
     const bounds = nwsGeometryBBox(warning?.geometry)
@@ -241,6 +267,7 @@ export default function RadarClient() {
         learnHref={learnHref}
         latitude={activeTarget.latitude}
         longitude={activeTarget.longitude}
+        markerLocation={selectedPlace}
         locationName={activeTarget.label}
         timeZone={weatherData?.timezone || searchParams.get('tz') || undefined}
         theme={theme || 'nord'}

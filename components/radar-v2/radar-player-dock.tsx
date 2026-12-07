@@ -10,6 +10,10 @@ interface RadarPlayerDockProps {
   frameCount: number
   isPlaying: boolean
   isLiveFrame: boolean
+  isForecastFrame?: boolean
+  isLatestFrameDelayed?: boolean
+  hasForecastFrames?: boolean
+  isFrameLoading?: boolean
   relativeTime: string
   frameTimeLabel?: string
   frameIsoTime?: string
@@ -29,6 +33,10 @@ export function RadarPlayerDock({
   frameCount,
   isPlaying,
   isLiveFrame,
+  isForecastFrame = false,
+  isLatestFrameDelayed = false,
+  hasForecastFrames = false,
+  isFrameLoading = false,
   relativeTime,
   frameTimeLabel,
   frameIsoTime,
@@ -44,7 +52,30 @@ export function RadarPlayerDock({
 }: RadarPlayerDockProps): React.JSX.Element {
   const maxIndex = Math.max(0, frameCount - 1)
   const historyLabel = formatRainViewerHistoryLabel(frameCount)
-  const frameDescription = [frameTimeLabel, relativeTime].filter(Boolean).join(' · ')
+  const isDelayedLatest = isLiveFrame && isLatestFrameDelayed
+  const normalizedRelative = relativeTime.trim().toLowerCase()
+  const frameStatusText = isForecastFrame
+    ? `Forecast · ${relativeTime}`
+    : isDelayedLatest
+      ? `Delayed · ${relativeTime}`
+      : isLiveFrame && normalizedRelative !== 'latest'
+        ? `Latest · ${relativeTime}`
+        : relativeTime
+  const visibleStatusText = isFrameLoading ? `${frameStatusText} · Loading…` : frameStatusText
+  const frameDescription = [
+    frameTimeLabel,
+    isForecastFrame
+      ? `Forecast · ${relativeTime}`
+      : isDelayedLatest
+        ? `Delayed · ${relativeTime}`
+        : relativeTime,
+    isFrameLoading ? 'Loading frame' : undefined,
+  ].filter(Boolean).join(' · ')
+  const timelineEndLabel = hasForecastFrames
+    ? 'Forecast'
+    : isLatestFrameDelayed
+      ? 'Latest (delayed)'
+      : 'Latest available'
   const iconButtonClass = 'hidden h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg)] text-[var(--text)] hover:bg-[var(--bg-elev)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:inline-flex'
 
   return (
@@ -53,7 +84,7 @@ export function RadarPlayerDock({
       className="pointer-events-auto border-t border-[var(--border-subtle)] bg-[var(--bg-elev)] px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-[var(--text)]"
     >
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-1.5 sm:gap-2">
-        <div className="flex items-center gap-2 sm:flex-wrap sm:justify-center">
+        <div className="flex items-center gap-1.5 sm:flex-wrap sm:justify-center sm:gap-2">
           <button type="button" onClick={onSkipToStart} className={iconButtonClass} aria-label="Go to start">
             <SkipBack className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -61,7 +92,7 @@ export function RadarPlayerDock({
           <button
             type="button"
             onClick={onPlayPause}
-            className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-2.5 text-sm font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:px-3"
           >
             {isPlaying ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
             {isPlaying ? 'Pause' : 'Play'}
@@ -76,8 +107,20 @@ export function RadarPlayerDock({
           </div>
 
           <div className="min-w-0 flex-1 text-center leading-tight sm:flex-none sm:px-2">
-            {frameTimeLabel ? <time dateTime={frameIsoTime} className="block text-xs font-semibold sm:text-sm">{frameTimeLabel}</time> : null}
-            <span className="text-xs text-[var(--text-muted)]">{relativeTime}</span>
+            {frameTimeLabel ? <time dateTime={frameIsoTime} className="block truncate text-xs font-semibold sm:text-sm">{frameTimeLabel}</time> : null}
+            <span
+              data-testid="radar-frame-status"
+              className={cn(
+                'block truncate text-xs',
+                isDelayedLatest
+                  ? 'font-medium text-amber-600 dark:text-amber-400'
+                  : isForecastFrame
+                    ? 'font-medium text-primary'
+                    : 'text-[var(--text-muted)]',
+              )}
+            >
+              {visibleStatusText}
+            </span>
           </div>
 
           <button
@@ -85,8 +128,12 @@ export function RadarPlayerDock({
             onClick={onLiveTap}
             aria-pressed={isLiveFrame}
             className={cn(
-              'inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg px-2 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
-              isLiveFrame ? 'bg-primary/10 text-primary' : 'bg-[var(--bg)] text-[var(--text-muted)]',
+              'inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg border px-2 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:px-2.5',
+              isDelayedLatest
+                ? 'border-amber-500/50 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                : isLiveFrame
+                  ? 'border-primary/40 bg-primary/15 text-primary'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg)] text-[var(--text-muted)] hover:bg-[var(--bg-elev)] hover:text-[var(--text)]',
             )}
           >
             Latest
@@ -120,7 +167,7 @@ export function RadarPlayerDock({
           <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
             <span>{historyLabel}</span>
             <span>Frame {frameIndex + 1} / {frameCount}</span>
-            <span>Latest available</span>
+            <span>{timelineEndLabel}</span>
           </div>
         </div>
 
@@ -129,7 +176,8 @@ export function RadarPlayerDock({
           <a href="https://www.rainviewer.com/" className="text-primary underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" target="_blank" rel="noreferrer">
             RainViewer
           </a>
-          {' · '}Past observations, not a forecast.
+          {' · '}
+          {hasForecastFrames ? 'Past observations and forecast.' : 'Past observations, not a forecast.'}
         </p>
       </div>
     </div>

@@ -59,6 +59,8 @@ export interface UseRadarOverlayLoaderResult {
   frames: RadarFrame[]
   metadataError: string | null
   tileHealth: RadarTileHealth
+  isFrameLoading: boolean
+  isFrameLoadingRef: { current: boolean }
   activeLayers: RadarShareLayerState
   layerSheetOpen: boolean
   setLayerSheetOpen: (open: boolean) => void
@@ -115,7 +117,54 @@ export function useRadarOverlayLoader({
   const [spcGeoJson, setSpcGeoJson] = useState<RadarFeatureCollection | null>(null)
   const [stormReports, setStormReports] = useState<RadarStormReport[]>([])
   const [radarSource, setRadarSource] = useState<XYZ | null>(null)
+  const [isFrameLoading, setIsFrameLoading] = useState(false)
+  const isFrameLoadingRef = useRef(false)
   const tileHealth = useRadarTileHealth(radarSource, mapInstanceRef.current, activeLayers.precipitation && metadata != null)
+
+  useEffect(() => {
+    const updateLoading = (next: boolean) => {
+      isFrameLoadingRef.current = next
+      setIsFrameLoading(next)
+    }
+
+    if (!radarSource || !activeLayers.precipitation || !metadata) {
+      updateLoading(false)
+      return
+    }
+
+    const pendingKeys = new Set<string>()
+    const syncSourceChange = () => {
+      pendingKeys.clear()
+      updateLoading(false)
+    }
+    const handleTileStart = (event: { tile?: { key?: string; getKey?: () => string } }) => {
+      const tile = event.tile
+      if (!tile || tile.key !== radarSource.getKey() || typeof tile.getKey !== 'function') return
+      pendingKeys.add(tile.getKey())
+      updateLoading(true)
+    }
+    const handleTileFinish = (event: { tile?: { getKey?: () => string } }) => {
+      const tile = event.tile
+      if (!tile || typeof tile.getKey !== 'function') return
+      if (pendingKeys.delete(tile.getKey()) && pendingKeys.size === 0) {
+        updateLoading(false)
+      }
+    }
+
+    radarSource.on('tileloadstart', handleTileStart as never)
+    radarSource.on('tileloadend', handleTileFinish as never)
+    radarSource.on('tileloaderror', handleTileFinish as never)
+    radarSource.on('change', syncSourceChange)
+
+    return () => {
+      pendingKeys.clear()
+      updateLoading(false)
+      radarSource.un('tileloadstart', handleTileStart as never)
+      radarSource.un('tileloadend', handleTileFinish as never)
+      radarSource.un('tileloaderror', handleTileFinish as never)
+      radarSource.un('change', syncSourceChange)
+    }
+  }, [radarSource, activeLayers.precipitation, metadata])
 
   useEffect(() => {
     const map = mapInstanceRef.current
@@ -187,7 +236,9 @@ export function useRadarOverlayLoader({
           const prefersReducedMotion = window.matchMedia?.(
             '(prefers-reduced-motion: reduce)',
           ).matches ?? false
-          setIsPlaying(shouldAutoplayRadar(isFullPage, prefersReducedMotion))
+          setIsPlaying(
+            parsed.frameIndex == null && shouldAutoplayRadar(isFullPage, prefersReducedMotion),
+          )
         } else {
           const clampedIndex = Math.min(frameIndexRef.current, liveIndex)
           if (clampedIndex !== frameIndexRef.current) {
@@ -434,6 +485,8 @@ export function useRadarOverlayLoader({
     frames,
     metadataError,
     tileHealth,
+    isFrameLoading,
+    isFrameLoadingRef,
     activeLayers,
     layerSheetOpen,
     setLayerSheetOpen,
