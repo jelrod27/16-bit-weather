@@ -1,77 +1,33 @@
 # Agent Guidelines for 16-Bit Weather
 
-This is the model-facing entrypoint for Hermes, ChatGPT, Codex, Claude, and other AI coding agents working in this repository.
+16-Bit Weather is a retro-styled weather education platform with Next.js App Router, Open-Meteo forecasts, live hazard tools, and Supabase-backed accounts.
 
-Before making code changes, read and follow `./CODING.md`. Treat `CODING.md` as the durable engineering handbook for architecture, commands, style, tests, security, and PR workflow.
+## Start here
 
-## Project Snapshot
+1. Read [CODING.md](CODING.md) before changing code. It governs architecture, style, testing, security, and PR workflow.
+2. Check `git status --short` and preserve unrelated work. Use `rg` to find the affected entry point and tests. Read the implementation, reuse shared helpers where they fit, and keep edits scoped to the request. Edit `_archive/` or `tempest/` only on explicit request.
+3. Use `npm` for dependencies and scripts. Check [.nvmrc](.nvmrc) for the Node major version and [package.json](package.json) for the minimum. Install from the lockfile with `npm ci` when needed. See [README.md](README.md) and [.env.example](.env.example) for local setup. Keep `.env.local` and real credentials out of version control.
 
-16-Bit Weather is a retro-styled weather education platform built with Next.js 16 App Router and React 19. It combines Open-Meteo forecasts, structured education (cloud atlas, weather systems, glossary, shareable guides), live hazard tools (severe, warnings, radar, space weather, aviation, stargazer), and Supabase auth for saved locations and theme preferences.
+## Find the relevant guidance
 
-The AI chat subsystem and weather arcade/games were removed; if either returns, re-audit that surface first.
+- **Product changes.** Check the [PRD index](planning/prds/README.md) for approval status and read the relevant acceptance criteria. A proposal needs approval before implementation. Re-audit the affected surface before restoring AI chat or the weather arcade.
+- **Subsystem architecture.** Use the architecture sections of [CLAUDE.md](CLAUDE.md) to find entry points. Verify implementation details in the current code and configuration.
+- **Domain terminology.** Use [CONTEXT.md](CONTEXT.md) for alerting and education terms and [GLOSSARY.md](GLOSSARY.md) for selected-location and sky terms. Follow their terminology in code, schemas, and copy.
+- **Forecasts and city pages.** Keep shared home and city loading and caching in [useWeatherSession](hooks/useWeatherSession.ts). Import city data through [the city catalog](lib/cities.ts). Preserve source and freshness labels, coverage limits, and fallback behavior. Distinguish valid results from missing, stale, or out-of-coverage data.
+- **API routes.** Start new routes with [withApiRoute](lib/api/with-api-route.ts). Choose the relevant rate-limit bucket, use `ApiError` for expected failures, and keep the `{ error: string }` response shape. Use `logRouteError` for unexpected errors in routes without the wrapper. Keep private credentials server-side.
+- **Cron routes.** Authenticate with [verifyCronBearer](lib/cron/verify-cron-auth.ts) and set `rateLimit: false` on the wrapper. Use a service-role client when a job needs privileged database access. Keep Bitwatch’s every-minute jobs within their 55-second limit.
+- **Middleware and CSP.** Configure CSP in [middleware.ts](middleware.ts). Check `connect-src` when adding browser requests to a new host. Limit middleware session lookups to routes that need auth checks or cookie refresh.
+- **Theme and maps.** Use [useTheme](components/theme-provider.tsx), existing CSS theme variables, and `cn()`. See [lib/theme-config.ts](lib/theme-config.ts) for defaults. Use OpenLayers for maps and scope MapLibre GL to the aviation live aircraft map. Route CARTO tile URLs through [the shared basemap helper](lib/maps/carto-basemap.ts).
+- **Database changes.** Read the [migration notes](supabase/migrations/README.md) before editing SQL. Preserve Supabase RLS and grants. Run `npm run test:security-db` for database security changes.
+- **Content automation.** Read the [newsletter runbook](scripts/newsletter/README.md) for blog and newsletter generation or the [Guide runbook](scripts/education/README.md) for education generation.
 
-Product specs live in `planning/prds/`. Start with `planning/prds/README.md` for product-level changes.
+## Verify and close out
 
-## Stack
-
-- Next.js 16 App Router
-- React 19
-- TypeScript strict mode
-- Tailwind CSS v4
-- OpenLayers for maps; MapLibre GL only for the aviation aircraft map
-- Supabase
-- Open-Meteo weather data (primary)
-- Jest unit tests
-- Playwright E2E tests
-- Lighthouse CI performance validation
-- Vercel-oriented deployment
-
-## Dev Environment Tips
-
-- Use `npm` commands in this repo; do not switch package managers.
-- Use `rg` for code search when shell access is available.
-- Read relevant files before editing and prefer existing utilities in `lib/`.
-- For product-level changes, check `planning/prds/README.md` first.
-- Keep `CODING.md` as the source of truth for detailed engineering rules.
-
-## Testing Instructions
-
-```bash
-npm run dev
-npm run build
-npm run lint
-npm test
-npx playwright test
-npm run validate:pr
-```
-
-Use targeted commands first, then broaden validation when changing shared behavior.
-
-## PR Instructions
-
-- Use `gh` for GitHub workflow tasks when requested.
-- Before opening a PR, summarize what changed, why it changed, tests run, and known risks.
-- Do not push, open PRs, bypass hooks, delete files, or reset git state unless explicitly asked.
-- The pre-push hook runs gitleaks on unpushed commits, then type-checks both TS projects (skipped when `CI` is set); E2E and Lighthouse run in GitHub Actions.
-
-## Agent Operating Rules
-
-- Preserve unrelated user changes. Do not revert files you did not intentionally edit.
-- Keep changes scoped to the requested task.
-- Prefer existing patterns, utilities, and folder structure.
-- Read relevant files before editing.
-- Update or add tests when behavior changes.
-- Never commit secrets, `.env.local`, API keys, or tokens.
-- When using GitHub workflows, use `gh` and report the important result.
-
-## Required Closeout
-
-When finished, report:
-
-- files changed
-- tests or checks run
-- any tests not run and why
-- risks or follow-ups that matter
+- Start with checks scoped to the change. For Jest, use `npm test -- <pattern>`. Add or update tests for changes to behavior, data transforms, or UI states. Use Playwright or a browser to verify affected user flows. Check [tsconfig.tests.json](tsconfig.tests.json) for coverage of new test files.
+- Broaden verification for shared logic, routing, auth, middleware, layout, and weather data. Follow the [CI workflow](.github/workflows/ci.yml) for lint, both TypeScript checks, Jest, database tests, Knip, build, and production rendering. `npm run validate:pr` covers build, Playwright, and desktop/mobile Lighthouse. See [the workflows directory](.github/workflows/) for separate PR and preview checks.
+- For PRs, use a focused branch from current `main` and use fast-forward-only updates to local `main`. Use `gh` for requested GitHub work and report the result. [CODING.md](CODING.md) documents the hooks. Use the [concise PR skill](.agents/skills/concise-pr/SKILL.md) when drafting or editing a PR title and description.
+- Require an explicit user request before pushing, opening or merging PRs, bypassing hooks, deleting files, or resetting Git state.
+- Review the final diff and run `git diff --check`. Report which files changed, checks and outcomes, skipped checks and their reasons, and any remaining risks or follow-ups.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

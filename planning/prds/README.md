@@ -6,7 +6,6 @@ This index separates current proposals from shipped specifications and historica
 
 | Document | Status | Current scope / next step |
 |---|---|---|
-| [PRD-winter-forecast-experience.md](./PRD-winter-forecast-experience.md) | **Active — approved, November 14, 2026** | Full CONUS Winter forecasting: national probability/impact maps, official local forecasts, timing, snow/ice accumulations, truthful source states and validation. |
 | [PRD-travel-turbulence-forecast.md](./PRD-travel-turbulence-forecast.md) | **Expansion proposal** | The US advisory slice shipped in #658. Broader North America forecasting and optional trip comparison remain proposals with source feasibility gates. |
 
 ## Completed research
@@ -19,6 +18,7 @@ This index separates current proposals from shipped specifications and historica
 
 | Document | Implementation | Notes |
 |---|---|---|
+| [PRD-winter-forecast-experience.md](./PRD-winter-forecast-experience.md) | [PR #716](https://github.com/jelrod27/Weather-application-/pull/716) · merge `c12c687` · November 14, 2026 | Full CONUS Winter forecasting: national WPC probability/impact maps, official 72-hour local NWS forecasts, snow/ice accumulations, truthful source states and validation. See [verification](../winter-forecast-verification-2026-11-14.md). |
 | [PRD-read-your-sky.md](./PRD-read-your-sky.md) | [PR #665](https://github.com/jelrod27/Weather-application-/pull/665) · merge `ba08c59` · October 10, 2026 | Selected-place cloud-cover estimate, matching illustration and two-hour outlook. See [verification](../read-your-sky-verification.md). Scientific cloud-type research is tracked separately in #666. |
 | [PRD-forecast-temperature-quality.md](./PRD-forecast-temperature-quality.md) | [PR #658](https://github.com/jelrod27/Weather-application-/pull/658) · merge `95f8c12` · October 5, 2026 | Scoped NBM temperatures for home/city/hourly forecasts, complete-group fallback and preserved ancillary metrics; closes #656. |
 | [PRD-travel-turbulence-forecast.md](./PRD-travel-turbulence-forecast.md) — US advisory slice | [PR #658](https://github.com/jelrod27/Weather-application-/pull/658) · merge `95f8c12` · October 5, 2026 | Contiguous-US advisories, source snapshot/altitude controls and accessible details; closes #657. Broader scope remains a proposal. |

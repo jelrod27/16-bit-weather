@@ -62,6 +62,7 @@ function extractShellStep(workflow: string, name: string): string {
 
 function runPublicationStep(workflow: string, {
   createStatus = '0',
+  createStderr = '',
   botToken = 'fixture',
   mergeStatus = '0',
   publicationDate = '2026-11-18',
@@ -71,6 +72,8 @@ function runPublicationStep(workflow: string, {
   status: number | null;
   calls: Array<{ command: string; args: string[] }>;
   body: string;
+  stdout: string;
+  stderr: string;
 } {
   const script = extractShellStep(workflow, 'Open PR');
   const root = mkdtempSync(join(tmpdir(), 'newsletter-workflow-'));
@@ -94,6 +97,7 @@ if (command === 'gh' && args[0] === 'api') {
   console.log(process.env.EDITION_PULLS);
 }
 if (command === 'gh' && args[0] === 'pr' && args[1] === 'create') {
+  if (process.env.CREATE_STDERR) process.stderr.write(process.env.CREATE_STDERR + '\\n');
   if (process.env.CREATE_STATUS !== '0') process.exit(Number(process.env.CREATE_STATUS));
   process.stdout.write('https://github.com/jelrod27/Weather-application-/pull/123\\n');
 }
@@ -104,7 +108,7 @@ if (command === 'git' && args[0] === 'rev-parse' && args[1] === 'HEAD') process.
     const result = spawnSync('bash', ['-c', script], {
       cwd: root, encoding: 'utf8', env: {
         PATH: [bin, dirname(process.execPath), '/usr/bin', '/bin'].join(delimiter),
-        GH_TOKEN: botToken, CALL_LOG: log, CREATE_STATUS: createStatus, MERGE_STATUS: mergeStatus,
+        GH_TOKEN: botToken, CALL_LOG: log, CREATE_STATUS: createStatus, CREATE_STDERR: createStderr, MERGE_STATUS: mergeStatus,
         CADENCE: workflow.match(/^\s+CADENCE: (sunday|wednesday)$/m)?.[1],
         GITHUB_REPOSITORY: 'owner/weather', EDITION_PULLS: JSON.stringify(existingPRs),
         GITHUB_RUN_ID: '42', GITHUB_EVENT_NAME: event, EDITION_DATE: '2026-11-18',
@@ -117,6 +121,8 @@ if (command === 'git' && args[0] === 'rev-parse' && args[1] === 'HEAD') process.
       status: result.status,
       calls: readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line)),
       body: readFileSync(join(root, 'newsletter-output/pr-body.md'), 'utf8'),
+      stdout: result.stdout ?? '',
+      stderr: result.stderr ?? '',
     };
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -329,9 +335,26 @@ describe.each(WORKFLOW_FILES)('%s', (workflowPath) => {
   });
 
   it('does not request a merge when PR creation fails', () => {
-    const { status, calls } = runPublicationStep(workflow, { createStatus: '1' });
+    const { status, calls, stdout } = runPublicationStep(workflow, {
+      createStatus: '1',
+      createStderr: 'pull request create failed: GraphQL: A pull request already exists (createPullRequest)',
+    });
     expect(status).not.toBe(0);
     expect(calls.some(call => call.command === 'gh' && call.args.includes('merge'))).toBe(false);
+    expect(stdout).not.toContain('CONTENT_BOT_TOKEN cannot create pull requests');
+  });
+
+  it('surfaces an actionable token-permission error when CONTENT_BOT_TOKEN cannot open a PR', () => {
+    const prefix = workflowPath.endsWith('-sunday.yml') ? 'sun' : 'wed';
+    const { status, stdout, stderr } = runPublicationStep(workflow, {
+      createStatus: '1',
+      createStderr: 'pull request create failed: GraphQL: Resource not accessible by personal access token (createPullRequest)',
+    });
+    expect(status).toBe(1);
+    expect(stderr).toContain('Resource not accessible by personal access token (createPullRequest)');
+    expect(stdout).toContain('::error::CONTENT_BOT_TOKEN cannot create pull requests');
+    expect(stdout).toContain('Pull requests (Read and write)');
+    expect(stdout).toContain(`blog/${prefix}-2026-11-18-42`);
   });
 
   it('does not need merge permission to create an editorial PR', () => {

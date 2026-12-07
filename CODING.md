@@ -155,11 +155,7 @@ Use this order:
 - Do not revert files you did not intentionally change.
 - Keep commits and PRs focused on one coherent change.
 - Use `gh pr` for PR inspection and creation when requested.
-- Before opening a PR, summarize:
-  - what changed
-  - why it changed
-  - tests run
-  - known risks or follow-ups
+- Follow the [concise PR skill](.agents/skills/concise-pr/SKILL.md) for titles and descriptions. Aim for 30–80 words on routine PRs. State the outcome and why it matters, summarize verification in one line, and include any risk or action the reviewer needs.
 
 ## Git Hooks (husky)
 

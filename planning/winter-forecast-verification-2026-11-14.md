@@ -1,6 +1,6 @@
 # Winter forecasting verification — November 14, 2026
 
-Implementation complete locally on `codex/winter-forecast-experience`. Publication is pending; no push, PR, merge or deployment was requested or performed.
+Pre-publication verification snapshot recorded locally on `codex/winter-forecast-experience` (subsequently published and merged in [PR #716](https://github.com/jelrod27/Weather-application-/pull/716), merge `c12c687`, November 14, 2026).
 
 ## Delivered
 

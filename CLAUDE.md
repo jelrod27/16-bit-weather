@@ -162,4 +162,4 @@ One line per directory; the 39 top-level files in `lib/` are shared utilities (`
 
 ## Pull Requests
 
-Use `gh`. Descriptive titles, no emojis in descriptions. Before opening a PR, summarize what changed, why, tests run, and known risks. Do not push, open PRs, delete files, reset git state, or bypass hooks unless asked.
+Use `gh`. Descriptive titles, no emojis in descriptions. Use the [concise PR skill](.agents/skills/concise-pr/SKILL.md) for titles and descriptions. Do not push, open PRs, delete files, reset git state, or bypass hooks unless asked.
