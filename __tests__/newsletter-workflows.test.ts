@@ -337,7 +337,7 @@ describe.each(WORKFLOW_FILES)('%s', (workflowPath) => {
   it('does not request a merge when PR creation fails', () => {
     const { status, calls, stdout } = runPublicationStep(workflow, {
       createStatus: '1',
-      createStderr: 'pull request create failed: validation error',
+      createStderr: 'pull request create failed: GraphQL: A pull request already exists (createPullRequest)',
     });
     expect(status).not.toBe(0);
     expect(calls.some(call => call.command === 'gh' && call.args.includes('merge'))).toBe(false);
