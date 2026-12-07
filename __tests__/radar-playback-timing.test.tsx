@@ -81,6 +81,46 @@ describe('useRadarUrlState playback timing and URL sync', () => {
     expect(replaceMock).toHaveBeenCalledWith('/radar?location=New+York&frame=1', { scroll: false })
   })
 
+  it('syncs layer changes to the URL during active playback without emitting per-frame URL updates', () => {
+    const frameIndexRef = { current: 1 }
+    const setFrameIndex = jest.fn((next: number) => { frameIndexRef.current = next })
+
+    const { rerender } = renderHook(
+      ({ activeLayers, frameIndex }: { activeLayers: typeof DEFAULT_RADAR_LAYERS; frameIndex: number }) =>
+        useRadarUrlState({
+          isFullPage: true,
+          metadata: stubMetadata,
+          frames,
+          activeLayers,
+          tilePreferences: DEFAULT_RADAR_TILE_PREFERENCES,
+          mapInstanceRef: { current: null },
+          frameIndex,
+          setFrameIndex,
+          isPlaying: true,
+          setIsPlaying: jest.fn(),
+          frameIndexRef,
+          isFrameLoadingRef: { current: false },
+        }),
+      { initialProps: { activeLayers: DEFAULT_RADAR_LAYERS, frameIndex: 1 } },
+    )
+
+    // Advancing frames during playback does not trigger router.replace.
+    rerender({ activeLayers: DEFAULT_RADAR_LAYERS, frameIndex: 2 })
+    act(() => { jest.advanceTimersByTime(URL_SYNC_DEBOUNCE_MS) })
+    expect(replaceMock).not.toHaveBeenCalled()
+
+    // Changing layers while playing updates the shareable URL without adding a frame param.
+    rerender({
+      activeLayers: { ...DEFAULT_RADAR_LAYERS, alerts: true, stormReports: true },
+      frameIndex: 0,
+    })
+    act(() => { jest.advanceTimersByTime(URL_SYNC_DEBOUNCE_MS) })
+    expect(replaceMock).toHaveBeenCalledWith(
+      '/radar?location=New+York&layers=precip%2Calerts%2CstormReports',
+      { scroll: false },
+    )
+  })
+
   it('holds the current frame while its tiles are still loading so the timestamp stays synced', () => {
     const frameIndexRef = { current: 0 }
     const isFrameLoadingRef = { current: true }

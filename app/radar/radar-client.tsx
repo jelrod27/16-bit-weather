@@ -10,7 +10,10 @@ import dynamicImport from 'next/dynamic'
 import Link from 'next/link'
 import { ArrowLeft, Map as MapIcon } from 'lucide-react'
 import { useLocationContext } from '@/components/location-context'
-import { parseRadarCoordinateTarget } from '@/lib/radar/radar-location-target'
+import {
+  parseRadarCoordinateTarget,
+  resolveRadarSelectedPlace,
+} from '@/lib/radar/radar-location-target'
 import { useTheme } from '@/components/theme-provider'
 import { fetchWeatherData } from '@/lib/weather'
 import WeatherSearch from '@/components/weather-search'
@@ -145,31 +148,15 @@ export default function RadarClient() {
     }
   }, [coordinateTarget, targetLocation])
 
-  const selectedPlace = useMemo(() => {
-    if (
-      weatherData?.coordinates &&
-      typeof weatherData.coordinates.lat === 'number' &&
-      Number.isFinite(weatherData.coordinates.lat) &&
-      typeof weatherData.coordinates.lon === 'number' &&
-      Number.isFinite(weatherData.coordinates.lon)
-    ) {
-      return {
-        latitude: weatherData.coordinates.lat,
-        longitude: weatherData.coordinates.lon,
-      }
-    }
-    if (
-      coordinateTarget &&
-      Number.isFinite(coordinateTarget.latitude) &&
-      Number.isFinite(coordinateTarget.longitude)
-    ) {
-      return {
-        latitude: coordinateTarget.latitude,
-        longitude: coordinateTarget.longitude,
-      }
-    }
-    return null
-  }, [coordinateTarget, weatherData])
+  const selectedPlace = useMemo(
+    () =>
+      resolveRadarSelectedPlace({
+        weatherCoordinates: weatherData?.coordinates,
+        coordinateTarget,
+        warningId,
+      }),
+    [coordinateTarget, warningId, weatherData],
+  )
 
   const activeTarget = useMemo(() => {
     const bounds = nwsGeometryBBox(warning?.geometry)

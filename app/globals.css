@@ -986,7 +986,7 @@ input:focus-visible,
 }
 
 [data-radar-v2]:not([data-radar-widget='true']) .ol-zoom button:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid hsl(var(--primary));
   outline-offset: 2px;
 }
 
@@ -1026,7 +1026,7 @@ input:focus-visible,
 }
 
 [data-radar-v2]:not([data-radar-widget='true']) .ol-attribution button:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid hsl(var(--primary));
   outline-offset: 2px;
 }
 
@@ -1038,12 +1038,19 @@ input:focus-visible,
 }
 
 [data-radar-v2]:not([data-radar-widget='true']) .ol-attribution a {
-  color: var(--primary);
+  color: hsl(var(--primary));
 }
 
 @media (min-width: 640px) {
   [data-radar-v2]:not([data-radar-widget='true']) .ol-attribution {
     bottom: calc(13.5rem + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-height: 500px) and (max-width: 1183px) {
+  [data-radar-v2]:not([data-radar-widget='true']) .ol-attribution {
+    right: 4rem;
+    max-width: calc(100% - 4.75rem);
   }
 }
 

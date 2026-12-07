@@ -120,7 +120,8 @@ export function useRadarOverlayLoader({
   const [radarSource, setRadarSource] = useState<XYZ | null>(null)
   const [isFrameLoading, setIsFrameLoading] = useState(false)
   const isFrameLoadingRef = useRef(false)
-  const tileHealth = useRadarTileHealth(radarSource, mapInstanceRef.current, activeLayers.precipitation && metadata != null)
+  const hasMetadata = metadata != null
+  const tileHealth = useRadarTileHealth(radarSource, mapInstanceRef.current, activeLayers.precipitation && hasMetadata)
 
   useEffect(() => {
     const updateLoading = (next: boolean) => {
@@ -128,7 +129,7 @@ export function useRadarOverlayLoader({
       setIsFrameLoading(next)
     }
 
-    if (!radarSource || !activeLayers.precipitation || !metadata) {
+    if (!radarSource || !activeLayers.precipitation || !hasMetadata) {
       updateLoading(false)
       return
     }
@@ -165,7 +166,7 @@ export function useRadarOverlayLoader({
       radarSource.un('tileloaderror', handleTileFinish as never)
       radarSource.un('change', syncSourceChange)
     }
-  }, [radarSource, activeLayers.precipitation, metadata])
+  }, [radarSource, activeLayers.precipitation, hasMetadata])
 
   useEffect(() => {
     const map = mapInstanceRef.current
@@ -321,7 +322,11 @@ export function useRadarOverlayLoader({
 
   const updateRadarTiles = useCallback(() => {
     const map = mapInstanceRef.current
-    if (!map || !metadata || !currentFrame?.tilePath) return
+    if (!map || !metadata || !currentFrame?.tilePath) {
+      radarLayerRef.current?.setVisible(false)
+      coverageLayerRef.current?.setVisible(false)
+      return
+    }
 
     const radarTemplate = buildRainViewerRadarTileTemplate(
       metadata.rainviewer.host,

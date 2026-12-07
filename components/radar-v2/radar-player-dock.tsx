@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useRef, useState } from 'react'
 import { Pause, Play, SkipBack, SkipForward, SlidersHorizontal } from 'lucide-react'
 import { formatRainViewerHistoryLabel } from '@/lib/radar/rainviewer'
 import { cn } from '@/lib/utils'
@@ -79,6 +80,29 @@ export function RadarPlayerDock({
     : isLatestFrameDelayed
       ? 'Latest (delayed)'
       : 'Latest available'
+  const [announcement, setAnnouncement] = useState('')
+  const prevLoadingRef = useRef(isFrameLoading)
+  const prevDelayedRef = useRef(false)
+
+  useEffect(() => {
+    const wasLoading = prevLoadingRef.current
+    const wasDelayed = prevDelayedRef.current
+    prevLoadingRef.current = isFrameLoading
+    prevDelayedRef.current = isDelayedLatest
+
+    if (wasLoading && !isFrameLoading) {
+      setAnnouncement(
+        isDelayedLatest
+          ? `Radar frame loaded. Delayed, ${relativeTime}.`
+          : 'Radar frame loaded.',
+      )
+      return
+    }
+    if (!wasDelayed && isDelayedLatest) {
+      setAnnouncement(`Latest radar frame is delayed, ${relativeTime}.`)
+    }
+  }, [isFrameLoading, isDelayedLatest, relativeTime])
+
   const iconButtonClass = 'hidden h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg)] text-[var(--text)] hover:bg-[var(--bg-elev)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:inline-flex'
 
   return (
@@ -182,6 +206,9 @@ export function RadarPlayerDock({
           {' · '}
           {hasForecastFrames ? 'Past observations and forecast.' : 'Past observations, not a forecast.'}
         </p>
+        <span className="sr-only" aria-live="polite" aria-atomic="true" data-testid="radar-live-announcement">
+          {announcement}
+        </span>
       </div>
     </div>
   )

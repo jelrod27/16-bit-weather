@@ -209,6 +209,7 @@ test.describe('Radar Map', () => {
     const viewports = [
       { width: 320, height: 568 },
       { width: 390, height: 844 },
+      { width: 844, height: 390 },
       { width: 1119, height: 800 },
       { width: 1120, height: 800 },
       { width: 1183, height: 800 },
@@ -219,44 +220,45 @@ test.describe('Radar Map', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await navigateToRadarPage(page);
     await waitForRadarToLoad(page);
+    await expect(page.getByTestId('radar-top-bar')).toBeVisible();
+    await expect(page.getByTestId('radar-player-dock')).toBeVisible();
+    await expect(page.locator('.ol-zoom-in')).toBeVisible();
+    await expect(page.locator('.ol-zoom-out')).toBeVisible();
+    await expect(page.locator('.ol-attribution')).toBeVisible();
 
     for (const viewport of viewports) {
       await page.setViewportSize(viewport);
-      await page.waitForTimeout(100);
 
-      const layout = await page.evaluate(() => {
+      await expect.poll(async () => page.evaluate(() => {
         const topBar = document.querySelector('[data-testid="radar-top-bar"] > div > div')?.getBoundingClientRect();
         const zoomIn = document.querySelector('.ol-zoom-in')?.getBoundingClientRect();
         const zoomOut = document.querySelector('.ol-zoom-out')?.getBoundingClientRect();
         const attr = document.querySelector('.ol-attribution')?.getBoundingClientRect();
         const dock = document.querySelector('[data-testid="radar-player-dock"]')?.getBoundingClientRect();
         const presetBar = document.querySelector('[data-testid="radar-preset-bar"]')?.getBoundingClientRect();
-        const overflow = document.documentElement.scrollWidth - document.documentElement.clientWidth;
-        return { topBar, zoomIn, zoomOut, attr, dock, presetBar, overflow };
+        if (!topBar || !zoomIn || !zoomOut || !attr || !dock) return { ready: false };
+        const intersects = (a: DOMRect, b: DOMRect) =>
+          a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+        return {
+          ready: true,
+          overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth <= 0,
+          zoomSized: zoomIn.width >= 44 && zoomIn.height >= 44 && zoomOut.width >= 44 && zoomOut.height >= 44,
+          zoomClearsTopBar: !intersects(zoomIn, topBar) && !intersects(zoomOut, topBar),
+          zoomClearsDock: !intersects(zoomIn, dock) && !intersects(zoomOut, dock),
+          attrClearsZoom: !intersects(attr, zoomIn) && !intersects(attr, zoomOut),
+          attrClearsDock: attr.bottom <= dock.top,
+          attrClearsPresetBar: !presetBar || presetBar.height === 0 || attr.bottom <= presetBar.top,
+        };
+      })).toEqual({
+        ready: true,
+        overflow: true,
+        zoomSized: true,
+        zoomClearsTopBar: true,
+        zoomClearsDock: true,
+        attrClearsZoom: true,
+        attrClearsDock: true,
+        attrClearsPresetBar: true,
       });
-
-      expect(layout.topBar).toBeTruthy();
-      expect(layout.zoomIn).toBeTruthy();
-      expect(layout.zoomOut).toBeTruthy();
-      expect(layout.attr).toBeTruthy();
-      expect(layout.dock).toBeTruthy();
-      expect(layout.overflow).toBeLessThanOrEqual(0);
-      expect(layout.zoomIn!.width).toBeGreaterThanOrEqual(44);
-      expect(layout.zoomIn!.height).toBeGreaterThanOrEqual(44);
-      expect(layout.zoomOut!.width).toBeGreaterThanOrEqual(44);
-      expect(layout.zoomOut!.height).toBeGreaterThanOrEqual(44);
-
-      const intersects = (a: DOMRect, b: DOMRect) =>
-        a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-
-      expect(intersects(layout.zoomIn!, layout.topBar!)).toBe(false);
-      expect(intersects(layout.zoomOut!, layout.topBar!)).toBe(false);
-      expect(intersects(layout.zoomIn!, layout.dock!)).toBe(false);
-      expect(intersects(layout.zoomOut!, layout.dock!)).toBe(false);
-      expect(layout.attr!.bottom).toBeLessThanOrEqual(layout.dock!.top);
-      if (layout.presetBar && layout.presetBar.height > 0) {
-        expect(layout.attr!.bottom).toBeLessThanOrEqual(layout.presetBar.top);
-      }
     }
   });
 

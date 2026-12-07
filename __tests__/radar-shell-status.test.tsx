@@ -128,6 +128,34 @@ describe('RadarShell retained-data status UI', () => {
 
     expect(screen.getByTestId('radar-frame-status')).toHaveTextContent('Loading · Delayed · 45m ago')
     expect(screen.getByText('Latest (delayed)')).toBeInTheDocument()
+    expect(screen.getByTestId('radar-live-announcement')).toHaveTextContent(/delayed, 45m ago/i)
+
+    // Finishing load announces completion in the polite live region without adding role="status".
+    mockUseRadarController.mockReturnValue({
+      ...retainedRadar,
+      isLiveFrame: true,
+      isLatestFrameDelayed: false,
+      isFrameLoading: false,
+      relativeTime: '10m ago',
+    })
+    const { rerender } = render(<RadarShell displayMode="full-page" timeZone="America/New_York" />)
+    mockUseRadarController.mockReturnValue({
+      ...retainedRadar,
+      isLiveFrame: true,
+      isLatestFrameDelayed: false,
+      isFrameLoading: true,
+      relativeTime: '10m ago',
+    })
+    rerender(<RadarShell displayMode="full-page" timeZone="America/New_York" />)
+    mockUseRadarController.mockReturnValue({
+      ...retainedRadar,
+      isLiveFrame: true,
+      isLatestFrameDelayed: false,
+      isFrameLoading: false,
+      relativeTime: '10m ago',
+    })
+    rerender(<RadarShell displayMode="full-page" timeZone="America/New_York" />)
+    expect(screen.getAllByTestId('radar-live-announcement').at(-1)).toHaveTextContent('Radar frame loaded.')
   })
 
   it('distinguishes forecast frames from observed frames when present', () => {

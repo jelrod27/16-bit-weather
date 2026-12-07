@@ -18,9 +18,11 @@ jest.mock('@/components/radar-v2/radar-styles', () => ({
   stormReportStyle: () => undefined,
 }))
 jest.mock('ol/layer/Tile', () => ({ __esModule: true, default: class TileLayer {
+  visible = true
   constructor(private options: { source: unknown }) {}
   getSource() { return this.options.source }
-  setVisible() {}
+  setVisible(next: boolean) { this.visible = next }
+  getVisible() { return this.visible }
   setOpacity() {}
 } }))
 jest.mock('ol/layer/Vector', () => ({ __esModule: true, default: class VectorLayer {} }))
@@ -304,5 +306,76 @@ describe('useRadarOverlayLoader refresh behavior', () => {
     unmount()
     jest.advanceTimersByTime(MANIFEST_REFRESH_MS)
     expect(metadataRequests).toBe(2)
+  })
+
+  it('preserves pending tile loading across metadata refreshes and hides stale radar during coordinate resets', async () => {
+    let releaseNextLocation: (response: Response) => void = () => undefined
+    let metadataRequests = 0
+    Object.defineProperty(globalThis, 'fetch', {
+      configurable: true,
+      writable: true,
+      value: jest.fn(async (input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.includes('/api/radar/metadata')) {
+          metadataRequests += 1
+          if (metadataRequests <= 2) {
+            return jsonResponse({ ...metadata, generatedAt: `2026-09-08T12:0${metadataRequests}:00.000Z` })
+          }
+          return new Promise<Response>((resolve) => { releaseNextLocation = resolve })
+        }
+        return jsonResponse({ type: 'FeatureCollection', features: [], reports: [] })
+      }),
+    })
+
+    const map = {
+      getSize: () => [100, 100],
+      getView: () => ({ calculateExtent: () => [-1, -1, 1, 1], getResolution: () => 1 }),
+      on: jest.fn(), un: jest.fn(), addLayer: jest.fn(), removeLayer: jest.fn(), updateSize: jest.fn(),
+      getLayers: () => ({ getArray: () => [] }),
+    }
+    const radarLayerRef: { current: { getSource(): { getKey(): string; dispatchEvent(event: { type: string; tile: unknown }): void }; getVisible(): boolean } | null } = { current: null }
+    const baseProps: UseRadarOverlayLoaderProps = {
+      ...props,
+      isFullPage: true,
+      isWidget: false,
+      mapInstanceRef: { current: map as never },
+      radarLayerRef: radarLayerRef as never,
+      coverageLayerRef: { current: null },
+    }
+
+    const { result, rerender, unmount } = renderHook(
+      (hookProps: UseRadarOverlayLoaderProps) => useRadarOverlayLoader(hookProps),
+      { initialProps: baseProps },
+    )
+    await flushPromises()
+    expect(radarLayerRef.current?.getVisible()).toBe(true)
+
+    // Start loading a tile, then trigger a 5-minute metadata-only refresh; loading must remain true.
+    const source = radarLayerRef.current!.getSource()
+    const loadingTile = { key: source.getKey(), getKey: () => `${source.getKey()}/6/18/24` }
+    act(() => { source.dispatchEvent({ type: 'tileloadstart', tile: loadingTile }) })
+    expect(result.current.isFrameLoading).toBe(true)
+
+    await act(async () => {
+      jest.advanceTimersByTime(MANIFEST_REFRESH_MS)
+      await Promise.resolve()
+    })
+    await flushPromises()
+    expect(metadataRequests).toBe(2)
+    expect(result.current.isFrameLoading).toBe(true)
+
+    act(() => { source.dispatchEvent({ type: 'tileloadend', tile: loadingTile }) })
+    expect(result.current.isFrameLoading).toBe(false)
+
+    // Switching coordinates resets metadata; stale precipitation layer must hide while pending.
+    rerender({ ...baseProps, latitude: 41.88, longitude: -87.63 })
+    await flushPromises()
+    expect(result.current.metadata).toBeNull()
+    expect(radarLayerRef.current?.getVisible()).toBe(false)
+
+    releaseNextLocation(jsonResponse(metadata))
+    await flushPromises()
+    expect(radarLayerRef.current?.getVisible()).toBe(true)
+    unmount()
   })
 })
