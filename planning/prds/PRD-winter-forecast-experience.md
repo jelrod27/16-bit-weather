@@ -1,8 +1,8 @@
 # Full Winter forecasting experience
 
-Status: **Active — approved**, November 14, 2026. The user explicitly approved the fuller Winter experience described in this chat, authorized multiple agents and commits, and requested implementation. No push, PR, or deployment is authorized by that instruction.
+Status: **Shipped** — [PR #716](https://github.com/jelrod27/Weather-application-/pull/716) · merge `c12c687` · November 14, 2026.
 
-Implemented locally in `9639223` and `53697aa`; publication is pending. See [verification and before/after Lighthouse results](../winter-forecast-verification-2026-11-14.md).
+See [verification and before/after Lighthouse results](../winter-forecast-verification-2026-11-14.md).
 
 ## Intent and scope
 
