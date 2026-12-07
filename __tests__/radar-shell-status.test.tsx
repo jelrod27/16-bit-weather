@@ -126,7 +126,7 @@ describe('RadarShell retained-data status UI', () => {
     })
     render(<RadarShell displayMode="full-page" timeZone="America/New_York" />)
 
-    expect(screen.getByTestId('radar-frame-status')).toHaveTextContent('Delayed · 45m ago · Loading…')
+    expect(screen.getByTestId('radar-frame-status')).toHaveTextContent('Loading · Delayed · 45m ago')
     expect(screen.getByText('Latest (delayed)')).toBeInTheDocument()
   })
 

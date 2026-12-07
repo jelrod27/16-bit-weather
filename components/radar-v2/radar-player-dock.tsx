@@ -61,15 +61,18 @@ export function RadarPlayerDock({
       : isLiveFrame && normalizedRelative !== 'latest'
         ? `Latest · ${relativeTime}`
         : relativeTime
-  const visibleStatusText = isFrameLoading ? `${frameStatusText} · Loading…` : frameStatusText
+  const visibleStatusText = isFrameLoading
+    ? `Loading · ${isDelayedLatest ? `Delayed · ${relativeTime}` : relativeTime}`
+    : frameStatusText
   const frameDescription = [
     frameTimeLabel,
-    isForecastFrame
-      ? `Forecast · ${relativeTime}`
-      : isDelayedLatest
-        ? `Delayed · ${relativeTime}`
-        : relativeTime,
-    isFrameLoading ? 'Loading frame' : undefined,
+    isFrameLoading
+      ? `Loading · ${isDelayedLatest ? `Delayed · ${relativeTime}` : relativeTime}`
+      : isForecastFrame
+        ? `Forecast · ${relativeTime}`
+        : isDelayedLatest
+          ? `Delayed · ${relativeTime}`
+          : relativeTime,
   ].filter(Boolean).join(' · ')
   const timelineEndLabel = hasForecastFrames
     ? 'Forecast'

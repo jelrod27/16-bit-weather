@@ -111,6 +111,35 @@ describe('useRadarUrlState playback timing and URL sync', () => {
     expect(setFrameIndex).toHaveBeenCalledWith(1)
   })
 
+  it('advances after the max load-wait timeout so stalled tiles never strand playback', () => {
+    const frameIndexRef = { current: 0 }
+    const isFrameLoadingRef = { current: true }
+    const setFrameIndex = jest.fn((next: number) => { frameIndexRef.current = next })
+
+    renderHook(() =>
+      useRadarUrlState({
+        isFullPage: true,
+        metadata: stubMetadata,
+        frames,
+        activeLayers: DEFAULT_RADAR_LAYERS,
+        tilePreferences: DEFAULT_RADAR_TILE_PREFERENCES,
+        mapInstanceRef: { current: null },
+        frameIndex: 0,
+        setFrameIndex,
+        isPlaying: true,
+        setIsPlaying: jest.fn(),
+        frameIndexRef,
+        isFrameLoadingRef,
+      }),
+    )
+
+    act(() => { jest.advanceTimersByTime(BASE_ANIMATION_INTERVAL_MS + 2400) })
+    expect(setFrameIndex).not.toHaveBeenCalled()
+
+    act(() => { jest.advanceTimersByTime(300) })
+    expect(setFrameIndex).toHaveBeenCalledWith(1)
+  })
+
   it('starts immediately from frame 0 when pressing Play on the newest frame, and Latest targets the newest observation over forecast frames', () => {
     const withForecast: RadarFrame[] = [
       ...frames,

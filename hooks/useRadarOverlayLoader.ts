@@ -16,6 +16,7 @@ import {
   getPresetLayers,
   fetchRadarOverlaySnapshot,
   initialRadarRefreshState,
+  isRadarForecastFrame,
   reduceRadarRefreshState,
   shouldAutoplayRadar,
 } from '@/lib/radar'
@@ -212,7 +213,14 @@ export function useRadarOverlayLoader({
 
         dispatchMetadata({ type: 'loaded', metadata: nextMetadata })
 
-        const liveIndex = Math.max(0, nextMetadata.frames.length - 1)
+        const maxIndex = Math.max(0, nextMetadata.frames.length - 1)
+        let latestObservedIndex = maxIndex
+        for (let i = nextMetadata.frames.length - 1; i >= 0; i -= 1) {
+          if (!isRadarForecastFrame(nextMetadata.frames[i])) {
+            latestObservedIndex = i
+            break
+          }
+        }
 
         if (!urlStateInitializedRef.current) {
           const parsed = parsedUrlStateRef.current
@@ -226,10 +234,10 @@ export function useRadarOverlayLoader({
           setTilePreferences(parsed.tilePreferences)
 
           const nextIndex = isWidget
-            ? liveIndex
+            ? latestObservedIndex
             : parsed.frameIndex != null
-              ? Math.min(parsed.frameIndex, liveIndex)
-              : liveIndex
+              ? Math.min(parsed.frameIndex, maxIndex)
+              : latestObservedIndex
           frameIndexRef.current = nextIndex
           setFrameIndex(nextIndex)
           urlStateInitializedRef.current = true
@@ -240,7 +248,7 @@ export function useRadarOverlayLoader({
             parsed.frameIndex == null && shouldAutoplayRadar(isFullPage, prefersReducedMotion),
           )
         } else {
-          const clampedIndex = Math.min(frameIndexRef.current, liveIndex)
+          const clampedIndex = Math.min(frameIndexRef.current, maxIndex)
           if (clampedIndex !== frameIndexRef.current) {
             frameIndexRef.current = clampedIndex
             setFrameIndex(clampedIndex)

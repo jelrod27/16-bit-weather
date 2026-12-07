@@ -204,4 +204,171 @@ test.describe('Radar Map', () => {
     await expect(page.getByText(/Universal Blue/i)).toBeVisible();
     await expect(page.getByLabel('Radar color scheme')).toHaveCount(0);
   });
+
+  test('keeps zoom and attribution controls clear of floating HUD across mobile, breakpoint, and desktop widths', async ({ page }) => {
+    const viewports = [
+      { width: 320, height: 568 },
+      { width: 390, height: 844 },
+      { width: 1119, height: 800 },
+      { width: 1120, height: 800 },
+      { width: 1183, height: 800 },
+      { width: 1184, height: 800 },
+      { width: 1440, height: 900 },
+    ];
+
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await navigateToRadarPage(page);
+    await waitForRadarToLoad(page);
+
+    for (const viewport of viewports) {
+      await page.setViewportSize(viewport);
+      await page.waitForTimeout(100);
+
+      const layout = await page.evaluate(() => {
+        const topBar = document.querySelector('[data-testid="radar-top-bar"] > div > div')?.getBoundingClientRect();
+        const zoomIn = document.querySelector('.ol-zoom-in')?.getBoundingClientRect();
+        const zoomOut = document.querySelector('.ol-zoom-out')?.getBoundingClientRect();
+        const attr = document.querySelector('.ol-attribution')?.getBoundingClientRect();
+        const dock = document.querySelector('[data-testid="radar-player-dock"]')?.getBoundingClientRect();
+        const presetBar = document.querySelector('[data-testid="radar-preset-bar"]')?.getBoundingClientRect();
+        const overflow = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+        return { topBar, zoomIn, zoomOut, attr, dock, presetBar, overflow };
+      });
+
+      expect(layout.topBar).toBeTruthy();
+      expect(layout.zoomIn).toBeTruthy();
+      expect(layout.zoomOut).toBeTruthy();
+      expect(layout.attr).toBeTruthy();
+      expect(layout.dock).toBeTruthy();
+      expect(layout.overflow).toBeLessThanOrEqual(0);
+      expect(layout.zoomIn!.width).toBeGreaterThanOrEqual(44);
+      expect(layout.zoomIn!.height).toBeGreaterThanOrEqual(44);
+      expect(layout.zoomOut!.width).toBeGreaterThanOrEqual(44);
+      expect(layout.zoomOut!.height).toBeGreaterThanOrEqual(44);
+
+      const intersects = (a: DOMRect, b: DOMRect) =>
+        a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+
+      expect(intersects(layout.zoomIn!, layout.topBar!)).toBe(false);
+      expect(intersects(layout.zoomOut!, layout.topBar!)).toBe(false);
+      expect(intersects(layout.zoomIn!, layout.dock!)).toBe(false);
+      expect(intersects(layout.zoomOut!, layout.dock!)).toBe(false);
+      expect(layout.attr!.bottom).toBeLessThanOrEqual(layout.dock!.top);
+      if (layout.presetBar && layout.presetBar.height > 0) {
+        expect(layout.attr!.bottom).toBeLessThanOrEqual(layout.presetBar.top);
+      }
+    }
+  });
+
+  test('shows Loading while slow scrubbed tiles are in flight and clears once resolved', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    let releaseSlowTiles!: () => void;
+    const slowTileGate = new Promise<void>((resolve) => { releaseSlowTiles = resolve; });
+    let markSlowTileSeen!: () => void;
+    const slowTileSeen = new Promise<void>((resolve) => { markSlowTileSeen = resolve; });
+
+    await page.route('**/api/radar/tile/**', async (route) => {
+      if (route.request().url().includes('/1718838000/')) {
+        markSlowTileSeen();
+        await slowTileGate;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'image/png',
+        body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'),
+      });
+    });
+
+    await page.goto('/radar?lat=40.7&lon=-74&layers=precip');
+    await waitForRadarToLoad(page);
+
+    // Frame index 6 corresponds to epoch 1718838000 in stubRadarApis.
+    await page.getByRole('slider', { name: 'Radar timeline' }).fill('6');
+    await slowTileSeen;
+    await expect(page.getByTestId('radar-frame-status')).toContainText(/^Loading ·/);
+
+    releaseSlowTiles();
+    await expect(page.getByTestId('radar-frame-status')).not.toContainText(/Loading/);
+  });
+
+  test('distinguishes fresh Latest, 30-minute Delayed boundary, and Forecast timestamps', async ({ page }) => {
+    const fixedNowMs = Date.UTC(2026, 11, 7, 19, 30, 0);
+    await page.clock.install({ time: fixedNowMs });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+
+    const buildMetadata = (latestAgeMinutes: number, includeForecast = false) => {
+      const latestMs = fixedNowMs - latestAgeMinutes * 60_000;
+      const frames = Array.from({ length: 4 }, (_, i) => {
+        const ts = latestMs - (3 - i) * 600_000;
+        return {
+          timestamp: ts,
+          isoTime: new Date(ts).toISOString(),
+          epochSeconds: Math.floor(ts / 1000),
+          offsetMinutes: i === 3 ? 0 : -((3 - i) * 10),
+          isLive: i === 3,
+          tilePath: `/v2/radar/${Math.floor(ts / 1000)}`,
+        };
+      });
+      if (includeForecast) {
+        const fcTs = latestMs + 20 * 60_000;
+        frames.push({
+          timestamp: fcTs,
+          isoTime: new Date(fcTs).toISOString(),
+          epochSeconds: Math.floor(fcTs / 1000),
+          offsetMinutes: 20,
+          isLive: false,
+          isForecast: true,
+          tilePath: `/v2/radar/${Math.floor(fcTs / 1000)}`,
+        } as typeof frames[number]);
+      }
+      return {
+        location: { lat: 40.7128, lon: -74.006 },
+        generatedAt: new Date(latestMs).toISOString(),
+        selectedProvider: {
+          id: 'rainviewer', displayName: 'RainViewer Radar', shortName: 'RainViewer',
+          coverage: 'global', protocol: 'xyz', attribution: 'RainViewer',
+          refreshIntervalSeconds: 300, frameStepMinutes: 10, pastMinutes: 30,
+          supportsAnimation: true, qualityTier: 'community', notes: [],
+        },
+        frames,
+        refreshIntervalSeconds: 300,
+        legend: [],
+        selectionReason: 'Fixed-clock test fixture.',
+        coverageRegion: 'us',
+        rainviewer: {
+          host: 'https://tilecache.rainviewer.com',
+          generated: Math.floor(latestMs / 1000),
+          version: '2.0', colorScheme: 2, smooth: true, snow: true, tileSize: 512,
+        },
+      };
+    };
+
+    let currentAge = 29;
+    let includeForecast = false;
+    await page.route('**/api/radar/metadata**', (route) => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(buildMetadata(currentAge, includeForecast)),
+    }));
+
+    // 29m old -> still Latest
+    await page.goto('/radar?lat=40.7128&lon=-74.006&layers=precip');
+    await waitForRadarToLoad(page);
+    await expect(page.getByTestId('radar-frame-status')).toHaveText('Latest · 29m ago');
+
+    // 30m old -> Delayed boundary
+    currentAge = 30;
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await waitForRadarToLoad(page);
+    await expect(page.getByTestId('radar-frame-status')).toHaveText('Delayed · 30m ago');
+    await expect(page.getByTestId('radar-player-dock')).toContainText('Latest (delayed)');
+
+    // Forecast frame -> Forecast · +20m
+    currentAge = 10;
+    includeForecast = true;
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await waitForRadarToLoad(page);
+    await page.getByRole('slider', { name: 'Radar timeline' }).fill('4');
+    await expect(page.getByTestId('radar-frame-status')).toHaveText('Forecast · +20m');
+  });
 });
