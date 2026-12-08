@@ -16,6 +16,7 @@ import {
   getPresetLayers,
   fetchRadarOverlaySnapshot,
   initialRadarRefreshState,
+  isRadarForecastFrame,
   reduceRadarRefreshState,
   shouldAutoplayRadar,
 } from '@/lib/radar'
@@ -59,6 +60,8 @@ export interface UseRadarOverlayLoaderResult {
   frames: RadarFrame[]
   metadataError: string | null
   tileHealth: RadarTileHealth
+  isFrameLoading: boolean
+  isFrameLoadingRef: { current: boolean }
   activeLayers: RadarShareLayerState
   layerSheetOpen: boolean
   setLayerSheetOpen: (open: boolean) => void
@@ -115,7 +118,55 @@ export function useRadarOverlayLoader({
   const [spcGeoJson, setSpcGeoJson] = useState<RadarFeatureCollection | null>(null)
   const [stormReports, setStormReports] = useState<RadarStormReport[]>([])
   const [radarSource, setRadarSource] = useState<XYZ | null>(null)
-  const tileHealth = useRadarTileHealth(radarSource, mapInstanceRef.current, activeLayers.precipitation && metadata != null)
+  const [isFrameLoading, setIsFrameLoading] = useState(false)
+  const isFrameLoadingRef = useRef(false)
+  const hasMetadata = metadata != null
+  const tileHealth = useRadarTileHealth(radarSource, mapInstanceRef.current, activeLayers.precipitation && hasMetadata)
+
+  useEffect(() => {
+    const updateLoading = (next: boolean) => {
+      isFrameLoadingRef.current = next
+      setIsFrameLoading(next)
+    }
+
+    if (!radarSource || !activeLayers.precipitation || !hasMetadata) {
+      updateLoading(false)
+      return
+    }
+
+    const pendingKeys = new Set<string>()
+    const syncSourceChange = () => {
+      pendingKeys.clear()
+      updateLoading(false)
+    }
+    const handleTileStart = (event: { tile?: { key?: string; getKey?: () => string } }) => {
+      const tile = event.tile
+      if (!tile || tile.key !== radarSource.getKey() || typeof tile.getKey !== 'function') return
+      pendingKeys.add(tile.getKey())
+      updateLoading(true)
+    }
+    const handleTileFinish = (event: { tile?: { getKey?: () => string } }) => {
+      const tile = event.tile
+      if (!tile || typeof tile.getKey !== 'function') return
+      if (pendingKeys.delete(tile.getKey()) && pendingKeys.size === 0) {
+        updateLoading(false)
+      }
+    }
+
+    radarSource.on('tileloadstart', handleTileStart as never)
+    radarSource.on('tileloadend', handleTileFinish as never)
+    radarSource.on('tileloaderror', handleTileFinish as never)
+    radarSource.on('change', syncSourceChange)
+
+    return () => {
+      pendingKeys.clear()
+      updateLoading(false)
+      radarSource.un('tileloadstart', handleTileStart as never)
+      radarSource.un('tileloadend', handleTileFinish as never)
+      radarSource.un('tileloaderror', handleTileFinish as never)
+      radarSource.un('change', syncSourceChange)
+    }
+  }, [radarSource, activeLayers.precipitation, hasMetadata])
 
   useEffect(() => {
     const map = mapInstanceRef.current
@@ -163,7 +214,14 @@ export function useRadarOverlayLoader({
 
         dispatchMetadata({ type: 'loaded', metadata: nextMetadata })
 
-        const liveIndex = Math.max(0, nextMetadata.frames.length - 1)
+        const maxIndex = Math.max(0, nextMetadata.frames.length - 1)
+        let latestObservedIndex = maxIndex
+        for (let i = nextMetadata.frames.length - 1; i >= 0; i -= 1) {
+          if (!isRadarForecastFrame(nextMetadata.frames[i])) {
+            latestObservedIndex = i
+            break
+          }
+        }
 
         if (!urlStateInitializedRef.current) {
           const parsed = parsedUrlStateRef.current
@@ -177,19 +235,21 @@ export function useRadarOverlayLoader({
           setTilePreferences(parsed.tilePreferences)
 
           const nextIndex = isWidget
-            ? liveIndex
+            ? latestObservedIndex
             : parsed.frameIndex != null
-              ? Math.min(parsed.frameIndex, liveIndex)
-              : liveIndex
+              ? Math.min(parsed.frameIndex, maxIndex)
+              : latestObservedIndex
           frameIndexRef.current = nextIndex
           setFrameIndex(nextIndex)
           urlStateInitializedRef.current = true
           const prefersReducedMotion = window.matchMedia?.(
             '(prefers-reduced-motion: reduce)',
           ).matches ?? false
-          setIsPlaying(shouldAutoplayRadar(isFullPage, prefersReducedMotion))
+          setIsPlaying(
+            parsed.frameIndex == null && shouldAutoplayRadar(isFullPage, prefersReducedMotion),
+          )
         } else {
-          const clampedIndex = Math.min(frameIndexRef.current, liveIndex)
+          const clampedIndex = Math.min(frameIndexRef.current, maxIndex)
           if (clampedIndex !== frameIndexRef.current) {
             frameIndexRef.current = clampedIndex
             setFrameIndex(clampedIndex)
@@ -262,7 +322,11 @@ export function useRadarOverlayLoader({
 
   const updateRadarTiles = useCallback(() => {
     const map = mapInstanceRef.current
-    if (!map || !metadata || !currentFrame?.tilePath) return
+    if (!map || !metadata || !currentFrame?.tilePath) {
+      radarLayerRef.current?.setVisible(false)
+      coverageLayerRef.current?.setVisible(false)
+      return
+    }
 
     const radarTemplate = buildRainViewerRadarTileTemplate(
       metadata.rainviewer.host,
@@ -434,6 +498,8 @@ export function useRadarOverlayLoader({
     frames,
     metadataError,
     tileHealth,
+    isFrameLoading,
+    isFrameLoadingRef,
     activeLayers,
     layerSheetOpen,
     setLayerSheetOpen,

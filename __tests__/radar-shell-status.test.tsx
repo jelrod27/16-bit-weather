@@ -33,6 +33,7 @@ const retainedRadar: ReturnType<typeof useRadarController> = {
   frames: [{ isLive: true, timestamp: 1_788_868_800_000, isoTime: '2026-09-08T12:00:00Z', epochSeconds: 1_788_868_800, offsetMinutes: 0 }],
   metadataError: null,
   tileHealth: 'healthy',
+  isFrameLoading: false,
   updatedLabel: '5:00 AM',
   activeLayers: {
     precipitation: false,
@@ -54,6 +55,9 @@ const retainedRadar: ReturnType<typeof useRadarController> = {
   frameIndex: 0,
   isPlaying: false,
   isLiveFrame: true,
+  isForecastFrame: false,
+  isLatestFrameDelayed: false,
+  hasForecastFrames: false,
   relativeTime: 'LATEST',
   speed: 1,
   setSpeed: jest.fn(),
@@ -110,5 +114,61 @@ describe('RadarShell retained-data status UI', () => {
     expect(screen.getByRole('status')).toHaveTextContent(
       'Updates delayed · showing last available frame',
     )
+  })
+
+  it('marks a delayed newest frame as delayed rather than live and surfaces loading state', () => {
+    mockUseRadarController.mockReturnValue({
+      ...retainedRadar,
+      isLiveFrame: true,
+      isLatestFrameDelayed: true,
+      isFrameLoading: true,
+      relativeTime: '45m ago',
+    })
+    render(<RadarShell displayMode="full-page" timeZone="America/New_York" />)
+
+    expect(screen.getByTestId('radar-frame-status')).toHaveTextContent('Loading · Delayed · 45m ago')
+    expect(screen.getByText('Latest (delayed)')).toBeInTheDocument()
+    expect(screen.getByTestId('radar-live-announcement')).toHaveTextContent(/delayed, 45m ago/i)
+
+    // Finishing load announces completion in the polite live region without adding role="status".
+    mockUseRadarController.mockReturnValue({
+      ...retainedRadar,
+      isLiveFrame: true,
+      isLatestFrameDelayed: false,
+      isFrameLoading: false,
+      relativeTime: '10m ago',
+    })
+    const { rerender } = render(<RadarShell displayMode="full-page" timeZone="America/New_York" />)
+    mockUseRadarController.mockReturnValue({
+      ...retainedRadar,
+      isLiveFrame: true,
+      isLatestFrameDelayed: false,
+      isFrameLoading: true,
+      relativeTime: '10m ago',
+    })
+    rerender(<RadarShell displayMode="full-page" timeZone="America/New_York" />)
+    mockUseRadarController.mockReturnValue({
+      ...retainedRadar,
+      isLiveFrame: true,
+      isLatestFrameDelayed: false,
+      isFrameLoading: false,
+      relativeTime: '10m ago',
+    })
+    rerender(<RadarShell displayMode="full-page" timeZone="America/New_York" />)
+    expect(screen.getAllByTestId('radar-live-announcement').at(-1)).toHaveTextContent('Radar frame loaded.')
+  })
+
+  it('distinguishes forecast frames from observed frames when present', () => {
+    mockUseRadarController.mockReturnValue({
+      ...retainedRadar,
+      isLiveFrame: false,
+      isForecastFrame: true,
+      hasForecastFrames: true,
+      relativeTime: '+20m',
+    })
+    render(<RadarShell displayMode="full-page" timeZone="America/New_York" />)
+
+    expect(screen.getByTestId('radar-frame-status')).toHaveTextContent('Forecast · +20m')
+    expect(screen.getByText(/Past observations and forecast/)).toBeInTheDocument()
   })
 })

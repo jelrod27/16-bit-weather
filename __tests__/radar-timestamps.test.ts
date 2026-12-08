@@ -1,6 +1,8 @@
 import {
   buildRadarFrames,
   formatRadarFrameAgeLabel,
+  isRadarForecastFrame,
+  isRadarFrameDelayed,
   normalizeRadarPastMinutes,
   normalizeRadarStepMinutes,
 } from '@/lib/radar/radar-timestamps'
@@ -68,4 +70,37 @@ it('handles unavailable frames and future clock skew without negative ages', () 
   const frame = buildRadarFrames({ now: 120000 })[0]
   expect(formatRadarFrameAgeLabel({ ...frame, timestamp: Number.NaN }, 0)).toBe('—')
   expect(formatRadarFrameAgeLabel({ ...frame, timestamp: 120000, isLive: true }, 110000)).toBe('0m ago')
+})
+
+it('flags delayed observed frames and formats forecast lead times distinctly', () => {
+  const now = Date.UTC(2026, 5, 18, 22, 0, 0)
+  const freshObserved = {
+    timestamp: now - 15 * 60_000,
+    isoTime: new Date(now - 15 * 60_000).toISOString(),
+    epochSeconds: Math.floor((now - 15 * 60_000) / 1000),
+    offsetMinutes: 0,
+    isLive: true,
+  }
+  const delayedObserved = {
+    ...freshObserved,
+    timestamp: now - 35 * 60_000,
+    isoTime: new Date(now - 35 * 60_000).toISOString(),
+    epochSeconds: Math.floor((now - 35 * 60_000) / 1000),
+  }
+  const forecastFrame = {
+    timestamp: now + 20 * 60_000,
+    isoTime: new Date(now + 20 * 60_000).toISOString(),
+    epochSeconds: Math.floor((now + 20 * 60_000) / 1000),
+    offsetMinutes: 20,
+    isLive: false,
+    isForecast: true,
+  }
+
+  expect(isRadarFrameDelayed(freshObserved, now)).toBe(false)
+  expect(isRadarFrameDelayed(delayedObserved, now)).toBe(true)
+  expect(isRadarFrameDelayed(forecastFrame, now)).toBe(false)
+  expect(isRadarForecastFrame(freshObserved)).toBe(false)
+  expect(isRadarForecastFrame(forecastFrame)).toBe(true)
+  expect(formatRadarFrameAgeLabel(forecastFrame, now)).toBe('+20m')
+  expect(formatRadarFrameAgeLabel({ ...forecastFrame, offsetMinutes: 70 }, now)).toBe('+1h 10m')
 })
