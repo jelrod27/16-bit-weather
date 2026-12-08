@@ -90,7 +90,7 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
   } = useRadarController(props)
   const selectedFrame = frames[frameIndex]
   const frameTimeLabel = selectedFrame?.isoTime
-    ? formatLocationTimeWithZone(selectedFrame.isoTime, props.timeZone ?? 'UTC')
+    ? formatLocationTimeWithZone(selectedFrame.isoTime, props.timeZone)
     : undefined
 
   return (

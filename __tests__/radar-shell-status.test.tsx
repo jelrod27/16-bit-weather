@@ -100,6 +100,23 @@ describe('RadarShell retained-data status UI', () => {
     expect(screen.getByRole('slider', { name: 'Radar timeline' })).toHaveAttribute('aria-valuetext', '7:10 AM PDT · LATEST')
   })
 
+  it('does not force UTC when no location timezone is passed', () => {
+    const isoTime = '2026-09-26T14:10:00Z'
+    mockUseRadarController.mockReturnValue({
+      ...retainedRadar,
+      frames: [{
+        timestamp: Date.parse(isoTime),
+        isoTime,
+        epochSeconds: Date.parse(isoTime) / 1000,
+        offsetMinutes: 0,
+        isLive: true,
+      }],
+    })
+    render(<RadarShell displayMode="full-page" />)
+    const timeEl = screen.getByRole('slider', { name: 'Radar timeline' })
+    expect(timeEl.getAttribute('aria-valuetext')).not.toContain('UTC')
+  })
+
   it('announces a failed refresh only after a successful radar load', () => {
     mockUseRadarController.mockReturnValue(retainedRadar)
     const { rerender } = render(<RadarShell displayMode="full-page" />)

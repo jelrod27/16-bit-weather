@@ -3,6 +3,10 @@ import {
   formatRainViewerHistoryLabel,
   normalizeRainViewerManifest,
 } from '@/lib/radar/rainviewer'
+import {
+  clearRainViewerManifestCache,
+  fetchRainViewerManifest,
+} from '@/lib/radar/rainviewer/fetch-manifest'
 
 describe('RainViewer manifest helpers', () => {
   const sampleManifest = {
@@ -36,5 +40,47 @@ describe('RainViewer manifest helpers', () => {
 
   it('formats a 2-hour label for a full RainViewer loop', () => {
     expect(formatRainViewerHistoryLabel(13)).toBe('-2h')
+  })
+
+  it('fetches manifest with cache: no-store and hard-expires after 2 minutes instead of serving stale data', async () => {
+    jest.useFakeTimers()
+    jest.setSystemTime(new Date('2026-12-08T22:00:00Z'))
+    clearRainViewerManifestCache()
+    const originalFetch = global.fetch
+    let generated = 1796767200
+    const fetchMock = jest.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        ...sampleManifest,
+        generated,
+      }),
+    })) as unknown as typeof fetch
+    global.fetch = fetchMock
+
+    try {
+      const first = await fetchRainViewerManifest()
+      expect(first.generated).toBe(1796767200)
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('weather-maps.json'),
+        expect.objectContaining({ cache: 'no-store' }),
+      )
+
+      // Within the 2-minute TTL window, returns cached fresh manifest.
+      generated = 1796767800
+      jest.advanceTimersByTime(60_000)
+      const cached = await fetchRainViewerManifest()
+      expect(cached.generated).toBe(1796767200)
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+
+      // Past the 2-minute TTL, blocks for a fresh manifest rather than serving stale frames.
+      jest.advanceTimersByTime(61_000)
+      const refreshed = await fetchRainViewerManifest()
+      expect(refreshed.generated).toBe(1796767800)
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+    } finally {
+      global.fetch = originalFetch
+      clearRainViewerManifestCache()
+      jest.useRealTimers()
+    }
   })
 })
