@@ -20,6 +20,7 @@ import { useRouter } from "next/navigation"
 import { LoadingSpinner } from "@/components/ui/loading-state"
 import { useTheme } from '@/components/theme-provider'
 import PageWrapper from "@/components/page-wrapper"
+import SupportLink from "@/components/support-link"
 import WeatherSearch from "@/components/weather-search"
 import dynamic from 'next/dynamic'
 
@@ -160,6 +161,9 @@ function WeatherApp({ children }: WeatherAppProps): React.ReactElement {
           {weather && showCityLinks && <RandomCityLinks theme={theme || 'nord'} />}
         </ResponsiveContainer>
       </div>
+      <p className="px-4 py-4 text-center">
+        <SupportLink>Support 16-Bit Weather</SupportLink>
+      </p>
     </PageWrapper>
     <div hidden={!weather} data-testid="home-discovery">{children}</div>
     </>
