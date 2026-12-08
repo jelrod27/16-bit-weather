@@ -59,6 +59,8 @@ const retainedRadar: ReturnType<typeof useRadarController> = {
   isForecastFrame: false,
   isLatestFrameDelayed: false,
   hasForecastFrames: false,
+  observedFrameCount: 1,
+  latestObservedIndex: 0,
   relativeTime: 'LATEST',
   speed: 1,
   setSpeed: jest.fn(),
@@ -179,6 +181,35 @@ describe('RadarShell retained-data status UI', () => {
   it('distinguishes forecast frames from observed frames when present', () => {
     mockUseRadarController.mockReturnValue({
       ...retainedRadar,
+      metadata: {
+        ...retainedRadar.metadata!,
+        forecastProvider: {
+          id: 'iem-hrrr',
+          displayName: 'NOAA HRRR Future Radar',
+          attribution: 'NOAA HRRR via IEM',
+          modelInitUtc: '2026-12-08T20:00:00.000Z',
+        },
+      },
+      frames: [
+        ...Array.from({ length: 13 }, (_, idx) => ({
+          isLive: idx === 12,
+          timestamp: 1_788_868_800_000 + idx * 600_000,
+          isoTime: '2026-09-08T12:00:00Z',
+          epochSeconds: 1_788_868_800 + idx * 600,
+          offsetMinutes: (idx - 12) * 10,
+        })),
+        {
+          isLive: false,
+          isForecast: true,
+          timestamp: 1_788_877_200_000,
+          isoTime: '2026-09-08T14:20:00Z',
+          epochSeconds: 1_788_877_200,
+          offsetMinutes: 20,
+        },
+      ],
+      frameIndex: 13,
+      observedFrameCount: 13,
+      latestObservedIndex: 12,
       isLiveFrame: false,
       isForecastFrame: true,
       hasForecastFrames: true,
@@ -187,6 +218,9 @@ describe('RadarShell retained-data status UI', () => {
     render(<RadarShell displayMode="full-page" timeZone="America/New_York" />)
 
     expect(screen.getByTestId('radar-frame-status')).toHaveTextContent('Forecast · +20m')
+    expect(screen.getByTestId('radar-now-marker')).toBeInTheDocument()
+    expect(screen.getByText('-2h')).toBeInTheDocument()
+    expect(screen.getByText(/Future: NOAA HRRR via IEM/)).toBeInTheDocument()
     expect(screen.getByText(/Past observations and forecast/)).toBeInTheDocument()
   })
 

@@ -1,0 +1,114 @@
+import {
+  buildHrrrForecastFrames,
+  buildIemHrrrTileTemplate,
+  isHrrrConusCoverage,
+  isIemHrrrTilePath,
+  normalizeHrrrRunMetadata,
+} from '@/lib/radar/hrrr'
+import { buildRadarMetadata } from '@/lib/radar/providers/registry'
+
+describe('NOAA HRRR future radar via IEM', () => {
+  it('checks CONUS HRRR coverage while excluding Hawaii, Alaska, and overseas', () => {
+    expect(isHrrrConusCoverage(37.7749, -122.4194)).toBe(true) // San Francisco
+    expect(isHrrrConusCoverage(40.7128, -74.006)).toBe(true) // New York
+    expect(isHrrrConusCoverage(43.6532, -79.3832)).toBe(true) // Toronto
+    expect(isHrrrConusCoverage(21.3069, -157.8583)).toBe(false) // Honolulu
+    expect(isHrrrConusCoverage(61.2181, -149.9003)).toBe(false) // Anchorage
+    expect(isHrrrConusCoverage(51.5072, -0.1276)).toBe(false) // London
+  })
+
+  it('normalizes IEM HRRR run metadata into an immutable init timestamp', () => {
+    expect(normalizeHrrrRunMetadata({
+      model_init_utc: '2026-12-08T20:00:00Z',
+      forecast_minute: 0,
+    })).toEqual({
+      modelInitUtc: '2026-12-08T20:00:00.000Z',
+      initStamp: '202612082000',
+    })
+
+    expect(normalizeHrrrRunMetadata({ radar: { past: [] } })).toBeNull()
+    expect(normalizeHrrrRunMetadata(null)).toBeNull()
+  })
+
+  it('aligns future HRRR frames strictly ahead of the latest observed scan', () => {
+    const run = {
+      modelInitUtc: '2026-12-08T20:00:00.000Z',
+      initStamp: '202612082000',
+    }
+    const latestObservedMs = Date.parse('2026-12-08T22:20:00Z')
+    const frames = buildHrrrForecastFrames(run, latestObservedMs, 12)
+
+    expect(frames).toHaveLength(12)
+    expect(frames[0]).toMatchObject({
+      isoTime: '2026-12-08T22:30:00.000Z',
+      offsetMinutes: 10,
+      isLive: false,
+      isForecast: true,
+      tilePath: '/iem/hrrr::REFP-F0150-202612082000',
+    })
+    expect(frames[1]).toMatchObject({
+      isoTime: '2026-12-08T22:45:00.000Z',
+      offsetMinutes: 25,
+      tilePath: '/iem/hrrr::REFP-F0165-202612082000',
+    })
+    expect(frames.at(-1)).toMatchObject({
+      isoTime: '2026-12-09T01:15:00.000Z',
+      offsetMinutes: 175,
+      tilePath: '/iem/hrrr::REFP-F0315-202612082000',
+    })
+  })
+
+  it('switches HRRR tile product between precip-type (REFP) and reflectivity (REFD)', () => {
+    const path = '/iem/hrrr::REFP-F0150-202612082000'
+    expect(isIemHrrrTilePath(path)).toBe(true)
+    expect(isIemHrrrTilePath('/v2/radar/abc123')).toBe(false)
+    expect(buildIemHrrrTileTemplate(path, { snow: true })).toBe(
+      '/api/radar/tile/iem/hrrr::REFP-F0150-202612082000/{z}/{x}/{y}.png',
+    )
+    expect(buildIemHrrrTileTemplate(path, { snow: false })).toBe(
+      '/api/radar/tile/iem/hrrr::REFD-F0150-202612082000/{z}/{x}/{y}.png',
+    )
+  })
+
+  it('appends HRRR forecast frames in buildRadarMetadata for CONUS and skips outside CONUS', async () => {
+    const rainviewerManifest = {
+      version: '2.0',
+      generated: Math.floor(Date.parse('2026-12-08T22:20:00Z') / 1000),
+      host: 'https://tilecache.rainviewer.com',
+      radar: {
+        past: [
+          { time: Math.floor(Date.parse('2026-12-08T22:10:00Z') / 1000), path: '/v2/radar/aaa111' },
+          { time: Math.floor(Date.parse('2026-12-08T22:20:00Z') / 1000), path: '/v2/radar/bbb222' },
+        ],
+      },
+    }
+    const fetchMock = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes('mesonet.agron.iastate.edu')) {
+        return {
+          ok: true,
+          json: async () => ({ model_init_utc: '2026-12-08T20:00:00Z' }),
+        }
+      }
+      return {
+        ok: true,
+        json: async () => rainviewerManifest,
+      }
+    }) as unknown as typeof fetch
+
+    const usMetadata = await buildRadarMetadata(37.7749, -122.4194, fetchMock)
+    expect(usMetadata.frames).toHaveLength(14)
+    expect(usMetadata.frames[1].isLive).toBe(true)
+    expect(usMetadata.frames[2].isForecast).toBe(true)
+    expect(usMetadata.forecastProvider).toEqual({
+      id: 'iem-hrrr',
+      displayName: 'NOAA HRRR Future Radar',
+      attribution: 'NOAA HRRR via IEM',
+      modelInitUtc: '2026-12-08T20:00:00.000Z',
+    })
+
+    const londonMetadata = await buildRadarMetadata(51.5072, -0.1276, fetchMock)
+    expect(londonMetadata.frames).toHaveLength(2)
+    expect(londonMetadata.forecastProvider).toBeUndefined()
+  })
+})

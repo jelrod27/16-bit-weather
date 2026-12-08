@@ -21,6 +21,12 @@ import {
   shouldAutoplayRadar,
 } from '@/lib/radar'
 import {
+  buildIemHrrrTileTemplate,
+  IEM_HRRR_MAX_NATIVE_ZOOM,
+  IEM_HRRR_TILE_SIZE,
+  isIemHrrrTilePath,
+} from '@/lib/radar/hrrr'
+import {
   buildRainViewerCoverageTileTemplate,
   buildRainViewerRadarTileTemplate,
   RAINVIEWER_MAX_NATIVE_ZOOM,
@@ -181,6 +187,7 @@ export function useRadarOverlayLoader({
   const urlStateInitializedRef = useRef(false)
   const frameIndexRef = useRef(0)
   const lastRadarTileFetchRef = useRef<string | null>(null)
+  const lastRadarSourceKindRef = useRef<'rainviewer' | 'iem-hrrr' | null>(null)
 
   useEffect(() => {
     setIsMounted(true)
@@ -328,41 +335,56 @@ export function useRadarOverlayLoader({
       return
     }
 
-    const radarTemplate = buildRainViewerRadarTileTemplate(
-      metadata.rainviewer.host,
-      currentFrame.tilePath,
-      {
-        size: metadata.rainviewer.tileSize,
-        colorScheme: RAINVIEWER_TILE_COLOR_PARAM,
-        smooth: tilePreferences.smooth,
-        snow: tilePreferences.snow,
-      },
-    )
-    const tileFetchKey = getRadarTileFetchKey(tilePreferences, metadata.rainviewer.tileSize)
+    const isIemFrame = isIemHrrrTilePath(currentFrame.tilePath)
+    const sourceKind: 'rainviewer' | 'iem-hrrr' = isIemFrame ? 'iem-hrrr' : 'rainviewer'
+    const tileSize = isIemFrame ? IEM_HRRR_TILE_SIZE : metadata.rainviewer.tileSize
+    const maxNativeZoom = isIemFrame ? IEM_HRRR_MAX_NATIVE_ZOOM : RAINVIEWER_MAX_NATIVE_ZOOM
+
+    const radarTemplate = isIemFrame
+      ? buildIemHrrrTileTemplate(currentFrame.tilePath, { snow: tilePreferences.snow })
+      : buildRainViewerRadarTileTemplate(
+          metadata.rainviewer.host,
+          currentFrame.tilePath,
+          {
+            size: metadata.rainviewer.tileSize,
+            colorScheme: RAINVIEWER_TILE_COLOR_PARAM,
+            smooth: tilePreferences.smooth,
+            snow: tilePreferences.snow,
+          },
+        )
+    const tileFetchKey = `${sourceKind}:${getRadarTileFetchKey(tilePreferences, tileSize)}`
     const tileFetchChanged = lastRadarTileFetchRef.current != null
       && lastRadarTileFetchRef.current !== tileFetchKey
+    const sourceKindChanged = lastRadarSourceKindRef.current != null
+      && lastRadarSourceKindRef.current !== sourceKind
     lastRadarTileFetchRef.current = tileFetchKey
+    lastRadarSourceKindRef.current = sourceKind
+
+    const createRadarXyzSource = () => {
+      const imageAttempts = new WeakMap<object, number>()
+      return new XYZ({
+        url: radarTemplate,
+        crossOrigin: 'anonymous',
+        maxZoom: maxNativeZoom,
+        tileSize,
+        transition: 0,
+        tileLoadFunction: (tile, src) => {
+          if (!('getImage' in tile) || typeof tile.getImage !== 'function') return
+          const image: unknown = tile.getImage()
+          if (!(image instanceof HTMLImageElement)) return
+          const attempt = imageAttempts.get(tile) ?? 0
+          imageAttempts.set(tile, attempt + 1)
+          // Firefox may reuse a failed decoded image for an identical URL.
+          // Retry the same logical tile with a fresh browser request key.
+          image.src = attempt === 0 ? src : `${src}?retry=${attempt}`
+        },
+      })
+    }
 
     if (!radarLayerRef.current) {
-      const imageAttempts = new WeakMap<object, number>()
+      const nextSource = createRadarXyzSource()
       const layer = new TileLayer({
-        source: new XYZ({
-          url: radarTemplate,
-          crossOrigin: 'anonymous',
-          maxZoom: RAINVIEWER_MAX_NATIVE_ZOOM,
-          tileSize: metadata.rainviewer.tileSize,
-          transition: 0,
-          tileLoadFunction: (tile, src) => {
-            if (!('getImage' in tile) || typeof tile.getImage !== 'function') return
-            const image: unknown = tile.getImage()
-            if (!(image instanceof HTMLImageElement)) return
-            const attempt = imageAttempts.get(tile) ?? 0
-            imageAttempts.set(tile, attempt + 1)
-            // Firefox may reuse a failed decoded image for an identical URL.
-            // Retry the same logical tile with a fresh browser request key.
-            image.src = attempt === 0 ? src : `${src}?retry=${attempt}`
-          },
-        }),
+        source: nextSource,
         opacity,
         zIndex: 500,
         className: 'radar-precip-layer',
@@ -370,7 +392,15 @@ export function useRadarOverlayLoader({
       })
       layer.setVisible(activeLayers.precipitation)
       radarLayerRef.current = layer
-      setRadarSource(layer.getSource())
+      setRadarSource(nextSource)
+    } else if (sourceKindChanged) {
+      // RainViewer (512px, z<=7) and IEM HRRR (256px, z<=12) use different
+      // tile grids; swap the XYZ source cleanly when crossing the boundary.
+      const nextSource = createRadarXyzSource()
+      radarLayerRef.current.setSource(nextSource)
+      radarLayerRef.current.setOpacity(opacity)
+      radarLayerRef.current.setVisible(activeLayers.precipitation)
+      setRadarSource(nextSource)
     } else {
       const source = radarLayerRef.current.getSource()
       if (source instanceof XYZ) {

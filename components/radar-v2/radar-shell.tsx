@@ -79,6 +79,8 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
     isForecastFrame,
     isLatestFrameDelayed,
     hasForecastFrames,
+    observedFrameCount,
+    latestObservedIndex,
     relativeTime,
     speed,
     setSpeed,
@@ -211,6 +213,9 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
                 <RadarPlayerDock
                   frameIndex={frameIndex}
                   frameCount={frames.length}
+                  observedFrameCount={observedFrameCount}
+                  latestObservedIndex={latestObservedIndex}
+                  forecastAttribution={metadata?.forecastProvider?.attribution}
                   isPlaying={isPlaying}
                   isLiveFrame={isLiveFrame}
                   isForecastFrame={isForecastFrame}

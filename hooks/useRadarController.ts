@@ -84,6 +84,8 @@ export type UseRadarControllerResult = {
   isForecastFrame: boolean
   isLatestFrameDelayed: boolean
   hasForecastFrames: boolean
+  observedFrameCount: number
+  latestObservedIndex: number
   relativeTime: string
   suspendUrlSync: () => void
   speed: 0.5 | 1 | 2
@@ -167,10 +169,13 @@ export function useRadarController({
   const frames = overlay.frames ?? []
   const currentFrame = frames[overlay.frameIndex]
   let latestObservedFrame: RadarFrame | undefined
-  for (let i = frames.length - 1; i >= 0; i -= 1) {
+  let latestObservedIndex = Math.max(0, frames.length - 1)
+  let observedFrameCount = 0
+  for (let i = 0; i < frames.length; i += 1) {
     if (!isRadarForecastFrame(frames[i])) {
       latestObservedFrame = frames[i]
-      break
+      latestObservedIndex = i
+      observedFrameCount += 1
     }
   }
   const isForecastFrame = isRadarForecastFrame(currentFrame)
@@ -218,6 +223,8 @@ export function useRadarController({
     isForecastFrame,
     isLatestFrameDelayed,
     hasForecastFrames,
+    observedFrameCount: observedFrameCount > 0 ? observedFrameCount : frames.length,
+    latestObservedIndex,
     relativeTime: formatRadarFrameAgeLabel(currentFrame, now),
     suspendUrlSync: url.suspendUrlSync,
     speed: url.speed,

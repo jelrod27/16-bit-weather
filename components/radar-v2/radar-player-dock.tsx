@@ -9,6 +9,9 @@ import { RadarPlaybackSpeed } from '@/components/radar-v2/radar-playback-speed'
 interface RadarPlayerDockProps {
   frameIndex: number
   frameCount: number
+  observedFrameCount?: number
+  latestObservedIndex?: number
+  forecastAttribution?: string
   isPlaying: boolean
   isLiveFrame: boolean
   isForecastFrame?: boolean
@@ -32,6 +35,9 @@ interface RadarPlayerDockProps {
 export function RadarPlayerDock({
   frameIndex,
   frameCount,
+  observedFrameCount,
+  latestObservedIndex,
+  forecastAttribution,
   isPlaying,
   isLiveFrame,
   isForecastFrame = false,
@@ -52,7 +58,10 @@ export function RadarPlayerDock({
   onLiveTap,
 }: RadarPlayerDockProps): React.JSX.Element {
   const maxIndex = Math.max(0, frameCount - 1)
-  const historyLabel = formatRainViewerHistoryLabel(frameCount)
+  const historyLabel = formatRainViewerHistoryLabel(observedFrameCount ?? frameCount)
+  const nowMarkerPercent = hasForecastFrames && maxIndex > 0 && latestObservedIndex != null
+    ? Math.max(0, Math.min(100, (latestObservedIndex / maxIndex) * 100))
+    : null
   const isDelayedLatest = isLiveFrame && isLatestFrameDelayed
   const normalizedRelative = relativeTime.trim().toLowerCase()
   const frameStatusText = isForecastFrame
@@ -181,16 +190,26 @@ export function RadarPlayerDock({
         </div>
 
         <div className="px-1">
-          <input
-            type="range"
-            min={0}
-            max={maxIndex}
-            value={frameIndex}
-            onChange={(event) => onFrameChange(Number.parseInt(event.target.value, 10))}
-            className="block h-6 w-full cursor-pointer accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            aria-label="Radar timeline"
-            aria-valuetext={frameDescription}
-          />
+          <div className="relative">
+            {nowMarkerPercent != null ? (
+              <span
+                aria-hidden="true"
+                data-testid="radar-now-marker"
+                style={{ left: `${nowMarkerPercent}%` }}
+                className="pointer-events-none absolute top-1 bottom-1 w-0.5 -translate-x-1/2 rounded-full bg-primary/80"
+              />
+            ) : null}
+            <input
+              type="range"
+              min={0}
+              max={maxIndex}
+              value={frameIndex}
+              onChange={(event) => onFrameChange(Number.parseInt(event.target.value, 10))}
+              className="block h-6 w-full cursor-pointer accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              aria-label="Radar timeline"
+              aria-valuetext={frameDescription}
+            />
+          </div>
           <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
             <span>{historyLabel}</span>
             <span>Frame {frameIndex + 1} / {frameCount}</span>
@@ -203,6 +222,7 @@ export function RadarPlayerDock({
           <a href="https://www.rainviewer.com/" className="text-primary underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" target="_blank" rel="noreferrer">
             RainViewer
           </a>
+          {hasForecastFrames && forecastAttribution ? ` · Future: ${forecastAttribution}` : null}
           {' · '}
           {hasForecastFrames ? 'Past observations and forecast.' : 'Past observations, not a forecast.'}
         </p>
