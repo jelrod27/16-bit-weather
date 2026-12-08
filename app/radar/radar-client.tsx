@@ -10,7 +10,10 @@ import dynamicImport from 'next/dynamic'
 import Link from 'next/link'
 import { ArrowLeft, Map as MapIcon } from 'lucide-react'
 import { useLocationContext } from '@/components/location-context'
-import { parseRadarCoordinateTarget } from '@/lib/radar/radar-location-target'
+import {
+  parseRadarCoordinateTarget,
+  resolveRadarSelectedPlace,
+} from '@/lib/radar/radar-location-target'
 import { useTheme } from '@/components/theme-provider'
 import { fetchWeatherData } from '@/lib/weather'
 import WeatherSearch from '@/components/weather-search'
@@ -99,7 +102,7 @@ export default function RadarClient() {
     },
     [searchParams, urlLocation],
   )
-  const targetLocation = coordinateTarget || warningId ? null : urlLocation || currentLocation
+  const targetLocation = coordinateTarget ? null : urlLocation || (warningId ? null : currentLocation)
 
   useEffect(() => {
     let cancelled = false
@@ -144,6 +147,16 @@ export default function RadarClient() {
       cancelled = true
     }
   }, [coordinateTarget, targetLocation])
+
+  const selectedPlace = useMemo(
+    () =>
+      resolveRadarSelectedPlace({
+        weatherCoordinates: weatherData?.coordinates,
+        coordinateTarget,
+        warningId,
+      }),
+    [coordinateTarget, warningId, weatherData],
+  )
 
   const activeTarget = useMemo(() => {
     const bounds = nwsGeometryBBox(warning?.geometry)
@@ -241,6 +254,7 @@ export default function RadarClient() {
         learnHref={learnHref}
         latitude={activeTarget.latitude}
         longitude={activeTarget.longitude}
+        markerLocation={selectedPlace}
         locationName={activeTarget.label}
         timeZone={weatherData?.timezone || searchParams.get('tz') || undefined}
         theme={theme || 'nord'}

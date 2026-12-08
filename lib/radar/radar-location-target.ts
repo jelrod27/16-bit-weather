@@ -4,8 +4,48 @@ export interface RadarCoordinateTarget {
   label: string
 }
 
+export interface RadarSelectedPlace {
+  latitude: number
+  longitude: number
+}
+
 interface SearchParamsReader {
   get(name: string): string | null
+}
+
+export function resolveRadarSelectedPlace(options: {
+  weatherCoordinates?: { lat?: number | null; lon?: number | null } | null
+  coordinateTarget?: RadarCoordinateTarget | null
+  warningId?: string | null
+}): RadarSelectedPlace | null {
+  const { weatherCoordinates, coordinateTarget, warningId } = options
+
+  if (
+    weatherCoordinates &&
+    typeof weatherCoordinates.lat === 'number' &&
+    Number.isFinite(weatherCoordinates.lat) &&
+    typeof weatherCoordinates.lon === 'number' &&
+    Number.isFinite(weatherCoordinates.lon)
+  ) {
+    return {
+      latitude: weatherCoordinates.lat,
+      longitude: weatherCoordinates.lon,
+    }
+  }
+
+  if (
+    !warningId &&
+    coordinateTarget &&
+    Number.isFinite(coordinateTarget.latitude) &&
+    Number.isFinite(coordinateTarget.longitude)
+  ) {
+    return {
+      latitude: coordinateTarget.latitude,
+      longitude: coordinateTarget.longitude,
+    }
+  }
+
+  return null
 }
 
 export function parseRadarCoordinateTarget(

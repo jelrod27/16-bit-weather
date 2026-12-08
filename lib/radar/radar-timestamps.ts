@@ -11,7 +11,25 @@ export interface RadarFrame {
   epochSeconds: number
   offsetMinutes: number
   isLive: boolean
+  isForecast?: boolean
   tilePath?: string
+}
+
+export const RADAR_DELAYED_THRESHOLD_MINUTES = 30
+
+export function isRadarForecastFrame(frame: RadarFrame | undefined): boolean {
+  if (!frame) return false
+  return Boolean(frame.isForecast || frame.offsetMinutes > 0)
+}
+
+export function isRadarFrameDelayed(
+  frame: RadarFrame | undefined,
+  now = Date.now(),
+  thresholdMinutes = RADAR_DELAYED_THRESHOLD_MINUTES,
+): boolean {
+  if (!frame || isRadarForecastFrame(frame)) return false
+  if (!Number.isFinite(frame.timestamp) || !Number.isFinite(now)) return false
+  return (now - frame.timestamp) / 60000 >= thresholdMinutes
 }
 
 export function formatRadarFrameAgeLabel(
@@ -20,6 +38,17 @@ export function formatRadarFrameAgeLabel(
 ): string {
   if (!frame) return '—'
   if (!Number.isFinite(frame.timestamp) || !Number.isFinite(now)) return '—'
+
+  if (isRadarForecastFrame(frame)) {
+    const rawLeadMinutes = frame.offsetMinutes > 0
+      ? frame.offsetMinutes
+      : Math.round((frame.timestamp - now) / 60000)
+    const leadMinutes = Math.max(1, rawLeadMinutes)
+    if (leadMinutes < 60) return `+${leadMinutes}m`
+    const hours = Math.floor(leadMinutes / 60)
+    const remainder = leadMinutes % 60
+    return remainder > 0 ? `+${hours}h ${remainder}m` : `+${hours}h`
+  }
 
   const minutes = Math.max(0, Math.floor((now - frame.timestamp) / 60000))
   if (minutes < 60) return `${minutes}m ago`

@@ -18,6 +18,7 @@ import { ShareButtons } from '@/components/share-buttons'
 
 import type { ThemeType } from '@/lib/theme-config'
 import type { NWSAlertDetail } from '@/lib/services/nws-alerts-service'
+import type { RadarCoordinates } from '@/hooks/useRadarMapEngine'
 
 interface RadarShellProps {
   selectedWarning?: NWSAlertDetail | null
@@ -26,6 +27,7 @@ interface RadarShellProps {
   learnHref?: string
   latitude?: number
   longitude?: number
+  markerLocation?: RadarCoordinates | null
   locationName?: string
   /** IANA timezone so "updated" stamps use the viewed location's clock. */
   timeZone?: string
@@ -54,6 +56,7 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
     frames,
     metadataError,
     tileHealth,
+    isFrameLoading,
     updatedLabel,
     activeLayers,
     layerSheetOpen,
@@ -70,6 +73,9 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
     frameIndex,
     isPlaying,
     isLiveFrame,
+    isForecastFrame,
+    isLatestFrameDelayed,
+    hasForecastFrames,
     relativeTime,
     speed,
     setSpeed,
@@ -202,6 +208,10 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
                   frameCount={frames.length}
                   isPlaying={isPlaying}
                   isLiveFrame={isLiveFrame}
+                  isForecastFrame={isForecastFrame}
+                  isLatestFrameDelayed={isLatestFrameDelayed}
+                  hasForecastFrames={hasForecastFrames}
+                  isFrameLoading={isFrameLoading}
                   relativeTime={relativeTime}
                   frameTimeLabel={frameTimeLabel}
                   frameIsoTime={selectedFrame?.isoTime}

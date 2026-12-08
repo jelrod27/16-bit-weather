@@ -95,6 +95,8 @@
     "__tests__/forecast-brief.test.tsx",
     "__tests__/weather-journey.test.tsx",
     "__tests__/radar-controls.test.tsx",
+    "__tests__/radar-map-engine.test.tsx",
+    "__tests__/radar-playback-timing.test.tsx",
     "__tests__/radar-shell-status.test.tsx",
     "__tests__/radar-tile-recovery.test.ts",
     "tests/e2e/radar-tile-rendering.spec.ts",
