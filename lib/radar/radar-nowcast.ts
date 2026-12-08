@@ -247,7 +247,3 @@ export async function fetchRadarNowcast(
   const key = `${lat.toFixed(2)},${lon.toFixed(2)}`
   return nowcastCache.load(key, () => requestRadarNowcast(lat, lon, fetch))
 }
-
-export function clearRadarNowcastCache(): void {
-  nowcastCache.clear()
-}

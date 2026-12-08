@@ -153,7 +153,3 @@ export async function fetchHrrrRunMetadataSafe(
   }
   return loaded
 }
-
-export function clearHrrrRunCache(): void {
-  hrrrRunCache.clear()
-}
