@@ -6,6 +6,7 @@ import { formatLocationTimeWithZone } from '@/lib/format-location-time'
 import { cn } from '@/lib/utils'
 import { RadarInspector } from '@/components/radar-v2/radar-inspector'
 import { RadarLayerSheet } from '@/components/radar-v2/radar-layer-sheet'
+import { RadarNowcastStrip } from '@/components/radar-v2/radar-nowcast-strip'
 import { RadarPlayerDock } from '@/components/radar-v2/radar-player-dock'
 import { RadarPlaybackSpeed } from '@/components/radar-v2/radar-playback-speed'
 import { RadarPrecipLegend } from '@/components/radar-v2/radar-precip-legend'
@@ -53,6 +54,8 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
     searchError,
     shareConfig,
     metadata,
+    nowcast,
+    effectiveTimeZone,
     frames,
     metadataError,
     tileHealth,
@@ -89,8 +92,9 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
     handleLiveTap,
   } = useRadarController(props)
   const selectedFrame = frames[frameIndex]
+  const resolvedTimeZone = props.timeZone ?? effectiveTimeZone ?? nowcast?.timezone ?? undefined
   const frameTimeLabel = selectedFrame?.isoTime
-    ? formatLocationTimeWithZone(selectedFrame.isoTime, props.timeZone)
+    ? formatLocationTimeWithZone(selectedFrame.isoTime, resolvedTimeZone)
     : undefined
 
   return (
@@ -203,6 +207,7 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
                     onOpenLayers={() => setLayerSheetOpen(true)}
                   />
                 </div>
+                {nowcast ? <RadarNowcastStrip nowcast={nowcast} /> : null}
                 <RadarPlayerDock
                   frameIndex={frameIndex}
                   frameCount={frames.length}

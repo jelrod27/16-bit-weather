@@ -30,6 +30,7 @@ const retainedRadar: ReturnType<typeof useRadarController> = {
       version: '2.0', colorScheme: 2, smooth: true, snow: true, tileSize: 512,
     },
   },
+  nowcast: null,
   frames: [{ isLive: true, timestamp: 1_788_868_800_000, isoTime: '2026-09-08T12:00:00Z', epochSeconds: 1_788_868_800, offsetMinutes: 0 }],
   metadataError: null,
   tileHealth: 'healthy',
@@ -187,5 +188,37 @@ describe('RadarShell retained-data status UI', () => {
 
     expect(screen.getByTestId('radar-frame-status')).toHaveTextContent('Forecast · +20m')
     expect(screen.getByText(/Past observations and forecast/)).toBeInTheDocument()
+  })
+
+  it('renders the 15-minute precipitation nowcast strip and inherits its location timezone', () => {
+    const isoTime = '2026-09-26T14:10:00Z'
+    mockUseRadarController.mockReturnValue({
+      ...retainedRadar,
+      nowcast: {
+        location: { lat: 37.77, lon: -122.42 },
+        timezone: 'America/Los_Angeles',
+        generatedAt: isoTime,
+        summary: 'Dry now · Light rain likely in ~30m',
+        isPrecipitatingNow: false,
+        currentKind: 'none',
+        currentIntensity: 'none',
+        slots: [
+          { timestamp: 1, isoTime, offsetMinutes: 0, precipitationMm: 0, rainMm: 0, snowfallCm: 0, intensity: 'none', kind: 'none' },
+          { timestamp: 2, isoTime, offsetMinutes: 15, precipitationMm: 0, rainMm: 0, snowfallCm: 0, intensity: 'none', kind: 'none' },
+          { timestamp: 3, isoTime, offsetMinutes: 30, precipitationMm: 0.3, rainMm: 0.3, snowfallCm: 0, intensity: 'light', kind: 'rain' },
+        ],
+      },
+      frames: [{
+        timestamp: Date.parse(isoTime),
+        isoTime,
+        epochSeconds: Date.parse(isoTime) / 1000,
+        offsetMinutes: 0,
+        isLive: true,
+      }],
+    })
+    render(<RadarShell displayMode="full-page" />)
+
+    expect(screen.getByTestId('radar-nowcast-strip')).toHaveTextContent('Dry now · Light rain likely in ~30m')
+    expect(screen.getByText('7:10 AM PDT')).toBeInTheDocument()
   })
 })

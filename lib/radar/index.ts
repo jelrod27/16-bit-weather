@@ -1,6 +1,7 @@
 export * from '@/lib/radar/radar-timestamps'
 export * from '@/lib/radar/radar-location-target'
 export * from '@/lib/radar/radar-motion'
+export * from '@/lib/radar/radar-nowcast'
 export * from '@/lib/radar/radar-overlay-client'
 export * from '@/lib/radar/radar-refresh-state'
 export * from '@/lib/radar/radar-url-state'
