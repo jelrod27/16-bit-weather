@@ -96,6 +96,7 @@ export function BlogArticle({ post, relatedPosts }: BlogArticleProps) {
             alt={post.title}
             fill
             priority
+            fetchPriority="high"
             unoptimized
             sizes="(max-width: 768px) 100vw, 768px"
             className="object-cover"
@@ -192,6 +193,39 @@ export function BlogArticle({ post, relatedPosts }: BlogArticleProps) {
             </div>
           )}
         </div>
+
+        {/* Live weather cross-links */}
+        <section
+          aria-labelledby="blog-live-weather"
+          className="rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 mt-8"
+        >
+          <h2
+            id="blog-live-weather"
+            className="text-xs font-mono uppercase tracking-widest text-[hsl(var(--primary))] mb-3"
+          >
+            Track Live Weather
+          </h2>
+          <div className="flex flex-wrap gap-x-6 gap-y-2 text-xs font-mono">
+            <Link
+              href="/radar"
+              className="text-[hsl(var(--primary))] underline underline-offset-4 hover:opacity-80 transition-opacity"
+            >
+              Live &amp; 3h Future Radar →
+            </Link>
+            <Link
+              href="/warnings"
+              className="text-[hsl(var(--primary))] underline underline-offset-4 hover:opacity-80 transition-opacity"
+            >
+              Active NWS Warnings →
+            </Link>
+            <Link
+              href="/weather"
+              className="text-[hsl(var(--primary))] underline underline-offset-4 hover:opacity-80 transition-opacity"
+            >
+              City Climate Guides →
+            </Link>
+          </div>
+        </section>
 
         {/* Bottom share */}
         <div className="flex items-center gap-3 mt-8 pt-6 border-t border-[hsl(var(--border))]">

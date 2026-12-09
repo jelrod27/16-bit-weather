@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { ShareButtons } from '@/components/share-buttons'
 import EducationBreadcrumb from '@/components/education/education-breadcrumb'
 import EducationBackLink from '@/components/education/education-back-link'
+import LiveWeatherStrip from '@/components/education/live-weather-strip'
 import PageWrapper from '@/components/page-wrapper'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -95,10 +96,11 @@ export default function WeatherSystemDetail({ system, related }: WeatherSystemDe
 
         {related}
 
+        <LiveWeatherStrip
+          extraLinks={[{ href: '/severe', label: 'Severe Weather Desk →' }]}
+        />
+
         <div className="flex flex-wrap gap-4 justify-center mt-8">
-          <Link href="/severe" className={cn('text-sm font-mono font-bold uppercase underline', themeClasses.accentText)}>
-            Open Severe Weather lab →
-          </Link>
           <Link href="/weather-systems" className={cn('text-sm font-mono uppercase', themeClasses.text)}>
             Browse all systems
           </Link>

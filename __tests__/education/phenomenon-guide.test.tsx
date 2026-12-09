@@ -49,4 +49,17 @@ describe('PhenomenonGuide sources', () => {
     expect(within(sources).getAllByRole('link').map((link) => link.getAttribute('href')))
       .toEqual([shared.url, entryOnly.url])
   })
+
+  it('renders live-weather cross-links outside the Sources section without duplicating /radar', () => {
+    render(<PhenomenonGuide phenomenon={phenomenon} guide={guide} />)
+
+    const sources = screen.getByRole('heading', { name: 'Sources' }).closest('section')!
+    expect(within(sources).queryByRole('link', { name: /Radar/i })).toBeNull()
+
+    const liveStrip = screen.getByRole('heading', { name: 'Track Live Weather' }).closest('section')!
+    expect(within(liveStrip).getByRole('link', { name: /Live & 3h Future Radar/ })).toHaveAttribute('href', '/radar')
+    expect(within(liveStrip).getByRole('link', { name: /Active NWS Warnings/ })).toHaveAttribute('href', '/warnings')
+    expect(within(liveStrip).getByRole('link', { name: /City Climate Guides/ })).toHaveAttribute('href', '/weather')
+    expect(screen.getAllByRole('link').filter((link) => link.getAttribute('href') === '/radar')).toHaveLength(1)
+  })
 })

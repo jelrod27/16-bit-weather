@@ -3,6 +3,7 @@
 import { ShareButtons } from '@/components/share-buttons'
 import EducationBreadcrumb from '@/components/education/education-breadcrumb'
 import EducationBackLink from '@/components/education/education-back-link'
+import LiveWeatherStrip from '@/components/education/live-weather-strip'
 import PageWrapper from '@/components/page-wrapper'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -85,10 +86,9 @@ export default function CloudDetail({ cloud, related }: CloudDetailProps) {
 
         {related}
 
+        <LiveWeatherStrip />
+
         <div className="flex flex-wrap gap-4 justify-center mt-8">
-          <Link href="/radar" className={cn('text-sm font-mono font-bold uppercase underline', themeClasses.accentText)}>
-            Open Radar lab →
-          </Link>
           <Link href="/cloud-types" className={cn('text-sm font-mono uppercase', themeClasses.text)}>
             Browse all clouds
           </Link>
