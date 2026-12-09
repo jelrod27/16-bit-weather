@@ -15,6 +15,7 @@ import {
   parseNwsHazardParameters,
   type NwsHazardParameters,
 } from '@/lib/warnings/nws-parameters'
+import { warningIdSlug } from '@/lib/warnings/alert-links'
 
 const NWS_USER_AGENT =
   '16BitWeather/1.0 (https://16bitweather.co; ops@16bitweather.co)'
@@ -427,9 +428,45 @@ function activeFeatureDetails(features: Parameters<typeof mapNwsFeatureToDetail>
   return [...new Map(selectActiveAlerts(messages).map((alert) => [alert.id, alert])).values()]
 }
 
+const VTEC_EVENT_ID_RE = /^[A-Z0-9]{4}\.[A-Z]{2}\.[A-Z]\.\d{4}\.\d{4}$/
+
+function isNwsSingleAlertSlug(alertId: string): boolean {
+  const slug = warningIdSlug(alertId)
+  if (!slug || VTEC_EVENT_ID_RE.test(slug) || slug.startsWith('provisional:')) return false
+  return slug.startsWith('urn:oid:') || alertId.includes('/alerts/')
+}
+
+async function fetchSingleAlertDetail(alertId: string): Promise<NWSAlertDetail[] | null> {
+  const slug = warningIdSlug(alertId)
+  const url = `https://api.weather.gov/alerts/${encodeURIComponent(slug)}`
+  try {
+    const response = await fetchWithTimeout(url, {
+      timeoutMs: 5000,
+      maxRetries: 0,
+      headers: { 'User-Agent': NWS_USER_AGENT, Accept: NWS_ACCEPT },
+    })
+    if (!response.ok) return null
+    const data = (await response.json()) as {
+      type?: string
+      properties?: Record<string, unknown> | null
+      geometry?: NwsGeometry | null
+    }
+    if (!data || data.type !== 'Feature' || !data.properties) return null
+    return activeFeatureDetails([data])
+  } catch {
+    return null
+  }
+}
+
 export async function fetchActiveAlertsDetail(options?: {
   point?: { lat: number; lon: number }
+  alertId?: string
 }): Promise<NWSAlertDetail[]> {
+  if (!options?.point && options?.alertId && isNwsSingleAlertSlug(options.alertId)) {
+    const single = await fetchSingleAlertDetail(options.alertId)
+    if (single !== null) return single
+  }
+
   const url = options?.point
     ? pointActiveAlertsUrl(options.point.lat, options.point.lon)
     : nationalActiveAlertsUrl()

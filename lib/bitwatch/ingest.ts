@@ -506,21 +506,39 @@ export async function loadCanonicalAlertBySlug(
   const fromEvent = (byEventId as { display?: NWSAlertDetail } | null)?.display
   if (fromEvent?.id) return fromEvent
 
+  const nwsCandidates = decoded.startsWith('https://api.weather.gov/alerts/')
+    ? [decoded]
+    : [decoded, `https://api.weather.gov/alerts/${decoded}`]
+
+  const { data: byNwsId } = await supabase
+    .from('bitwatch_warning_events')
+    .select('display')
+    .in('nws_id', nwsCandidates)
+    .order('updated_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+
+  const fromNwsId = (byNwsId as { display?: NWSAlertDetail } | null)?.display
+  if (fromNwsId?.id) return fromNwsId
+
   const { data: rows } = await supabase
     .from('bitwatch_warning_events')
-    .select('display, nws_id')
+    .select('id, nws_id')
     .order('updated_at', { ascending: false })
     .limit(500)
 
-  const match = ((rows ?? []) as Array<{ display: NWSAlertDetail; nws_id: string }>).find((row) => {
-    const alert = row.display
-    if (!alert?.id) return false
-    return (
-      alert.id === decoded ||
-      alert.id.endsWith(decoded) ||
-      row.nws_id.endsWith(decoded) ||
-      alert.warningEventId === decoded
-    )
+  const match = ((rows ?? []) as Array<{ id: string; nws_id: string }>).find((row) => {
+    const nwsId = row.nws_id ?? ''
+    return row.id === decoded || nwsId === decoded || nwsId.endsWith(decoded)
   })
-  return match?.display ?? null
+  if (!match) return null
+
+  const { data: matchedRow } = await supabase
+    .from('bitwatch_warning_events')
+    .select('display')
+    .eq('id', match.id)
+    .maybeSingle()
+
+  const fromMatch = (matchedRow as { display?: NWSAlertDetail } | null)?.display
+  return fromMatch?.id ? fromMatch : null
 }

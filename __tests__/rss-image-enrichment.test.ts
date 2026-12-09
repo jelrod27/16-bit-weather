@@ -1,4 +1,10 @@
-import { parseOgImageFromHtml, shouldAttemptOgImage } from '@/lib/services/rss/resolve-og-image';
+jest.mock('@/lib/security/public-https', () => ({
+  readPublicHtml: jest.fn(),
+}));
+
+import { parseOgImageFromHtml, resolveOgImage, shouldAttemptOgImage } from '@/lib/services/rss/resolve-og-image';
+import { enrichItemImages } from '@/lib/services/rss/enrich-images';
+import { readPublicHtml } from '@/lib/security/public-https';
 import {
   getCategoryStockImage,
   pickCategoryStockImage,
@@ -100,5 +106,48 @@ describe('category stock images', () => {
       expect(getCategoryStockImage(category)).toBeUndefined();
       expect(pickCategoryStockImage(category, 'High Wind Warning')).toBeUndefined();
     }
+  });
+});
+
+describe('RSS image enrichment performance bounds', () => {
+  afterEach(() => {
+    jest.resetAllMocks();
+    jest.useRealTimers();
+  });
+
+  it('coalesces concurrent resolveOgImage calls for the same article URL', async () => {
+    jest
+      .mocked(readPublicHtml)
+      .mockResolvedValue('<meta property="og:image" content="https://images-assets.nasa.gov/image/coalesce/test.jpg" />');
+    const url = 'https://science.nasa.gov/missions/coalesced-article/';
+
+    const [a, b] = await Promise.all([resolveOgImage(url), resolveOgImage(url)]);
+
+    expect(a).toBe('https://images-assets.nasa.gov/image/coalesce/test.jpg');
+    expect(b).toBe(a);
+    expect(readPublicHtml).toHaveBeenCalledTimes(1);
+  });
+
+  it('bounds enrichItemImages wall-clock duration and falls back to stock images', async () => {
+    jest.useFakeTimers();
+    jest.mocked(readPublicHtml).mockImplementation(() => new Promise(() => undefined));
+
+    const item = {
+      id: 'slow-science-1',
+      title: 'Slow publisher story',
+      description: 'Summary',
+      url: 'https://slow.example.com/article-budget-test',
+      source: 'NASA',
+      sourceId: 'nasa-breaking',
+      category: 'science' as const,
+      priority: 'normal' as const,
+      timestamp: new Date('2026-10-11T00:00:00Z'),
+    };
+
+    const pending = enrichItemImages([item]);
+    await jest.advanceTimersByTimeAsync(2500);
+    const enriched = await pending;
+
+    expect(enriched[0]?.image?.kind).toBe('reference');
   });
 });

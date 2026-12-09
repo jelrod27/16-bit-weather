@@ -238,6 +238,26 @@ it.each([null, {}, {frames:'invalid'}, {frames:[null]}, {frames:['https://evil.e
  expect(screen.queryByText('ACQUIRING ENLIL MODEL DATA...')).not.toBeInTheDocument()
 })
 
+it('shares 5-minute CDN cache buckets on initial mount while displaying exact request time', async () => {
+ jest.useFakeTimers()
+ jest.mocked(fetch).mockResolvedValue({ok:true,headers:new Headers(),blob:async () => new Blob(['jpeg'])} as Response)
+ try {
+  jest.setSystemTime(new Date('2026-11-08T12:01:10Z'))
+  const first = render(<SunImageViewer />)
+  await act(async () => undefined)
+  const firstUrl = String(jest.mocked(fetch).mock.calls[0][0])
+  expect(first.getByText('Last requested: 12:01:10Z')).toBeInTheDocument()
+  first.unmount()
+
+  jest.setSystemTime(new Date('2026-11-08T12:04:50Z'))
+  const second = render(<SunImageViewer />)
+  await act(async () => undefined)
+  const secondUrl = String(jest.mocked(fetch).mock.calls[1][0])
+  expect(second.getByText('Last requested: 12:04:50Z')).toBeInTheDocument()
+  expect(secondUrl).toBe(firstUrl)
+ } finally { jest.useRealTimers() }
+})
+
 it('names the ENLIL frame slider and playback control', async () => {
  jest.mocked(fetch).mockResolvedValue(jsonResponse(enlilPayload))
  render(<EnlilModelViewer />)

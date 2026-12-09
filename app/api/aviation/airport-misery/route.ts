@@ -32,6 +32,7 @@ import {
 import type { MetarObservation } from '@/lib/aviation/metar'
 import { logRouteError } from '@/lib/error-utils'
 import { withApiRoute } from '@/lib/api/with-api-route'
+import { createTtlCache } from '@/lib/cache/ttl-cache'
 
 export interface AirportMiseryRow {
   airport: MajorAirport;
@@ -144,37 +145,52 @@ function buildRow(
   };
 }
 
+const BOARD_CACHE_KEY = 'airport-misery-board';
+const BOARD_CACHE_CONTROL = 'public, max-age=60, s-maxage=600, stale-while-revalidate=300';
+const boardCache = createTtlCache<AirportMiseryResponse>({
+  ttlMs: 5 * 60_000,
+  staleMs: 10 * 60_000,
+  maxEntries: 1,
+});
+
+async function buildBoard(): Promise<AirportMiseryResponse> {
+  const icaos = MAJOR_US_AIRPORTS.map((a) => a.icao);
+
+  const [metars, alerts] = await Promise.all([
+    fetchMetarsBulk(icaos),
+    fetchAviationAlertsFromNOAA(),
+  ]);
+
+  const rows = MAJOR_US_AIRPORTS.map((airport) =>
+    buildRow(airport, metars.get(airport.icao), alerts),
+  );
+
+  return {
+    airports: rows,
+    fetchedAt: new Date().toISOString(),
+  };
+}
+
 export async function GET(request: NextRequest) {
   return withApiRoute(request, async ({ rateLimitHeaders }) => {
-  try {
-    const icaos = MAJOR_US_AIRPORTS.map((a) => a.icao);
-
-    const [metars, alerts] = await Promise.all([
-      fetchMetarsBulk(icaos),
-      fetchAviationAlertsFromNOAA(),
-    ]);
-
-    const rows = MAJOR_US_AIRPORTS.map((airport) =>
-      buildRow(airport, metars.get(airport.icao), alerts),
-    );
-
-    const payload: AirportMiseryResponse = {
-      airports: rows,
-      fetchedAt: new Date().toISOString(),
+    const headers = {
+      'Cache-Control': BOARD_CACHE_CONTROL,
+      ...rateLimitHeaders,
     };
 
-    return NextResponse.json(payload, {
-      headers: {
-          'Cache-Control': 'public, s-maxage=600, stale-while-revalidate=300',
-          ...rateLimitHeaders,
-      },
-    });
-  } catch (error) {
-    logRouteError('airport-misery', error);
-    return NextResponse.json(
-      { error: 'Failed to build airport misery board' },
-      { status: 500 },
-    );
-  }
+    try {
+      const payload = await boardCache.load(BOARD_CACHE_KEY, buildBoard);
+      return NextResponse.json(payload, { headers });
+    } catch (error) {
+      const stale = boardCache.getStale(BOARD_CACHE_KEY);
+      if (stale) {
+        return NextResponse.json(stale, { headers });
+      }
+      logRouteError('airport-misery', error);
+      return NextResponse.json(
+        { error: 'Failed to build airport misery board' },
+        { status: 500, headers: rateLimitHeaders },
+      );
+    }
   }, { context: 'airport-misery' });
 }

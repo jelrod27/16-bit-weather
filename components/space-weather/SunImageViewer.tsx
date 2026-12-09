@@ -109,7 +109,8 @@ export default function SunImageViewer({ className }: SunImageViewerProps): Reac
   const [selectedWavelength, setSelectedWavelength] = useState<Wavelength>(WAVELENGTHS[0]);
   const [isLoading, setIsLoading] = useState(true);
   // Initialize to null to avoid hydration mismatch
-  const [lastUpdate, setLastUpdate] = useState<Date | null>(null);
+  const [requestMeta, setRequestMeta] = useState<{ at: Date; exactBust: boolean } | null>(null);
+  const lastUpdate = requestMeta?.at ?? null;
   const [imageError, setImageError] = useState(false);
   const [showFullsize, setShowFullsize] = useState(false);
   const expandButtonRef = useRef<HTMLButtonElement>(null);
@@ -121,9 +122,9 @@ export default function SunImageViewer({ className }: SunImageViewerProps): Reac
 
   // Set initial time on client mount and auto-refresh every 5 minutes
   useEffect(() => {
-    setLastUpdate(new Date());
+    setRequestMeta({ at: new Date(), exactBust: false });
     const interval = setInterval(() => {
-      setLastUpdate(new Date());
+      setRequestMeta({ at: new Date(), exactBust: false });
       setIsLoading(true);
       retryCountRef.current = 0;
     }, 5 * 60 * 1000);
@@ -142,7 +143,7 @@ export default function SunImageViewer({ className }: SunImageViewerProps): Reac
       retryCountRef.current += 1;
       // Retry after a short delay
       retryTimerRef.current = setTimeout(() => {
-        setLastUpdate(new Date());
+        setRequestMeta({ at: new Date(), exactBust: true });
       }, 1500 * retryCountRef.current);
     } else {
       setIsLoading(false);
@@ -151,7 +152,7 @@ export default function SunImageViewer({ className }: SunImageViewerProps): Reac
   }, []);
 
   const handleRefresh = () => {
-    setLastUpdate(new Date());
+    setRequestMeta({ at: new Date(), exactBust: true });
     setIsLoading(true);
     setImageError(false);
     retryCountRef.current = 0;
@@ -159,7 +160,7 @@ export default function SunImageViewer({ className }: SunImageViewerProps): Reac
 
   // Read metadata from the successful image source, including 195 → 193 Å fallback.
   useEffect(() => {
-    if (!lastUpdate) return;
+    if (!requestMeta) return;
     const controller = new AbortController();
     let objectUrl: string | undefined;
     setIsLoading(true);
@@ -167,9 +168,12 @@ export default function SunImageViewer({ className }: SunImageViewerProps): Reac
     setImageUrl('');
     setImageSource('');
     setActualBand('');
+    const cacheBust = requestMeta.exactBust
+      ? requestMeta.at.getTime()
+      : Math.floor(requestMeta.at.getTime() / 300_000);
     const load = async () => {
       try {
-        const response = await fetch(buildProxyUrl(selectedWavelength.wavelengthParam, lastUpdate.getTime()), { signal: controller.signal });
+        const response = await fetch(buildProxyUrl(selectedWavelength.wavelengthParam, cacheBust), { signal: controller.signal });
         if (!response.ok) throw new Error('Solar image unavailable');
         const blob = await response.blob();
         if (controller.signal.aborted) return;
@@ -187,7 +191,7 @@ export default function SunImageViewer({ className }: SunImageViewerProps): Reac
       if (objectUrl) URL.revokeObjectURL(objectUrl);
       if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
     };
-  }, [selectedWavelength, lastUpdate, handleImageError]);
+  }, [selectedWavelength, requestMeta, handleImageError]);
   const bandName = /^\d+$/.test(actualBand) ? `${Number(actualBand)} Å` : selectedWavelength.name;
 
   return (
@@ -290,7 +294,7 @@ export default function SunImageViewer({ className }: SunImageViewerProps): Reac
                 aria-pressed={selectedWavelength.id === wavelength.id}
                 onClick={() => {
                   setSelectedWavelength(wavelength);
-                  setLastUpdate(new Date());
+                  setRequestMeta({ at: new Date(), exactBust: false });
                   setIsLoading(true);
                   setImageError(false);
                   retryCountRef.current = 0;

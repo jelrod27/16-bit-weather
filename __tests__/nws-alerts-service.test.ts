@@ -306,3 +306,80 @@ it('preserves a new warning in a message that also upgrades an old watch', async
     expect(result[0].vtecAction).toBe('NEW')
   } finally { jest.useRealTimers() }
 })
+
+describe('fetchActiveAlertsDetail single-alert fast path', () => {
+  it('fetches the single-alert NWS Feature directly for urn:oid slugs', async () => {
+    const { fetchActiveAlertsDetail } = await import('@/lib/services/nws-alerts-service')
+    const fetchMock = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        type: 'Feature',
+        geometry: null,
+        properties: {
+          id: 'urn:oid:2.49.0.1.840.0.single',
+          event: 'Tornado Warning',
+          severity: 'Extreme',
+          urgency: 'Immediate',
+          expires: '2099-01-01T01:00:00Z',
+          areaDesc: 'Travis County',
+        },
+      }),
+    })
+    global.fetch = fetchMock
+
+    const result = await fetchActiveAlertsDetail({ alertId: 'urn:oid:2.49.0.1.840.0.single' })
+
+    expect(result).toHaveLength(1)
+    expect(result[0].id).toBe('urn:oid:2.49.0.1.840.0.single')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(String(fetchMock.mock.calls[0][0])).toBe(
+      'https://api.weather.gov/alerts/urn%3Aoid%3A2.49.0.1.840.0.single',
+    )
+  })
+
+  it('falls back to the national active feed when the single-alert endpoint misses', async () => {
+    const { fetchActiveAlertsDetail } = await import('@/lib/services/nws-alerts-service')
+    const fetchMock = jest.fn()
+      .mockResolvedValueOnce({ ok: false, status: 404 })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          type: 'FeatureCollection',
+          features: [{
+            type: 'Feature',
+            geometry: null,
+            properties: {
+              id: 'urn:oid:2.49.0.1.840.0.fallback',
+              event: 'Flood Warning',
+              severity: 'Severe',
+              urgency: 'Expected',
+              expires: '2099-01-01T01:00:00Z',
+              areaDesc: 'Hays County',
+            },
+          }],
+        }),
+      })
+    global.fetch = fetchMock
+
+    const result = await fetchActiveAlertsDetail({ alertId: 'urn:oid:2.49.0.1.840.0.fallback' })
+
+    expect(result).toHaveLength(1)
+    expect(result[0].id).toBe('urn:oid:2.49.0.1.840.0.fallback')
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(String(fetchMock.mock.calls[1][0])).toContain('/alerts/active')
+  })
+
+  it('skips the single-alert lookup for VTEC warning event IDs', async () => {
+    const { fetchActiveAlertsDetail } = await import('@/lib/services/nws-alerts-service')
+    const fetchMock = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ type: 'FeatureCollection', features: [] }),
+    })
+    global.fetch = fetchMock
+
+    await fetchActiveAlertsDetail({ alertId: 'KLWX.TO.W.0023.2026' })
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(String(fetchMock.mock.calls[0][0])).toContain('/alerts/active')
+  })
+})

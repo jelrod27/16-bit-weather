@@ -33,7 +33,7 @@ const loadAlert = cache(async (rawId: string) => {
     const stored = await loadCanonicalAlertBySlug(supabase, decoded)
     if (stored) return stored
   }
-  const alerts = await fetchActiveAlertsDetail()
+  const alerts = await fetchActiveAlertsDetail({ alertId: decoded })
   const matchedId = findAlertByQueryParam(alerts, decoded) ?? findAlertByQueryParam(alerts, warningIdSlug(decoded))
   return alerts.find((alert) => alert.id === matchedId) ?? null
 })

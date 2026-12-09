@@ -9,7 +9,7 @@ import { safeExternalUrl, upgradeFeedImageUrl } from '@/lib/safe-url';
 import { readPublicHtml } from '@/lib/security/public-https';
 
 const OG_CACHE = createTtlCache<string | null>({ ttlMs: 6 * 60 * 60 * 1000 });
-const FETCH_TIMEOUT_MS = 6000;
+const FETCH_TIMEOUT_MS = 2500;
 const MAX_HTML_BYTES = 48_000;
 
 const OG_PATTERNS = [
@@ -44,16 +44,9 @@ export function shouldAttemptOgImage(articleUrl: string): boolean {
 }
 
 export async function resolveOgImage(articleUrl: string): Promise<string | null> {
+  if (!shouldAttemptOgImage(articleUrl)) return null;
   // A cached `null` is a negative result, distinct from a miss (undefined).
-  const cached = OG_CACHE.get(articleUrl);
-  if (cached !== undefined) return cached;
-
-  let resolved: string | null = null;
-  if (shouldAttemptOgImage(articleUrl)) {
-    resolved = await fetchOgImage(articleUrl);
-  }
-
-  return OG_CACHE.set(articleUrl, resolved);
+  return OG_CACHE.load(articleUrl, () => fetchOgImage(articleUrl));
 }
 
 async function fetchOgImage(articleUrl: string): Promise<string | null> {
