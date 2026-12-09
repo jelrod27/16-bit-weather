@@ -107,6 +107,69 @@ describe('parseRtswSolarWind', () => {
     expect(parsed.current.bt).toBeNull();
   });
 
+  it('caches compact parsed RTSW solar wind snapshots and falls back to stale on refresh error', async () => {
+    jest.resetModules();
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2026-12-09T12:00:00Z'));
+    const originalFetch = globalThis.fetch;
+    let shouldFail = false;
+    const fetchMock = jest.fn(async (input: RequestInfo | URL) => {
+      if (shouldFail) {
+        return { ok: false, status: 503, json: async () => ({}) } as Response;
+      }
+      const pathname = new URL(String(input)).pathname;
+      if (pathname.endsWith('rtsw_wind_1m.json')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => [{
+            time_tag: '2026-12-09T11:58:00',
+            active: true,
+            source: 'SOLAR1',
+            proton_speed: 512,
+            proton_density: 4.2,
+            proton_temperature: 120000,
+          }],
+        } as Response;
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => [{
+          time_tag: '2026-12-09T11:58:00',
+          active: true,
+          source: 'SOLAR1',
+          bz_gsm: -4.5,
+          bt: 7.2,
+        }],
+      } as Response;
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    try {
+      const { loadParsedRtswSolarWind } = await import('@/lib/services/swpc-solar-wind');
+      const first = await loadParsedRtswSolarWind();
+      expect(first.available).toBe(true);
+      expect(first.current.speed).toBe(512);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+
+      // Within the 2-minute TTL, serves cached snapshot without refetching 3.5 MB feeds.
+      const cached = await loadParsedRtswSolarWind();
+      expect(cached.current.speed).toBe(512);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+
+      // Past TTL, an upstream outage serves the bounded stale snapshot rather than failing SSR.
+      shouldFail = true;
+      jest.advanceTimersByTime(121_000);
+      const stale = await loadParsedRtswSolarWind({ maxRetries: 0 });
+      expect(stale.available).toBe(true);
+      expect(stale.current.speed).toBe(512);
+    } finally {
+      globalThis.fetch = originalFetch;
+      jest.useRealTimers();
+    }
+  });
+
   // RTSW is a one-minute cadence. The previous fixture counted 60 *hours*,
   // so 36 of its rows carried times like T59:00:00 that do not parse.
   const minuteRows = (count: number, order: 'asc' | 'desc' = 'asc', step = 1) => {
