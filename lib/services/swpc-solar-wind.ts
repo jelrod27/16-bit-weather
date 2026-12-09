@@ -4,6 +4,7 @@
  * `json/rtsw/rtsw_wind_1m.json` and `json/rtsw/rtsw_mag_1m.json`.
  */
 
+import { createTtlCache } from '@/lib/cache/ttl-cache'
 import { fetchSwpcJson } from '@/lib/services/swpc-proxy'
 import type { FetchWithTimeoutOptions } from '@/lib/fetch-with-timeout'
 import { CURRENT_MAX_AGE_MS, isCurrentObservation } from '@/lib/space-weather/freshness'
@@ -11,6 +12,27 @@ import { swpcTimeTagMs } from '@/lib/space-weather/time-tag'
 
 export const RTSW_WIND_URL = 'https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json'
 export const RTSW_MAG_URL = 'https://services.swpc.noaa.gov/json/rtsw/rtsw_mag_1m.json'
+
+export interface ParsedRtswSolarWind {
+  current: SolarWindCurrent
+  recent: SolarWindRecentPoint[]
+  trend: 'increasing' | 'decreasing' | 'stable'
+  available: boolean
+}
+
+const PARSED_RTSW_TTL_MS = 2 * 60 * 1000
+const PARSED_RTSW_STALE_MS = 5 * 60 * 1000
+const PARSED_RTSW_CACHE_KEY = 'parsed-rtsw-solar-wind'
+
+// rtsw_wind_1m.json exceeds Next.js's 2 MB Data Cache limit (~3.5 MB).
+// Cache only the parsed ~1 KB summary in-memory with single-flight coalescing
+// and a bounded stale fallback so SSR and API routes stay fast.
+const parsedRtswCache = createTtlCache<ParsedRtswSolarWind>({
+  ttlMs: PARSED_RTSW_TTL_MS,
+  staleMs: PARSED_RTSW_STALE_MS,
+  maxEntries: 1,
+  now: () => Date.now(),
+})
 
 export type RtswFeedPair = {
   windJson: unknown | null
@@ -23,9 +45,16 @@ export type RtswFeedPair = {
 export async function fetchRtswFeeds(
   options: FetchWithTimeoutOptions = {},
 ): Promise<RtswFeedPair> {
+  // rtsw_wind_1m.json is ~3.5 MB (> Next.js 2 MB Data Cache ceiling); default to
+  // no-store unless the caller explicitly sets cache/next options.
+  const requestOptions: FetchWithTimeoutOptions =
+    options.cache !== undefined || options.next !== undefined
+      ? options
+      : { ...options, cache: 'no-store' }
+
   const [plasmaResponse, magResponse] = await Promise.allSettled([
-    fetchSwpcJson(RTSW_WIND_URL, options),
-    fetchSwpcJson(RTSW_MAG_URL, options),
+    fetchSwpcJson(RTSW_WIND_URL, requestOptions),
+    fetchSwpcJson(RTSW_MAG_URL, requestOptions),
   ])
 
   let windJson: unknown | null = null
@@ -228,12 +257,7 @@ export function parseRtswSolarWind(
   windPayload: unknown,
   magPayload: unknown,
   now?: number,
-): {
-  current: SolarWindCurrent;
-  recent: SolarWindRecentPoint[];
-  trend: 'increasing' | 'decreasing' | 'stable';
-  available: boolean;
-} {
+): ParsedRtswSolarWind {
   // Chronological order once, here, so everything below can rely on it. SWPC
   // serves RTSW newest-first, and the `recent` series and its trend both read
   // the tail of the array as the most recent samples: unsorted, the chart drew
@@ -345,4 +369,60 @@ export function parseRtswSolarWind(
     trend: determineSpeedTrend(speedValues),
     available: true,
   };
+}
+
+function ensureFreshSolarWind(
+  snapshot: ParsedRtswSolarWind,
+  now = Date.now(),
+): ParsedRtswSolarWind {
+  if (
+    snapshot.available &&
+    isCurrentObservation(snapshot.current.timeTag, CURRENT_MAX_AGE_MS.solarWind, now)
+  ) {
+    return snapshot
+  }
+  return parseRtswSolarWind(null, null, now)
+}
+
+/**
+ * Fetch and parse NOAA RTSW solar wind feeds while caching only the compact
+ * parsed snapshot in memory (avoids Next.js's 2 MB Data Cache rejection on
+ * the ~3.5 MB upstream rtsw_wind_1m.json feed).
+ */
+export async function loadParsedRtswSolarWind(
+  options: FetchWithTimeoutOptions = {},
+): Promise<ParsedRtswSolarWind> {
+  const existing = parsedRtswCache.get(PARSED_RTSW_CACHE_KEY)
+  const shouldForceRefresh =
+    existing !== undefined &&
+    (!existing.available ||
+      !isCurrentObservation(existing.current.timeTag, CURRENT_MAX_AGE_MS.solarWind, Date.now()))
+
+  try {
+    const loaded = await parsedRtswCache.load(
+      PARSED_RTSW_CACHE_KEY,
+      async () => {
+        const { windJson, magJson } = await fetchRtswFeeds({
+          headers: { Accept: 'application/json' },
+          cache: 'no-store',
+          ...options,
+        })
+        const parsed = parseRtswSolarWind(windJson, magJson, Date.now())
+        if (!parsed.available) {
+          throw new Error('RTSW solar wind feed returned no current sample')
+        }
+        return parsed
+      },
+      undefined,
+      shouldForceRefresh,
+    )
+    return ensureFreshSolarWind(loaded, Date.now())
+  } catch {
+    const stale = parsedRtswCache.getStale(PARSED_RTSW_CACHE_KEY)
+    if (stale) {
+      const checked = ensureFreshSolarWind(stale, Date.now())
+      if (checked.available) return checked
+    }
+    return parseRtswSolarWind(null, null, Date.now())
+  }
 }

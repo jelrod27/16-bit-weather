@@ -115,7 +115,7 @@ function SkeletonRow({ idx }: { idx: number }) {
     <tr className="border-t border-subtle">
       <td className="px-3 py-3 font-mono text-xs opacity-60">{idx + 1}</td>
       <td className="px-3 py-3">
-        <div className="h-4 w-24 bg-muted/40 animate-pulse rounded" />
+        <div className="h-8 w-28 bg-muted/40 animate-pulse rounded" />
       </td>
       <td className="px-3 py-3">
         <div className="h-5 w-20 bg-muted/40 animate-pulse rounded" />
@@ -303,7 +303,7 @@ export default function AirportMiseryBoard({ className }: AirportMiseryBoardProp
           </thead>
           <tbody>
             {isLoading
-              ? Array.from({ length: 10 }).map((_, i) => <SkeletonRow key={i} idx={i} />)
+              ? Array.from({ length: 30 }).map((_, i) => <SkeletonRow key={i} idx={i} />)
               : sortedRows.map((row, idx) => (
                   <tr
                     key={row.airport.icao}
@@ -355,7 +355,7 @@ export default function AirportMiseryBoard({ className }: AirportMiseryBoardProp
       <div className="md:hidden divide-y divide-subtle">
         {isLoading ? (
           <div className="p-4 space-y-3">
-            {Array.from({ length: 6 }).map((_, i) => (
+            {Array.from({ length: 30 }).map((_, i) => (
               <div key={i} className="p-3 card-inner">
                 <div className="h-4 w-24 bg-muted/40 animate-pulse rounded mb-2" />
                 <div className="h-5 w-32 bg-muted/40 animate-pulse rounded mb-2" />

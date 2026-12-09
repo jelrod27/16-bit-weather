@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
   try {
     const { windJson, magJson } = await fetchRtswFeeds({
       headers: { Accept: 'application/json' },
-      next: { revalidate: 60 },
+      cache: 'no-store',
     })
 
     const parsed = parseRtswSolarWind(windJson, magJson, Date.now())
@@ -57,7 +57,12 @@ export async function GET(request: NextRequest) {
         data: result,
         source: 'NOAA Space Weather Prediction Center (RTSW)',
       },
-      { headers: rateLimitHeaders },
+      {
+        headers: {
+          'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=120',
+          ...rateLimitHeaders,
+        },
+      },
     )
   } catch (error) {
     logRouteError('solar-wind', error)

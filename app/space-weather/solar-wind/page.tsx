@@ -9,8 +9,7 @@ import IntentPageShell, {
 import { formatSwpcTimeTag } from '@/lib/space-weather/time-tag'
 import { getSpaceWeatherIntent, intentHref } from '@/lib/space-weather/intents'
 import {
-  fetchRtswFeeds,
-  parseRtswSolarWind,
+  loadParsedRtswSolarWind,
   type SolarWindCurrent,
 } from '@/lib/services/swpc-solar-wind'
 import { logRouteError } from '@/lib/error-utils'
@@ -33,11 +32,7 @@ interface SolarWindReading extends SolarWindCurrent {
 /** Current L1 plasma and field, or null when RTSW is unreachable or empty. */
 async function loadSolarWind(): Promise<SolarWindReading | null> {
   try {
-    const { windJson, magJson } = await fetchRtswFeeds({
-      headers: { Accept: 'application/json' },
-      next: { revalidate: 300 },
-    })
-    const parsed = parseRtswSolarWind(windJson, magJson, Date.now())
+    const parsed = await loadParsedRtswSolarWind({ timeoutMs: 4000 })
     if (!parsed.available) return null
 
     // current.timeTag is the tag of the row these values came from. Reading it

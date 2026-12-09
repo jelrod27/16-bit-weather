@@ -4,6 +4,10 @@ import type { ReactElement } from 'react'
 
 export const WINTER_FAQS = [
   {
+    question: 'What triggers an official NWS Blizzard Warning?',
+    answer: 'The National Weather Service issues a Blizzard Warning when sustained winds or frequent gusts of at least 35 mph combine with considerable falling or blowing snow to reduce visibility below one-quarter mile for at least three hours. Heavy snow alone without sustained wind and whiteout visibility is normally covered by a Winter Storm Warning instead.',
+  },
+  {
     question: 'What does the national snow probability map show?',
     answer: 'The Weather Prediction Center map shows the chance of snowfall exceeding a selected 4, 8, or 12 inch threshold during the displayed source period. It is regional guidance, not an expected local accumulation or snow depth forecast. Check the exact valid times beside the map; Day 1 is a source forecast period, not necessarily your local calendar day.',
   },

@@ -2,12 +2,12 @@
 entryKind: weather-system
 entrySlug: anticyclones
 title: Anticyclones
-summary: How outward-spiralling winds under a high force air to sink, why that erases cloud and builds inversions, and how one mechanism produces both summer heat waves and winter cold pools.
+summary: How high-pressure anticyclones sink air and build inversions, and how rare clockwise anticyclonic storms and tornadoes differ from fair-weather highs.
 generated: "2026-09-02"
-reviewed: 2026-09-02
+reviewed: 2026-12-09
 model_used: claude-opus-5
 generation_retries: 2
-word_count: 1077
+word_count: 1203
 fact_check_claims: 41
 fact_check_unsupported: 6
 sources:
@@ -27,6 +27,10 @@ sources:
     url: https://www.noaa.gov/jetstream/synoptic/air-masses
   - label: NOAA JetStream — Basic Wave Patterns
     url: https://www.noaa.gov/jetstream/upper-air-charts/basic-wave-patterns
+  - label: NWS Glossary — Anticyclonic Rotation
+    url: https://forecast.weather.gov/glossary.php?word=anticyclonic+rotation
+  - label: NOAA Storm Prediction Center — Online Tornado FAQ
+    url: https://www.spc.noaa.gov/faq/tornado/
 fact_check_flagged:
   - A high's sinking motion occurs over an area hundreds of miles across.
   - Warming air lowers its relative humidity.
@@ -69,6 +73,12 @@ In summer, a persistent high aloft is the engine of heat waves. Subsidence warms
 Winter reverses the sign without changing the physics. Clear skies radiate heat to space efficiently at night, and the immediate surface cools much faster than the air a few hundred feet above it. That produces a radiational inversion overnight — a shallow cold layer pinned to the ground beneath warmer air. On an ordinary morning it erodes quickly after sunrise. Under a strong winter anticyclone, with a subsidence inversion sitting above the radiational one and a low sun that never delivers much energy, it may not erode at all. Fog, haze and cold pool together in valleys and stay there. The same suppression of vertical motion that gave July a cloudless sky gives January a lid of grey.
 
 Winter highs over continental interiors also arrive already cold. Continental arctic and continental polar air masses form over high-latitude land, take on the character of the frozen surface beneath them, and are very cold and very dry. Combine that air mass with clear-sky radiational cooling and light winds, and the resulting minimum temperatures are the extreme end of what a region can produce.
+
+## Anticyclonic storms and anticyclonic tornadoes
+
+The word "anticyclonic" also shows up in severe-weather coverage — especially **anticyclonic tornadoes** and **anticyclonic storms** — which are completely different from a fair-weather high-pressure anticyclone. In severe weather, "anticyclonic" describes *rotation direction* only: clockwise in the Northern Hemisphere (opposite the Earth's rotation and opposite the usual counterclockwise cyclonic spin), rather than sinking high pressure.
+
+According to NOAA's Storm Prediction Center, most tornadoes rotate cyclonically (counterclockwise in the Northern Hemisphere and clockwise south of the equator), but anticyclonic tornadoes have been observed. They usually occur as waterspouts, non-supercell land tornadoes, or anticyclonic whirls around the rim of a supercell's mesocyclone, and several cases have been documented with cyclonic and anticyclonic tornadoes occurring under the same thunderstorm at the same time.
 
 ## What ends one
 

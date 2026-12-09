@@ -69,14 +69,16 @@ export default function SevereAlerts() {
 
   if (isLoading) {
     return (
-      <p className="text-center text-lg font-mono text-muted-foreground animate-pulse py-12">
-        SCANNING FOR SEVERE WEATHER...
-      </p>
+      <div className="min-h-[260px] flex items-center justify-center">
+        <p className="text-center text-lg font-mono text-muted-foreground animate-pulse py-12">
+          SCANNING FOR SEVERE WEATHER...
+        </p>
+      </div>
     );
   }
 
   if (unavailable) {
-    return <div role="status" className="text-center font-mono text-muted-foreground py-12 space-y-3">
+    return <div role="status" className="min-h-[260px] text-center font-mono text-muted-foreground py-12 space-y-3">
       <p>Alert status unavailable.</p>
       <button type="button" className="underline mr-4" onClick={() => void fetchData(true)}>Retry severe alerts</button>
       <a href="https://www.weather.gov/" target="_blank" rel="noopener noreferrer" className="underline">Check official NWS information</a>
@@ -85,7 +87,7 @@ export default function SevereAlerts() {
 
   if (alerts.length === 0) {
     return (
-      <div className="text-center py-12 border border-border rounded-lg bg-card/30">
+      <div className="min-h-[260px] flex flex-col items-center justify-center text-center py-12 border border-border rounded-lg bg-card/30">
         <p className="text-lg font-mono text-green-400 font-bold">NO MATCHING NWS ALERTS</p>
         <p className="text-sm font-mono text-muted-foreground mt-2">No current US severe weather alerts returned by this feed.</p>
       </div>
@@ -93,7 +95,7 @@ export default function SevereAlerts() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="min-h-[260px] space-y-4">
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-bold font-mono tracking-wider uppercase">Active Severe Alerts</h2>
         <span className="text-xs font-mono text-muted-foreground">{alerts.length} active</span>

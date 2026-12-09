@@ -71,6 +71,7 @@ export default function WarningsClient() {
     setEventFilter,
     stateFilter,
     setStateFilter,
+    isFilterPending,
     stateOptions,
     onYou,
     nearby,
@@ -294,7 +295,11 @@ export default function WarningsClient() {
                 onSelect={setSelectedId}
                 empty={
                   pin
-                    ? pointCoverage === 'supported' ? 'No current NWS alerts match this location and filter.' : warningCoverageCopy(pointCoverage)
+                    ? pointCoverage === 'supported'
+                      ? isFilterPending
+                        ? 'Updating filtered alerts…'
+                        : 'No current NWS alerts match this location and filter.'
+                      : warningCoverageCopy(pointCoverage)
                     : 'Set a pin to see warnings covering your location.'
                 }
               />
@@ -305,7 +310,11 @@ export default function WarningsClient() {
                 onSelect={setSelectedId}
                 empty={
                   pin
-                    ? pointCoverage === 'supported' ? 'No other NWS alerts match within about 50 miles.' : warningCoverageCopy(pointCoverage)
+                    ? pointCoverage === 'supported'
+                      ? isFilterPending
+                        ? 'Updating filtered alerts…'
+                        : 'No other NWS alerts match within about 50 miles.'
+                      : warningCoverageCopy(pointCoverage)
                     : 'Set a pin to see nearby warnings.'
                 }
               />
@@ -314,7 +323,11 @@ export default function WarningsClient() {
                 alerts={elsewhere}
                 selectedId={selected?.id ?? null}
                 onSelect={setSelectedId}
-                empty="No other national alerts match this filter."
+                empty={
+                  isFilterPending
+                    ? 'Updating filtered alerts…'
+                    : 'No other national alerts match this filter.'
+                }
               />
             </>
           )}

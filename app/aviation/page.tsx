@@ -275,7 +275,9 @@ function AviationPageInner() {
           >
             Hub Conditions
           </h2>
-          <AirportMiseryBoard />
+          <div className="min-h-[3600px] md:min-h-[2100px]">
+            <AirportMiseryBoard />
+          </div>
         </div>
 
         <div>
@@ -354,7 +356,12 @@ export default function AviationPage() {
 
         <Suspense
           fallback={
-            <div className="font-mono text-sm text-muted-foreground">Loading live sky map…</div>
+            /* Hold a viewport height while the search-param tracker hydrates so
+               AviationSeoContent stays below the fold instead of shifting ~1000px
+               on first paint (CLS 0.20 in Speed Insights). */
+            <div className="min-h-screen font-mono text-sm text-muted-foreground">
+              Loading live sky map…
+            </div>
           }
         >
           <AviationPageInner />
