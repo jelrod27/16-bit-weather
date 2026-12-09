@@ -2,6 +2,8 @@ import { test, expect } from './fixtures';
 import { stubHomeHubApis, stubWeatherApis } from '../fixtures/utils';
 import type { Page } from '@playwright/test';
 
+const supportUrl = 'https://buy.stripe.com/14A3cv3HOaZth0g1AC9fW00';
+
 async function holdLocationRequest(page: Page): Promise<void> {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'geolocation', {
@@ -49,6 +51,7 @@ test.describe('first-visit home', () => {
     await input.fill('New York, NY');
     await page.getByRole('main').getByRole('button', { name: 'Search for weather' }).click();
     await expect(page).toHaveURL(/\/weather\/new-york-ny/);
+    await expect(page.locator(`a[href="${supportUrl}"]`)).toHaveCount(0);
   });
 
   test('denied location leaves one error, location retry and city search available', async ({ page, context }) => {
@@ -118,6 +121,10 @@ test.describe('first-visit home', () => {
     await holdLocationRequest(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
+    const supportLink = page.getByRole('link', { name: 'Support 16-Bit Weather', exact: true });
+    await expect(supportLink).toBeVisible();
+    await expect(supportLink).toHaveAttribute('href', supportUrl);
+    await expect(supportLink).not.toBeInViewport();
     await expect(page.getByRole('main').getByPlaceholder('Search for a location…')).toBeInViewport();
     await expect(page.getByRole('button', { name: 'Waiting for location access' })).toBeVisible();
     await expect(page.getByRole('contentinfo')).toHaveCount(0);
@@ -127,5 +134,8 @@ test.describe('first-visit home', () => {
   test('other pages retain their footer for new visitors', async ({ page }) => {
     await page.goto('/about');
     await expect(page.getByRole('contentinfo')).toBeVisible();
+    const tip = page.getByRole('main').getByRole('link', { name: 'Leave a tip', exact: true });
+    await expect(tip).toBeVisible();
+    await expect(tip).toHaveAttribute('href', supportUrl);
   });
 });

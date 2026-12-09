@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import PageWrapper from '@/components/page-wrapper';
+import SupportLink from '@/components/support-link';
 
 function Accordion({ title, icon: Icon, children, defaultOpen = false }: {
   title: string;
@@ -223,6 +224,9 @@ export default function AboutPage() {
               <span className="text-xs font-mono text-muted-foreground group-hover:text-primary">DASHBOARD</span>
             </Link>
           </div>
+          <p className="mt-5 font-mono text-xs text-muted-foreground">
+            Find the radar or guides useful? <SupportLink>Leave a tip</SupportLink>
+          </p>
         </div>
 
       </div>
