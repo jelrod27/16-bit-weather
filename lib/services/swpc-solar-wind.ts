@@ -371,6 +371,19 @@ export function parseRtswSolarWind(
   };
 }
 
+function ensureFreshSolarWind(
+  snapshot: ParsedRtswSolarWind,
+  now = Date.now(),
+): ParsedRtswSolarWind {
+  if (
+    snapshot.available &&
+    isCurrentObservation(snapshot.current.timeTag, CURRENT_MAX_AGE_MS.solarWind, now)
+  ) {
+    return snapshot
+  }
+  return parseRtswSolarWind(null, null, now)
+}
+
 /**
  * Fetch and parse NOAA RTSW solar wind feeds while caching only the compact
  * parsed snapshot in memory (avoids Next.js's 2 MB Data Cache rejection on
@@ -379,22 +392,37 @@ export function parseRtswSolarWind(
 export async function loadParsedRtswSolarWind(
   options: FetchWithTimeoutOptions = {},
 ): Promise<ParsedRtswSolarWind> {
+  const existing = parsedRtswCache.get(PARSED_RTSW_CACHE_KEY)
+  const shouldForceRefresh =
+    existing !== undefined &&
+    (!existing.available ||
+      !isCurrentObservation(existing.current.timeTag, CURRENT_MAX_AGE_MS.solarWind, Date.now()))
+
   try {
-    return await parsedRtswCache.load(PARSED_RTSW_CACHE_KEY, async () => {
-      const { windJson, magJson } = await fetchRtswFeeds({
-        headers: { Accept: 'application/json' },
-        cache: 'no-store',
-        ...options,
-      })
-      const parsed = parseRtswSolarWind(windJson, magJson, Date.now())
-      if (!parsed.available) {
-        throw new Error('RTSW solar wind feed returned no current sample')
-      }
-      return parsed
-    })
+    const loaded = await parsedRtswCache.load(
+      PARSED_RTSW_CACHE_KEY,
+      async () => {
+        const { windJson, magJson } = await fetchRtswFeeds({
+          headers: { Accept: 'application/json' },
+          cache: 'no-store',
+          ...options,
+        })
+        const parsed = parseRtswSolarWind(windJson, magJson, Date.now())
+        if (!parsed.available) {
+          throw new Error('RTSW solar wind feed returned no current sample')
+        }
+        return parsed
+      },
+      undefined,
+      shouldForceRefresh,
+    )
+    return ensureFreshSolarWind(loaded, Date.now())
   } catch {
     const stale = parsedRtswCache.getStale(PARSED_RTSW_CACHE_KEY)
-    if (stale) return stale
+    if (stale) {
+      const checked = ensureFreshSolarWind(stale, Date.now())
+      if (checked.available) return checked
+    }
     return parseRtswSolarWind(null, null, Date.now())
   }
 }

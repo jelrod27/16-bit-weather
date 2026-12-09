@@ -1,6 +1,6 @@
 'use client'
 
-import { memo, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
 import type { NWSAlertDetail } from '@/lib/services/nws-alerts-service'
 import { warningDeskScore } from '@/lib/bitwatch/priority'
@@ -25,9 +25,23 @@ export const AlertLane = memo(function AlertLane({
   empty,
 }: AlertLaneProps) {
   const [visibleLimit, setVisibleLimit] = useState(INITIAL_VISIBLE_ALERTS)
+  const alertButtonRefs = useRef<Array<HTMLButtonElement | null>>([])
+  const pendingFocusIndexRef = useRef<number | null>(null)
   const effectiveLimit = Math.min(alerts.length, Math.max(INITIAL_VISIBLE_ALERTS, visibleLimit))
   const visibleAlerts = alerts.length > effectiveLimit ? alerts.slice(0, effectiveLimit) : alerts
   const remainingCount = alerts.length - visibleAlerts.length
+
+  useEffect(() => {
+    const targetIndex = pendingFocusIndexRef.current
+    if (targetIndex === null || targetIndex >= visibleAlerts.length) return
+    pendingFocusIndexRef.current = null
+    alertButtonRefs.current[targetIndex]?.focus()
+  }, [visibleAlerts.length])
+
+  const handleShowMore = () => {
+    pendingFocusIndexRef.current = visibleAlerts.length
+    setVisibleLimit((prev) => prev + VISIBLE_ALERT_STEP)
+  }
 
   return (
     <div className="space-y-2" data-testid={`warning-lane-${title.toLowerCase().replace(/\s+/g, '-')}`}>
@@ -41,8 +55,11 @@ export const AlertLane = memo(function AlertLane({
         </p>
       ) : (
         <>
-          {visibleAlerts.map((a) => (
+          {visibleAlerts.map((a, index) => (
             <button
+              ref={(el) => {
+                alertButtonRefs.current[index] = el
+              }}
               type="button"
               key={a.id}
               onClick={() => onSelect(a.id)}
@@ -65,7 +82,7 @@ export const AlertLane = memo(function AlertLane({
           {remainingCount > 0 ? (
             <button
               type="button"
-              onClick={() => setVisibleLimit((prev) => prev + VISIBLE_ALERT_STEP)}
+              onClick={handleShowMore}
               className="w-full rounded-lg border border-border bg-card/30 px-3 py-2 font-mono text-xs text-primary hover:bg-card/60 transition-colors"
             >
               Show more ({remainingCount} remaining)

@@ -158,12 +158,70 @@ describe('parseRtswSolarWind', () => {
       expect(cached.current.speed).toBe(512);
       expect(fetchMock).toHaveBeenCalledTimes(2);
 
-      // Past TTL, an upstream outage serves the bounded stale snapshot rather than failing SSR.
+      // Past TTL, an upstream outage serves the bounded stale snapshot while still fresh.
       shouldFail = true;
       jest.advanceTimersByTime(121_000);
       const stale = await loadParsedRtswSolarWind({ maxRetries: 0 });
       expect(stale.available).toBe(true);
       expect(stale.current.speed).toBe(512);
+    } finally {
+      globalThis.fetch = originalFetch;
+      jest.useRealTimers();
+    }
+  });
+
+  it('rechecks observation freshness on cached and stale RTSW solar wind returns', async () => {
+    jest.resetModules();
+    jest.useFakeTimers();
+    // 11:46 sample is 14 minutes old at 12:00 (passes 15m freshness limit).
+    jest.setSystemTime(new Date('2026-12-09T12:00:00Z'));
+
+    const originalFetch = globalThis.fetch;
+    let shouldFail = false;
+    const fetchMock = jest.fn(async (input: RequestInfo | URL) => {
+      if (shouldFail) {
+        return { ok: false, status: 503, json: async () => [] } as Response;
+      }
+      const url = String(input);
+      if (url.includes('rtsw_wind_1m.json')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => [{
+            time_tag: '2026-12-09T11:46:00',
+            active: true,
+            source: 'SOLAR1',
+            proton_speed: 495,
+            proton_density: 3.1,
+            proton_temperature: 95000,
+          }],
+        } as Response;
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => [{
+          time_tag: '2026-12-09T11:46:00',
+          active: true,
+          source: 'SOLAR1',
+          bz_gsm: -2.1,
+          bt: 5.4,
+        }],
+      } as Response;
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    try {
+      const { loadParsedRtswSolarWind } = await import('@/lib/services/swpc-solar-wind');
+      const initial = await loadParsedRtswSolarWind();
+      expect(initial.available).toBe(true);
+
+      // 90 seconds later (12:01:30), the 11:46 sample is 15.5 minutes old (expired),
+      // even though the 2-minute cache TTL has not elapsed.
+      shouldFail = true;
+      jest.advanceTimersByTime(90_000);
+      const expired = await loadParsedRtswSolarWind({ maxRetries: 0 });
+      expect(expired.available).toBe(false);
     } finally {
       globalThis.fetch = originalFetch;
       jest.useRealTimers();

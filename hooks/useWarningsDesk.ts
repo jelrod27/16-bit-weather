@@ -153,6 +153,10 @@ export function useWarningsDesk() {
   const deferredSearch = useDeferredValue(search)
   const deferredEventFilter = useDeferredValue(eventFilter)
   const deferredStateFilter = useDeferredValue(stateFilter)
+  const isFilterPending =
+    search !== deferredSearch ||
+    eventFilter !== deferredEventFilter ||
+    stateFilter !== deferredStateFilter
 
   const filtered = useMemo(
     () =>
@@ -251,6 +255,7 @@ export function useWarningsDesk() {
     setEventFilter,
     stateFilter,
     setStateFilter,
+    isFilterPending,
     stateOptions,
     onYou,
     nearby,

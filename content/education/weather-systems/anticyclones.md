@@ -2,12 +2,12 @@
 entryKind: weather-system
 entrySlug: anticyclones
 title: Anticyclones
-summary: How high-pressure anticyclones force air to sink, build inversions, and drive heat waves or cold pools — plus how rare anticyclonic storms and tornadoes differ from fair-weather highs.
+summary: How high-pressure anticyclones sink air and build inversions, and how rare clockwise anticyclonic storms and tornadoes differ from fair-weather highs.
 generated: "2026-09-02"
 reviewed: 2026-12-09
 model_used: claude-opus-5
 generation_retries: 2
-word_count: 1215
+word_count: 1203
 fact_check_claims: 41
 fact_check_unsupported: 6
 sources:
@@ -29,6 +29,8 @@ sources:
     url: https://www.noaa.gov/jetstream/upper-air-charts/basic-wave-patterns
   - label: NWS Glossary — Anticyclonic Rotation
     url: https://forecast.weather.gov/glossary.php?word=anticyclonic+rotation
+  - label: NOAA Storm Prediction Center — Online Tornado FAQ
+    url: https://www.spc.noaa.gov/faq/tornado/
 fact_check_flagged:
   - A high's sinking motion occurs over an area hundreds of miles across.
   - Warming air lowers its relative humidity.
@@ -74,9 +76,9 @@ Winter highs over continental interiors also arrive already cold. Continental ar
 
 ## Anticyclonic storms and anticyclonic tornadoes
 
-The word "anticyclonic" also shows up in severe-weather headlines — especially **anticyclonic tornadoes** and **anticyclonic supercells** — which are completely different from a fair-weather high-pressure anticyclone. Here the word describes *rotation direction* only: clockwise in the Northern Hemisphere (opposite the usual counterclockwise cyclonic spin), rather than sinking high pressure.
+The word "anticyclonic" also shows up in severe-weather coverage — especially **anticyclonic tornadoes** and **anticyclonic storms** — which are completely different from a fair-weather high-pressure anticyclone. In severe weather, "anticyclonic" describes *rotation direction* only: clockwise in the Northern Hemisphere (opposite the Earth's rotation and opposite the usual counterclockwise cyclonic spin), rather than sinking high pressure.
 
-Most Northern Hemisphere supercells and tornadoes rotate cyclonically because ambient wind shear favors a right-moving updraft. When a thunderstorm splits, however, the left-moving half often develops an anticyclonic mesocyclone — an **anticyclonic storm** capable of producing large hail and damaging winds. Fewer than roughly 2% of tornadoes in the Northern Hemisphere are anticyclonic; most are brief and weak, often forming as satellite vortices orbiting a larger cyclonic tornado, though rare strong anticyclonic tornadoes have been documented by NOAA and NWS storm surveys.
+According to NOAA's Storm Prediction Center, most tornadoes rotate cyclonically (counterclockwise in the Northern Hemisphere and clockwise south of the equator), but anticyclonic tornadoes have been observed. They usually occur as waterspouts, non-supercell land tornadoes, or anticyclonic whirls around the rim of a supercell's mesocyclone, and several cases have been documented with cyclonic and anticyclonic tornadoes occurring under the same thunderstorm at the same time.
 
 ## What ends one
 

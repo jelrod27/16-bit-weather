@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 
 export const metadata: Metadata = {
   title: 'Blizzard Warnings, Snow & Ice Forecast',
-  description: 'Active NWS blizzard warnings and winter storm alerts, WPC snow and ice probabilities, regional winter impacts, and local 72-hour forecasts across the US.',
+  description: 'Active NWS blizzard warnings and winter storm alerts, WPC snow and ice probabilities, regional winter impacts, and local 72-hour forecasts across the contiguous United States.',
   keywords: 'blizzard warning, winter storm warning, winter forecast, snow forecast, ice forecast, WPC snow probability, winter storm impacts, NWS local forecast, winter weather alerts',
   openGraph: {
     title: 'Blizzard Warnings, Snow & Ice Forecast',

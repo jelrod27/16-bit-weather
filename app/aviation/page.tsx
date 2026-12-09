@@ -275,7 +275,7 @@ function AviationPageInner() {
           >
             Hub Conditions
           </h2>
-          <div className="min-h-[320px]">
+          <div className="min-h-[3600px] md:min-h-[2100px]">
             <AirportMiseryBoard />
           </div>
         </div>
