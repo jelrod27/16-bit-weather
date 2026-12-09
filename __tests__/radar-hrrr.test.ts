@@ -83,8 +83,8 @@ describe('NOAA HRRR future radar via IEM', () => {
       },
     }
     const fetchMock = jest.fn(async (input: RequestInfo | URL) => {
-      const url = String(input)
-      if (url.includes('mesonet.agron.iastate.edu')) {
+      const parsedUrl = new URL(String(input))
+      if (parsedUrl.hostname === 'mesonet.agron.iastate.edu') {
         return {
           ok: true,
           json: async () => ({ model_init_utc: '2026-12-08T20:00:00Z' }),
