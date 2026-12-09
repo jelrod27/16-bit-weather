@@ -219,12 +219,13 @@ describe('RadarShell retained-data status UI', () => {
 
     expect(screen.getByTestId('radar-frame-status')).toHaveTextContent('Forecast · +20m')
     expect(screen.getByTestId('radar-now-marker')).toBeInTheDocument()
+    expect(screen.queryByTestId('radar-precip-legend')).not.toBeInTheDocument()
     expect(screen.getByText('-2h')).toBeInTheDocument()
     expect(screen.getByText(/Future: NOAA HRRR via IEM/)).toBeInTheDocument()
     expect(screen.getByText(/Past observations and forecast/)).toBeInTheDocument()
   })
 
-  it('renders the 15-minute precipitation nowcast strip and inherits its location timezone', () => {
+  it('renders the 15-minute precipitation nowcast strip with accessible per-slot details and inherits its location timezone', () => {
     const isoTime = '2026-09-26T14:10:00Z'
     mockUseRadarController.mockReturnValue({
       ...retainedRadar,
@@ -253,6 +254,8 @@ describe('RadarShell retained-data status UI', () => {
     render(<RadarShell displayMode="full-page" />)
 
     expect(screen.getByTestId('radar-nowcast-strip')).toHaveTextContent('Dry now · Light rain likely in ~30m')
+    expect(screen.getByText('Now: dry')).toBeInTheDocument()
+    expect(screen.getByText('+30m: light rain')).toBeInTheDocument()
     expect(screen.getByText('7:10 AM PDT')).toBeInTheDocument()
   })
 })

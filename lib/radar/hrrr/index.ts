@@ -31,11 +31,12 @@ const hrrrRunCache = createTtlCache<HrrrRunMetadata>({
 })
 
 /**
- * CONUS HRRR domain (lower 48 US, southern Canada, northern Mexico).
- * Excludes Alaska and Hawaii, which are outside the CONUS HRRR grid.
+ * IEM delivered CONUS HRRR raster footprint (ends near 50°N / -126°W to -66°W).
+ * Covers lower-48 US and nearby southern Canada (e.g. Toronto, Vancouver) while
+ * excluding Calgary (~51°N), Alaska, and Hawaii so they fall back to observed radar.
  */
 export function isHrrrConusCoverage(latitude: number, longitude: number): boolean {
-  return latitude >= 21.5 && latitude <= 52.5 && longitude >= -134 && longitude <= -60
+  return latitude >= 21.5 && latitude <= 49.9 && longitude >= -126 && longitude <= -66
 }
 
 export function formatHrrrInitStamp(date: Date): string {

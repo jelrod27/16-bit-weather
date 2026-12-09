@@ -92,4 +92,25 @@ describe('radar-url-state', () => {
     expect(merged.get('location')).toBe('Chicago')
     expect(merged.has('scheme')).toBe(false)
   })
+
+  it('preserves the final forecast frame index in shared URLs while omitting the default observed index', () => {
+    const finalForecastParams = serializeRadarUrlParams({
+      layers: DEFAULT_RADAR_LAYERS,
+      frameIndex: 24,
+      zoom: DEFAULT_RADAR_ZOOM,
+      frameCount: 25,
+      defaultFrameIndex: 12,
+    })
+    expect(finalForecastParams.get('frame')).toBe('24')
+    expect(parseRadarUrlState(finalForecastParams).frameIndex).toBe(24)
+
+    const defaultObservedParams = serializeRadarUrlParams({
+      layers: DEFAULT_RADAR_LAYERS,
+      frameIndex: 12,
+      zoom: DEFAULT_RADAR_ZOOM,
+      frameCount: 25,
+      defaultFrameIndex: 12,
+    })
+    expect(defaultObservedParams.get('frame')).toBeNull()
+  })
 })

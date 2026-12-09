@@ -126,6 +126,7 @@ export function useRadarOverlayLoader({
   const [radarSource, setRadarSource] = useState<XYZ | null>(null)
   const [isFrameLoading, setIsFrameLoading] = useState(false)
   const isFrameLoadingRef = useRef(false)
+  const layerAttachedRef = useRef(false)
   const hasMetadata = metadata != null
   const tileHealth = useRadarTileHealth(radarSource, mapInstanceRef.current, activeLayers.precipitation && hasMetadata)
 
@@ -177,12 +178,31 @@ export function useRadarOverlayLoader({
   useEffect(() => {
     const map = mapInstanceRef.current
     const layer = radarLayerRef.current
-    if (!map || !layer || !radarSource || layer.getSource() !== radarSource) return
-    // The health hook's effects run first. Fast image failures must not arrive
-    // before its listeners are attached to the newly created source.
-    map.addLayer(layer)
-    return () => { map.removeLayer(layer) }
+    if (!map || !layer || !radarSource) return
+    // The health and loading hooks' effects run first. Fast image failures on
+    // both initial attach and RainViewer <-> HRRR source swaps must not fire
+    // before their listeners are attached to the committed radarSource.
+    if (layer.getSource() !== radarSource) {
+      layer.setSource(radarSource)
+    }
+    if (!layerAttachedRef.current) {
+      map.addLayer(layer)
+      layerAttachedRef.current = true
+    }
   }, [radarSource, mapInstanceRef, radarLayerRef])
+
+  useEffect(() => {
+    const mapRefCurrent = mapInstanceRef
+    const layerRefCurrent = radarLayerRef
+    return () => {
+      const map = mapRefCurrent.current
+      const layer = layerRefCurrent.current
+      if (layerAttachedRef.current && map && layer) {
+        map.removeLayer(layer)
+      }
+      layerAttachedRef.current = false
+    }
+  }, [mapInstanceRef, radarLayerRef])
 
   const urlStateInitializedRef = useRef(false)
   const frameIndexRef = useRef(0)
@@ -395,9 +415,9 @@ export function useRadarOverlayLoader({
       setRadarSource(nextSource)
     } else if (sourceKindChanged) {
       // RainViewer (512px, z<=7) and IEM HRRR (256px, z<=12) use different
-      // tile grids; swap the XYZ source cleanly when crossing the boundary.
+      // tile grids. Commit the new source to state first so tile-health and
+      // loading listeners attach before the effect calls layer.setSource().
       const nextSource = createRadarXyzSource()
-      radarLayerRef.current.setSource(nextSource)
       radarLayerRef.current.setOpacity(opacity)
       radarLayerRef.current.setVisible(activeLayers.precipitation)
       setRadarSource(nextSource)

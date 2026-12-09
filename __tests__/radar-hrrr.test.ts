@@ -8,10 +8,11 @@ import {
 import { buildRadarMetadata } from '@/lib/radar/providers/registry'
 
 describe('NOAA HRRR future radar via IEM', () => {
-  it('checks CONUS HRRR coverage while excluding Hawaii, Alaska, and overseas', () => {
+  it('checks IEM CONUS HRRR coverage while excluding Calgary, Hawaii, Alaska, and overseas', () => {
     expect(isHrrrConusCoverage(37.7749, -122.4194)).toBe(true) // San Francisco
     expect(isHrrrConusCoverage(40.7128, -74.006)).toBe(true) // New York
     expect(isHrrrConusCoverage(43.6532, -79.3832)).toBe(true) // Toronto
+    expect(isHrrrConusCoverage(51.0447, -114.0719)).toBe(false) // Calgary (north of ~50N IEM raster)
     expect(isHrrrConusCoverage(21.3069, -157.8583)).toBe(false) // Honolulu
     expect(isHrrrConusCoverage(61.2181, -149.9003)).toBe(false) // Anchorage
     expect(isHrrrConusCoverage(51.5072, -0.1276)).toBe(false) // London

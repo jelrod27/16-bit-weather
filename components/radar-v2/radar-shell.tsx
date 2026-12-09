@@ -126,7 +126,7 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
           <RadarWidgetBadge updatedLabel={updatedLabel} />
         ) : null}
 
-        {isFullPage && metadata && frames.length > 0 && activeLayers.precipitation ? (
+        {isFullPage && metadata && frames.length > 0 && activeLayers.precipitation && !isForecastFrame ? (
           <RadarPrecipLegend snowColorsEnabled={tilePreferences.snow} />
         ) : null}
 
@@ -180,6 +180,8 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
             layers={activeLayers}
             tilePreferences={tilePreferences}
             opacity={opacity}
+            isForecastFrame={isForecastFrame}
+            hasForecastFrames={hasForecastFrames}
             alertCount={alertsGeoJson?.features?.length ?? 0}
             spcCount={spcGeoJson?.features?.length ?? 0}
             stormReportCount={stormReports.length}

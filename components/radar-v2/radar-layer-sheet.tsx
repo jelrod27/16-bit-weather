@@ -13,6 +13,8 @@ interface RadarLayerSheetProps {
   layers: RadarShareLayerState
   tilePreferences: RadarTilePreferences
   opacity: number
+  isForecastFrame?: boolean
+  hasForecastFrames?: boolean
   alertCount: number
   spcCount: number
   stormReportCount: number
@@ -28,6 +30,8 @@ export function RadarLayerSheet({
   layers,
   tilePreferences,
   opacity,
+  isForecastFrame = false,
+  hasForecastFrames = false,
   alertCount,
   spcCount,
   stormReportCount,
@@ -64,14 +68,18 @@ export function RadarLayerSheet({
             </DialogPrimitive.Close>
           </div>
           <DialogDescription className="sr-only">
-            Adjust radar layers and display preferences. Radar shows past observations, not predicted arrival times.
+            {hasForecastFrames
+              ? 'Adjust radar layers and display preferences for past observations and CONUS future radar.'
+              : 'Adjust radar layers and display preferences. Radar shows past observations, not predicted arrival times.'}
           </DialogDescription>
           {mobileControls ? <div className="mb-4 space-y-3 border-b border-[var(--border-subtle)] pb-4 sm:hidden">{mobileControls}</div> : null}
           <div className="space-y-4">
             <section>
               <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">Radar</h3>
               <p className="mb-3 text-sm text-[var(--text-muted)]">
-                Global composite precipitation from RainViewer. Updates every few minutes with roughly two hours of history. These are past observations, not a forecast or a rain arrival estimate.
+                {hasForecastFrames
+                  ? 'Observed precipitation comes from RainViewer (~2h history). CONUS future frames (+3h) show NOAA HRRR simulated reflectivity via IEM.'
+                  : 'Global composite precipitation from RainViewer. Updates every few minutes with roughly two hours of history. These are past observations, not a forecast or a rain arrival estimate.'}
               </p>
               <label className="flex min-h-11 items-center justify-between gap-3 rounded-lg bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)]">
                 <span>Precipitation</span>
@@ -162,21 +170,29 @@ export function RadarLayerSheet({
 
             <section>
               <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-                Universal Blue rain legend
+                {isForecastFrame ? 'Future radar palette (NOAA HRRR)' : 'Universal Blue rain legend'}
               </h3>
-              {tilePreferences.snow ? (
-                <p className="mb-2 text-xs text-[var(--text-muted)]">
-                  Snow uses a separate RainViewer color scale.
+              {isForecastFrame ? (
+                <p className="text-xs text-[var(--text-muted)]">
+                  Future HRRR frames use NOAA/IEM simulated reflectivity colors rather than RainViewer Universal Blue. Switch back to an observed frame to read the Universal Blue dBZ scale.
                 </p>
-              ) : null}
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {RAINVIEWER_LEGEND.map((item) => (
-                  <div key={item.value} className="flex items-center gap-2 rounded-lg bg-[var(--bg)] px-2 py-1.5 text-xs text-[var(--text)]">
-                    <span className="h-3 w-6 rounded-sm border border-[var(--border-subtle)]" style={{ backgroundColor: item.color }} />
-                    <span>{item.label}</span>
+              ) : (
+                <>
+                  {tilePreferences.snow ? (
+                    <p className="mb-2 text-xs text-[var(--text-muted)]">
+                      Snow uses a separate RainViewer color scale.
+                    </p>
+                  ) : null}
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {RAINVIEWER_LEGEND.map((item) => (
+                      <div key={item.value} className="flex items-center gap-2 rounded-lg bg-[var(--bg)] px-2 py-1.5 text-xs text-[var(--text)]">
+                        <span className="h-3 w-6 rounded-sm border border-[var(--border-subtle)]" style={{ backgroundColor: item.color }} />
+                        <span>{item.label}</span>
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
+                </>
+              )}
             </section>
           </div>
         </DialogPrimitive.Content>

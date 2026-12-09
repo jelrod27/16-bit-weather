@@ -114,7 +114,14 @@ export function useRadarUrlState({
     if (urlSyncTimerRef.current != null) window.clearTimeout(urlSyncTimerRef.current)
   }, [])
 
-  const syncedFrameIndex = isPlaying ? Math.max(0, frames.length - 1) : frameIndex
+  let latestObservedIndex = Math.max(0, frames.length - 1)
+  for (let i = frames.length - 1; i >= 0; i -= 1) {
+    if (!isRadarForecastFrame(frames[i])) {
+      latestObservedIndex = i
+      break
+    }
+  }
+  const syncedFrameIndex = isPlaying ? latestObservedIndex : frameIndex
 
   useEffect(() => {
     if (!isFullPage || !metadata || frames.length === 0) return
@@ -126,6 +133,7 @@ export function useRadarUrlState({
         frameIndex: syncedFrameIndex,
         zoom: mapInstanceRef.current?.getView().getZoom() ?? null,
         frameCount: frames.length,
+        defaultFrameIndex: latestObservedIndex,
         tilePreferences,
       })
       const merged = mergeRadarUrlParams(new URLSearchParams(searchParams.toString()), radarParams)
@@ -139,7 +147,7 @@ export function useRadarUrlState({
     return () => {
       if (urlSyncTimerRef.current != null) window.clearTimeout(urlSyncTimerRef.current)
     }
-  }, [activeLayers, frames.length, isFullPage, metadata, pathname, router, searchParams, syncedFrameIndex, tilePreferences, mapInstanceRef])
+  }, [activeLayers, frames.length, isFullPage, latestObservedIndex, metadata, pathname, router, searchParams, syncedFrameIndex, tilePreferences, mapInstanceRef])
 
   const handlePlayPause = useCallback(() => {
     const nextPlaying = !isPlaying

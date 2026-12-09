@@ -1,15 +1,15 @@
 import { createTtlCache } from '@/lib/cache/ttl-cache'
 
-export type RadarPrecipIntensity = 'none' | 'light' | 'moderate' | 'heavy'
-export type RadarPrecipKind = 'none' | 'rain' | 'snow' | 'mixed'
+export type RadarPrecipIntensity = 'none' | 'light' | 'moderate' | 'heavy' | 'unavailable'
+export type RadarPrecipKind = 'none' | 'rain' | 'snow' | 'mixed' | 'unavailable'
 
 export interface RadarNowcastSlot {
   timestamp: number
   isoTime: string
   offsetMinutes: number
-  precipitationMm: number
-  rainMm: number
-  snowfallCm: number
+  precipitationMm: number | null
+  rainMm: number | null
+  snowfallCm: number | null
   intensity: RadarPrecipIntensity
   kind: RadarPrecipKind
 }
@@ -57,24 +57,30 @@ const nowcastCache = createTtlCache<RadarNowcastSnapshot>({
   now: () => Date.now(),
 })
 
-function readFiniteNumber(values: unknown, index: number): number {
-  if (!Array.isArray(values)) return 0
+function readFiniteNumber(values: unknown, index: number): number | null {
+  if (!Array.isArray(values)) return null
   const value = values[index]
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null
 }
 
-export function classifyPrecipIntensity(precipitationMm15m: number): RadarPrecipIntensity {
-  if (!Number.isFinite(precipitationMm15m) || precipitationMm15m < LIGHT_PRECIP_MM) return 'none'
+function roundCacheCoordinate(value: number): number {
+  return Math.round(value * 100) / 100
+}
+
+export function classifyPrecipIntensity(precipitationMm15m: number | null): RadarPrecipIntensity {
+  if (precipitationMm15m == null || !Number.isFinite(precipitationMm15m)) return 'unavailable'
+  if (precipitationMm15m < LIGHT_PRECIP_MM) return 'none'
   if (precipitationMm15m >= HEAVY_PRECIP_MM) return 'heavy'
   if (precipitationMm15m >= MODERATE_PRECIP_MM) return 'moderate'
   return 'light'
 }
 
 export function classifyPrecipKind(
-  precipitationMm15m: number,
-  rainMm15m: number,
-  snowfallCm15m: number,
+  precipitationMm15m: number | null,
+  rainMm15m: number | null,
+  snowfallCm15m: number | null,
 ): RadarPrecipKind {
+  if (precipitationMm15m == null || rainMm15m == null || snowfallCm15m == null) return 'unavailable'
   if (precipitationMm15m < LIGHT_PRECIP_MM && snowfallCm15m < SNOW_TRACE_CM) return 'none'
   const hasSnow = snowfallCm15m >= SNOW_TRACE_CM
   const hasRain = rainMm15m >= LIGHT_PRECIP_MM
@@ -97,26 +103,50 @@ function formatDurationMinutes(minutes: number): string {
   return remainder > 0 ? `${hours}h ${remainder}m` : `${hours}h`
 }
 
+function isWetIntensity(intensity: RadarPrecipIntensity): boolean {
+  return intensity === 'light' || intensity === 'moderate' || intensity === 'heavy'
+}
+
 export function summarizeRadarNowcast(slots: RadarNowcastSlot[]): string {
   if (slots.length === 0) return 'Short-range precipitation unavailable'
 
   const current = slots[0]
-  if (current.intensity !== 'none') {
+  const hasUnavailable = slots.some((slot) => slot.intensity === 'unavailable' || slot.kind === 'unavailable')
+
+  if (current.intensity === 'unavailable' || current.kind === 'unavailable') {
+    const nextWetIndex = slots.findIndex((slot, idx) => idx > 0 && isWetIntensity(slot.intensity))
+    if (nextWetIndex > 0) {
+      const nextWet = slots[nextWetIndex]
+      const label = formatKindLabel(nextWet.kind, nextWet.intensity)
+      const minutesUntilWet = nextWetIndex * SLOT_MINUTES
+      return `Current reading unavailable · ${label} likely in ~${formatDurationMinutes(minutesUntilWet)}`
+    }
+    return 'Short-range precipitation unavailable'
+  }
+
+  if (isWetIntensity(current.intensity)) {
     const label = formatKindLabel(current.kind, current.intensity)
     const dryIndex = slots.findIndex((slot, idx) => idx > 0 && slot.intensity === 'none')
     if (dryIndex > 0) {
       const minutesUntilDry = dryIndex * SLOT_MINUTES
       return `${label} now · easing in ~${formatDurationMinutes(minutesUntilDry)}`
     }
+    if (hasUnavailable) {
+      return `${label} now · remainder of 2h outlook incomplete`
+    }
     return `${label} now · continuing next 2h`
   }
 
-  const nextWetIndex = slots.findIndex((slot, idx) => idx > 0 && slot.intensity !== 'none')
+  const nextWetIndex = slots.findIndex((slot, idx) => idx > 0 && isWetIntensity(slot.intensity))
   if (nextWetIndex > 0) {
     const nextWet = slots[nextWetIndex]
     const label = formatKindLabel(nextWet.kind, nextWet.intensity)
     const minutesUntilWet = nextWetIndex * SLOT_MINUTES
     return `Dry now · ${label} likely in ~${formatDurationMinutes(minutesUntilWet)}`
+  }
+
+  if (hasUnavailable) {
+    return 'Dry now · Remainder of 2h outlook unavailable'
   }
 
   return 'Dry now · No precipitation expected next 2h'
@@ -155,8 +185,9 @@ export function buildRadarNowcastSnapshot(
     const precipitationMm = readFiniteNumber(data.minutely_15?.precipitation, i)
     const rainMm = readFiniteNumber(data.minutely_15?.rain, i)
     const snowfallCm = readFiniteNumber(data.minutely_15?.snowfall, i)
-    const intensity = classifyPrecipIntensity(precipitationMm)
-    const kind = classifyPrecipKind(precipitationMm, rainMm, snowfallCm)
+    const missingAny = precipitationMm == null || rainMm == null || snowfallCm == null
+    const intensity = missingAny ? 'unavailable' : classifyPrecipIntensity(precipitationMm)
+    const kind = missingAny ? 'unavailable' : classifyPrecipKind(precipitationMm, rainMm, snowfallCm)
 
     allSlots.push({
       timestamp: epochMs,
@@ -174,9 +205,9 @@ export function buildRadarNowcastSnapshot(
     throw new Error('Open-Meteo nowcast payload contained no valid timestamps')
   }
 
-  // Anchor to the bucket covering `nowMs` (within the past 15 minutes) or the first slot.
-  const floorMs = nowMs - SLOT_MINUTES * 60 * 1000
-  let startIndex = allSlots.findIndex((slot) => slot.timestamp > floorMs)
+  // Open-Meteo minutely_15 timestamps mark the end of each 15-minute accumulation
+  // window, so the active interval covering `nowMs` is the first slot ending after `nowMs`.
+  let startIndex = allSlots.findIndex((slot) => slot.timestamp > nowMs)
   if (startIndex < 0) startIndex = 0
 
   const windowSlots = allSlots
@@ -193,7 +224,7 @@ export function buildRadarNowcastSnapshot(
     timezone,
     generatedAt: new Date(nowMs).toISOString(),
     summary: summarizeRadarNowcast(windowSlots),
-    isPrecipitatingNow: current.intensity !== 'none',
+    isPrecipitatingNow: isWetIntensity(current.intensity),
     currentKind: current.kind,
     currentIntensity: current.intensity,
     slots: windowSlots,
@@ -206,8 +237,8 @@ async function requestRadarNowcast(
   fetchImpl: typeof fetch,
 ): Promise<RadarNowcastSnapshot> {
   const params = new URLSearchParams({
-    latitude: lat.toFixed(4),
-    longitude: lon.toFixed(4),
+    latitude: lat.toFixed(2),
+    longitude: lon.toFixed(2),
     minutely_15: 'precipitation,rain,snowfall',
     forecast_minutely_15: '12',
     timezone: 'auto',
@@ -240,10 +271,13 @@ export async function fetchRadarNowcast(
   lon: number,
   fetchImpl?: typeof fetch,
 ): Promise<RadarNowcastSnapshot> {
+  const canonicalLat = roundCacheCoordinate(lat)
+  const canonicalLon = roundCacheCoordinate(lon)
+
   if (fetchImpl) {
-    return requestRadarNowcast(lat, lon, fetchImpl)
+    return requestRadarNowcast(canonicalLat, canonicalLon, fetchImpl)
   }
 
-  const key = `${lat.toFixed(2)},${lon.toFixed(2)}`
-  return nowcastCache.load(key, () => requestRadarNowcast(lat, lon, fetch))
+  const key = `${canonicalLat.toFixed(2)},${canonicalLon.toFixed(2)}`
+  return nowcastCache.load(key, () => requestRadarNowcast(canonicalLat, canonicalLon, fetch))
 }
