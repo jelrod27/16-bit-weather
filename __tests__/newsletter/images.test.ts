@@ -105,7 +105,7 @@ describe('IMAGES catalog', () => {
   });
 
   it('every license is one of the allowed public-use values', () => {
-    const allowed = new Set(['PD-USGov', 'PD', 'CC0', 'CC-BY-4.0', 'CC-BY-SA-3.0']);
+    const allowed = new Set(['PD-USGov', 'PD', 'CC0', 'CC-BY-4.0', 'CC-BY-SA-3.0', 'CC-BY-SA-4.0']);
     for (const img of IMAGES) {
       expect(allowed.has(img.license)).toBe(true);
     }

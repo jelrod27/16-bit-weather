@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "postSha256": "ba027027be41830cc5bb25b6987a450db11e7ddd9db676c4f73be04e310ff248",
+  "postSha256": "4aa3164d20bc1a7c3d235fc06a84a53e16ae22728091b1c70c9557627260df06",
   "auditSha256": "374e1178cb8746daaa92d6a4ef6835a1e24b28b81d71e66dda047e96fa23275d",
   "decision": "disclosed-partial",
   "reviewer": "newsletter-automation",
   "acknowledged": true,
-  "reviewedAt": "2026-12-09T12:34:40.733Z",
+  "reviewedAt": "2026-12-09T17:49:05.290Z",
   "gapDispositions": {
     "news-headlines": "Published with partial coverage disclosed to readers: Headline aggregation does not establish original-source coverage; review any current-event claims against linked originals"
   }
