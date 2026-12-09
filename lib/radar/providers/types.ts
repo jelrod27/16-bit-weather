@@ -60,6 +60,13 @@ export interface RainViewerMetadataConfig {
   tileSize: 256 | 512
 }
 
+export interface RadarForecastProviderConfig {
+  id: 'iem-hrrr'
+  displayName: string
+  attribution: string
+  modelInitUtc: string
+}
+
 export interface RadarMetadata {
   location: {
     lat: number
@@ -68,6 +75,7 @@ export interface RadarMetadata {
   generatedAt: string
   selectedProvider: RadarProvider
   fallbackProvider?: RadarProvider
+  forecastProvider?: RadarForecastProviderConfig
   frames: RadarFrame[]
   refreshIntervalSeconds: number
   legend: RadarLegendBand[]

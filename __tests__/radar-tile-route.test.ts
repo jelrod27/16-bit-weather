@@ -158,6 +158,23 @@ describe('radar tile proxy', () => {
     const response = await request('https://example.com/private')
     expect(response.status).toBe(400)
     expect(fetchMock).not.toHaveBeenCalled()
+
+    const badIem = await request('iem/ridge::USCOMP-N0Q-0/5/5/12.png')
+    expect(badIem.status).toBe(400)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('proxies allowlisted IEM HRRR future reflectivity tiles through the same cache', async () => {
+    const iemPath = 'iem/hrrr::REFP-F0150-202612082000/5/5/12.png'
+    fetchMock.mockResolvedValueOnce(new Response(PNG, { headers: { 'Content-Type': 'image/png' } }))
+
+    const response = await request(iemPath)
+    expect(response.status).toBe(200)
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(PNG)
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/hrrr::REFP-F0150-202612082000/5/5/12.png',
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    )
   })
 
   it('uses the tile quota and preserves a rate-limit rejection before fetching', async () => {

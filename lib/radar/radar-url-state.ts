@@ -167,6 +167,7 @@ export function serializeRadarUrlParams(state: {
   frameIndex: number
   zoom: number | null
   frameCount: number
+  defaultFrameIndex?: number
   tilePreferences?: RadarTilePreferences
 }): URLSearchParams {
   const params = new URLSearchParams()
@@ -183,8 +184,13 @@ export function serializeRadarUrlParams(state: {
     params.set('zoom', String(Math.round(state.zoom)))
   }
 
-  const liveIndex = Math.max(0, state.frameCount - 1)
-  if (state.frameCount > 0 && state.frameIndex >= 0 && state.frameIndex < liveIndex) {
+  const defaultIndex = state.defaultFrameIndex ?? Math.max(0, state.frameCount - 1)
+  if (
+    state.frameCount > 0
+    && state.frameIndex >= 0
+    && state.frameIndex < state.frameCount
+    && state.frameIndex !== defaultIndex
+  ) {
     params.set('frame', String(state.frameIndex))
   }
 

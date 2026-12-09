@@ -1,4 +1,10 @@
 import {
+  buildHrrrForecastFrames,
+  fetchHrrrRunMetadataSafe,
+  IEM_HRRR_ATTRIBUTION,
+  isHrrrConusCoverage,
+} from '@/lib/radar/hrrr'
+import {
   buildFramesFromRainViewerPast,
   fetchRainViewerManifest,
   RAINVIEWER_ATTRIBUTION,
@@ -55,13 +61,33 @@ export async function buildRadarMetadata(
   fetchImpl?: typeof fetch,
 ): Promise<RadarMetadata> {
   const selection = selectRadarProvider(latitude, longitude)
-  const manifest = await fetchRainViewerManifest(fetchImpl)
-  const frames = buildFramesFromRainViewerPast(manifest.past)
+  const includeHrrr = isHrrrConusCoverage(latitude, longitude)
+  const [manifest, hrrrRun] = await Promise.all([
+    fetchRainViewerManifest(fetchImpl),
+    includeHrrr ? fetchHrrrRunMetadataSafe(fetchImpl) : Promise.resolve(null),
+  ])
+
+  const pastFrames = buildFramesFromRainViewerPast(manifest.past)
+  const latestObservedMs = pastFrames.at(-1)?.timestamp
+  const forecastFrames = hrrrRun && latestObservedMs != null
+    ? buildHrrrForecastFrames(hrrrRun, latestObservedMs)
+    : []
+  const frames = forecastFrames.length > 0 ? [...pastFrames, ...forecastFrames] : pastFrames
 
   return {
     location: { lat: latitude, lon: longitude },
     generatedAt: new Date(manifest.generated * 1000).toISOString(),
     selectedProvider: selection.selectedProvider,
+    ...(hrrrRun && forecastFrames.length > 0
+      ? {
+          forecastProvider: {
+            id: 'iem-hrrr' as const,
+            displayName: 'NOAA HRRR Future Radar',
+            attribution: IEM_HRRR_ATTRIBUTION,
+            modelInitUtc: hrrrRun.modelInitUtc,
+          },
+        }
+      : {}),
     frames,
     refreshIntervalSeconds: RAINVIEWER_PROVIDER.refreshIntervalSeconds,
     legend: REFLECTIVITY_LEGEND,

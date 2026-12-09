@@ -4,6 +4,8 @@ import { fetchRainViewerManifest } from '@/lib/radar/rainviewer'
 import { logRouteError } from '@/lib/error-utils'
 import { withApiRoute } from '@/lib/api/with-api-route'
 
+export const dynamic = 'force-dynamic'
+
 export async function GET(request: NextRequest) {
   return withApiRoute(request, async ({ rateLimitHeaders }) => {
   try {

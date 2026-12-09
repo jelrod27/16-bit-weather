@@ -4,6 +4,8 @@ import { buildRadarMetadata } from '@/lib/radar'
 import { logRouteError } from '@/lib/error-utils'
 import { withApiRoute } from '@/lib/api/with-api-route'
 
+export const dynamic = 'force-dynamic'
+
 function parseCoordinate(value: string | null): number | null {
   if (value == null || value.trim() === '') return null
   const parsed = Number(value)

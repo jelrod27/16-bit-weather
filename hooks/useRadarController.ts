@@ -21,8 +21,10 @@ import {
 import { formatLocationTime } from '@/lib/format-location-time'
 import type { RadarTileHealth } from '@/lib/radar/radar-tile-recovery'
 import { useRadarMapEngine, type RadarCoordinates } from '@/hooks/useRadarMapEngine'
+import { useRadarNowcast } from '@/hooks/useRadarNowcast'
 import { useRadarOverlayLoader } from '@/hooks/useRadarOverlayLoader'
 import { useRadarUrlSnapshot, useRadarUrlState } from '@/hooks/useRadarUrlState'
+import type { RadarNowcastSnapshot } from '@/lib/radar/radar-nowcast'
 
 export interface UseRadarControllerProps {
   selectedWarning?: NWSAlertDetail | null
@@ -57,6 +59,8 @@ export type UseRadarControllerResult = {
     url: string
   }
   metadata: RadarMetadata | null
+  nowcast: RadarNowcastSnapshot | null
+  effectiveTimeZone?: string
   frames: RadarFrame[]
   metadataError: string | null
   tileHealth: RadarTileHealth
@@ -80,6 +84,8 @@ export type UseRadarControllerResult = {
   isForecastFrame: boolean
   isLatestFrameDelayed: boolean
   hasForecastFrames: boolean
+  observedFrameCount: number
+  latestObservedIndex: number
   relativeTime: string
   suspendUrlSync: () => void
   speed: 0.5 | 1 | 2
@@ -138,6 +144,13 @@ export function useRadarController({
     coverageLayerRef: map.coverageLayerRef,
   })
 
+  const nowcast = useRadarNowcast({
+    latitude,
+    longitude,
+    enabled: isFullPage && !isWidget,
+  })
+  const effectiveTimeZone = timeZone || nowcast?.timezone || undefined
+
   const url = useRadarUrlState({
     isFullPage,
     metadata: overlay.metadata,
@@ -156,10 +169,13 @@ export function useRadarController({
   const frames = overlay.frames ?? []
   const currentFrame = frames[overlay.frameIndex]
   let latestObservedFrame: RadarFrame | undefined
-  for (let i = frames.length - 1; i >= 0; i -= 1) {
+  let latestObservedIndex = Math.max(0, frames.length - 1)
+  let observedFrameCount = 0
+  for (let i = 0; i < frames.length; i += 1) {
     if (!isRadarForecastFrame(frames[i])) {
       latestObservedFrame = frames[i]
-      break
+      latestObservedIndex = i
+      observedFrameCount += 1
     }
   }
   const isForecastFrame = isRadarForecastFrame(currentFrame)
@@ -169,7 +185,7 @@ export function useRadarController({
   const isLatestFrameDelayed = isRadarFrameDelayed(latestObservedFrame ?? currentFrame, now)
   const hasForecastFrames = frames.some(isRadarForecastFrame)
   const updatedLabel = overlay.metadata?.generatedAt
-    ? formatLocationTime(overlay.metadata.generatedAt, timeZone)
+    ? formatLocationTime(overlay.metadata.generatedAt, effectiveTimeZone)
     : null
 
   return {
@@ -182,6 +198,8 @@ export function useRadarController({
     searchError,
     shareConfig,
     metadata: overlay.metadata,
+    nowcast,
+    effectiveTimeZone,
     frames,
     metadataError: overlay.metadataError,
     tileHealth: overlay.tileHealth,
@@ -205,6 +223,8 @@ export function useRadarController({
     isForecastFrame,
     isLatestFrameDelayed,
     hasForecastFrames,
+    observedFrameCount: observedFrameCount > 0 ? observedFrameCount : frames.length,
+    latestObservedIndex,
     relativeTime: formatRadarFrameAgeLabel(currentFrame, now),
     suspendUrlSync: url.suspendUrlSync,
     speed: url.speed,

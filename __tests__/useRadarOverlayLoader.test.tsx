@@ -21,6 +21,7 @@ jest.mock('ol/layer/Tile', () => ({ __esModule: true, default: class TileLayer {
   visible = true
   constructor(private options: { source: unknown }) {}
   getSource() { return this.options.source }
+  setSource(next: unknown) { this.options.source = next }
   setVisible(next: boolean) { this.visible = next }
   getVisible() { return this.visible }
   setOpacity() {}
@@ -376,6 +377,77 @@ describe('useRadarOverlayLoader refresh behavior', () => {
     releaseNextLocation(jsonResponse(metadata))
     await flushPromises()
     expect(radarLayerRef.current?.getVisible()).toBe(true)
+    unmount()
+  })
+
+  it('attaches tile-health listeners before swapping sources from RainViewer to IEM HRRR', async () => {
+    const hybridMetadata: RadarMetadata = {
+      ...metadata,
+      frames: [
+        ...metadata.frames,
+        {
+          timestamp: 1_788_869_700_000,
+          isoTime: '2026-09-08T12:15:00.000Z',
+          epochSeconds: 1_788_869_700,
+          offsetMinutes: 15,
+          isLive: false,
+          isForecast: true,
+          tilePath: '/iem/hrrr::REFP-F0150-202609081000',
+        },
+      ],
+    }
+    Object.defineProperty(globalThis, 'fetch', {
+      configurable: true,
+      writable: true,
+      value: jest.fn(async () => jsonResponse(hybridMetadata)),
+    })
+
+    const retryLoad = jest.fn()
+    const map = {
+      getSize: () => [100, 100],
+      getView: () => ({ calculateExtent: () => [-1, -1, 1, 1], getResolution: () => 1 }),
+      on: jest.fn(), un: jest.fn(), addLayer: jest.fn(), removeLayer: jest.fn(), updateSize: jest.fn(),
+      getLayers: () => ({ getArray: () => [] }),
+    }
+    const radarLayerRef: {
+      current: {
+        getSource(): { getKey(): string; dispatchEvent(event: { type: string; tile: unknown }): void }
+        setSource(next: { getKey(): string; dispatchEvent(event: { type: string; tile: unknown }): void }): void
+      } | null
+    } = { current: null }
+
+    const localProps: UseRadarOverlayLoaderProps = {
+      ...props,
+      isFullPage: false,
+      isWidget: true,
+      mapInstanceRef: { current: map as never },
+      radarLayerRef: radarLayerRef as never,
+      coverageLayerRef: { current: null },
+    }
+    const { result, unmount } = renderHook(() => useRadarOverlayLoader(localProps))
+    await flushPromises()
+    expect(result.current.tileHealth).toBe('healthy')
+
+    // Intercept setSource on the attached layer to fire a fast tile error as soon as the HRRR source swaps in.
+    const originalSetSource = radarLayerRef.current!.setSource.bind(radarLayerRef.current)
+    radarLayerRef.current!.setSource = (next) => {
+      originalSetSource(next)
+      const failed = {
+        key: next.getKey(),
+        getKey: () => `${next.getKey()}/5/5/12`,
+        getTileCoord: () => [5, 5, 12],
+        getState: () => 3,
+        load: retryLoad,
+      }
+      next.dispatchEvent({ type: 'tileloaderror', tile: failed })
+    }
+
+    act(() => { result.current.setFrameIndex(1) })
+    await flushPromises()
+    expect(result.current.tileHealth).toBe('retrying')
+
+    act(() => { jest.advanceTimersByTime(1000) })
+    expect(retryLoad).toHaveBeenCalledTimes(1)
     unmount()
   })
 })

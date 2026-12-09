@@ -6,6 +6,7 @@ import { formatLocationTimeWithZone } from '@/lib/format-location-time'
 import { cn } from '@/lib/utils'
 import { RadarInspector } from '@/components/radar-v2/radar-inspector'
 import { RadarLayerSheet } from '@/components/radar-v2/radar-layer-sheet'
+import { RadarNowcastStrip } from '@/components/radar-v2/radar-nowcast-strip'
 import { RadarPlayerDock } from '@/components/radar-v2/radar-player-dock'
 import { RadarPlaybackSpeed } from '@/components/radar-v2/radar-playback-speed'
 import { RadarPrecipLegend } from '@/components/radar-v2/radar-precip-legend'
@@ -53,6 +54,8 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
     searchError,
     shareConfig,
     metadata,
+    nowcast,
+    effectiveTimeZone,
     frames,
     metadataError,
     tileHealth,
@@ -76,6 +79,8 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
     isForecastFrame,
     isLatestFrameDelayed,
     hasForecastFrames,
+    observedFrameCount,
+    latestObservedIndex,
     relativeTime,
     speed,
     setSpeed,
@@ -89,8 +94,9 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
     handleLiveTap,
   } = useRadarController(props)
   const selectedFrame = frames[frameIndex]
+  const resolvedTimeZone = props.timeZone ?? effectiveTimeZone ?? nowcast?.timezone ?? undefined
   const frameTimeLabel = selectedFrame?.isoTime
-    ? formatLocationTimeWithZone(selectedFrame.isoTime, props.timeZone ?? 'UTC')
+    ? formatLocationTimeWithZone(selectedFrame.isoTime, resolvedTimeZone)
     : undefined
 
   return (
@@ -120,7 +126,7 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
           <RadarWidgetBadge updatedLabel={updatedLabel} />
         ) : null}
 
-        {isFullPage && metadata && frames.length > 0 && activeLayers.precipitation ? (
+        {isFullPage && metadata && frames.length > 0 && activeLayers.precipitation && !isForecastFrame ? (
           <RadarPrecipLegend snowColorsEnabled={tilePreferences.snow} />
         ) : null}
 
@@ -174,6 +180,8 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
             layers={activeLayers}
             tilePreferences={tilePreferences}
             opacity={opacity}
+            isForecastFrame={isForecastFrame}
+            hasForecastFrames={hasForecastFrames}
             alertCount={alertsGeoJson?.features?.length ?? 0}
             spcCount={spcGeoJson?.features?.length ?? 0}
             stormReportCount={stormReports.length}
@@ -203,9 +211,13 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
                     onOpenLayers={() => setLayerSheetOpen(true)}
                   />
                 </div>
+                {nowcast ? <RadarNowcastStrip nowcast={nowcast} /> : null}
                 <RadarPlayerDock
                   frameIndex={frameIndex}
                   frameCount={frames.length}
+                  observedFrameCount={observedFrameCount}
+                  latestObservedIndex={latestObservedIndex}
+                  forecastAttribution={metadata?.forecastProvider?.attribution}
                   isPlaying={isPlaying}
                   isLiveFrame={isLiveFrame}
                   isForecastFrame={isForecastFrame}

@@ -6,14 +6,29 @@ import { logRouteError } from '@/lib/error-utils'
 import { withApiRoute } from '@/lib/api/with-api-route'
 
 const RAINVIEWER_TILE_HOST = 'https://tilecache.rainviewer.com'
+const IEM_TILE_BASE = 'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0'
 const TILE_CACHE_TTL_MS = 10 * 60 * 1000
 const TILE_STALE_TTL_MS = 60 * 60 * 1000
 const TILE_FETCH_TIMEOUT_MS = 8000
 const MAX_TILE_CACHE_ENTRIES = 512
 
 /** Allowed RainViewer tile paths — blocks open proxy abuse. */
-const TILE_PATH =
+const RAINVIEWER_TILE_PATH =
   /^v2\/(?:radar\/[a-f0-9]+\/(256|512)\/\d+\/\d+\/\d+\/\d+\/[01]_[01]\.png|coverage\/0\/(256|512)\/\d+\/\d+\/\d+\/0\/0_0\.png)$/
+
+/** Allowed Iowa Environmental Mesonet NOAA HRRR future reflectivity tile paths. */
+const IEM_HRRR_TILE_PATH =
+  /^iem\/hrrr::REF[DP]-F\d{4}-(?:\d{12}|0)\/\d{1,2}\/\d+\/\d+\.png$/
+
+function resolveUpstreamTileUrl(joined: string): string | null {
+  if (RAINVIEWER_TILE_PATH.test(joined)) {
+    return `${RAINVIEWER_TILE_HOST}/${joined}`
+  }
+  if (IEM_HRRR_TILE_PATH.test(joined)) {
+    return `${IEM_TILE_BASE}/${joined.slice('iem/'.length)}`
+  }
+  return null
+}
 
 interface CachedTile {
   body: ArrayBuffer
@@ -50,8 +65,7 @@ function tileResponse(
   })
 }
 
-async function fetchTileFromRainViewer(joined: string): Promise<CachedTile> {
-  const upstream = `${RAINVIEWER_TILE_HOST}/${joined}`
+async function fetchUpstreamTile(upstream: string): Promise<CachedTile> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), TILE_FETCH_TIMEOUT_MS)
 
@@ -59,7 +73,7 @@ async function fetchTileFromRainViewer(joined: string): Promise<CachedTile> {
     const response = await fetch(upstream, {
       signal: controller.signal,
       headers: { Accept: 'image/png,image/*' },
-      next: { revalidate: 300 },
+      cache: 'no-store',
     })
 
     if (!response.ok) {
@@ -89,8 +103,9 @@ export async function GET(
   try {
     const { path } = await context.params
     const joined = path.join('/')
+    const upstream = resolveUpstreamTileUrl(joined)
 
-    if (!TILE_PATH.test(joined)) {
+    if (!upstream) {
       return NextResponse.json({ error: 'Invalid radar tile path' }, { status: 400, headers: rateLimitHeaders })
     }
 
@@ -98,7 +113,7 @@ export async function GET(
       // Serves a fresh tile, or coalesces concurrent misses into one upstream
       // fetch and stores the result.
       const { body, contentType } = await tileCache.load(joined, () =>
-        fetchTileFromRainViewer(joined),
+        fetchUpstreamTile(upstream),
       )
       return tileResponse(
         body,
