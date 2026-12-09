@@ -1,6 +1,6 @@
 import { TOPIC_SLUGS, type TopicSlug } from './topics';
 
-export type ImageLicense = 'PD-USGov' | 'PD' | 'CC0' | 'CC-BY-4.0' | 'CC-BY-SA-3.0';
+export type ImageLicense = 'PD-USGov' | 'PD' | 'CC0' | 'CC-BY-4.0' | 'CC-BY-SA-3.0' | 'CC-BY-SA-4.0';
 
 /**
  * Image classification — used by the generator prompt and the hero-image
@@ -96,18 +96,18 @@ export const IMAGES: ImageEntry[] = [
   {
     id: 'gulf-stream-sst',
     url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Golfstream.jpg?width=1280',
-    caption: 'Gulf Stream visualized in sea surface temperature data.',
-    credit: 'NASA',
+    caption: 'Gulf Stream map created by RedAndr using NOAA relief data.',
+    credit: 'RedAndr / NOAA (Public Domain via Wikimedia Commons)',
     topic_tags: ['ocean_currents'],
-    license: 'PD-USGov',
+    license: 'PD',
   },
   {
     id: 'thermohaline-circulation',
     url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Thermohaline_circulation.svg?width=1280',
     caption: 'Global thermohaline circulation schematic.',
-    credit: 'NASA / Wikimedia Commons',
+    credit: 'cmglee, Avsa et al. / [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Thermohaline_circulation.svg), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)',
     topic_tags: ['ocean_currents', 'cryosphere'],
-    license: 'PD-USGov',
+    license: 'CC-BY-SA-4.0',
   },
   {
     id: 'el-nino-comparison',
