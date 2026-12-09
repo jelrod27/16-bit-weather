@@ -59,14 +59,26 @@ const STACK_ROUTES = [
   },
 ] as const
 
+const PROBE_TIMEOUT_MS = 10_000
+
 async function probeEndpoint<T>(
   id: EndpointCheckResult['id'],
   label: string,
   endpoint: string,
   summarize: (data: T) => string,
 ): Promise<EndpointCheckResult> {
+  const controller = new AbortController()
+  let timedOut = false
+  const timeoutId = setTimeout(() => {
+    timedOut = true
+    controller.abort()
+  }, PROBE_TIMEOUT_MS)
+
   try {
-    const res = await fetch(endpoint, { cache: 'no-store' })
+    const res = await fetch(endpoint, {
+      cache: 'no-store',
+      signal: controller.signal,
+    })
     if (!res.ok) {
       return {
         id,
@@ -87,14 +99,21 @@ async function probeEndpoint<T>(
       detail: summarize(data),
     }
   } catch (err) {
+    const isTimeout = timedOut || (err instanceof Error && err.name === 'AbortError')
     return {
       id,
       label,
       endpoint,
       ok: false,
       status: null,
-      detail: err instanceof Error ? err.message : 'Request failed',
+      detail: isTimeout
+        ? `Timed out after ${PROBE_TIMEOUT_MS / 1000}s`
+        : err instanceof Error
+          ? err.message
+          : 'Request failed',
     }
+  } finally {
+    clearTimeout(timeoutId)
   }
 }
 

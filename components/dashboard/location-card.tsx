@@ -179,7 +179,7 @@ export default function LocationCard({ location, onUpdate }: LocationCardProps) 
   }
 
   const citySlug = `${location.city.toLowerCase().replace(/\s+/g, '-')}-${location.state?.toLowerCase().replace(/\s+/g, '-') || location.country.toLowerCase()}`
-  const radarHref = `/radar?lat=${location.latitude}&lon=${location.longitude}&location=${encodeURIComponent(location.location_name)}`
+  const radarHref = `/radar?lat=${location.latitude}&lon=${location.longitude}&label=${encodeURIComponent(location.location_name)}`
 
   return (
     <Card data-testid={`saved-location-${location.id}`} className={`transition-all duration-200 hover:scale-[1.02] container-primary glow-interactive ${themeClasses.background}`}>

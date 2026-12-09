@@ -208,7 +208,7 @@ describe('EarthSciencesClient', () => {
     expect(screen.queryByTestId('quake-popover')).not.toBeInTheDocument();
   });
 
-  it('clamps negative depth, shows row TSUNAMI badge, event count, and quick-links', async () => {
+  it('preserves negative depth, shows qualified USGS tsunami flag and NOAA link, event count, and quick-links', async () => {
     const quakes: ClientEarthquake[] = [
       quake({ id: 'neg', magnitude: 5.4, location: 'Shallow Ridge', depth: -1.2, tsunami: true }),
       quake({ id: 'norm', magnitude: 3.1, location: 'Inland Fault', depth: 8, tsunami: false }),
@@ -218,10 +218,21 @@ describe('EarthSciencesClient', () => {
     render(<EarthSciencesClient />);
 
     const tbody = await screen.findByTestId('earthquakes-tbody');
-    expect(within(tbody).getByText('0 km')).toBeInTheDocument();
+    expect(within(tbody).getByText('-1.2 km')).toBeInTheDocument();
+    expect(within(tbody).queryByText('0 km')).not.toBeInTheDocument();
     expect(within(tbody).getByText('8 km')).toBeInTheDocument();
-    expect(within(tbody).getByTestId('quake-row-tsunami-neg')).toHaveTextContent('TSUNAMI');
+
+    const tsunamiBadge = within(tbody).getByTestId('quake-row-tsunami-neg');
+    expect(tsunamiBadge).toHaveTextContent('USGS tsunami flag');
+    expect(tsunamiBadge).not.toHaveTextContent(/^TSUNAMI$/);
+
+    const tsunamiLink = within(tsunamiBadge).getByRole('link', { name: /NOAA Tsunami\.gov/i });
+    expect(tsunamiLink).toHaveAttribute('href', 'https://www.tsunami.gov/');
+    expect(tsunamiLink).toHaveAttribute('target', '_blank');
+    expect(tsunamiLink).toHaveAttribute('rel', 'noopener noreferrer');
+
     expect(within(tbody).queryByTestId('quake-row-tsunami-norm')).not.toBeInTheDocument();
+    expect(screen.getByText(/does not by itself confirm a tsunami/i)).toBeInTheDocument();
     expect(screen.getByTestId('earthquakes-count')).toHaveTextContent('2 events');
     expect(screen.getByText(/Last checked/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /^Radar$/i })).toHaveAttribute('href', '/radar');
@@ -276,5 +287,12 @@ describe('EarthSciencesClient', () => {
 
     await waitFor(() => expect(screen.getByText('Refreshed Quake')).toBeInTheDocument());
     expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock.mock.calls[0][1]).not.toHaveProperty('cache', 'no-store');
+    expect(fetchMock.mock.calls[1][1]).toEqual(
+      expect.objectContaining({ cache: 'no-store' }),
+    );
+    expect(fetchMock.mock.calls[2][1]).toEqual(
+      expect.objectContaining({ cache: 'no-store' }),
+    );
   });
 });

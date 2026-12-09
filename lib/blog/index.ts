@@ -56,10 +56,14 @@ export interface BlogPost {
   keyTerms?: KeyTerm[]
 }
 
-let cachedPosts: BlogPost[] | null = null
+const BLOG_CACHE_TTL_MS = 5 * 60_000
+
+let cachedPosts: { posts: BlogPost[]; expiresAt: number } | null = null
 
 export function getAllPosts(): BlogPost[] {
-  if (process.env.NODE_ENV === 'production' && cachedPosts) return cachedPosts
+  if (process.env.NODE_ENV === 'production' && cachedPosts && Date.now() < cachedPosts.expiresAt) {
+    return cachedPosts.posts
+  }
   if (!fs.existsSync(BLOG_DIR)) return []
   
   const files = fs.readdirSync(BLOG_DIR).filter(f => f.endsWith('.md') || f.endsWith('.mdx'))
@@ -123,7 +127,7 @@ export function getAllPosts(): BlogPost[] {
   
   const sorted = posts.filter((post): post is BlogPost => post !== null).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
   if (process.env.NODE_ENV === 'production') {
-    cachedPosts = sorted
+    cachedPosts = { posts: sorted, expiresAt: Date.now() + BLOG_CACHE_TTL_MS }
   }
   return sorted
 }

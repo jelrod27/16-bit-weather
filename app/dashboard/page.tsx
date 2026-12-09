@@ -150,7 +150,7 @@ function DashboardContent() {
   const hasLocations = locations.length > 0
   const primaryLocation = locations.find((loc) => loc.is_favorite) ?? locations[0] ?? null
   const radarHref = primaryLocation
-    ? `/radar?lat=${primaryLocation.latitude}&lon=${primaryLocation.longitude}&location=${encodeURIComponent(primaryLocation.location_name)}`
+    ? `/radar?lat=${primaryLocation.latitude}&lon=${primaryLocation.longitude}&label=${encodeURIComponent(primaryLocation.location_name)}`
     : '/radar'
 
   useEffect(() => {

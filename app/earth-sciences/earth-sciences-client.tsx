@@ -12,7 +12,7 @@
  * current contexts.
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { RefreshCw } from 'lucide-react';
@@ -75,6 +75,7 @@ export default function EarthSciencesClient() {
   const [error, setError] = useState<string | null>(null);
   const [refreshNonce, setRefreshNonce] = useState(0);
   const [lastCheckedLabel, setLastCheckedLabel] = useState<string | null>(null);
+  const bypassCacheRef = useRef(false);
 
   const activeMinMag = useMemo(
     () => FILTER_TABS.find((t) => t.key === filter)?.minMag ?? 0,
@@ -84,14 +85,18 @@ export default function EarthSciencesClient() {
   useEffect(() => {
     const controller = new AbortController();
     let cancelled = false;
+    const bypassCache = bypassCacheRef.current;
+    bypassCacheRef.current = false;
 
-    const load = async () => {
+    const load = async (forceNoStore: boolean) => {
       setIsLoading(true);
       setError(null);
       try {
         const res = await fetch(
           `/api/earth-sciences/earthquakes?minMagnitude=${activeMinMag}`,
-          { signal: controller.signal },
+          forceNoStore
+            ? { signal: controller.signal, cache: 'no-store' }
+            : { signal: controller.signal },
         );
         if (!res.ok) throw new Error(`Request failed: ${res.status}`);
         const data: EarthquakesApiResponse = await res.json();
@@ -115,9 +120,9 @@ export default function EarthSciencesClient() {
       }
     };
 
-    load();
+    load(bypassCache);
     // Honor the "refreshed every 5 minutes" promise in the UI copy.
-    const intervalId = setInterval(load, 5 * 60_000);
+    const intervalId = setInterval(() => load(false), 5 * 60_000);
 
     return () => {
       cancelled = true;
@@ -127,6 +132,7 @@ export default function EarthSciencesClient() {
   }, [activeMinMag, refreshNonce]);
 
   const handleRefresh = () => {
+    bypassCacheRef.current = true;
     setRefreshNonce((n) => n + 1);
   };
 
@@ -341,7 +347,7 @@ export default function EarthSciencesClient() {
                     </span>
                   </td>
                   <td className="px-4 py-3 text-muted-foreground">
-                    {Math.max(0, q.depth)} km
+                    {q.depth} km
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap items-center gap-2">
@@ -363,9 +369,21 @@ export default function EarthSciencesClient() {
                       {q.tsunami && (
                         <span
                           data-testid={`quake-row-tsunami-${q.id}`}
-                          className="inline-flex items-center rounded border border-cyan-500/60 bg-cyan-500/15 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-widest text-foreground"
+                          title="USGS sets this flag for oceanic/coastal events of interest; it does not confirm a tsunami warning."
+                          className="inline-flex flex-wrap items-center gap-1.5 rounded border border-cyan-500/60 bg-cyan-500/15 px-1.5 py-0.5 font-mono text-[10px] tracking-wider text-foreground"
                         >
-                          TSUNAMI
+                          <span>USGS tsunami flag</span>
+                          <span aria-hidden="true" className="text-muted-foreground">
+                            ·
+                          </span>
+                          <a
+                            href="https://www.tsunami.gov/"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="underline underline-offset-2 text-primary hover:text-foreground transition-colors"
+                          >
+                            NOAA Tsunami.gov
+                          </a>
                         </span>
                       )}
                     </div>
@@ -382,7 +400,9 @@ export default function EarthSciencesClient() {
 
       <p className="text-xs font-mono text-muted-foreground">
         Click any location to open the full USGS event page. Magnitudes use the
-        moment magnitude scale (Mw) where available.
+        moment magnitude scale (Mw) where available. A USGS tsunami flag
+        indicates an oceanic or coastal event of interest and does not by itself
+        confirm a tsunami — check NOAA Tsunami.gov for official advisories.
       </p>
     </section>
   );

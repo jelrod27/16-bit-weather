@@ -190,6 +190,6 @@ it('renders a compact Radar link pre-filled with coordinates and location name',
   const radarLink = screen.getByRole('link', { name: /radar/i })
   expect(radarLink).toHaveAttribute(
     'href',
-    '/radar?lat=30.2672&lon=-97.7431&location=Austin%2C%20TX',
+    '/radar?lat=30.2672&lon=-97.7431&label=Austin%2C%20TX',
   )
 })

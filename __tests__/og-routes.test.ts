@@ -63,4 +63,41 @@ describe('OG image routes', () => {
     expect(payload).toContain('D'.repeat(200));
     expect(payload).not.toContain('D'.repeat(201));
   });
+
+  it('does not emit a lone surrogate when clamping at 200 code units on /api/og and /api/og/blog', async () => {
+    const boundaryText = `${'A'.repeat(199)}🌩`;
+    const loneSurrogate = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
+    const assertNoLoneSurrogate = (value: unknown) => {
+      if (typeof value === 'string') {
+        expect(value).not.toMatch(loneSurrogate);
+      } else if (Array.isArray(value)) {
+        value.forEach(assertNoLoneSurrogate);
+      } else if (value && typeof value === 'object') {
+        Object.values(value).forEach(assertNoLoneSurrogate);
+      }
+    };
+
+    const ogRes = await getOg(
+      new NextRequest(
+        `https://www.16bitweather.co/api/og?title=${encodeURIComponent(boundaryText)}&subtitle=${encodeURIComponent(boundaryText)}`,
+      ),
+    );
+    const ogPayload = await ogRes.text();
+    expect(ogPayload).toContain('A'.repeat(199));
+    expect(ogPayload).not.toContain('🌩');
+    expect(ogPayload).not.toMatch(/\\ud[89a-f][0-9a-f]{2}/i);
+    assertNoLoneSurrogate(JSON.parse(ogPayload));
+
+    const blogRes = await getBlogOg(
+      new NextRequest(
+        `https://www.16bitweather.co/api/og/blog?title=${encodeURIComponent(boundaryText)}&subtitle=${encodeURIComponent(boundaryText)}&type=${encodeURIComponent(boundaryText)}`,
+      ),
+    );
+    const blogPayload = await blogRes.text();
+    expect(blogPayload).toContain('A'.repeat(199));
+    expect(blogPayload).not.toContain('🌩');
+    expect(blogPayload).not.toMatch(/\\ud[89a-f][0-9a-f]{2}/i);
+    assertNoLoneSurrogate(JSON.parse(blogPayload));
+  });
 });

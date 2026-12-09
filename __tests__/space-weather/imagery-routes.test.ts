@@ -42,10 +42,13 @@ it.each([['HMIIF','NASA SDO HMI','visible'],['LASCOC2','NASA/ESA SOHO LASCO C2',
  expect(response.headers.get('X-Source')).toBe(source)
  expect(response.headers.get('X-Wavelength')).toBe(wavelength)
 })
-it('does not try the nonexistent SDO AIA 284 fallback', async () => {
+it('does not try the nonexistent SDO AIA 284 fallback and allows one retry for single-source 0284', async () => {
  jest.mocked(fetchSwpc).mockResolvedValue(new Response(null, { status: 404 }))
  expect((await solarImage(request('sdo-image?wavelength=0284'))).status).toBe(502)
- expect(jest.mocked(fetchSwpc).mock.calls.map(([url])=>url)).toEqual(['https://services.swpc.noaa.gov/images/animations/suvi/primary/284/latest.png'])
+ expect(jest.mocked(fetchSwpc).mock.calls).toEqual([[
+  'https://services.swpc.noaa.gov/images/animations/suvi/primary/284/latest.png',
+  { timeoutMs: 4500, maxRetries: 1 },
+ ]])
 })
 it('returns only real manifest frames and acquisition times in sorted order', async () => {
  jest.mocked(fetchSwpcJson).mockResolvedValue([

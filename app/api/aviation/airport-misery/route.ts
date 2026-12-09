@@ -156,13 +156,17 @@ const boardCache = createTtlCache<AirportMiseryResponse>({
 async function buildBoard(): Promise<AirportMiseryResponse> {
   const icaos = MAJOR_US_AIRPORTS.map((a) => a.icao);
 
-  const [metars, alerts] = await Promise.all([
+  const [metarMap, alerts] = await Promise.all([
     fetchMetarsBulk(icaos),
     fetchAviationAlertsFromNOAA(),
   ]);
 
+  if (icaos.length > 0 && metarMap.size === 0) {
+    throw new Error('NOAA METAR bulk fetch returned no observations');
+  }
+
   const rows = MAJOR_US_AIRPORTS.map((airport) =>
-    buildRow(airport, metars.get(airport.icao), alerts),
+    buildRow(airport, metarMap.get(airport.icao), alerts),
   );
 
   return {
@@ -182,11 +186,17 @@ export async function GET(request: NextRequest) {
       const payload = await boardCache.load(BOARD_CACHE_KEY, buildBoard);
       return NextResponse.json(payload, { headers });
     } catch (error) {
+      logRouteError('airport-misery', error);
       const stale = boardCache.getStale(BOARD_CACHE_KEY);
       if (stale) {
-        return NextResponse.json(stale, { headers });
+        return NextResponse.json(
+          {
+            ...stale,
+            airports: stale.airports.map((row) => ({ ...row, isStale: true })),
+          },
+          { headers },
+        );
       }
-      logRouteError('airport-misery', error);
       return NextResponse.json(
         { error: 'Failed to build airport misery board' },
         { status: 500, headers: rateLimitHeaders },

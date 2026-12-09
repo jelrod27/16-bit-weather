@@ -144,7 +144,8 @@
     "tests/e2e/read-your-sky.spec.ts",
     "__tests__/winter-*.test.ts",
     "__tests__/winter-*.test.tsx",
-    "tests/e2e/winter.spec.ts"
+    "tests/e2e/winter.spec.ts",
+    "__tests__/gfs-model-viewer.test.tsx"
   ],
   "exclude": [
     "node_modules",

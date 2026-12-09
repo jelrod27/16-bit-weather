@@ -17,12 +17,12 @@ const OG_IMAGE = '/api/og?title=Earth+Sciences&subtitle=Live+Global+Earthquakes'
 
 export function generateMetadata(): Metadata {
   return {
-    title: 'Live Global Earthquakes & Seismic Activity',
+    title: 'Earth Sciences: Live Global Earthquakes',
     description:
       'Real-time global earthquake monitor powered by USGS. Filter by magnitude (M2.5+, M4.5+, M6+), sort by time or strength, and inspect depth and epicenters.',
     alternates: { canonical: `${BASE_URL}/earth-sciences` },
     openGraph: {
-      title: 'Earth Sciences — Live Global Earthquakes | 16 Bit Weather',
+      title: 'Earth Sciences: Live Global Earthquakes | 16 Bit Weather',
       description:
         'Live USGS earthquake feed with magnitude filters and sortable columns.',
       url: `${BASE_URL}/earth-sciences`,
@@ -32,14 +32,14 @@ export function generateMetadata(): Metadata {
           url: OG_IMAGE,
           width: 1200,
           height: 630,
-          alt: 'Earth Sciences — Live Global Earthquakes | 16 Bit Weather',
+          alt: 'Earth Sciences: Live Global Earthquakes | 16 Bit Weather',
         },
       ],
       type: 'website',
     },
     twitter: {
       card: 'summary_large_image',
-      title: 'Earth Sciences — Live Global Earthquakes',
+      title: 'Earth Sciences: Live Global Earthquakes',
       description:
         'Live USGS earthquake feed with magnitude filters and sortable columns.',
       images: [OG_IMAGE],

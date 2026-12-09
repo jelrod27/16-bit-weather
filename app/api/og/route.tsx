@@ -9,6 +9,7 @@
 
 import { ImageResponse } from 'next/og'
 import type { NextRequest } from 'next/server'
+import { clampOgText } from '@/lib/og/clamp-text'
 
 export const runtime = 'edge'
 
@@ -16,8 +17,8 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url)
   
   // Get parameters with defaults (clamped to bound layout & SVG work)
-  const title = (searchParams.get('title') || '16 Bit Weather').slice(0, 200)
-  const subtitle = (searchParams.get('subtitle') || 'Retro Terminal Weather Forecast').slice(0, 200)
+  const title = clampOgText(searchParams.get('title') || '16 Bit Weather')
+  const subtitle = clampOgText(searchParams.get('subtitle') || 'Retro Terminal Weather Forecast')
   
   // Theme colors
   const colors = {
