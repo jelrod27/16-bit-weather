@@ -180,3 +180,16 @@ it('labels basic and detailed values using each response unit, not account defau
   fireEvent.click(screen.getByText('Click for detailed weather'))
   expect(await screen.findByText('25°C')).toBeInTheDocument()
 })
+
+it('renders a compact Radar link pre-filled with coordinates and location name', async () => {
+  global.fetch = jest.fn(() => new Promise(() => {})) as jest.Mock
+  render(<LocationCard location={loc} onUpdate={jest.fn()} />)
+  await waitFor(() =>
+    expect(screen.getByText(/Click for detailed weather/i).closest('button')).not.toBeDisabled(),
+  )
+  const radarLink = screen.getByRole('link', { name: /radar/i })
+  expect(radarLink).toHaveAttribute(
+    'href',
+    '/radar?lat=30.2672&lon=-97.7431&location=Austin%2C%20TX',
+  )
+})

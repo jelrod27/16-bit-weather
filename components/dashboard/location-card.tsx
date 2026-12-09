@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { MapPin, Star, Trash2, RefreshCw, Thermometer, Droplets, Wind, Eye, Sun } from 'lucide-react'
+import { MapPin, Star, Trash2, RefreshCw, Thermometer, Droplets, Wind, Eye, Sun, Radar } from 'lucide-react'
 import type { SavedLocation, UserPreferences } from '@/lib/supabase/types'
 import { toggleLocationFavorite, deleteSavedLocation, getUserPreferences } from '@/lib/supabase/database'
 import { getWeatherIcon, getTemperatureColor } from '@/lib/dashboard-weather'
@@ -179,6 +179,7 @@ export default function LocationCard({ location, onUpdate }: LocationCardProps) 
   }
 
   const citySlug = `${location.city.toLowerCase().replace(/\s+/g, '-')}-${location.state?.toLowerCase().replace(/\s+/g, '-') || location.country.toLowerCase()}`
+  const radarHref = `/radar?lat=${location.latitude}&lon=${location.longitude}&location=${encodeURIComponent(location.location_name)}`
 
   return (
     <Card data-testid={`saved-location-${location.id}`} className={`transition-all duration-200 hover:scale-[1.02] container-primary glow-interactive ${themeClasses.background}`}>
@@ -331,6 +332,17 @@ export default function LocationCard({ location, onUpdate }: LocationCardProps) 
             </Button>
           </div>
         )}
+
+        {/* Quick Radar Link */}
+        <div className="mt-3 flex items-center justify-end">
+          <Link
+            href={radarHref}
+            className={`inline-flex items-center gap-1.5 rounded border border-border px-2.5 py-1 font-mono text-xs uppercase tracking-wider ${themeClasses.text} hover:border-primary/40 hover:text-primary transition-colors`}
+          >
+            <Radar className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Radar</span>
+          </Link>
+        </div>
 
         {/* Notes */}
         {location.notes && (
