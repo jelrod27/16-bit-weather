@@ -2,7 +2,7 @@
 
 import { pointConfirmationKeys } from '@/lib/warnings/active-alerts'
 import type { AlertCoverage } from '@/lib/warnings/coverage-status'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { findAlertByQueryParam } from '@/lib/home/hub-links'
 import type { NWSAlertDetail, WISScore } from '@/lib/services/nws-alerts-service'
@@ -150,9 +150,18 @@ export function useWarningsDesk() {
     }
   }, [pin?.lat, pin?.lon])
 
+  const deferredSearch = useDeferredValue(search)
+  const deferredEventFilter = useDeferredValue(eventFilter)
+  const deferredStateFilter = useDeferredValue(stateFilter)
+
   const filtered = useMemo(
-    () => filterDeskAlerts(alerts, { query: search, event: eventFilter, state: stateFilter }),
-    [alerts, search, eventFilter, stateFilter],
+    () =>
+      filterDeskAlerts(alerts, {
+        query: deferredSearch,
+        event: deferredEventFilter,
+        state: deferredStateFilter,
+      }),
+    [alerts, deferredSearch, deferredEventFilter, deferredStateFilter],
   )
   const stateOptions = useMemo(() => uniqueAlertStates(alerts), [alerts])
   const { onYou, nearby, elsewhere } = useMemo(
