@@ -225,6 +225,26 @@ export default function CityClimateGuide({
           </section>
         ) : null}
 
+        <section className="mb-8 rounded-lg border-2 border-weather-border bg-weather-bg-elev p-4">
+          <h3 className="text-sm font-bold uppercase tracking-wider text-weather-primary mb-2">
+            Track Live Storms Around {cityName}
+          </h3>
+          <p className="text-xs leading-relaxed text-weather-muted mb-3">
+            Climate normals show typical averages—check live precipitation and active alerts before heading out.
+          </p>
+          <div className="flex flex-wrap gap-4 text-xs uppercase tracking-wider">
+            <Link href="/radar" className="text-weather-primary underline underline-offset-4">
+              Live &amp; 3h Future Radar &rarr;
+            </Link>
+            <Link href="/warnings" className="text-weather-primary underline underline-offset-4">
+              Active NWS Warnings &rarr;
+            </Link>
+            <Link href="/severe" className="text-weather-primary underline underline-offset-4">
+              SPC Severe Outlook &rarr;
+            </Link>
+          </div>
+        </section>
+
         {nearbyCities.length > 0 ? (
           <section className="mb-4">
             <h3 className="text-xl font-bold uppercase tracking-wider text-weather-primary mb-4">

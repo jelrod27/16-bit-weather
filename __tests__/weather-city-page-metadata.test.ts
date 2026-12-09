@@ -60,5 +60,23 @@ describe('weather/[city]/page generateMetadata', () => {
     expect(container.querySelector('#city-climate-guide')).toHaveAttribute('open')
     expect(container.querySelectorAll('tbody td')).toHaveLength(24)
     expect(container.querySelector('a[href*="USW00013874.csv"]')).not.toBeNull()
+    expect(container.querySelector('a[href="/radar"]')).not.toBeNull()
+  })
+
+  it.each([
+    ['pittsburgh-pa', 'USW00094823.csv'],
+    ['chicago-il', 'USW00094846.csv'],
+    ['boston-ma', 'USW00014739.csv'],
+    ['new-york-ny', 'USW00094728.csv'],
+    ['miami-fl', 'USW00012839.csv'],
+    ['denver-co', 'USW00003017.csv'],
+  ])('renders verified NOAA/NCEI 1991-2020 normals source for %s', async (slug, stationCsv) => {
+    const page = await CityWeatherPage({ params: makeParams(slug) })
+    const container = document.createElement('div')
+    container.innerHTML = renderToStaticMarkup(page)
+
+    expect(container.querySelector('#city-climate-guide')).toHaveAttribute('open')
+    expect(container.querySelector(`a[href*="${stationCsv}"]`)).not.toBeNull()
+    expect(container.querySelector('a[href="/radar"]')).not.toBeNull()
   })
 })
