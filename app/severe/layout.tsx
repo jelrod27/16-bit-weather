@@ -2,14 +2,14 @@ import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
   // The root layout's title template appends the brand.
-  title: 'Severe Weather Outlook & SPC Storm Maps',
+  title: 'SPC Severe Weather Outlook Today (Day 1–3)',
   description:
-    'Live NOAA SPC convective outlook maps with filtered NWS severe thunderstorm, tornado, hail and flood warnings, refreshed every five minutes.',
-  keywords: 'severe weather, SPC outlook, NWS alerts, tornado warning, thunderstorm, convective outlook, weather alerts',
+    'Live NOAA SPC convective outlook maps (Day 1–3) for tornado, hail, and wind risks, plus active NWS severe weather warnings refreshed every five minutes.',
+  keywords: 'spc outlook, severe weather outlook, convective outlook, SPC Day 1 outlook, NWS severe warnings, tornado warning, storm prediction center',
   openGraph: {
-    title: 'Severe Weather Outlook',
+    title: 'SPC Severe Weather Outlook Today (Day 1–3)',
     description:
-      'Live SPC convective outlook maps and filtered NWS severe thunderstorm, tornado, hail, and flood warnings.',
+      'Live NOAA SPC convective outlook maps (Day 1–3) for tornado, hail, and wind risks, plus active NWS severe weather warnings.',
     url: 'https://www.16bitweather.co/severe',
     siteName: '16 Bit Weather',
     images: [

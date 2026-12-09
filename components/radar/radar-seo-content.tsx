@@ -4,19 +4,19 @@ const BASE_URL = 'https://www.16bitweather.co'
 
 export const RADAR_FAQS = [
   {
-    question: 'What radar data does 16 Bit Weather use?',
+    question: 'What live and future radar data does 16 Bit Weather use?',
     answer:
-      'The live radar map uses RainViewer global precipitation composites with animated frames, layered with NWS severe weather alerts, SPC convective outlooks, and storm reports when available.',
+      'Observed radar frames use RainViewer global precipitation composites (~2 hours of recent history). Across the contiguous United States, future radar extends up to 3 hours ahead in 15-minute steps using NOAA HRRR simulated reflectivity via Iowa Environmental Mesonet, paired with an Open-Meteo 15-minute live precipitation nowcast strip and NWS/SPC severe overlays.',
   },
   {
-    question: 'Is the weather radar free to use?',
+    question: 'Is the live and future weather radar free to use?',
     answer:
-      'Yes. The radar terminal at 16bitweather.co is free — search any city, animate recent precipitation, and jump to related warnings or severe outlook tools without an account.',
+      'Yes. The radar terminal at 16bitweather.co is free — search any city, check whether rain or snow is arriving in the next two hours, animate past and CONUS future radar, and jump to warnings or severe outlook tools without an account.',
   },
   {
     question: 'How often does the radar update?',
     answer:
-      'RainViewer frames refresh as new composite imagery is published, typically every few minutes. Severe weather overlays pull from live NWS and SPC sources for active warnings and outlooks.',
+      'Observed RainViewer composites refresh every few minutes as new scans publish, Open-Meteo 15-minute nowcasts refresh every five minutes, and NOAA HRRR future radar updates hourly. Severe overlays pull live from NWS and SPC feeds.',
   },
   {
     question: 'Can I see tornado or severe thunderstorm warnings on the radar?',
@@ -49,12 +49,13 @@ export default function RadarSeoContent() {
       data-testid="radar-seo-content"
     >
       <h1 className="mb-4 text-2xl font-bold font-mono text-primary">
-        Live Weather Radar Map — Global Precipitation &amp; Severe Overlays
+        Live &amp; 3-Hour Future Weather Radar Map — Precipitation Nowcast &amp; Severe Overlays
       </h1>
       <p className="mb-4">
-        Track rain, snow, and thunderstorms on an animated global precipitation radar powered by
-        RainViewer. Search any city, scrub through recent frames, and layer NWS warnings, SPC
-        outlooks, and storm reports to see where severe weather intersects with active precipitation.
+        Track rain, snow, and thunderstorms with live global precipitation radar from RainViewer,
+        a 15-minute precipitation nowcast strip for the next two hours, and up to 3 hours of CONUS
+        NOAA HRRR future radar projections. Search any city, scrub across observed and future
+        frames, and layer NWS warnings, SPC outlooks, and storm reports.
       </p>
       <p className="mb-4">
         Use this page as your radar command center during active weather: zoom to your location,
