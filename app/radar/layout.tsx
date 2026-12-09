@@ -12,8 +12,8 @@ export const dynamic = 'force-dynamic'
 const radarJsonLd = {
   "@context": "https://schema.org",
   "@type": "WebApplication",
-  "name": "Live Weather Radar",
-  "description": "Global weather radar with animated precipitation and severe weather overlays.",
+  "name": "Live & 3-Hour Future Weather Radar",
+  "description": "Live animated precipitation radar with 15-minute rain nowcast, 3-hour CONUS NOAA HRRR future radar, and severe weather overlays.",
   "url": "https://www.16bitweather.co/radar",
   "applicationCategory": "WeatherApplication",
   "operatingSystem": "Any",
@@ -26,20 +26,20 @@ const radarJsonLd = {
 
 export const metadata: Metadata = {
   // The root layout's title template appends the brand.
-  title: 'Live Weather Radar Map',
-  description: 'Animated global precipitation radar from RainViewer with NWS alerts, SPC outlooks, and storm report overlays.',
-  keywords: 'weather radar, RainViewer radar, live radar, precipitation map, rain radar, storm tracker, severe weather radar, global radar',
+  title: 'Live & 3-Hour Future Weather Radar Map',
+  description: 'Live animated precipitation radar with 15-minute rain nowcast, 3-hour CONUS NOAA HRRR future radar, and NWS alerts, SPC outlooks, and storm reports.',
+  keywords: 'live weather radar, future radar, HRRR future radar, 3 hour radar forecast, 15 minute rain nowcast, precipitation map, storm tracker, severe weather radar',
   openGraph: {
-    title: 'Live Weather Radar - 16 Bit Weather',
-    description: 'Animated global precipitation radar with severe weather overlays.',
+    title: 'Live & 3-Hour Future Weather Radar - 16 Bit Weather',
+    description: 'Live precipitation radar with 15-minute rain nowcast, 3-hour CONUS NOAA HRRR future radar, and severe weather overlays.',
     url: 'https://www.16bitweather.co/radar',
     siteName: '16 Bit Weather',
     images: [
       {
-        url: '/api/og?title=Live+Weather+Radar&subtitle=North+America+Radar+And+Alerts',
+        url: '/api/og?title=Live+%26+Future+Radar&subtitle=15-Min+Nowcast+%2B+3h+HRRR+Projection',
         width: 1200,
         height: 630,
-        alt: 'Live Weather Radar - 16 Bit Weather',
+        alt: 'Live & Future Weather Radar - 16 Bit Weather',
       },
     ],
     locale: 'en_US',
@@ -47,9 +47,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Live Weather Radar - 16 Bit Weather',
-    description: 'Animated global radar with severe weather overlays',
-    images: ['/api/og?title=Live+Weather+Radar&subtitle=North+America+Radar+And+Alerts'],
+    title: 'Live & 3-Hour Future Weather Radar - 16 Bit Weather',
+    description: 'Live precipitation radar with 15-minute rain nowcast, 3-hour CONUS HRRR future radar, and severe overlays.',
+    images: ['/api/og?title=Live+%26+Future+Radar&subtitle=15-Min+Nowcast+%2B+3h+HRRR+Projection'],
   },
   alternates: {
     canonical: 'https://www.16bitweather.co/radar',
