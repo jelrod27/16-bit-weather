@@ -6,9 +6,6 @@
 import type { Metadata } from 'next'
 import { safeJsonLd } from '@/lib/utils'
 
-// Force dynamic rendering to avoid edge function size limits
-export const dynamic = 'force-dynamic'
-
 const radarJsonLd = {
   "@context": "https://schema.org",
   "@type": "WebApplication",

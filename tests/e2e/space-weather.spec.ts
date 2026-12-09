@@ -48,6 +48,7 @@ test('labels a fallback Kp estimate in the geomagnetic panel', async ({ page }) 
     } }),
   }));
   await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('status', { name: 'Space weather status' })).toHaveText('PARTIAL DATA');
   await page.getByRole('tab', { name: /Geomagnetic/i }).click();
   const panel = page.getByRole('tabpanel');
   await expect(panel.getByText('NOAA running Kp estimate')).toBeVisible();
