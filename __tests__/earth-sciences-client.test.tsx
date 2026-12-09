@@ -207,4 +207,92 @@ describe('EarthSciencesClient', () => {
     });
     expect(screen.queryByTestId('quake-popover')).not.toBeInTheDocument();
   });
+
+  it('preserves negative depth, shows qualified USGS tsunami flag and NOAA link, event count, and quick-links', async () => {
+    const quakes: ClientEarthquake[] = [
+      quake({ id: 'neg', magnitude: 5.4, location: 'Shallow Ridge', depth: -1.2, tsunami: true }),
+      quake({ id: 'norm', magnitude: 3.1, location: 'Inland Fault', depth: 8, tsunami: false }),
+    ];
+    mockFetchWith({ earthquakes: quakes, count: quakes.length, minMagnitude: 2.5, days: 7 });
+
+    render(<EarthSciencesClient />);
+
+    const tbody = await screen.findByTestId('earthquakes-tbody');
+    expect(within(tbody).getByText('-1.2 km')).toBeInTheDocument();
+    expect(within(tbody).queryByText('0 km')).not.toBeInTheDocument();
+    expect(within(tbody).getByText('8 km')).toBeInTheDocument();
+
+    const tsunamiBadge = within(tbody).getByTestId('quake-row-tsunami-neg');
+    expect(tsunamiBadge).toHaveTextContent('USGS tsunami flag');
+    expect(tsunamiBadge).not.toHaveTextContent(/^TSUNAMI$/);
+
+    const tsunamiLink = within(tsunamiBadge).getByRole('link', { name: /NOAA Tsunami\.gov/i });
+    expect(tsunamiLink).toHaveAttribute('href', 'https://www.tsunami.gov/');
+    expect(tsunamiLink).toHaveAttribute('target', '_blank');
+    expect(tsunamiLink).toHaveAttribute('rel', 'noopener noreferrer');
+
+    expect(within(tbody).queryByTestId('quake-row-tsunami-norm')).not.toBeInTheDocument();
+    expect(screen.getByText(/does not by itself confirm a tsunami/i)).toBeInTheDocument();
+    expect(screen.getByTestId('earthquakes-count')).toHaveTextContent('2 events');
+    expect(screen.getByText(/Last checked/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^Radar$/i })).toHaveAttribute('href', '/radar');
+    expect(screen.getByRole('link', { name: /^Warnings$/i })).toHaveAttribute('href', '/warnings');
+    expect(screen.getByRole('link', { name: /^News$/i })).toHaveAttribute('href', '/news');
+  });
+
+  it('supports retrying after an error and manual refresh', async () => {
+    const fetchMock = jest
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 502,
+        json: async () => ({}),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          earthquakes: [quake({ id: 'rec', magnitude: 4.1, location: 'Recovered Quake' })],
+          count: 1,
+          minMagnitude: 2.5,
+          days: 7,
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          earthquakes: [quake({ id: 'ref', magnitude: 4.3, location: 'Refreshed Quake' })],
+          count: 1,
+          minMagnitude: 2.5,
+          days: 7,
+        }),
+      });
+    (global.fetch as unknown as jest.Mock) = fetchMock;
+
+    render(<EarthSciencesClient />);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/Failed to load earthquake data/i);
+
+    await act(async () => {
+      screen.getByRole('button', { name: /retry/i }).click();
+    });
+
+    await waitFor(() => expect(screen.getByText('Recovered Quake')).toBeInTheDocument());
+
+    await act(async () => {
+      screen.getByRole('button', { name: /refresh/i }).click();
+    });
+
+    await waitFor(() => expect(screen.getByText('Refreshed Quake')).toBeInTheDocument());
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock.mock.calls[0][1]).not.toHaveProperty('cache', 'no-store');
+    expect(fetchMock.mock.calls[1][1]).toEqual(
+      expect.objectContaining({ cache: 'no-store' }),
+    );
+    expect(fetchMock.mock.calls[2][1]).toEqual(
+      expect.objectContaining({ cache: 'no-store' }),
+    );
+  });
 });

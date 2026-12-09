@@ -7,6 +7,7 @@ import {
   chunkIdsForPostgrestInFilter,
   listActiveWarningEventIds,
   loadCanonicalActiveAlerts,
+  loadCanonicalAlertBySlug,
   POSTGREST_IN_FILTER_MAX_CHARS,
   runBitwatchIngest,
 } from '@/lib/bitwatch/ingest'
@@ -494,6 +495,67 @@ describe('canonical active alert reads', () => {
   it('reports an unavailable snapshot when the filtered query fails', async () => {
     const { client } = makeClient(() => Response.json({ message: 'unavailable' }, { status: 503 }))
     await expect(loadCanonicalActiveAlerts(client, now, { harmOnly: true })).resolves.toBeNull()
+  })
+})
+
+describe('loadCanonicalAlertBySlug', () => {
+  const observedAt = '2026-04-18T21:14:00Z'
+  const tornado = alert({
+    id: 'https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.abc',
+    event: 'Tornado Warning',
+    sent: observedAt,
+    warningEventId: 'KLWX.TO.W.0023.2026',
+  })
+
+  function makeSlugClient(responder: (params: URLSearchParams) => Response) {
+    const calls: URLSearchParams[] = []
+    const fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const params = new URL(String(input)).searchParams
+      calls.push(params)
+      return responder(params)
+    })
+    const client = createClient<Database>('https://alerts-test.supabase.co', 'test-key', {
+      auth: { persistSession: false, autoRefreshToken: false },
+      db: { retry: false },
+      global: { fetch },
+    })
+    return { client, calls }
+  }
+
+  it('resolves by indexed nws_id before falling back to the 500-row scan', async () => {
+    const { client, calls } = makeSlugClient((params) => {
+      if (params.has('nws_id')) return Response.json([{ display: tornado }])
+      return Response.json([])
+    })
+
+    const found = await loadCanonicalAlertBySlug(client, 'urn%3Aoid%3A2.49.0.1.840.0.abc')
+
+    expect(found).toEqual(tornado)
+    expect(calls).toHaveLength(2)
+    expect(calls[1].get('select')).toBe('display')
+    expect(calls[1].get('nws_id')).toContain('https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.abc')
+    expect(calls.some((p) => p.get('limit') === '500')).toBe(false)
+  })
+
+  it('scans only id and nws_id on fallback and fetches display for the single matched row', async () => {
+    const { client, calls } = makeSlugClient((params) => {
+      if (params.get('select') === 'id,nws_id') {
+        return Response.json([{ id: 'KLWX.TO.W.0023.2026', nws_id: tornado.id }])
+      }
+      if (params.get('select') === 'display' && params.get('id') === 'eq.KLWX.TO.W.0023.2026') {
+        return Response.json([{ display: tornado }])
+      }
+      return Response.json([])
+    })
+
+    const found = await loadCanonicalAlertBySlug(client, 'abc')
+
+    expect(found).toEqual(tornado)
+    expect(calls).toHaveLength(4)
+    expect(calls[2].get('select')).toBe('id,nws_id')
+    expect(calls[2].get('limit')).toBe('500')
+    expect(calls[3].get('select')).toBe('display')
+    expect(calls[3].get('id')).toBe('eq.KLWX.TO.W.0023.2026')
   })
 })
 

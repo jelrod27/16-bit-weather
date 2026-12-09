@@ -86,12 +86,20 @@ export default function DashboardPreview() {
           >
             Sign In to Get Started
           </Button>
-          <Link
-            href="/auth?next=%2Fdashboard"
-            className={`text-xs font-mono hover:underline ${themeClasses.mutedText}`}
-          >
-            All sign-in options
-          </Link>
+          <div className="flex flex-wrap items-center justify-center gap-4">
+            <Link
+              href="/auth?next=%2Fdashboard"
+              className={`text-xs font-mono hover:underline ${themeClasses.mutedText}`}
+            >
+              All sign-in options
+            </Link>
+            <Link
+              href="/radar"
+              className="text-xs font-mono font-semibold text-primary hover:underline"
+            >
+              Open Live &amp; 3h Future Radar →
+            </Link>
+          </div>
         </div>
       </div>
 

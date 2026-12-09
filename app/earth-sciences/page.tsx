@@ -13,26 +13,36 @@ import EarthSciencesSeoContent from '@/components/earth-sciences/earth-sciences-
 import EarthSciencesClient from './earth-sciences-client';
 
 const BASE_URL = 'https://www.16bitweather.co';
+const OG_IMAGE = '/api/og?title=Earth+Sciences&subtitle=Live+Global+Earthquakes';
 
 export function generateMetadata(): Metadata {
   return {
-    title: 'Earth Sciences — Live Global Earthquakes & Seismic Activity | 16 Bit Weather',
+    title: 'Earth Sciences: Live Global Earthquakes',
     description:
-      'Real-time global earthquake monitoring powered by USGS. Filter by magnitude (M2.5+, M4.5+, M6+), sort by time or magnitude, and inspect depth, epicenter, and timing for every recent quake in a retro terminal UI.',
+      'Real-time global earthquake monitor powered by USGS. Filter by magnitude (M2.5+, M4.5+, M6+), sort by time or strength, and inspect depth and epicenters.',
     alternates: { canonical: `${BASE_URL}/earth-sciences` },
     openGraph: {
-      title: 'Earth Sciences — Live Global Earthquakes | 16 Bit Weather',
+      title: 'Earth Sciences: Live Global Earthquakes | 16 Bit Weather',
       description:
         'Live USGS earthquake feed with magnitude filters and sortable columns.',
       url: `${BASE_URL}/earth-sciences`,
       siteName: '16 Bit Weather',
+      images: [
+        {
+          url: OG_IMAGE,
+          width: 1200,
+          height: 630,
+          alt: 'Earth Sciences: Live Global Earthquakes | 16 Bit Weather',
+        },
+      ],
       type: 'website',
     },
     twitter: {
       card: 'summary_large_image',
-      title: 'Earth Sciences — Live Global Earthquakes',
+      title: 'Earth Sciences: Live Global Earthquakes',
       description:
         'Live USGS earthquake feed with magnitude filters and sortable columns.',
+      images: [OG_IMAGE],
     },
   };
 }

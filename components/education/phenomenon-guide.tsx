@@ -10,6 +10,7 @@ import Link from 'next/link'
 import EducationBackLink from '@/components/education/education-back-link'
 import EducationBreadcrumb from '@/components/education/education-breadcrumb'
 import GuideBody from '@/components/education/guide-body'
+import LiveWeatherStrip from '@/components/education/live-weather-strip'
 import RelatedGuides from '@/components/education/related-guides'
 import PageWrapper from '@/components/page-wrapper'
 import { ShareButtons } from '@/components/share-buttons'
@@ -152,12 +153,11 @@ export default function PhenomenonGuide({ phenomenon, guide }: PhenomenonGuidePr
 
         <RelatedGuides kind="phenomenon" slug={guide.slug} />
 
+        <LiveWeatherStrip />
+
         <nav className="mt-10 pt-6 border-t border-subtle flex flex-wrap gap-x-6 gap-y-2 guide-data">
           <Link href="/fun-facts" style={{ color: 'var(--weather-primary)' }}>
             Browse all phenomena
-          </Link>
-          <Link href="/radar" style={{ color: 'var(--weather-primary)' }}>
-            Open the radar lab
           </Link>
         </nav>
       </article>

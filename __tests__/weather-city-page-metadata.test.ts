@@ -4,7 +4,7 @@
 
 import { renderToStaticMarkup } from 'react-dom/server'
 import CityWeatherPage, { generateMetadata } from '@/app/weather/[city]/page'
-import { cityData } from '@/lib/cities'
+import { cityData, getCityEnrichment } from '@/lib/cities'
 
 // Reproduce prerendering's client bailout without executing weather requests.
 jest.mock('@/app/weather/[city]/client', () => ({
@@ -78,5 +78,29 @@ describe('weather/[city]/page generateMetadata', () => {
     expect(container.querySelector('#city-climate-guide')).toHaveAttribute('open')
     expect(container.querySelector(`a[href*="${stationCsv}"]`)).not.toBeNull()
     expect(container.querySelector('a[href="/radar"]')).not.toBeNull()
+  })
+
+  it('verifies NOAA/NCEI 1991-2020 normals and climateSource for all 48 catalog cities', () => {
+    const slugs = Object.keys(cityData)
+    expect(slugs).toHaveLength(48)
+
+    for (const slug of slugs) {
+      const enrichment = getCityEnrichment(slug)
+      expect(enrichment).not.toBeNull()
+      expect(enrichment!.monthlyHighs).toHaveLength(12)
+      expect(enrichment!.monthlyLows).toHaveLength(12)
+
+      for (let i = 0; i < 12; i += 1) {
+        expect(Number.isFinite(enrichment!.monthlyHighs[i])).toBe(true)
+        expect(Number.isFinite(enrichment!.monthlyLows[i])).toBe(true)
+        expect(enrichment!.monthlyHighs[i]).toBeGreaterThanOrEqual(enrichment!.monthlyLows[i])
+      }
+
+      expect(enrichment!.climateSource?.label).toContain('NOAA/NCEI')
+      expect(enrichment!.climateSource?.label).toContain('1991–2020 normals')
+      expect(enrichment!.climateSource?.url).toMatch(
+        /^https:\/\/www\.ncei\.noaa\.gov\/data\/normals-monthly\/1991-2020\/access\/[A-Z0-9]+\.csv$/,
+      )
+    }
   })
 })

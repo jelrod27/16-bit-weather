@@ -59,7 +59,7 @@ const pending = new Map<string, Promise<void>>();
 async function retrieve(source: FeedSource): Promise<ParsedFeed> {
   if (source.id === 'nws-alerts') return fetchNwsNews(source);
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 10_000);
+  const timeout = setTimeout(() => controller.abort(), 5_000);
   try {
     const response = await fetch(source.url, {
       signal: controller.signal, cache: 'no-store',

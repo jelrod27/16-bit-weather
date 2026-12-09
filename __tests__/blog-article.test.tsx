@@ -1,5 +1,5 @@
 import React from 'react'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import type { BlogPost } from '@/lib/blog'
 
 jest.mock('next/link', () => ({
@@ -11,7 +11,9 @@ jest.mock('next/link', () => ({
 
 jest.mock('next/image', () => ({
   __esModule: true,
-  default: ({ alt }: { src: string; alt: string }) => <div role="img" aria-label={alt} />,
+  default: ({ alt, fetchPriority }: { src: string; alt: string; fetchPriority?: string }) => (
+    <div role="img" aria-label={alt} data-fetch-priority={fetchPriority} />
+  ),
 }))
 
 jest.mock('@/components/page-wrapper', () => ({
@@ -62,5 +64,22 @@ describe('BlogArticle source coverage disclosure', () => {
     expect(screen.getByText(/Article body\.\s+## Source coverage\s+Coverage details\./)).toBeInTheDocument()
     expect(screen.queryByText('Source coverage and data limitations')).not.toBeInTheDocument()
     expect(screen.queryByText(/Some source data was incomplete/)).not.toBeInTheDocument()
+  })
+})
+
+describe('BlogArticle live weather cross-links and hero priority', () => {
+  it('renders Track Live Weather cross-links to radar, warnings, and climate guides', () => {
+    render(<BlogArticle post={{ ...basePost, coverageStatus: 'complete' }} relatedPosts={[]} />)
+
+    const strip = screen.getByRole('heading', { name: 'Track Live Weather' }).closest('section')!
+    expect(within(strip).getByRole('link', { name: /Live & 3h Future Radar/ })).toHaveAttribute('href', '/radar')
+    expect(within(strip).getByRole('link', { name: /Active NWS Warnings/ })).toHaveAttribute('href', '/warnings')
+    expect(within(strip).getByRole('link', { name: /City Climate Guides/ })).toHaveAttribute('href', '/weather')
+  })
+
+  it('sets fetchPriority="high" on the hero image', () => {
+    render(<BlogArticle post={basePost} relatedPosts={[]} />)
+
+    expect(screen.getByRole('img', { name: basePost.title })).toHaveAttribute('data-fetch-priority', 'high')
   })
 })

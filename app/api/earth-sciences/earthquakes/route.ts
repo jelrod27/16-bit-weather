@@ -56,9 +56,12 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(body, {
       headers: {
-        // USGS data moves on the order of minutes; mirror the 5-min service cache
-          'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=60',
-          ...rateLimitHeaders,
+        // USGS data moves on the order of minutes; mirror the 5-min service cache,
+        // but never cache upstream error payloads.
+        'Cache-Control': data.error
+          ? 'no-store'
+          : 'public, s-maxage=300, stale-while-revalidate=60',
+        ...rateLimitHeaders,
       },
     });
   } catch (error) {

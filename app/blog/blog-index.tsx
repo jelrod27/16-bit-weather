@@ -182,6 +182,7 @@ export function BlogIndex({
                 alt={featured.title}
                 fill
                 priority
+                fetchPriority="high"
                 unoptimized
                 sizes="(max-width: 768px) 100vw, (max-width: 1024px) 100vw, 1024px"
                 className="object-cover"

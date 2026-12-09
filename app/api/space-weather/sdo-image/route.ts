@@ -91,12 +91,15 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  const config = WAVELENGTH_CONFIG[wavelength];
+  const sources = WAVELENGTH_CONFIG[wavelength];
 
   // Try primary source (NOAA SWPC), then fallback (NASA SDO)
-  for (const { url, source, wavelength: actualWavelength } of config) {
+  for (const { url, source, wavelength: actualWavelength } of sources) {
     try {
-      const response = await fetchSwpc(url, { timeoutMs: 8000 });
+      const response = await fetchSwpc(url, {
+        timeoutMs: 4500,
+        maxRetries: sources.length === 1 ? 1 : 0,
+      });
 
       if (!response.ok) {
         console.warn(`[sdo-image] ${url} returned ${response.status}`);
@@ -110,7 +113,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       return new NextResponse(imageData, {
         headers: {
           'Content-Type': contentType,
-          'Cache-Control': 'public, max-age=300',
+          'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=600',
           'X-Source': source,
           'X-Wavelength': actualWavelength,
           'X-Content-Type-Options': 'nosniff',

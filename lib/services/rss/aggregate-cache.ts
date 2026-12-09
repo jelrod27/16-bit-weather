@@ -126,7 +126,7 @@ export async function aggregateFeeds(options: AggregateOptions = {}): Promise<Ag
   // Enrich only bounded results, keeping delayed context separate from current slots.
   const enriched = await Promise.all([
     enrichItemImages(currentItems),
-    enrichItemImages(candidates.delayedItems.slice(0, maxItems)),
+    enrichItemImages(candidates.delayedItems.slice(0, maxItems), { maxEnrich: 0 }),
   ]);
   // Image lookups can take time; recheck lifecycle before returning the response.
   const projected = projectNewsSnapshot([...enriched[0], ...enriched[1]], candidates.sources);

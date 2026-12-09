@@ -12,8 +12,10 @@
  * current contexts.
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
+import { RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatTimeAgo } from '@/lib/format-time-ago';
 import type { EarthquakesApiResponse } from '@/app/api/earth-sciences/earthquakes/route';
@@ -29,7 +31,7 @@ const QuakeWorldMap = dynamic(() => import('./quake-world-map'), {
   loading: () => (
     <div
       aria-hidden="true"
-      className="h-64 w-full animate-pulse rounded-md border border-border bg-black/30"
+      className="aspect-[2/1] w-full animate-pulse rounded-md border border-border bg-black/30"
     />
   ),
 });
@@ -71,6 +73,9 @@ export default function EarthSciencesClient() {
   const [earthquakes, setEarthquakes] = useState<ClientEarthquake[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [refreshNonce, setRefreshNonce] = useState(0);
+  const [lastCheckedLabel, setLastCheckedLabel] = useState<string | null>(null);
+  const bypassCacheRef = useRef(false);
 
   const activeMinMag = useMemo(
     () => FILTER_TABS.find((t) => t.key === filter)?.minMag ?? 0,
@@ -80,14 +85,18 @@ export default function EarthSciencesClient() {
   useEffect(() => {
     const controller = new AbortController();
     let cancelled = false;
+    const bypassCache = bypassCacheRef.current;
+    bypassCacheRef.current = false;
 
-    const load = async () => {
+    const load = async (forceNoStore: boolean) => {
       setIsLoading(true);
       setError(null);
       try {
         const res = await fetch(
           `/api/earth-sciences/earthquakes?minMagnitude=${activeMinMag}`,
-          { signal: controller.signal },
+          forceNoStore
+            ? { signal: controller.signal, cache: 'no-store' }
+            : { signal: controller.signal },
         );
         if (!res.ok) throw new Error(`Request failed: ${res.status}`);
         const data: EarthquakesApiResponse = await res.json();
@@ -98,6 +107,9 @@ export default function EarthSciencesClient() {
           return;
         }
         setEarthquakes(data.earthquakes);
+        setLastCheckedLabel(
+          new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        );
       } catch (e) {
         if ((e as Error).name === 'AbortError' || cancelled) return;
         console.error('[EarthSciences]', e);
@@ -108,16 +120,21 @@ export default function EarthSciencesClient() {
       }
     };
 
-    load();
+    load(bypassCache);
     // Honor the "refreshed every 5 minutes" promise in the UI copy.
-    const intervalId = setInterval(load, 5 * 60_000);
+    const intervalId = setInterval(() => load(false), 5 * 60_000);
 
     return () => {
       cancelled = true;
       controller.abort();
       clearInterval(intervalId);
     };
-  }, [activeMinMag]);
+  }, [activeMinMag, refreshNonce]);
+
+  const handleRefresh = () => {
+    bypassCacheRef.current = true;
+    setRefreshNonce((n) => n + 1);
+  };
 
   const visibleQuakes = useMemo(() => {
     const filtered = earthquakes.filter((q) => q.magnitude >= activeMinMag);
@@ -136,42 +153,86 @@ export default function EarthSciencesClient() {
 
   return (
     <section className="space-y-6" aria-labelledby="earthquakes-heading">
-      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
-        <div>
-          <h2
-            id="earthquakes-heading"
-            className="text-xl font-bold font-mono tracking-wider uppercase"
-          >
-            Recent Earthquakes
-          </h2>
-          <p className="text-xs font-mono text-muted-foreground mt-1">
+      <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2
+              id="earthquakes-heading"
+              className="text-xl font-bold font-mono tracking-wider uppercase"
+            >
+              Recent Earthquakes
+            </h2>
+            <span
+              data-testid="earthquakes-count"
+              className="inline-flex items-center rounded border border-border bg-card/50 px-2 py-0.5 font-mono text-xs text-muted-foreground"
+            >
+              {visibleQuakes.length} events
+            </span>
+          </div>
+          <p className="text-xs font-mono text-muted-foreground">
             Source: USGS FDSN event feed — last 7 days, refreshed every 5 minutes.
+            {lastCheckedLabel ? ` Last checked ${lastCheckedLabel}.` : ''}
           </p>
         </div>
 
-        {/* Sort toggle */}
-        <div
-          role="radiogroup"
-          aria-label="Sort earthquakes"
-          className="inline-flex rounded-md border border-border overflow-hidden font-mono text-xs"
-        >
-          {(['time', 'magnitude'] as SortKey[]).map((k) => (
-            <button
-              key={k}
-              type="button"
-              role="radio"
-              aria-checked={sortKey === k}
-              onClick={() => setSortKey(k)}
-              className={cn(
-                'px-3 py-1.5 uppercase tracking-wider transition-colors',
-                sortKey === k
-                  ? 'bg-primary text-primary-foreground'
-                  : 'bg-transparent text-muted-foreground hover:text-foreground',
-              )}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Quick-links */}
+          <nav aria-label="Related weather tools" className="flex flex-wrap items-center gap-1.5 mr-1">
+            <Link
+              href="/radar"
+              className="rounded border border-border px-2.5 py-1.5 font-mono text-xs text-muted-foreground hover:border-primary/40 hover:text-foreground transition-colors"
             >
-              Sort: {k}
-            </button>
-          ))}
+              Radar
+            </Link>
+            <Link
+              href="/warnings"
+              className="rounded border border-border px-2.5 py-1.5 font-mono text-xs text-muted-foreground hover:border-primary/40 hover:text-foreground transition-colors"
+            >
+              Warnings
+            </Link>
+            <Link
+              href="/news"
+              className="rounded border border-border px-2.5 py-1.5 font-mono text-xs text-muted-foreground hover:border-primary/40 hover:text-foreground transition-colors"
+            >
+              News
+            </Link>
+          </nav>
+
+          {/* Manual refresh button */}
+          <button
+            type="button"
+            onClick={handleRefresh}
+            disabled={isLoading}
+            className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 font-mono text-xs uppercase tracking-wider text-muted-foreground hover:border-primary/40 hover:text-foreground disabled:opacity-50 transition-colors"
+          >
+            <RefreshCw className={cn('w-3.5 h-3.5', isLoading && 'animate-spin')} aria-hidden="true" />
+            <span>Refresh</span>
+          </button>
+
+          {/* Sort toggle */}
+          <div
+            role="radiogroup"
+            aria-label="Sort earthquakes"
+            className="inline-flex rounded-md border border-border overflow-hidden font-mono text-xs"
+          >
+            {(['time', 'magnitude'] as SortKey[]).map((k) => (
+              <button
+                key={k}
+                type="button"
+                role="radio"
+                aria-checked={sortKey === k}
+                onClick={() => setSortKey(k)}
+                className={cn(
+                  'px-3 py-1.5 uppercase tracking-wider transition-colors',
+                  sortKey === k
+                    ? 'bg-primary text-primary-foreground'
+                    : 'bg-transparent text-muted-foreground hover:text-foreground',
+                )}
+              >
+                Sort: {k}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -230,9 +291,17 @@ export default function EarthSciencesClient() {
       {!isLoading && error && (
         <div
           role="alert"
-          className="border border-red-500/50 bg-red-500/10 rounded-md p-4 text-center font-mono text-sm text-red-400"
+          className="border border-destructive/50 bg-destructive/10 rounded-md p-4 text-center font-mono text-sm text-destructive space-y-3"
         >
-          {error}
+          <p>{error}</p>
+          <button
+            type="button"
+            onClick={handleRefresh}
+            className="inline-flex items-center gap-1.5 rounded border border-destructive/50 bg-destructive/15 px-3 py-1.5 font-mono text-xs uppercase tracking-wider text-destructive hover:bg-destructive/25 transition-colors"
+          >
+            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Retry</span>
+          </button>
         </div>
       )}
 
@@ -281,21 +350,43 @@ export default function EarthSciencesClient() {
                     {q.depth} km
                   </td>
                   <td className="px-4 py-3">
-                    {(() => {
-                      const safe = safeExternalUrl(q.url);
-                      return safe ? (
-                        <a
-                          href={safe}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-foreground hover:text-primary transition-colors"
+                    <div className="flex flex-wrap items-center gap-2">
+                      {(() => {
+                        const safe = safeExternalUrl(q.url);
+                        return safe ? (
+                          <a
+                            href={safe}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-foreground hover:text-primary transition-colors"
+                          >
+                            {q.location}
+                          </a>
+                        ) : (
+                          <span className="text-foreground">{q.location}</span>
+                        );
+                      })()}
+                      {q.tsunami && (
+                        <span
+                          data-testid={`quake-row-tsunami-${q.id}`}
+                          title="USGS sets this flag for oceanic/coastal events of interest; it does not confirm a tsunami warning."
+                          className="inline-flex flex-wrap items-center gap-1.5 rounded border border-cyan-500/60 bg-cyan-500/15 px-1.5 py-0.5 font-mono text-[10px] tracking-wider text-foreground"
                         >
-                          {q.location}
-                        </a>
-                      ) : (
-                        <span className="text-foreground">{q.location}</span>
-                      );
-                    })()}
+                          <span>USGS tsunami flag</span>
+                          <span aria-hidden="true" className="text-muted-foreground">
+                            ·
+                          </span>
+                          <a
+                            href="https://www.tsunami.gov/"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="underline underline-offset-2 text-primary hover:text-foreground transition-colors"
+                          >
+                            NOAA Tsunami.gov
+                          </a>
+                        </span>
+                      )}
+                    </div>
                   </td>
                   <td className="px-4 py-3 text-right text-muted-foreground">
                     {formatTimeAgo(q.time, { style: 'long' })}
@@ -309,7 +400,9 @@ export default function EarthSciencesClient() {
 
       <p className="text-xs font-mono text-muted-foreground">
         Click any location to open the full USGS event page. Magnitudes use the
-        moment magnitude scale (Mw) where available.
+        moment magnitude scale (Mw) where available. A USGS tsunami flag
+        indicates an oceanic or coastal event of interest and does not by itself
+        confirm a tsunami — check NOAA Tsunami.gov for official advisories.
       </p>
     </section>
   );

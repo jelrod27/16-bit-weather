@@ -10,6 +10,7 @@
 
 import { ImageResponse } from 'next/og'
 import type { NextRequest } from 'next/server'
+import { clampOgText } from '@/lib/og/clamp-text'
 
 export const runtime = 'edge'
 
@@ -24,9 +25,9 @@ const accentColors: Record<string, string> = {
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url)
 
-  const title = searchParams.get('title') || 'Weekly Dispatch'
-  const subtitle = searchParams.get('subtitle') || ''
-  const type = searchParams.get('type') || 'dispatch'
+  const title = clampOgText(searchParams.get('title') || 'Weekly Dispatch')
+  const subtitle = clampOgText(searchParams.get('subtitle') || '')
+  const type = clampOgText(searchParams.get('type') || 'dispatch')
 
   const accent = accentColors[type] || accentColors.dispatch
 
@@ -125,7 +126,6 @@ export async function GET(request: NextRequest) {
               letterSpacing: '2px',
               textTransform: 'uppercase',
               margin: '24px 0 16px 0',
-              textShadow: `0 0 30px ${accent}`,
               maxWidth: '1000px',
               lineHeight: 1.2,
             }}
@@ -202,6 +202,9 @@ export async function GET(request: NextRequest) {
     {
       width: 1200,
       height: 630,
+      headers: {
+        'Cache-Control': 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=2592000',
+      },
     }
   )
 }

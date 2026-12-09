@@ -12,6 +12,8 @@ import type { RSSItem } from './parse-feed';
 
 const USGS_EVENT_ID = /earthquakes\/eventpage\/([a-z0-9]+)/i;
 const USGS_DETAIL_CACHE = createTtlCache<NewsImage | null>({ ttlMs: 30 * 60 * 1000 });
+const USGS_DETAIL_TIMEOUT_MS = 2500;
+const ENRICH_BUDGET_MS = 2500;
 
 export interface EnrichImagesOptions {
   /** Max items to enrich per aggregation (priority order preserved). */
@@ -43,10 +45,32 @@ export async function enrichItemImages(
     (USGS_EARTHQUAKE_SOURCES.has(item.sourceId) || !HAZARD_CATEGORIES.has(item.category))).slice(0, maxEnrich);
   const resolved = new Map<string, NewsImage>();
 
-  await mapWithConcurrency(asyncTargets, concurrency, async (item) => {
-    const image = await resolveStoryImage(item);
-    if (image) resolved.set(item.id, image);
-  });
+  if (asyncTargets.length > 0) {
+    const deadline = Date.now() + ENRICH_BUDGET_MS;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let timedOut = false;
+    const work = mapWithConcurrency(
+      asyncTargets,
+      concurrency,
+      async (item) => {
+        const image = await resolveStoryImage(item);
+        if (image) resolved.set(item.id, image);
+      },
+      deadline,
+    );
+    const budget = new Promise<void>((resolve) => {
+      timer = setTimeout(() => {
+        timedOut = true;
+        resolve();
+      }, ENRICH_BUDGET_MS);
+    });
+    try {
+      await Promise.race([work, budget]);
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+      if (timedOut) void work.catch(() => undefined);
+    }
+  }
 
   for (const item of result) {
     if (item.image) continue;
@@ -98,14 +122,13 @@ async function resolveUsgsEarthquakeImage(eventPageUrl: string): Promise<NewsIma
   if (!match?.[1]) return undefined;
 
   const eventId = match[1];
-  // A cached `null` is a negative result, distinct from a miss (undefined).
-  const cached = USGS_DETAIL_CACHE.get(eventId);
-  if (cached !== undefined) {
-    return cached ?? undefined;
-  }
+  const cached = await USGS_DETAIL_CACHE.load(eventId, () => fetchUsgsEarthquakeImage(eventId, eventPageUrl));
+  return cached ?? undefined;
+}
 
+async function fetchUsgsEarthquakeImage(eventId: string, eventPageUrl: string): Promise<NewsImage | null> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 5000);
+  const timer = setTimeout(() => controller.abort(), USGS_DETAIL_TIMEOUT_MS);
   let resolved: NewsImage | null = null;
 
   try {
@@ -118,8 +141,7 @@ async function resolveUsgsEarthquakeImage(eventPageUrl: string): Promise<NewsIma
       },
     );
     if (!response.ok) {
-      USGS_DETAIL_CACHE.set(eventId, null);
-      return undefined;
+      return null;
     }
 
     const data = (await response.json()) as {
@@ -152,18 +174,18 @@ async function resolveUsgsEarthquakeImage(eventPageUrl: string): Promise<NewsIma
     clearTimeout(timer);
   }
 
-  USGS_DETAIL_CACHE.set(eventId, resolved);
-  return resolved ?? undefined;
+  return resolved;
 }
 
 async function mapWithConcurrency<T>(
   list: T[],
   concurrency: number,
   fn: (item: T) => Promise<void>,
+  deadline: number,
 ): Promise<void> {
   let index = 0;
   const workers = Array.from({ length: Math.min(concurrency, list.length) }, async () => {
-    while (index < list.length) {
+    while (index < list.length && Date.now() < deadline) {
       const current = list[index++];
       await fn(current);
     }

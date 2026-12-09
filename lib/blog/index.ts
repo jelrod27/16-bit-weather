@@ -56,7 +56,14 @@ export interface BlogPost {
   keyTerms?: KeyTerm[]
 }
 
+const BLOG_CACHE_TTL_MS = 5 * 60_000
+
+let cachedPosts: { posts: BlogPost[]; expiresAt: number } | null = null
+
 export function getAllPosts(): BlogPost[] {
+  if (process.env.NODE_ENV === 'production' && cachedPosts && Date.now() < cachedPosts.expiresAt) {
+    return cachedPosts.posts
+  }
   if (!fs.existsSync(BLOG_DIR)) return []
   
   const files = fs.readdirSync(BLOG_DIR).filter(f => f.endsWith('.md') || f.endsWith('.mdx'))
@@ -118,7 +125,11 @@ export function getAllPosts(): BlogPost[] {
     } as BlogPost
   })
   
-  return posts.filter((post): post is BlogPost => post !== null).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+  const sorted = posts.filter((post): post is BlogPost => post !== null).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+  if (process.env.NODE_ENV === 'production') {
+    cachedPosts = { posts: sorted, expiresAt: Date.now() + BLOG_CACHE_TTL_MS }
+  }
+  return sorted
 }
 
 export function getPostBySlug(slug: string): BlogPost | null {
@@ -134,10 +145,11 @@ export function getCategoriesInUse(posts: BlogPost[] = getAllPosts()): BlogCateg
 }
 
 export function getRelatedPosts(currentSlug: string, limit = 3): BlogPost[] {
-  const current = getPostBySlug(currentSlug)
+  const posts = getAllPosts()
+  const current = posts.find(p => p.slug === currentSlug)
   if (!current) return []
   
-  const others = getAllPosts().filter(p => p.slug !== currentSlug)
+  const others = posts.filter(p => p.slug !== currentSlug)
   
   // Score by shared tags
   const scored = others.map(post => ({

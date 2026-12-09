@@ -37,7 +37,7 @@ export const TROPICAL_GRAPHICS: TropicalGraphicSource[] = [
 /** File modification time is distinct from the observation/valid time printed in the image. */
 export async function getGraphicUpdatedAt(src: string): Promise<string | null> {
   try {
-    const response = await fetchWithTimeout(src, { method: 'HEAD', cache: 'no-store', timeoutMs: 3000, maxRetries: 0 });
+    const response = await fetchWithTimeout(src, { method: 'HEAD', next: { revalidate: 300 }, timeoutMs: 3000, maxRetries: 0 });
     const modified = response.headers.get('last-modified');
     if (!response.ok || !modified || !Number.isFinite(Date.parse(modified))) return null;
     return new Date(modified).toISOString();

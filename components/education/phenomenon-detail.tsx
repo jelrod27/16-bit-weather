@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { ShareButtons } from '@/components/share-buttons'
 import EducationBreadcrumb from '@/components/education/education-breadcrumb'
 import EducationBackLink from '@/components/education/education-back-link'
+import LiveWeatherStrip from '@/components/education/live-weather-strip'
 import PhenomenonSources from '@/components/education/phenomenon-sources'
 import PageWrapper from '@/components/page-wrapper'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -99,6 +100,8 @@ export default function PhenomenonDetail({ phenomenon, related }: PhenomenonDeta
         <PhenomenonSources sources={phenomenon.sources} />
 
         {related}
+
+        <LiveWeatherStrip />
 
         <div className="flex flex-wrap gap-4 justify-center mt-8">
           <Link href="/fun-facts" className={cn('text-sm font-mono uppercase', themeClasses.text)}>

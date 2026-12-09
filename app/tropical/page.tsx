@@ -13,6 +13,8 @@ import { ShareButtons } from '@/components/share-buttons';
 
 const NHC_BASE = 'https://www.nhc.noaa.gov';
 
+export const revalidate = 300;
+
 export default function TropicalPage(): React.JSX.Element {
   return (
     <PageWrapper>

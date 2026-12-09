@@ -144,7 +144,7 @@ export default function AirportMiseryBoard({ className }: AirportMiseryBoardProp
     try {
       if (initial) setIsLoading(true);
       else setIsRefreshing(true);
-      const res = await fetch('/api/aviation/airport-misery', { cache: 'no-store' });
+      const res = await fetch('/api/aviation/airport-misery', initial ? undefined : { cache: 'no-store' });
       if (!res.ok) {
         throw new Error(`Request failed (${res.status})`);
       }

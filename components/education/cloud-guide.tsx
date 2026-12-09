@@ -10,6 +10,7 @@
 import EducationBackLink from '@/components/education/education-back-link'
 import EducationBreadcrumb from '@/components/education/education-breadcrumb'
 import GuideBody from '@/components/education/guide-body'
+import LiveWeatherStrip from '@/components/education/live-weather-strip'
 import RelatedGuides from '@/components/education/related-guides'
 import PageWrapper from '@/components/page-wrapper'
 import { ShareButtons } from '@/components/share-buttons'
@@ -111,12 +112,11 @@ export default function CloudGuide({ cloud, guide }: CloudGuideProps) {
 
         <RelatedGuides kind="cloud" slug={guide.slug} />
 
+        <LiveWeatherStrip />
+
         <nav className="mt-10 pt-6 border-t border-subtle flex flex-wrap gap-x-6 gap-y-2 guide-data">
           <Link href="/cloud-types" style={{ color: 'var(--weather-primary)' }}>
             Browse all clouds
-          </Link>
-          <Link href="/radar" style={{ color: 'var(--weather-primary)' }}>
-            Open the radar lab
           </Link>
         </nav>
       </article>

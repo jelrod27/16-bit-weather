@@ -306,3 +306,38 @@ it('preserves a new warning in a message that also upgrades an old watch', async
     expect(result[0].vtecAction).toBe('NEW')
   } finally { jest.useRealTimers() }
 })
+
+describe('fetchActiveAlertsDetail', () => {
+  it('fetches the authoritative status=actual active alerts collection', async () => {
+    const { fetchActiveAlertsDetail } = await import('@/lib/services/nws-alerts-service')
+    const fetchMock = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        type: 'FeatureCollection',
+        features: [{
+          type: 'Feature',
+          geometry: null,
+          properties: {
+            id: 'urn:oid:2.49.0.1.840.0.active',
+            status: 'Actual',
+            event: 'Tornado Warning',
+            severity: 'Extreme',
+            urgency: 'Immediate',
+            expires: '2099-01-01T01:00:00Z',
+            areaDesc: 'Travis County',
+          },
+        }],
+      }),
+    })
+    global.fetch = fetchMock
+
+    const result = await fetchActiveAlertsDetail()
+
+    expect(result).toHaveLength(1)
+    expect(result[0].id).toBe('urn:oid:2.49.0.1.840.0.active')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(String(fetchMock.mock.calls[0][0])).toBe(
+      'https://api.weather.gov/alerts/active?status=actual',
+    )
+  })
+})

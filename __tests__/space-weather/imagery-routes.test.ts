@@ -42,10 +42,13 @@ it.each([['HMIIF','NASA SDO HMI','visible'],['LASCOC2','NASA/ESA SOHO LASCO C2',
  expect(response.headers.get('X-Source')).toBe(source)
  expect(response.headers.get('X-Wavelength')).toBe(wavelength)
 })
-it('does not try the nonexistent SDO AIA 284 fallback', async () => {
+it('does not try the nonexistent SDO AIA 284 fallback and allows one retry for single-source 0284', async () => {
  jest.mocked(fetchSwpc).mockResolvedValue(new Response(null, { status: 404 }))
  expect((await solarImage(request('sdo-image?wavelength=0284'))).status).toBe(502)
- expect(jest.mocked(fetchSwpc).mock.calls.map(([url])=>url)).toEqual(['https://services.swpc.noaa.gov/images/animations/suvi/primary/284/latest.png'])
+ expect(jest.mocked(fetchSwpc).mock.calls).toEqual([[
+  'https://services.swpc.noaa.gov/images/animations/suvi/primary/284/latest.png',
+  { timeoutMs: 4500, maxRetries: 1 },
+ ]])
 })
 it('returns only real manifest frames and acquisition times in sorted order', async () => {
  jest.mocked(fetchSwpcJson).mockResolvedValue([
@@ -73,6 +76,15 @@ it.each([{}, [], [{url:'/wrong.jpg'}]])('keeps unavailable manifests unavailable
  expect(body.success).toBe(false)
  expect(body.data.frames).toEqual([])
  expect(body.data.frameCount).toBe(0)
+})
+it('sets CDN Cache-Control and fast-fail timeout/retry options for sdo-image', async () => {
+ const response = await solarImage(request('sdo-image?wavelength=0304'))
+ expect(response.status).toBe(200)
+ expect(response.headers.get('Cache-Control')).toBe('public, max-age=60, s-maxage=300, stale-while-revalidate=600')
+ expect(jest.mocked(fetchSwpc)).toHaveBeenCalledWith(
+  'https://services.swpc.noaa.gov/images/animations/suvi/primary/304/latest.png',
+  { timeoutMs: 4500, maxRetries: 0 },
+ )
 })
 it('retains actual ENLIL directory frames and removes duplicate links', async () => {
  jest.mocked(fetchSwpc).mockResolvedValue(new Response('<a href="enlil_com2_00001_20261108T120000.jpg">enlil_com2_00001_20261108T120000.jpg</a>'))
