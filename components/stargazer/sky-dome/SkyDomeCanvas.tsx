@@ -141,6 +141,7 @@ export default function SkyDomeCanvas({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const hitCandidatesRef = useRef<HitCandidate[]>([]);
+  const lastPointerRef = useRef<{ clientX: number; clientY: number } | null>(null);
   const dragStateRef = useRef<{
     active: boolean;
     startX: number;
@@ -202,6 +203,12 @@ export default function SkyDomeCanvas({
     });
 
     const candidates: HitCandidate[] = [];
+    const addCandidate = (candidate: HitCandidate): void => {
+      // Apply the same circular dome clip used for drawing so invisible off-edge marks cannot be clicked
+      if (Math.hypot(candidate.px - cx, candidate.py - cy) <= domeRadius + 2) {
+        candidates.push(candidate);
+      }
+    };
 
     // Clear outer backdrop
     ctx.fillStyle = nightVision ? '#080101' : '#050811';
@@ -462,7 +469,7 @@ export default function SkyDomeCanvas({
           ctx.fillText(star.name, p.px + radius + 4, p.py + 3);
         }
 
-        candidates.push({
+        addCandidate({
           px: p.px,
           py: p.py,
           radius: Math.max(9, radius + 6),
@@ -523,7 +530,7 @@ export default function SkyDomeCanvas({
           ctx.fillText(dso.id, p.px + 7, p.py + 3);
         }
 
-        candidates.push({
+        addCandidate({
           px: p.px,
           py: p.py,
           radius: 11,
@@ -568,7 +575,7 @@ export default function SkyDomeCanvas({
         ctx.fillText(`✦ ${rad.name.replace(' Radiant', '')}`, p.px + 9, p.py + 3);
         ctx.restore();
 
-        candidates.push({
+        addCandidate({
           px: p.px,
           py: p.py,
           radius: 12,
@@ -634,7 +641,7 @@ export default function SkyDomeCanvas({
         ctx.textAlign = 'left';
         ctx.fillText(planet.name, p.px + r + 5, p.py + 3.5);
 
-        candidates.push({
+        addCandidate({
           px: p.px,
           py: p.py,
           radius: 14,
@@ -706,7 +713,7 @@ export default function SkyDomeCanvas({
       ctx.textAlign = 'left';
       ctx.fillText(`Moon ${Math.round(snapshot.moon.illuminationPct)}%`, mp.px + mr + 5, mp.py + 4);
 
-      candidates.push({
+      addCandidate({
         px: mp.px,
         py: mp.py,
         radius: 16,
@@ -811,19 +818,31 @@ export default function SkyDomeCanvas({
         if (livePos) {
           const liveProj = projectAltAz(livePos.altitude, livePos.azimuth, snapshot.headingDeg, snapshot.projection);
           const livePx = toPixel(liveProj.x, liveProj.y);
-          ctx.strokeStyle = livePos.sunlit ? color : '#94a3b8';
+          ctx.strokeStyle = nightVision
+            ? livePos.sunlit
+              ? '#f87171'
+              : '#991b1b'
+            : livePos.sunlit
+              ? color
+              : '#94a3b8';
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.arc(livePx.px, livePx.py, 9, 0, Math.PI * 2);
           ctx.stroke();
-          ctx.fillStyle = livePos.sunlit ? '#ffffff' : '#94a3b8';
+          ctx.fillStyle = nightVision
+            ? livePos.sunlit
+              ? '#fecaca'
+              : '#7f1d1d'
+            : livePos.sunlit
+              ? '#ffffff'
+              : '#94a3b8';
           ctx.beginPath();
           ctx.arc(livePx.px, livePx.py, 4, 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.restore();
 
-        candidates.push({
+        addCandidate({
           px: peakPx.px,
           py: peakPx.py,
           radius: 15,
@@ -904,6 +923,31 @@ export default function SkyDomeCanvas({
     }
 
     hitCandidatesRef.current = candidates;
+
+    // Revalidate or clear hover tooltip whenever candidates change (e.g., layer toggled or time scrubbed)
+    const ptr = lastPointerRef.current;
+    if (ptr && !dragStateRef.current.active) {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        const px = (ptr.clientX - rect.left) * (canvasSize / rect.width);
+        const py = (ptr.clientY - rect.top) * (canvasSize / rect.height);
+        let best: HitCandidate | null = null;
+        let bestScore = Infinity;
+        for (const c of candidates) {
+          const dist = Math.hypot(px - c.px, py - c.py);
+          if (dist <= c.radius) {
+            const weighted = dist - c.priority * 2.5;
+            if (weighted < bestScore) {
+              bestScore = weighted;
+              best = c;
+            }
+          }
+        }
+        setHovered(best ? { x: best.px, y: best.py, target: best.target } : null);
+      } else {
+        setHovered(null);
+      }
+    }
   }, [
     snapshot,
     layers,
@@ -957,6 +1001,7 @@ export default function SkyDomeCanvas({
   };
 
   const handlePointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    lastPointerRef.current = { clientX: event.clientX, clientY: event.clientY };
     if (dragStateRef.current.active) {
       const dx = event.clientX - dragStateRef.current.startX;
       if (Math.abs(dx) > 4) {
@@ -1007,10 +1052,12 @@ export default function SkyDomeCanvas({
           onPointerUp={handlePointerUp}
           onPointerCancel={() => {
             dragStateRef.current.active = false;
+            lastPointerRef.current = null;
             setHovered(null);
           }}
           onPointerLeave={() => {
             dragStateRef.current.active = false;
+            lastPointerRef.current = null;
             setHovered(null);
           }}
         />

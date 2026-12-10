@@ -124,7 +124,11 @@ export default function BeginnerPanel({ data, context, now, receivedAt, onContex
     <nav aria-label="Explore more stargazing and weather" className="container-primary p-4 flex flex-wrap gap-x-5 gap-y-3 text-sm">
       <Link className="text-primary underline" href={getStargazerHref(viewingContext, { catalog: true })}>Browse the full catalog</Link>
       <a className="text-primary underline" href={getStargazerHref(viewingContext, { tab: 'sky' })} onClick={event => {
-        if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && event.button === 0) { event.preventDefault(); onTabChange('sky'); }
+        if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && event.button === 0) {
+          event.preventDefault();
+          onContextChange({ at: selected?.start ?? null, equipment: context.equipment });
+          onTabChange('sky');
+        }
       }}>Interactive Sky Dome</a>
       <a className="text-primary underline" href={getStargazerHref(viewingContext, { tab: 'conditions' })} onClick={event => {
         if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && event.button === 0) { event.preventDefault(); onTabChange('conditions'); }

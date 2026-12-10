@@ -376,6 +376,88 @@ function j2000ToAltAz(
   return { altitude: hor.altitude, azimuth: hor.azimuth };
 }
 
+const MONTH_ABBR_TO_INDEX: Readonly<Record<string, number>> = {
+  jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6,
+  jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12,
+};
+
+function parseMonthDay(label: string): { month: number; day: number } | null {
+  const match = /^\s*([A-Za-z]{3})[a-z]*\s+(\d{1,2})\s*$/.exec(label);
+  if (!match) return null;
+  const month = MONTH_ABBR_TO_INDEX[match[1]!.toLowerCase()];
+  const day = Number(match[2]);
+  if (!month || !Number.isInteger(day) || day < 1 || day > 31) return null;
+  return { month, day };
+}
+
+/**
+ * Determine whether `date` (UTC calendar date) falls within a meteor shower's
+ * cataloged `[activeStart, activeEnd]` window, including ranges crossing New Year.
+ */
+export function isDateInShowerWindow(date: Date, activeStart: string, activeEnd: string): boolean {
+  const start = parseMonthDay(activeStart);
+  const end = parseMonthDay(activeEnd);
+  if (!start || !end) return false;
+
+  const cur = (date.getUTCMonth() + 1) * 100 + date.getUTCDate();
+  const s = start.month * 100 + start.day;
+  const e = end.month * 100 + end.day;
+  if (s <= e) {
+    return cur >= s && cur <= e;
+  }
+  // Wraps across December -> January (e.g., Quadrantids Dec 28 – Jan 12)
+  return cur >= s || cur <= e;
+}
+
+/**
+ * Project a small spherical step (0.5°) along the Moon-to-Sun great circle through
+ * `projectAltAz` so bright-limb orientation is exact in BOTH stereographic and equidistant modes.
+ */
+function computeProjectedSunDirectionRad(
+  moonHor: { altitude: number; azimuth: number },
+  sunHor: { altitude: number; azimuth: number },
+  moonProj: ProjectedPoint,
+  headingDeg: number,
+  projection: SkyProjection,
+): number {
+  const mAlt = moonHor.altitude * DEG_TO_RAD;
+  const sAlt = sunHor.altitude * DEG_TO_RAD;
+  const mAz = moonHor.azimuth * DEG_TO_RAD;
+  const sAz = sunHor.azimuth * DEG_TO_RAD;
+
+  // Unit Cartesian vectors in local ENU-like Alt/Az frame (z = sin(alt))
+  const mx = Math.cos(mAlt) * Math.sin(mAz);
+  const my = Math.cos(mAlt) * Math.cos(mAz);
+  const mz = Math.sin(mAlt);
+  const sx = Math.cos(sAlt) * Math.sin(sAz);
+  const sy = Math.cos(sAlt) * Math.cos(sAz);
+  const sz = Math.sin(sAlt);
+
+  // Component of Sun vector orthogonal to Moon vector (tangent along great circle toward Sun)
+  const dot = mx * sx + my * sy + mz * sz;
+  let tx = sx - dot * mx;
+  let ty = sy - dot * my;
+  let tz = sz - dot * mz;
+  const tLen = Math.hypot(tx, ty, tz);
+  if (tLen < 1e-6) return 0;
+  tx /= tLen;
+  ty /= tLen;
+  tz /= tLen;
+
+  // Step 0.5° along the great circle from Moon toward Sun
+  const stepRad = 0.5 * DEG_TO_RAD;
+  const cosStep = Math.cos(stepRad);
+  const sinStep = Math.sin(stepRad);
+  const nx = mx * cosStep + tx * sinStep;
+  const ny = my * cosStep + ty * sinStep;
+  const nz = Math.max(-1, Math.min(1, mz * cosStep + tz * sinStep));
+
+  const stepAlt = Math.asin(nz) * RAD_TO_DEG;
+  const stepAz = ((Math.atan2(nx, ny) * RAD_TO_DEG) + 360) % 360;
+  const stepProj = projectAltAz(stepAlt, stepAz, headingDeg, projection);
+  return Math.atan2(stepProj.y - moonProj.y, stepProj.x - moonProj.x);
+}
+
 function daysBetweenCalendarDay(date: Date, peakMonth: number, peakDay: number): number {
   const year = date.getUTCFullYear();
   const candidates = [
@@ -428,21 +510,19 @@ export function computeSkySnapshot(
     starVisibilityFactor: twilight.starVisibilityFactor,
   };
 
-  // 2. Moon (exact spherical great-circle tangent direction toward Sun on the rotated dome)
+  // 2. Moon (great-circle bright-limb direction projected accurately in both stereographic & equidistant modes)
   const moonEq = Equator(Body.Moon, astroTime, observer, true, true);
   const moonHor = Horizon(astroTime, observer, moonEq.ra, moonEq.dec, 'normal');
   const moonProj = projectAltAz(moonHor.altitude, moonHor.azimuth, headingDeg, projection);
   const moonIllum = Illumination(Body.Moon, astroTime);
   const phaseAngle = MoonPhase(astroTime);
-  const mAlt = moonHor.altitude * DEG_TO_RAD;
-  const sAlt = sunHor.altitude * DEG_TO_RAD;
-  const dAz = (sunHor.azimuth - moonHor.azimuth) * DEG_TO_RAD;
-  const uZenith = Math.cos(mAlt) * Math.sin(sAlt) - Math.sin(mAlt) * Math.cos(sAlt) * Math.cos(dAz);
-  const uAz = Math.cos(sAlt) * Math.sin(dAz);
-  const relMoonAz = (moonHor.azimuth - headingDeg) * DEG_TO_RAD;
-  const sunTangentDx = -uZenith * Math.sin(relMoonAz) + uAz * Math.cos(relMoonAz);
-  const sunTangentDy = -uZenith * Math.cos(relMoonAz) - uAz * Math.sin(relMoonAz);
-  const sunDirectionRad = Math.atan2(sunTangentDy, sunTangentDx);
+  const sunDirectionRad = computeProjectedSunDirectionRad(
+    moonHor,
+    sunHor,
+    moonProj,
+    headingDeg,
+    projection,
+  );
   const moon: SkyMoonState = {
     ...moonProj,
     illuminationPct: Math.round(moonIllum.phase_fraction * 1000) / 10,
@@ -553,11 +633,11 @@ export function computeSkySnapshot(
   visibleDso.sort((a, b) => a.magnitude - b.magnitude || b.altitude - a.altitude);
   const deepSkyObjects = visibleDso.slice(0, maxDsoCount);
 
-  // 7. Active Meteor Shower Radiants (within +/- 18 days of peak; radiantRA is already in decimal hours)
+  // 7. Active Meteor Shower Radiants gated by cataloged [activeStart, activeEnd] dates
   const meteorRadiants: SkyRadiantPoint[] = [];
   for (const shower of meteorShowers as MeteorShower[]) {
+    if (!isDateInShowerWindow(time, shower.activeStart, shower.activeEnd)) continue;
     const daysFromPeak = daysBetweenCalendarDay(time, shower.peakMonth, shower.peakDay);
-    if (Math.abs(daysFromPeak) > 18) continue;
     const hor = j2000ToAltAz(shower.radiantRA, shower.radiantDec, astroTime, observer, rotEqjToEqd);
     if (hor.altitude < 2) continue;
     const proj = projectAltAz(hor.altitude, hor.azimuth, headingDeg, projection);

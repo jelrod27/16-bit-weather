@@ -25,6 +25,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import {
+  angularSeparationDeg,
   computeSkySnapshot,
   formatDec,
   formatRa,
@@ -32,6 +33,7 @@ import {
   type SkyInspectableTarget,
   type SkyProjection,
 } from '@/lib/stargazer/sky-dome';
+import { catalogObjectAltAz } from '@/lib/stargazer/astronomy';
 import {
   buildMissionWindows,
   cloudCoverAtTime,
@@ -119,19 +121,34 @@ const COMPASS_PRESETS: ReadonlyArray<{ label: string; heading: number }> = [
 /**
  * 650nm deep-red CSS variable overrides applied when Night Vision Mode is ON so
  * descendants remain high-contrast and dark-adaptation-safe regardless of base theme.
+ * Tailwind color tokens (`--background`, `--primary`, `--border`, etc.) MUST be bare
+ * space-separated HSL triplets matching `app/theme.css` (`hsl(var(--token))`).
  */
 const NIGHT_VISION_STYLE: React.CSSProperties = {
-  '--bg': '#0a0101',
-  '--background': '#0a0101',
-  '--card': '#160303',
-  '--muted': '#220606',
-  '--foreground': '#fca5a5',
-  '--text': '#fca5a5',
-  '--muted-foreground': '#e07a7a',
-  '--primary': '#f87171',
-  '--border': '#7f1d1d',
+  '--background': '0 82% 3%',
+  '--foreground': '0 93% 82%',
+  '--card': '0 78% 5%',
+  '--card-foreground': '0 93% 82%',
+  '--popover': '0 78% 5%',
+  '--popover-foreground': '0 93% 82%',
+  '--muted': '0 68% 9%',
+  '--muted-foreground': '0 64% 68%',
+  '--primary': '0 88% 68%',
+  '--primary-foreground': '0 82% 4%',
+  '--secondary': '0 68% 10%',
+  '--secondary-foreground': '0 93% 82%',
+  '--accent': '0 76% 42%',
+  '--accent-foreground': '0 93% 86%',
+  '--border': '0 63% 31%',
+  '--input': '0 78% 6%',
+  '--ring': '0 88% 68%',
+  '--bg': 'hsl(0 82% 3%)',
+  '--bg-elev': 'hsl(0 78% 5%)',
+  '--text': 'hsl(0 93% 82%)',
+  '--text-muted': 'hsl(0 64% 68%)',
   '--border-subtle': 'rgba(220, 38, 38, 0.35)',
   '--theme-bg-rgb': '16, 2, 2',
+  '--theme-accent-rgb': '248, 113, 113',
 } as React.CSSProperties;
 
 function statusTone(
@@ -209,14 +226,36 @@ function resolveLiveInspectedTarget(
 
   if (base.kind === 'dso') {
     const match = snapshot.deepSkyObjects.find((d) => d.id === base.id);
-    if (!match) return { ...base, altitude: -1, belowHorizonNow: true };
-    return {
-      ...base,
-      altitude: Math.round(match.altitude * 10) / 10,
-      azimuth: Math.round(match.azimuth * 10) / 10,
-      moonSeparationDeg: match.moonSeparationDeg,
-      belowHorizonNow: match.altitude < 0,
-    };
+    if (match) {
+      return {
+        ...base,
+        altitude: Math.round(match.altitude * 10) / 10,
+        azimuth: Math.round(match.azimuth * 10) / 10,
+        moonSeparationDeg: match.moonSeparationDeg,
+        belowHorizonNow: match.altitude < 0,
+      };
+    }
+    // DSO may be omitted by equipmentFilter or maxDsoCount — compute true live horizon coordinates
+    if (base.ra !== undefined && base.dec !== undefined) {
+      const hor = catalogObjectAltAz(
+        base.ra,
+        base.dec,
+        snapshot.lat,
+        snapshot.lon,
+        new Date(snapshot.timestamp),
+      );
+      return {
+        ...base,
+        altitude: Math.round(hor.altitude * 10) / 10,
+        azimuth: Math.round(hor.azimuth * 10) / 10,
+        moonSeparationDeg:
+          Math.round(
+            angularSeparationDeg(hor.altitude, hor.azimuth, snapshot.moon.altitude, snapshot.moon.azimuth) * 10,
+          ) / 10,
+        belowHorizonNow: hor.altitude < 0,
+      };
+    }
+    return { ...base, altitude: -1, belowHorizonNow: true };
   }
 
   if (base.kind === 'radiant') {
@@ -252,6 +291,12 @@ function resolveLiveInspectedTarget(
           belowHorizonNow: false,
         };
       }
+      // Outside the pass interval: never display stale peak above-horizon coordinates
+      return {
+        ...base,
+        altitude: -1,
+        belowHorizonNow: true,
+      };
     }
   }
 
@@ -335,6 +380,10 @@ export default function SkyDomeObservatory({
   const [selectedTargetBase, setSelectedTargetBase] = useState<SkyInspectableTarget | null>(null);
   const [highlightedPassId, setHighlightedPassId] = useState<string | null>(null);
   const [showAccessibleTable, setShowAccessibleTable] = useState<boolean>(false);
+  const [directoryCategory, setDirectoryCategory] = useState<
+    'all' | 'solar' | 'dso' | 'star' | 'radiant' | 'satellite'
+  >('all');
+  const [directoryQuery, setDirectoryQuery] = useState<string>('');
 
   // Lazy-loaded Satellite Fleet & Aurora Window API state
   const [fleet, setFleet] = useState<SatelliteFleetResponse | null>(null);
@@ -398,7 +447,7 @@ export default function SkyDomeObservatory({
     return () => controller.abort();
   }, [lat, lon, fleetReloadKey]);
 
-  // Fetch unified aurora & solar-wind window lazily
+  // Fetch unified aurora & solar-wind window lazily and refresh every 5 minutes while visible
   useEffect(() => {
     const controller = new AbortController();
     setAuroraStatus('loading');
@@ -418,6 +467,15 @@ export default function SkyDomeObservatory({
       });
     return () => controller.abort();
   }, [lat, lon, auroraReloadKey]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        setAuroraReloadKey((k) => k + 1);
+      }
+    }, 5 * 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   // Pure React 19 animation loop (no setState inside another setState updater)
   useEffect(() => {
@@ -581,23 +639,38 @@ export default function SkyDomeObservatory({
 
   const handlePinTarget = useCallback(
     (target: SkyInspectableTarget) => {
+      // If pinning a satellite from the Inspector, use its true rise/set pass interval matching Studio
+      const matchedPass =
+        target.kind === 'satellite'
+          ? (fleet?.passes ?? []).find((p) => p.id === target.id)
+          : undefined;
       persistSession((prev) => {
         if (prev.some((item) => item.id === target.id)) return prev;
         return [
           ...prev,
-          {
-            id: target.id,
-            kind: target.kind,
-            name: target.name,
-            subtitle: target.subtitle,
-            scheduledMs: currentTimeMs,
-            notes: describeSkyPosition({ altitude: target.altitude, azimuth: target.azimuth }),
-            completed: false,
-          },
+          matchedPass
+            ? {
+                id: matchedPass.id,
+                kind: 'satellite',
+                name: `${matchedPass.name} Pass (${matchedPass.maxElevation}° peak)`,
+                subtitle: `${matchedPass.riseDirection} → ${matchedPass.setDirection}${matchedPass.bestMagnitude !== null ? ` · mag ${matchedPass.bestMagnitude.toFixed(1)}` : ''}`,
+                scheduledMs: matchedPass.riseTimeMs,
+                endMs: matchedPass.setTimeMs,
+                completed: false,
+              }
+            : {
+                id: target.id,
+                kind: target.kind,
+                name: target.name,
+                subtitle: target.subtitle,
+                scheduledMs: currentTimeMs,
+                notes: describeSkyPosition({ altitude: target.altitude, azimuth: target.azimuth }),
+                completed: false,
+              },
         ];
       });
     },
-    [currentTimeMs, persistSession],
+    [currentTimeMs, fleet?.passes, persistSession],
   );
 
   const handlePinPass = useCallback(
@@ -650,6 +723,153 @@ export default function SkyDomeObservatory({
     () => snapshot.planets.filter((p) => p.altitude >= 0),
     [snapshot.planets],
   );
+
+  // Full keyboard-accessible directory of EVERY inspectable object currently above the horizon
+  const accessibleDirectoryRows = useMemo<
+    Array<{
+      category: 'solar' | 'dso' | 'star' | 'radiant' | 'satellite';
+      kindLabel: string;
+      target: SkyInspectableTarget;
+    }>
+  >(() => {
+    const rows: Array<{
+      category: 'solar' | 'dso' | 'star' | 'radiant' | 'satellite';
+      kindLabel: string;
+      target: SkyInspectableTarget;
+    }> = [];
+
+    if (snapshot.moon.altitude >= 0) {
+      rows.push({
+        category: 'solar',
+        kindLabel: snapshot.moon.phaseName,
+        target: {
+          kind: 'moon',
+          id: 'body-moon',
+          name: `Moon (${Math.round(snapshot.moon.illuminationPct)}%)`,
+          subtitle: `${snapshot.moon.phaseName} · ${Math.round(snapshot.moon.illuminationPct)}% illuminated`,
+          altitude: Math.round(snapshot.moon.altitude * 10) / 10,
+          azimuth: Math.round(snapshot.moon.azimuth * 10) / 10,
+          ra: snapshot.moon.ra,
+          dec: snapshot.moon.dec,
+        },
+      });
+    }
+
+    for (const p of visiblePlanets) {
+      rows.push({
+        category: 'solar',
+        kindLabel: 'Planet',
+        target: {
+          kind: 'planet',
+          id: p.id,
+          name: p.name,
+          subtitle: `Planet · mag ${p.magnitude > 0 ? '+' : ''}${p.magnitude.toFixed(1)} · ${p.elongationDeg}° from Sun`,
+          altitude: Math.round(p.altitude * 10) / 10,
+          azimuth: Math.round(p.azimuth * 10) / 10,
+          ra: p.ra,
+          dec: p.dec,
+          magnitude: p.magnitude,
+          moonSeparationDeg: p.moonSeparationDeg,
+        },
+      });
+    }
+
+    for (const d of snapshot.deepSkyObjects) {
+      rows.push({
+        category: 'dso',
+        kindLabel: d.type.replace(/_/g, ' '),
+        target: {
+          kind: 'dso',
+          id: d.id,
+          name: `${d.id} — ${d.name}`,
+          subtitle: `${d.type.replace(/_/g, ' ')} · ${d.constellation} · ${d.distance}`,
+          altitude: Math.round(d.altitude * 10) / 10,
+          azimuth: Math.round(d.azimuth * 10) / 10,
+          ra: d.ra,
+          dec: d.dec,
+          magnitude: d.magnitude,
+          constellation: d.constellation,
+          moonSeparationDeg: d.moonSeparationDeg,
+          description: d.description,
+          imagingTips: d.imagingTips,
+          objectGuideId: d.id,
+        },
+      });
+    }
+
+    for (const r of snapshot.meteorRadiants) {
+      rows.push({
+        category: 'radiant',
+        kindLabel: `Meteor radiant (ZHR ${r.zhr})`,
+        target: {
+          kind: 'radiant',
+          id: r.id,
+          name: r.name,
+          subtitle: `Active meteor shower · Peak ${r.peak} · ZHR ${r.zhr}`,
+          altitude: Math.round(r.altitude * 10) / 10,
+          azimuth: Math.round(r.azimuth * 10) / 10,
+          constellation: r.constellation,
+          description: `Meteors appear to radiate from ${r.constellation} at ~${r.speed} km/s. Best viewed 30°–60° away from the radiant.`,
+        },
+      });
+    }
+
+    for (const s of [...snapshot.stars].filter((st) => st.altitude >= 0).sort((a, b) => a.mag - b.mag)) {
+      rows.push({
+        category: 'star',
+        kindLabel: `Star (${s.con})`,
+        target: {
+          kind: 'star',
+          id: s.id,
+          name: s.name,
+          subtitle: `${s.bayer} · ${s.con} · Bright star`,
+          altitude: Math.round(s.altitude * 10) / 10,
+          azimuth: Math.round(s.azimuth * 10) / 10,
+          ra: s.ra,
+          dec: s.dec,
+          magnitude: s.mag,
+          constellation: s.con,
+        },
+      });
+    }
+
+    for (const pass of (fleet?.passes ?? []).filter(
+      (p) =>
+        p.id === highlightedPassId ||
+        (currentTimeMs >= p.riseTimeMs - 45 * 60_000 && currentTimeMs <= p.setTimeMs + 45 * 60_000),
+    )) {
+      rows.push({
+        category: 'satellite',
+        kindLabel: 'Satellite pass',
+        target: {
+          kind: 'satellite',
+          id: pass.id,
+          name: pass.name,
+          subtitle: `${pass.riseDirection} → ${pass.setDirection} · Max ${pass.maxElevation}°${pass.bestMagnitude !== null ? ` · mag ${pass.bestMagnitude.toFixed(1)}` : ''}`,
+          altitude: pass.maxElevation,
+          azimuth: pass.maxAzimuth,
+          magnitude: pass.bestMagnitude ?? undefined,
+          satelliteNoradId: pass.noradId,
+          description: describePassIllumination(pass),
+        },
+      });
+    }
+
+    return rows;
+  }, [snapshot, visiblePlanets, fleet?.passes, highlightedPassId, currentTimeMs]);
+
+  const filteredDirectoryRows = useMemo(() => {
+    const q = directoryQuery.trim().toLowerCase();
+    return accessibleDirectoryRows.filter((row) => {
+      if (directoryCategory !== 'all' && row.category !== directoryCategory) return false;
+      if (!q) return true;
+      return (
+        row.target.name.toLowerCase().includes(q) ||
+        row.kindLabel.toLowerCase().includes(q) ||
+        (row.target.constellation?.toLowerCase().includes(q) ?? false)
+      );
+    });
+  }, [accessibleDirectoryRows, directoryCategory, directoryQuery]);
 
   // Preserve `#sky` origin so "Back to Stargazer" on object guides returns straight here
   const viewingContext: StargazerContext = { ...context, at: currentTimeMs, from: 'sky' };
@@ -923,119 +1143,83 @@ export default function SkyDomeObservatory({
           </div>
 
           {showAccessibleTable && (
-            <div className="container-primary p-4 font-mono text-xs overflow-x-auto">
-              <h3 className="font-bold uppercase tracking-wider mb-2">
-                Currently Above Horizon ({formatTime(new Date(currentTimeMs), timezone)})
-              </h3>
-              <table className="w-full text-left">
-                <thead>
-                  <tr className="border-b border-subtle text-muted-foreground">
-                    <th className="py-1 pr-3">Object</th>
-                    <th className="py-1 pr-3">Kind</th>
-                    <th className="py-1 pr-3">Alt</th>
-                    <th className="py-1 pr-3">Az</th>
-                    <th className="py-1 pr-3">Mag</th>
-                    <th className="py-1">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/40">
-                  {snapshot.moon.altitude >= 0 && (
-                    <tr>
-                      <td className="py-1.5 pr-3 font-bold">Moon ({Math.round(snapshot.moon.illuminationPct)}%)</td>
-                      <td className="py-1.5 pr-3 text-muted-foreground">{snapshot.moon.phaseName}</td>
-                      <td className="py-1.5 pr-3">{snapshot.moon.altitude.toFixed(1)}°</td>
-                      <td className="py-1.5 pr-3">{Math.round(snapshot.moon.azimuth)}°</td>
-                      <td className="py-1.5 pr-3">--</td>
-                      <td className="py-1.5">
-                        <button
-                          type="button"
-                          className="text-primary underline"
-                          onClick={() =>
-                            setSelectedTargetBase({
-                              kind: 'moon',
-                              id: 'body-moon',
-                              name: 'Moon',
-                              subtitle: `${snapshot.moon.phaseName} · ${Math.round(snapshot.moon.illuminationPct)}% illuminated`,
-                              altitude: snapshot.moon.altitude,
-                              azimuth: snapshot.moon.azimuth,
-                              ra: snapshot.moon.ra,
-                              dec: snapshot.moon.dec,
-                            })
-                          }
-                        >
-                          Inspect
-                        </button>
-                      </td>
+            <div className="container-primary p-4 font-mono text-xs space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-bold uppercase tracking-wider">
+                  Currently Above Horizon ({filteredDirectoryRows.length} of {accessibleDirectoryRows.length} · {formatTime(new Date(currentTimeMs), timezone)})
+                </h3>
+                <input
+                  type="search"
+                  value={directoryQuery}
+                  onChange={(e) => setDirectoryQuery(e.target.value)}
+                  aria-label="Filter visible sky objects"
+                  placeholder="Filter name, star, DSO…"
+                  className="px-2.5 py-1 rounded border border-border bg-background text-xs min-w-[160px] focus-visible:outline-2 focus-visible:outline-primary"
+                />
+              </div>
+
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter sky objects by category">
+                {([
+                  ['all', 'All'],
+                  ['solar', 'Moon & Planets'],
+                  ['dso', 'Deep Sky'],
+                  ['star', 'Stars'],
+                  ['radiant', 'Meteor Radiants'],
+                  ['satellite', 'Satellites'],
+                ] as const).map(([cat, label]) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    aria-pressed={directoryCategory === cat}
+                    onClick={() => setDirectoryCategory(cat)}
+                    className={cn(
+                      'px-2 py-0.5 rounded border text-[11px] transition-colors',
+                      directoryCategory === cat
+                        ? 'border-primary bg-primary/15 text-foreground font-semibold'
+                        : 'border-border text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="overflow-x-auto max-h-72 overflow-y-auto">
+                <table className="w-full text-left">
+                  <thead>
+                    <tr className="border-b border-subtle text-muted-foreground">
+                      <th className="py-1 pr-3">Object</th>
+                      <th className="py-1 pr-3">Kind</th>
+                      <th className="py-1 pr-3">Alt</th>
+                      <th className="py-1 pr-3">Az</th>
+                      <th className="py-1 pr-3">Mag</th>
+                      <th className="py-1">Action</th>
                     </tr>
-                  )}
-                  {visiblePlanets.map((p) => (
-                    <tr key={p.id}>
-                      <td className="py-1.5 pr-3 font-bold">{p.name}</td>
-                      <td className="py-1.5 pr-3 text-muted-foreground">Planet</td>
-                      <td className="py-1.5 pr-3">{p.altitude.toFixed(1)}°</td>
-                      <td className="py-1.5 pr-3">{Math.round(p.azimuth)}°</td>
-                      <td className="py-1.5 pr-3">{p.magnitude.toFixed(1)}</td>
-                      <td className="py-1.5">
-                        <button
-                          type="button"
-                          className="text-primary underline"
-                          onClick={() =>
-                            setSelectedTargetBase({
-                              kind: 'planet',
-                              id: p.id,
-                              name: p.name,
-                              subtitle: `Planet · mag ${p.magnitude.toFixed(1)}`,
-                              altitude: p.altitude,
-                              azimuth: p.azimuth,
-                              ra: p.ra,
-                              dec: p.dec,
-                              magnitude: p.magnitude,
-                              moonSeparationDeg: p.moonSeparationDeg,
-                            })
-                          }
-                        >
-                          Inspect
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                  {snapshot.deepSkyObjects.slice(0, 12).map((d) => (
-                    <tr key={d.id}>
-                      <td className="py-1.5 pr-3 font-bold">{d.id} {d.name}</td>
-                      <td className="py-1.5 pr-3 text-muted-foreground">{d.type.replace(/_/g, ' ')}</td>
-                      <td className="py-1.5 pr-3">{d.altitude.toFixed(1)}°</td>
-                      <td className="py-1.5 pr-3">{Math.round(d.azimuth)}°</td>
-                      <td className="py-1.5 pr-3">{d.magnitude.toFixed(1)}</td>
-                      <td className="py-1.5">
-                        <button
-                          type="button"
-                          className="text-primary underline"
-                          onClick={() =>
-                            setSelectedTargetBase({
-                              kind: 'dso',
-                              id: d.id,
-                              name: `${d.id} — ${d.name}`,
-                              subtitle: `${d.type.replace(/_/g, ' ')} · ${d.constellation}`,
-                              altitude: d.altitude,
-                              azimuth: d.azimuth,
-                              ra: d.ra,
-                              dec: d.dec,
-                              magnitude: d.magnitude,
-                              constellation: d.constellation,
-                              moonSeparationDeg: d.moonSeparationDeg,
-                              description: d.description,
-                              imagingTips: d.imagingTips,
-                              objectGuideId: d.id,
-                            })
-                          }
-                        >
-                          Inspect
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-border/40">
+                    {filteredDirectoryRows.map((row) => (
+                      <tr key={`${row.category}-${row.target.id}`}>
+                        <td className="py-1.5 pr-3 font-bold">{row.target.name}</td>
+                        <td className="py-1.5 pr-3 text-muted-foreground">{row.kindLabel}</td>
+                        <td className="py-1.5 pr-3">{row.target.altitude.toFixed(1)}°</td>
+                        <td className="py-1.5 pr-3">{Math.round(row.target.azimuth)}°</td>
+                        <td className="py-1.5 pr-3">
+                          {row.target.magnitude !== undefined ? row.target.magnitude.toFixed(1) : '--'}
+                        </td>
+                        <td className="py-1.5">
+                          <button
+                            type="button"
+                            className="text-primary underline"
+                            onClick={() => setSelectedTargetBase(row.target)}
+                          >
+                            Inspect
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
         </div>

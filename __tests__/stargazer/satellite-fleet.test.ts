@@ -6,6 +6,7 @@ import {
   isSatelliteSunlit,
   parseTleResponse,
 } from '@/lib/stargazer/satellite-fleet';
+import { interpolateLiveSatelliteState } from '@/lib/stargazer/satellite-types';
 import { Body, GeoVector, MakeTime, RotateVector, Rotation_EQJ_EQD } from 'astronomy-engine';
 
 // Valid ISS TLE fixture (epoch near late 2026)
@@ -103,5 +104,18 @@ describe('satellite fleet orbital mechanics & pass predictor', () => {
       expect(pass.trajectory.length).toBeGreaterThanOrEqual(2);
       expect(pass.setTimeMs).toBeGreaterThan(pass.riseTimeMs);
     }
+
+    // Requests 7 seconds apart assign identical stable pass IDs
+    const shifted = computeSatellitePasses(iss, parsed, 40.7128, -74.006, new Date('2026-12-10T12:00:07Z'), {
+      days: 2,
+      minElevationDeg: 10,
+      includeNonVisible: true,
+      maxPasses: 5,
+    });
+    expect(shifted[0]!.id).toBe(passes[0]!.id);
+
+    // Live ground-track interpolation expires cleanly past final sample instead of jumping backward
+    const state = computeLiveSatelliteState(iss, parsed, 40.7128, -74.006, new Date('2026-12-10T18:00:00Z'))!;
+    expect(interpolateLiveSatelliteState(state, Date.parse('2026-12-10T22:00:00Z'))).toBeNull();
   });
 });

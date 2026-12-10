@@ -252,10 +252,10 @@ export function computeSatellitePasses(
     height: 0,
   };
 
-  const startMs = startDate.getTime();
+  const startMs = Math.floor(startDate.getTime() / 60_000) * 60_000;
   const endMs = startMs + days * 86400_000;
-  const coarseStepMs = 60_000; // 1 min coarse scan
-  const fineStepMs = 15_000;   // 15 sec pass trajectory sampling
+  const coarseStepMs = 60_000; // 1 min coarse scan aligned to UTC minutes
+  const fineStepMs = 15_000;   // 15 sec pass trajectory sampling aligned to 15s ticks
 
   // Step 1: Identify rough windows where satellite rises above 2°
   const candidateWindows: Array<{ start: number; end: number }> = [];
@@ -306,7 +306,8 @@ export function computeSatellitePasses(
     const passSunVec = getSunEciKm(winMidDate);
 
     const points: SatelliteTrajectoryPoint[] = [];
-    for (let t = win.start; t <= win.end; t += fineStepMs) {
+    const alignedWinStart = Math.floor(win.start / fineStepMs) * fineStepMs;
+    for (let t = alignedWinStart; t <= win.end; t += fineStepMs) {
       const pt = sampleSatelliteAt(satrec, sat, observerGd, t, passSunVec);
       if (pt && pt.altitude >= minElevationDeg) {
         points.push(pt);
@@ -362,7 +363,7 @@ export function computeSatellitePasses(
     if (!includeNonVisible && visibilityKind !== 'visible') continue;
 
     passes.push({
-      id: `${sat.noradId}-${risePt.timeMs}`,
+      id: `${sat.noradId}-${Math.round(risePt.timeMs / 60_000)}`,
       noradId: sat.noradId,
       name: sat.name,
       shortName: sat.shortName,

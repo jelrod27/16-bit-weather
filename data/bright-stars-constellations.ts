@@ -38,8 +38,8 @@ export interface ConstellationFigure {
 }
 
 /**
- * Convert a star's B-V color index to a realistic visual hex tint.
- * Uses Ballesteros' formula / blackbody chromaticity approximation tuned for dark-sky legibility.
+ * Map a star's B-V color index to a curated 7-band spectral display palette
+ * (O/B blue through M red-orange) tuned for dark-sky canvas legibility.
  */
 export function bvToStarColor(bv: number): string {
   const clamped = Math.max(-0.4, Math.min(2.0, bv));

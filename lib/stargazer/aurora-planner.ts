@@ -144,8 +144,8 @@ export function kpNeededForHorizonVisibility(absGeomagneticLatDeg: number): numb
 
 /**
  * Match an observing instant to the corresponding 3-hour SWPC Kp forecast block,
- * falling back to current Kp ONLY within 3 hours of `nowMs`. Never substitutes the
- * 24-hour peak Kp for an uncovered hour.
+ * falling back to current Kp ONLY when the stored observation itself is within
+ * 3 hours of BOTH `instantMs` and `nowMs`. Never substitutes the 24h peak Kp.
  */
 export function resolveKpForInstant(
   instantMs: number,
@@ -159,8 +159,15 @@ export function resolveKpForInstant(
       return block.kp;
     }
   }
-  if (aurora.kp.current !== null && Math.abs(instantMs - nowMs) <= threeHoursMs) {
-    return aurora.kp.current;
+  if (aurora.kp.current !== null) {
+    const obsMs = aurora.kp.currentTimeTag ? Date.parse(aurora.kp.currentTimeTag) : NaN;
+    if (
+      Number.isFinite(obsMs) &&
+      Math.abs(instantMs - obsMs) <= threeHoursMs &&
+      Math.abs(nowMs - obsMs) <= threeHoursMs
+    ) {
+      return aurora.kp.current;
+    }
   }
   return null;
 }
@@ -208,9 +215,13 @@ export function evaluateHourlyAurora(params: {
     };
   }
 
-  // Real-time southward IMF Bz boost applies only near the current hour (not 12h ahead)
-  const isNearNow = Math.abs(timeMs - nowMs) <= 2 * 3600_000;
-  const bzBoost = isNearNow && aurora?.solarWind.southwardBoost ? 0.6 : 0;
+  // Anchor real-time southward IMF Bz boost to the actual solar-wind sample timestamp
+  const swSampleMs = aurora?.solarWind.timeTag ? Date.parse(aurora.solarWind.timeTag) : NaN;
+  const swFresh =
+    Number.isFinite(swSampleMs) &&
+    Math.abs(timeMs - swSampleMs) <= 2 * 3600_000 &&
+    Math.abs(nowMs - swSampleMs) <= 2 * 3600_000;
+  const bzBoost = swFresh && aurora?.solarWind.southwardBoost ? 0.6 : 0;
   const effectiveKp = Math.min(9, kpUsed + bzBoost);
 
   const ovalLat = auroralOvalOverheadMagLat(effectiveKp);
@@ -347,10 +358,10 @@ export function buildMissionWindows(params: {
     timeMs: typeof h.time === 'string' ? Date.parse(h.time) : h.time.getTime(),
   }));
 
-  // 1. Visual Stargazing Window
+  // 1. Visual Stargazing Window (strictly inside astronomical darkness)
   const darkHours = hasDarkness
-    ? hours.filter((h) => h.timeMs >= darkStartMs - 3600_000 && h.timeMs <= darkEndMs)
-    : hours;
+    ? hours.filter((h) => h.timeMs >= darkStartMs && h.timeMs < darkEndMs)
+    : [];
   const futureDarkHours = darkHours.filter((h) => h.timeMs >= nowMs - 3600_000 && h.cloudCover !== null);
 
   let stargazingWindow: MissionWindow;
@@ -384,12 +395,13 @@ export function buildMissionWindows(params: {
     );
     const best = sorted[0]!;
     const cc = Math.round(best.cloudCover ?? 100);
+    const clampedEndMs = Math.min(best.timeMs + 3600_000, darkEndMs);
     stargazingWindow = {
       kind: 'stargazing',
       title: 'Visual Stargazing',
       status: cc <= 30 ? 'recommended' : cc <= 65 ? 'marginal' : 'unlikely',
       startMs: best.timeMs,
-      endMs: best.timeMs + 3600_000,
+      endMs: clampedEndMs,
       jumpToMs: best.timeMs,
       headline: cc <= 25 ? `Clear skies (${cc}% clouds)` : `${cc}% forecasted cloud cover`,
       detail:

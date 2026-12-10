@@ -31,9 +31,14 @@ const SkyDomeObservatory = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="container-primary p-6 animate-pulse space-y-4">
-        <div className="h-6 w-1/3 bg-white/10 rounded" />
-        <div className="h-[420px] w-full bg-white/10 rounded" />
+      <div className="container-primary p-6 space-y-4">
+        <p role="status" aria-live="polite" className="text-xs font-mono text-muted-foreground">
+          Loading Sky Dome…
+        </p>
+        <div aria-hidden="true" className="animate-pulse space-y-4">
+          <div className="h-6 w-1/3 bg-white/10 rounded" />
+          <div className="h-[420px] w-full bg-white/10 rounded" />
+        </div>
       </div>
     ),
   },

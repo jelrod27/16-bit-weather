@@ -204,13 +204,20 @@ export const SATELLITE_CATALOG: readonly SatelliteCatalogEntry[] = [
 /**
  * Smoothly advance a spacecraft's sub-satellite position along its precomputed
  * 1-orbit ground track between server refreshes without needing SGP4 on the client.
+ * Returns `null` once `nowMs` passes the final precomputed sample so expired
+ * snapshots never jump backward to request time under a "LIVE TRACK" label.
  */
 export function interpolateLiveSatelliteState(
   state: LiveSatelliteState,
   nowMs: number,
-): LiveSatelliteState {
+): LiveSatelliteState | null {
   const flat = state.groundTrackSegments.flat();
-  if (flat.length < 2) return state;
+  if (flat.length < 2) return null;
+  const first = flat[0]!;
+  const last = flat[flat.length - 1]!;
+  if (nowMs < first.timeMs - 120_000 || nowMs > last.timeMs + 120_000) {
+    return null;
+  }
 
   for (let i = 0; i < flat.length - 1; i++) {
     const a = flat[i]!;
@@ -234,5 +241,12 @@ export function interpolateLiveSatelliteState(
       };
     }
   }
-  return state;
+  const edge = nowMs <= first.timeMs ? first : last;
+  return {
+    ...state,
+    subLat: edge.lat,
+    subLon: edge.lon,
+    sunlit: edge.sunlit,
+    timestampMs: nowMs,
+  };
 }

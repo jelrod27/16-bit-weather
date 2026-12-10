@@ -69,6 +69,57 @@ function latToSvgY(lat: number, height: number): number {
   return ((90 - lat) / 180) * height;
 }
 
+/**
+ * Sample a true spherical-geometry visibility footprint circle on Earth's surface
+ * and split segments cleanly at the ±180° antimeridian so high-latitude footprints
+ * accurately widen in longitude without stretching across the map.
+ */
+function buildGeodesicFootprintSegments(
+  centerLatDeg: number,
+  centerLonDeg: number,
+  radiusDeg: number,
+  steps = 48,
+): Array<Array<{ lat: number; lon: number }>> {
+  const DEG = Math.PI / 180;
+  const RAD = 180 / Math.PI;
+  const lat1 = centerLatDeg * DEG;
+  const lon1 = centerLonDeg * DEG;
+  const d = Math.min(89, Math.max(1, radiusDeg)) * DEG;
+  const sinLat1 = Math.sin(lat1);
+  const cosLat1 = Math.cos(lat1);
+  const sinD = Math.sin(d);
+  const cosD = Math.cos(d);
+
+  const segments: Array<Array<{ lat: number; lon: number }>> = [];
+  let current: Array<{ lat: number; lon: number }> = [];
+  let prevLon: number | null = null;
+
+  for (let i = 0; i <= steps; i++) {
+    const brng = (i / steps) * Math.PI * 2;
+    const lat2 = Math.asin(
+      Math.max(-1, Math.min(1, sinLat1 * cosD + cosLat1 * sinD * Math.cos(brng))),
+    );
+    const lon2 =
+      lon1 +
+      Math.atan2(
+        Math.sin(brng) * sinD * cosLat1,
+        cosD - sinLat1 * Math.sin(lat2),
+      );
+    let lonDeg = ((lon2 * RAD + 540) % 360) - 180;
+    if (lonDeg === -180 && lon2 > 0) lonDeg = 180;
+    const latDeg = lat2 * RAD;
+
+    if (prevLon !== null && Math.abs(lonDeg - prevLon) > 180) {
+      if (current.length > 1) segments.push(current);
+      current = [];
+    }
+    current.push({ lat: latDeg, lon: lonDeg });
+    prevLon = lonDeg;
+  }
+  if (current.length > 1) segments.push(current);
+  return segments;
+}
+
 function formatCountdown(targetMs: number, nowMs: number): string {
   const diffSec = Math.max(0, Math.floor((targetMs - nowMs) / 1000));
   const h = Math.floor(diffSec / 3600);
@@ -131,6 +182,7 @@ export default function SatellitePassStudio({
   const lightTheme = isLightTheme(theme);
   const [selectedNorad, setSelectedNorad] = useState<number | 'all'>('all');
   const [trackedNorad, setTrackedNorad] = useState<number>(25544); // Default live ground track = ISS
+  const [showAllPasses, setShowAllPasses] = useState<boolean>(false);
   const [liveNowMs, setLiveNowMs] = useState<number>(() => Date.now());
 
   // Tick live telemetry & countdown every 2 seconds
@@ -139,28 +191,54 @@ export default function SatellitePassStudio({
     return () => window.clearInterval(timer);
   }, []);
 
-  const filteredPasses = useMemo(() => {
-    const all = fleet?.passes ?? [];
-    if (selectedNorad === 'all') return all;
-    return all.filter((p) => p.noradId === selectedNorad);
-  }, [fleet, selectedNorad]);
+  // Filter out ended passes so counts and cards always reflect active/upcoming opportunities
+  const activePasses = useMemo(
+    () => (fleet?.passes ?? []).filter((p) => p.setTimeMs >= liveNowMs),
+    [fleet, liveNowMs],
+  );
 
-  const nextUpcomingPass = useMemo(
-    () => filteredPasses.find((p) => p.setTimeMs >= liveNowMs) ?? null,
+  const filteredPasses = useMemo(() => {
+    if (selectedNorad === 'all') return activePasses;
+    return activePasses.filter((p) => p.noradId === selectedNorad);
+  }, [activePasses, selectedNorad]);
+
+  const inProgressPass = useMemo(
+    () => filteredPasses.find((p) => p.riseTimeMs <= liveNowMs && p.setTimeMs >= liveNowMs) ?? null,
     [filteredPasses, liveNowMs],
   );
 
-  // Advance live spacecraft marker smoothly along server-propagated 1-orbit ground track
-  const liveState: LiveSatelliteState | null = useMemo(() => {
-    if (!fleet || !fleet.liveStates) return null;
-    const activeNorad = selectedNorad === 'all' ? trackedNorad : selectedNorad;
+  const nextFuturePass = useMemo(
+    () => filteredPasses.find((p) => p.riseTimeMs > liveNowMs) ?? null,
+    [filteredPasses, liveNowMs],
+  );
+
+  // Advance live spacecraft marker smoothly along server-propagated 1-orbit ground track.
+  // Never substitute another spacecraft when the user explicitly selected a specific satellite.
+  const { liveState, liveStateReason } = useMemo<{
+    liveState: LiveSatelliteState | null;
+    liveStateReason: 'ready' | 'missing' | 'expired';
+  }>(() => {
+    if (!fleet || !fleet.liveStates) return { liveState: null, liveStateReason: 'missing' };
     const base =
-      fleet.liveStates[String(activeNorad)] ??
-      Object.values(fleet.liveStates)[0] ??
-      null;
-    if (!base) return null;
-    return interpolateLiveSatelliteState(base, liveNowMs);
+      selectedNorad === 'all'
+        ? (fleet.liveStates[String(trackedNorad)] ?? Object.values(fleet.liveStates)[0] ?? null)
+        : (fleet.liveStates[String(selectedNorad)] ?? null);
+    if (!base) return { liveState: null, liveStateReason: 'missing' };
+    const interpolated = interpolateLiveSatelliteState(base, liveNowMs);
+    if (!interpolated) return { liveState: null, liveStateReason: 'expired' };
+    return { liveState: interpolated, liveStateReason: 'ready' };
   }, [fleet, selectedNorad, trackedNorad, liveNowMs]);
+
+  const footprintSegments = useMemo(() => {
+    if (!liveState) return [];
+    return buildGeodesicFootprintSegments(
+      liveState.subLat,
+      liveState.subLon,
+      liveState.footprintRadiusDeg,
+    );
+  }, [liveState]);
+
+  const visiblePassCards = showAllPasses ? filteredPasses : filteredPasses.slice(0, 12);
 
   const exportPassIcs = (pass: SatellitePassDetail) => {
     const ics = buildObservingIcs([
@@ -198,21 +276,31 @@ export default function SatellitePassStudio({
           </p>
         </div>
 
-        {nextUpcomingPass && (
-          <div className="px-3 py-1.5 rounded border border-subtle bg-muted/40 text-xs">
-            <span className="text-muted-foreground">Next visible ({nextUpcomingPass.shortName}): </span>
-            <span className="font-bold text-primary tabular-nums">
-              {formatCountdown(nextUpcomingPass.riseTimeMs, liveNowMs)}
+        {inProgressPass ? (
+          <div className="px-3 py-1.5 rounded border border-primary/60 bg-primary/15 text-xs">
+            <span className="font-bold text-primary">In progress ({inProgressPass.shortName}): </span>
+            <span className="tabular-nums">
+              sets in {formatCountdown(inProgressPass.setTimeMs, liveNowMs).replace(/^T-/, '')}
             </span>
           </div>
-        )}
+        ) : nextFuturePass ? (
+          <div className="px-3 py-1.5 rounded border border-subtle bg-muted/40 text-xs">
+            <span className="text-muted-foreground">Next visible ({nextFuturePass.shortName}): </span>
+            <span className="font-bold text-primary tabular-nums">
+              {formatCountdown(nextFuturePass.riseTimeMs, liveNowMs)}
+            </span>
+          </div>
+        ) : null}
       </div>
 
       {/* Fleet filter chips */}
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter satellite fleet">
         <button
           type="button"
-          onClick={() => setSelectedNorad('all')}
+          onClick={() => {
+            setSelectedNorad('all');
+            setShowAllPasses(false);
+          }}
           className={cn(
             'px-2.5 py-1 rounded text-xs border transition-colors',
             selectedNorad === 'all'
@@ -220,10 +308,10 @@ export default function SatellitePassStudio({
               : 'border-border text-muted-foreground hover:text-foreground',
           )}
         >
-          All Fleet ({fleet?.passes.length ?? 0})
+          All Fleet ({activePasses.length})
         </button>
         {SATELLITE_CATALOG.map((sat) => {
-          const count = (fleet?.passes ?? []).filter((p) => p.noradId === sat.noradId).length;
+          const count = activePasses.filter((p) => p.noradId === sat.noradId).length;
           const active = selectedNorad === sat.noradId;
           return (
             <button
@@ -232,6 +320,7 @@ export default function SatellitePassStudio({
               onClick={() => {
                 setSelectedNorad(sat.noradId);
                 setTrackedNorad(sat.noradId);
+                setShowAllPasses(false);
               }}
               className={cn(
                 'px-2.5 py-1 rounded text-xs border transition-colors inline-flex items-center gap-1.5',
@@ -341,17 +430,17 @@ export default function SatellitePassStudio({
                       />
                     ))}
 
-                    {/* Visibility Footprint Approximation */}
-                    <ellipse
-                      cx={lonToSvgX(liveState.subLon, mapW)}
-                      cy={latToSvgY(liveState.subLat, mapH)}
-                      rx={(liveState.footprintRadiusDeg / 360) * mapW}
-                      ry={(liveState.footprintRadiusDeg / 180) * mapH}
-                      fill={nightVision ? 'rgba(239,68,68,0.12)' : `${liveState.color}22`}
-                      stroke={nightVision ? '#f87171' : liveState.color}
-                      strokeWidth={0.9}
-                      strokeDasharray="3 3"
-                    />
+                    {/* True Geodesic Spherical Visibility Footprint (split at ±180°) */}
+                    {footprintSegments.map((seg, idx) => (
+                      <polyline
+                        key={`fp-${idx}`}
+                        fill="none"
+                        stroke={nightVision ? '#f87171' : liveState.color}
+                        strokeWidth={1.1}
+                        strokeDasharray="3 3"
+                        points={seg.map((pt) => `${lonToSvgX(pt.lon, mapW)},${latToSvgY(pt.lat, mapH)}`).join(' ')}
+                      />
+                    ))}
 
                     {/* Observer Pin */}
                     <circle
@@ -399,6 +488,26 @@ export default function SatellitePassStudio({
               </>
             )}
 
+            {!liveState && (
+              <div role="status" className="rounded border border-subtle p-3 text-xs space-y-2">
+                <p className="text-muted-foreground">
+                  {liveStateReason === 'expired'
+                    ? 'The precomputed 1-orbit ground track has expired.'
+                    : selectedNorad !== 'all'
+                      ? `Live telemetry is unavailable for ${SATELLITE_CATALOG.find((s) => s.noradId === selectedNorad)?.name ?? 'this satellite'}.`
+                      : 'Live ground-track telemetry is currently unavailable.'}
+                </p>
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  className="inline-flex items-center gap-1.5 text-primary underline"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                  Refresh live track
+                </button>
+              </div>
+            )}
+
             <p className="text-[11px] text-muted-foreground">
               Fleet coverage: {fleet.availability.loadedCount}/{fleet.availability.totalCount} active TLEs. Yellow pin marks your observing location.
             </p>
@@ -411,7 +520,8 @@ export default function SatellitePassStudio({
                 No sunlit dark-sky passes above 10° elevation calculated in the next 48 hours for this filter.
               </p>
             ) : (
-              filteredPasses.slice(0, 12).map((pass) => {
+              <>
+              {visiblePassCards.map((pass) => {
                 const active = highlightedPassId === pass.id;
                 const cc = cloudCoverAtTime(hourlyConditions, pass.maxTimeMs);
                 const cb = cloudBadge(cc, lightTheme, nightVision);
@@ -527,7 +637,19 @@ export default function SatellitePassStudio({
                     </div>
                   </article>
                 );
-              })
+              })}
+              {filteredPasses.length > 12 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllPasses((v) => !v)}
+                  className="w-full py-2 rounded border border-border text-xs text-primary font-semibold hover:bg-muted/50 transition-colors"
+                >
+                  {showAllPasses
+                    ? 'Show fewer passes'
+                    : `Show all ${filteredPasses.length} upcoming passes`}
+                </button>
+              )}
+              </>
             )}
           </div>
         </div>

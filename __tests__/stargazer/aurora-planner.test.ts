@@ -138,6 +138,11 @@ describe('aurora geomagnetic planner & mission windows', () => {
 
     // Uncovered future hour (>3h from now with no matching 3h forecast block) must return null Kp
     expect(resolveKpForInstant(BASE_TIME + 12 * 3600_000, makeAuroraPayload(7, 64.84, -147.72), BASE_TIME)).toBeNull();
+
+    // Stale current-Kp observation (8h old with no forecast blocks) must expire instead of reusing old Kp
+    const stalePayload = makeAuroraPayload(6, 64.84, -147.72);
+    stalePayload.kp.forecastBlocks = [];
+    expect(resolveKpForInstant(BASE_TIME + 8 * 3600_000, stalePayload, BASE_TIME + 8 * 3600_000)).toBeNull();
   });
 
   it('builds all four ranked Tonight Mission Windows', () => {
@@ -282,7 +287,9 @@ describe('aurora geomagnetic planner & mission windows', () => {
       null,
       { id: 'bad', kind: 'unknown', name: 'x', subtitle: 'y', scheduledMs: BASE_TIME, completed: false },
       { id: 'nan-time', kind: 'star', name: 'Vega', subtitle: 'Star', scheduledMs: Number.NaN, completed: false },
+      { id: 'huge-time', kind: 'star', name: 'Vega', subtitle: 'Star', scheduledMs: 1e20, completed: false },
       { id: 'ok', kind: 'planet', name: 'Jupiter', subtitle: 'Planet', scheduledMs: BASE_TIME, completed: false },
+      { id: 'ok\x07', kind: 'planet', name: 'Duplicate after control strip', subtitle: 'Planet', scheduledMs: BASE_TIME, completed: false },
     ]);
     expect(sanitized).toHaveLength(1);
     expect(sanitized[0]!.id).toBe('ok');

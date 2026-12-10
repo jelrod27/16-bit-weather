@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import SkyDomeObservatory from '@/components/stargazer/sky-dome/SkyDomeObservatory';
 import type { StargazerContext } from '@/lib/stargazer/context';
 import type { StargazerForecast } from '@/lib/stargazer/types';
@@ -114,13 +114,14 @@ afterEach(() => {
 
 describe('SkyDomeObservatory UI', () => {
   it('renders dome controls, toggles Night Vision mode, loads satellites & aurora, and pins inspected objects', async () => {
+    const liveMs = Date.now();
     globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url.includes('/api/stargazer/satellites')) {
         return {
           ok: true,
           json: async () => ({
-            generatedAt: new Date(BASE_MS).toISOString(),
+            generatedAt: new Date(liveMs).toISOString(),
             satellites: [],
             liveStates: {
               '25544': {
@@ -129,7 +130,7 @@ describe('SkyDomeObservatory UI', () => {
                 shortName: 'ISS',
                 category: 'station',
                 color: '#38bdf8',
-                timestampMs: BASE_MS,
+                timestampMs: liveMs,
                 subLat: 35.2,
                 subLon: -80.4,
                 altitudeKm: 420,
@@ -141,9 +142,9 @@ describe('SkyDomeObservatory UI', () => {
                 sunlit: true,
                 footprintRadiusDeg: 20.1,
                 groundTrackSegments: [[
-                  { lat: 30, lon: -90, timeMs: BASE_MS - 120_000, sunlit: true },
-                  { lat: 35.2, lon: -80.4, timeMs: BASE_MS, sunlit: true },
-                  { lat: 40, lon: -70, timeMs: BASE_MS + 120_000, sunlit: true },
+                  { lat: 30, lon: -90, timeMs: liveMs - 120_000, sunlit: true },
+                  { lat: 35.2, lon: -80.4, timeMs: liveMs, sunlit: true },
+                  { lat: 40, lon: -70, timeMs: liveMs + 120_000, sunlit: true },
                 ]],
               },
             },
@@ -155,9 +156,9 @@ describe('SkyDomeObservatory UI', () => {
                 shortName: 'ISS',
                 category: 'station',
                 color: '#38bdf8',
-                riseTimeMs: BASE_MS + 600_000,
-                maxTimeMs: BASE_MS + 780_000,
-                setTimeMs: BASE_MS + 960_000,
+                riseTimeMs: liveMs + 600_000,
+                maxTimeMs: liveMs + 780_000,
+                setTimeMs: liveMs + 960_000,
                 riseAzimuth: 245,
                 riseDirection: 'WSW',
                 maxElevation: 62,
@@ -174,9 +175,9 @@ describe('SkyDomeObservatory UI', () => {
                 bestMagnitude: -3.2,
                 observerSunAltitude: -22,
                 trajectory: [
-                  { timeMs: BASE_MS + 600_000, altitude: 12, azimuth: 245, rangeKm: 1200, sunlit: true, magnitude: -1.8 },
-                  { timeMs: BASE_MS + 780_000, altitude: 62, azimuth: 320, rangeKm: 460, sunlit: true, magnitude: -3.2 },
-                  { timeMs: BASE_MS + 960_000, altitude: 11, azimuth: 45, rangeKm: 1300, sunlit: true, magnitude: -1.6 },
+                  { timeMs: liveMs + 600_000, altitude: 12, azimuth: 245, rangeKm: 1200, sunlit: true, magnitude: -1.8 },
+                  { timeMs: liveMs + 780_000, altitude: 62, azimuth: 320, rangeKm: 460, sunlit: true, magnitude: -3.2 },
+                  { timeMs: liveMs + 960_000, altitude: 11, azimuth: 45, rangeKm: 1300, sunlit: true, magnitude: -1.6 },
                 ],
               },
             ],
@@ -223,11 +224,13 @@ describe('SkyDomeObservatory UI', () => {
     expect((await screen.findAllByText(/ISS \(ZARYA\)/)).length).toBeGreaterThanOrEqual(2);
     expect(await screen.findByText(/510 km\/s/)).toBeInTheDocument();
 
-    // Open accessible sky table, inspect an object, and pin it to Tonight's Observing Plan
+    // Open accessible sky directory, verify Stars category works via keyboard, inspect & pin an object
     fireEvent.click(screen.getByRole('button', { name: /View accessible sky objects table/i }));
-    const inspectButtons = screen.getAllByRole('button', { name: 'Inspect' });
-    expect(inspectButtons.length).toBeGreaterThan(0);
-    fireEvent.click(inspectButtons[0]!);
+    const categoryGroup = screen.getByRole('group', { name: 'Filter sky objects by category' });
+    fireEvent.click(within(categoryGroup).getByRole('button', { name: 'Stars' }));
+    const starInspectButtons = screen.getAllByRole('button', { name: 'Inspect' });
+    expect(starInspectButtons.length).toBeGreaterThan(10);
+    fireEvent.click(starInspectButtons[0]!);
 
     const addButtons = screen.getAllByRole('button', { name: /Add to Plan/i });
     fireEvent.click(addButtons[0]!);

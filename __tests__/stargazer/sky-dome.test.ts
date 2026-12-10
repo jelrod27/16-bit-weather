@@ -13,6 +13,7 @@ import {
   computeTransitCurve,
   formatDec,
   formatRa,
+  isDateInShowerWindow,
   projectAltAz,
 } from '@/lib/stargazer/sky-dome';
 import { Body } from 'astronomy-engine';
@@ -117,15 +118,45 @@ describe('sky dome projection & astronomy snapshot', () => {
     expect(geminids!.azimuth).toBeLessThan(120);
   });
 
-  it('computes spherical Moon bright-limb direction pointing downward toward midnight Sun below horizon', () => {
-    // Full Moon near midnight in the South (facing South = heading 180°):
-    // Sun is below the North horizon, so shortest great circle goes downward (+Y -> +π/2)
-    const fullMoonMidnight = new Date('2026-12-24T05:00:00Z'); // ~midnight EST near Dec 24 Full Moon
-    const snap = computeSkySnapshot(40.7128, -74.006, fullMoonMidnight, { headingDeg: 180 });
-    expect(snap.moon.altitude).toBeGreaterThan(40);
-    // sunDirectionRad must be finite and valid radians
-    expect(Number.isFinite(snap.moon.sunDirectionRad)).toBe(true);
-    expect(Math.abs(snap.moon.sunDirectionRad)).toBeLessThanOrEqual(Math.PI);
+  it('gates active meteor showers by cataloged activeStart/activeEnd including New Year wrap', () => {
+    // Perseids: Jul 17 – Aug 24
+    expect(isDateInShowerWindow(new Date('2026-07-20T03:00:00Z'), 'Jul 17', 'Aug 24')).toBe(true);
+    expect(isDateInShowerWindow(new Date('2026-08-27T03:00:00Z'), 'Jul 17', 'Aug 24')).toBe(false);
+    // Quadrantids: Dec 28 – Jan 12 (crosses New Year)
+    expect(isDateInShowerWindow(new Date('2026-12-30T03:00:00Z'), 'Dec 28', 'Jan 12')).toBe(true);
+    expect(isDateInShowerWindow(new Date('2027-01-05T03:00:00Z'), 'Dec 28', 'Jan 12')).toBe(true);
+    expect(isDateInShowerWindow(new Date('2026-02-01T03:00:00Z'), 'Dec 28', 'Jan 12')).toBe(false);
+  });
+
+  it('deterministically points the Moon bright-limb direction toward the Sun in both projections', () => {
+    // Evening Waxing Crescent on 2026-12-12 22:30 UTC (5:30 PM EST in New York):
+    // Sun has just set in WSW (~242° az, -9° alt), Moon sits higher in WSW/SW.
+    // Facing West (heading 270°), the horizon below the Moon is toward +Y (+π/2 ≈ +1.57 rad).
+    // Facing East (heading 90°), that same direction rotates 180° to -Y (-π/2 ≈ -1.57 rad).
+    const eveningCrescent = new Date('2026-12-12T22:30:00Z');
+    const stereoWest = computeSkySnapshot(40.7128, -74.006, eveningCrescent, {
+      headingDeg: 270,
+      projection: 'stereographic',
+    });
+    const equidistWest = computeSkySnapshot(40.7128, -74.006, eveningCrescent, {
+      headingDeg: 270,
+      projection: 'equidistant',
+    });
+    const stereoEast = computeSkySnapshot(40.7128, -74.006, eveningCrescent, {
+      headingDeg: 90,
+      projection: 'stereographic',
+    });
+
+    expect(stereoWest.moon.altitude).toBeGreaterThan(5);
+    expect(stereoWest.sun.altitude).toBeLessThan(0);
+    // Pointing downward toward setting Sun (+Y ≈ +π/2) — rejects constant 0 or inverted -π/2
+    expect(stereoWest.moon.sunDirectionRad).toBeGreaterThan(1.1);
+    expect(stereoWest.moon.sunDirectionRad).toBeLessThan(2.0);
+    expect(equidistWest.moon.sunDirectionRad).toBeGreaterThan(1.1);
+    expect(equidistWest.moon.sunDirectionRad).toBeLessThan(2.0);
+    // Rotating dome 180° flips bright-limb direction to -π/2
+    expect(stereoEast.moon.sunDirectionRad).toBeLessThan(-1.1);
+    expect(stereoEast.moon.sunDirectionRad).toBeGreaterThan(-2.0);
   });
 
   it('shows Southern Hemisphere constellations like Crux from Sydney', () => {

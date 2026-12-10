@@ -45,6 +45,10 @@ function stripControlChars(value: string): string {
   return value.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '');
 }
 
+function isValidDateMs(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && Number.isFinite(new Date(value).getTime());
+}
+
 /**
  * Strictly validate deserialized `localStorage` session entries to prevent crashes
  * or corrupted exports from malformed/tampered browser storage.
@@ -59,21 +63,24 @@ export function parseStoredSessionItems(raw: unknown): ObservingSessionItem[] {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
     const obj = entry as Record<string, unknown>;
 
-    if (typeof obj.id !== 'string' || !obj.id.trim() || obj.id.length > 128) continue;
-    if (seen.has(obj.id)) continue;
+    if (typeof obj.id !== 'string') continue;
+    const cleanId = stripControlChars(obj.id).trim().slice(0, 128);
+    if (!cleanId || seen.has(cleanId)) continue;
     if (typeof obj.kind !== 'string' || !VALID_KINDS.has(obj.kind as ObservingSessionItemKind)) continue;
-    if (typeof obj.name !== 'string' || !obj.name.trim()) continue;
+    if (typeof obj.name !== 'string') continue;
+    const cleanName = stripControlChars(obj.name).trim().slice(0, 160);
+    if (!cleanName) continue;
     if (typeof obj.subtitle !== 'string') continue;
-    if (typeof obj.scheduledMs !== 'number' || !Number.isFinite(obj.scheduledMs)) continue;
+    if (!isValidDateMs(obj.scheduledMs)) continue;
     if (typeof obj.completed !== 'boolean') continue;
-    if (obj.endMs !== undefined && (typeof obj.endMs !== 'number' || !Number.isFinite(obj.endMs))) continue;
+    if (obj.endMs !== undefined && !isValidDateMs(obj.endMs)) continue;
     if (obj.notes !== undefined && typeof obj.notes !== 'string') continue;
 
-    seen.add(obj.id);
+    seen.add(cleanId);
     valid.push({
-      id: stripControlChars(obj.id).slice(0, 128),
+      id: cleanId,
       kind: obj.kind as ObservingSessionItemKind,
-      name: stripControlChars(obj.name).slice(0, 160),
+      name: cleanName,
       subtitle: stripControlChars(obj.subtitle).slice(0, 240),
       scheduledMs: obj.scheduledMs,
       ...(obj.endMs !== undefined ? { endMs: obj.endMs } : {}),

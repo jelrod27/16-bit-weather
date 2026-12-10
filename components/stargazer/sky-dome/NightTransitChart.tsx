@@ -109,23 +109,30 @@ export default function NightTransitChart({
     return out;
   }, [lat, lon, startMs, endMs, planets]);
 
-  // Compute selected star/DSO curve only when an equatorial target changes
+  // Key selected equatorial transit curve on stable primitives so scrubbing doesn't recompute 40 samples
+  const selectedKind = selectedTarget?.kind;
+  const selectedId = selectedTarget?.id;
+  const selectedLabel = selectedTarget?.name.split(' — ')[0] ?? selectedTarget?.name;
+  const selectedRa = selectedTarget?.ra;
+  const selectedDec = selectedTarget?.dec;
+
   const selectedCurve = useMemo(() => {
     if (
-      !selectedTarget ||
-      (selectedTarget.kind !== 'dso' && selectedTarget.kind !== 'star') ||
-      selectedTarget.ra === undefined ||
-      selectedTarget.dec === undefined
+      !selectedId ||
+      !selectedLabel ||
+      (selectedKind !== 'dso' && selectedKind !== 'star') ||
+      selectedRa === undefined ||
+      selectedDec === undefined
     ) {
       return null;
     }
     return {
-      id: selectedTarget.id,
-      label: selectedTarget.name.split(' — ')[0] ?? selectedTarget.name,
+      id: selectedId,
+      label: selectedLabel,
       baseColor: '#34d399',
       dashed: false,
       points: computeTransitCurve(
-        { kind: 'equatorial', ra: selectedTarget.ra, dec: selectedTarget.dec },
+        { kind: 'equatorial', ra: selectedRa, dec: selectedDec },
         lat,
         lon,
         startMs,
@@ -133,7 +140,7 @@ export default function NightTransitChart({
         40,
       ),
     };
-  }, [lat, lon, startMs, endMs, selectedTarget]);
+  }, [lat, lon, startMs, endMs, selectedKind, selectedId, selectedLabel, selectedRa, selectedDec]);
 
   const series = useMemo<ChartSeries[]>(() => {
     const combined = selectedCurve ? [...baseCurves, selectedCurve] : baseCurves;
@@ -181,6 +188,8 @@ export default function NightTransitChart({
     if (Number.isFinite(nextMs)) onSeekTime(nextMs);
   };
 
+  const cursorInRange = currentTimeMs >= startMs && currentTimeMs <= endMs;
+
   return (
     <section
       aria-labelledby="transit-chart-heading"
@@ -196,6 +205,7 @@ export default function NightTransitChart({
           </h2>
           <p className="text-xs text-muted-foreground">
             Click anywhere on the timeline to scrub the Sky Dome · shaded band marks astronomical darkness.
+            {!cursorInRange && ' (Selected time is outside this plot window.)'}
           </p>
         </div>
 
@@ -250,19 +260,23 @@ export default function NightTransitChart({
             />
           )}
 
-          {/* Hourly Cloud Cover Bars (scaled subtly to bottom 45% of plot) */}
+          {/* Hourly Cloud Cover Bars (intersect centered 1h sample window with plot interval before pixel conversion) */}
           {hourlyConditions.map((h, i) => {
             const tMs = typeof h.time === 'string' ? Date.parse(h.time) : h.time.getTime();
-            if (tMs < startMs - 1800_000 || tMs > endMs + 1800_000 || h.cloudCover === null) return null;
+            if (h.cloudCover === null) return null;
+            const segStart = Math.max(startMs, tMs - 1800_000);
+            const segEnd = Math.min(endMs, tMs + 1800_000);
+            if (segEnd <= segStart) return null;
             const barH = (h.cloudCover / 100) * (plotH * 0.45);
-            const barW = Math.max(6, (3600_000 / spanMs) * plotW - 2);
-            const x = toX(tMs) - barW / 2;
+            const x1 = toX(segStart);
+            const x2 = toX(segEnd);
+            const barW = Math.max(1, x2 - x1 - 1.5);
             return (
               <rect
                 key={i}
-                x={Math.max(padL, x)}
+                x={x1}
                 y={padT + plotH - barH}
-                width={Math.min(barW, width - padR - Math.max(padL, x))}
+                width={barW}
                 height={barH}
                 fill={nightVision ? 'rgba(185,28,28,0.22)' : 'rgba(148,163,184,0.20)'}
               />
@@ -339,21 +353,25 @@ export default function NightTransitChart({
             );
           })}
 
-          {/* Active Scrubbed Time Cursor */}
-          <line
-            x1={toX(currentTimeMs)}
-            y1={padT}
-            x2={toX(currentTimeMs)}
-            y2={padT + plotH}
-            stroke={nightVision ? '#fecaca' : '#38bdf8'}
-            strokeWidth={2}
-          />
-          <circle
-            cx={toX(currentTimeMs)}
-            cy={padT + 4}
-            r={4}
-            fill={nightVision ? '#fecaca' : '#38bdf8'}
-          />
+          {/* Active Scrubbed Time Cursor (hidden when selected time lies outside plotted span) */}
+          {cursorInRange && (
+            <>
+              <line
+                x1={toX(currentTimeMs)}
+                y1={padT}
+                x2={toX(currentTimeMs)}
+                y2={padT + plotH}
+                stroke={nightVision ? '#fecaca' : '#38bdf8'}
+                strokeWidth={2}
+              />
+              <circle
+                cx={toX(currentTimeMs)}
+                cy={padT + 4}
+                r={4}
+                fill={nightVision ? '#fecaca' : '#38bdf8'}
+              />
+            </>
+          )}
 
           {/* Time Axis Ticks */}
           {ticks.map((tick, idx) => (
