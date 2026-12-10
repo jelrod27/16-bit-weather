@@ -10,7 +10,7 @@ import type { StargazerContext, StargazerCoordinates } from '@/lib/stargazer/con
 import type { StargazerForecast } from '@/lib/stargazer/types';
 import type { StargazerTabId } from '@/components/stargazer/StargazerNav';
 
-const VALID_TABS: StargazerTabId[] = ['start', 'conditions', 'targets', 'events', 'launches'];
+const VALID_TABS: StargazerTabId[] = ['start', 'conditions', 'sky', 'targets', 'events', 'launches'];
 function getTabFromHash(): StargazerTabId {
   const hash = window.location.hash.slice(1) as StargazerTabId;
   return VALID_TABS.includes(hash) ? hash : 'start';

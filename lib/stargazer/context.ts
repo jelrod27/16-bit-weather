@@ -12,7 +12,7 @@ export interface StargazerContext {
   invalidTime?: boolean;
   equipment: StargazerEquipment;
   timeZone?: string;
-  from: 'start' | 'targets';
+  from: 'start' | 'targets' | 'sky';
 }
 
 /** Read a finite numeric coordinate in decimal or exponent notation; reject malformed shared links. */
@@ -34,14 +34,17 @@ export function readStargazerContext(params: Pick<URLSearchParams, 'get'>): Star
   const canonicalTime = rawTime?.length === 20 ? rawTime.replace('Z', '.000Z') : rawTime;
   const equipment = params.get('equipment');
   const zone = params.get('tz');
+  const rawFrom = params.get('from');
+  const from: StargazerContext['from'] =
+    rawFrom === 'targets' || rawFrom === 'sky' ? rawFrom : 'start';
   return {
     coordinates, invalidCoordinates: (lat !== null || lon !== null) && !coordinates,
-    label: (params.get('q') ?? '').trim().slice(0, 200),
+    label: (params.get('q') ?? '').replace(/[\r\n\x00-\x1f\x7f\u2028\u2029]+/g, ' ').trim().slice(0, 200),
     at: Number.isFinite(instant) && new Date(instant).toISOString() === canonicalTime ? instant : null,
     invalidTime: rawTime !== null && !(Number.isFinite(instant) && new Date(instant).toISOString() === canonicalTime),
     equipment: equipment === 'binoculars' || equipment === 'telescope' ? equipment : 'eyes',
     timeZone: isStargazerTimeZone(zone) ? zone : undefined,
-    from: params.get('from') === 'targets' ? 'targets' : 'start',
+    from,
   };
 }
 
@@ -70,7 +73,7 @@ export function getStargazerHref(
   params.set('from', context.from);
   const path = destination.objectId ? `/stargazer/objects/${encodeURIComponent(destination.objectId)}`
     : destination.catalog ? '/stargazer/objects' : '/stargazer';
-  const tab = destination.tab && ['start', 'conditions', 'targets', 'events', 'launches'].includes(destination.tab)
+  const tab = destination.tab && ['start', 'conditions', 'sky', 'targets', 'events', 'launches'].includes(destination.tab)
     ? `#${destination.tab}` : '';
   return `${path}?${params}${tab}`;
 }
