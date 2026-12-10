@@ -9,10 +9,10 @@
 'use client';
 
 import React from 'react';
-import { Cloud, Telescope, Calendar, Rocket, Sparkles } from 'lucide-react';
+import { Cloud, Compass, Telescope, Calendar, Rocket, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-export type StargazerTabId = 'start' | 'conditions' | 'targets' | 'events' | 'launches';
+export type StargazerTabId = 'start' | 'conditions' | 'sky' | 'targets' | 'events' | 'launches';
 
 interface StargazerNavProps {
   activeTab: string;
@@ -22,6 +22,7 @@ interface StargazerNavProps {
 const tabs: { id: StargazerTabId; label: string; icon: React.ElementType }[] = [
   { id: 'start', label: 'Start here', icon: Sparkles },
   { id: 'conditions', label: 'Conditions', icon: Cloud },
+  { id: 'sky', label: 'Sky Dome', icon: Compass },
   { id: 'targets', label: 'Targets', icon: Telescope },
   { id: 'events', label: 'Events', icon: Calendar },
   { id: 'launches', label: 'Launches', icon: Rocket },

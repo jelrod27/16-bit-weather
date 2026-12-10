@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { Moon } from 'lucide-react';
 import SkyLessons from '@/components/stargazer/SkyLessons';
@@ -24,6 +25,19 @@ import LaunchSchedule from '@/components/stargazer/LaunchSchedule';
 import StargazerAttribution from '@/components/stargazer/StargazerAttribution';
 import { useStargazerUnits } from '@/hooks/useStargazerUnits';
 import { useStargazerController } from '@/hooks/useStargazerController';
+
+const SkyDomeObservatory = dynamic(
+  () => import('@/components/stargazer/sky-dome/SkyDomeObservatory'),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="container-primary p-6 animate-pulse space-y-4">
+        <div className="h-6 w-1/3 bg-white/10 rounded" />
+        <div className="h-[420px] w-full bg-white/10 rounded" />
+      </div>
+    ),
+  },
+);
 
 // ============================================================================
 // Score color helpers
@@ -435,12 +449,13 @@ export default function StargazerCommandCenter() {
             >
               {activeTab === 'start' && <BeginnerPanel key={`${data.location.lat},${data.location.lon}`} data={data} context={context} now={now} receivedAt={receivedAt} onContextChange={changeObservingContext} onTabChange={handleTabChange} />}
               {activeTab === 'conditions' && <div className="space-y-5"><PhotographySummary data={data} /><ConditionsPanel data={data} /></div>}
+              {activeTab === 'sky' && <SkyDomeObservatory key={`${data.location.lat},${data.location.lon}`} data={data} context={context} nowMs={now} />}
               {activeTab === 'targets' && <TargetsPanel data={data} context={context} />}
               {activeTab === 'events' && <EventsPanel data={data} />}
               {activeTab === 'launches' && <LaunchSchedule timeZone={data.location.timezone} />}
             </div>
 
-            {(['start', 'conditions', 'targets', 'events', 'launches'] as const).filter(tab => tab !== activeTab).map(tab => <div key={tab} id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`} hidden />)}
+            {(['start', 'conditions', 'sky', 'targets', 'events', 'launches'] as const).filter(tab => tab !== activeTab).map(tab => <div key={tab} id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`} hidden />)}
 
             {/* Attribution */}
             <StargazerAttribution />

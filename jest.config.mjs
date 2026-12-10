@@ -11,9 +11,17 @@ export const customJestConfig = {
     '\\.(png|jpg|jpeg|gif|webp|svg)$': '<rootDir>/tests/__mocks__/fileMock.js',
     '^react-markdown$': '<rootDir>/tests/__mocks__/react-markdown.js',
     '^rehype-sanitize$': '<rootDir>/tests/__mocks__/rehype-sanitize.js',
-    '^remark-gfm$': '<rootDir>/tests/__mocks__/remark-gfm.js'
+    '^remark-gfm$': '<rootDir>/tests/__mocks__/remark-gfm.js',
+    '^satellite\\.js$': '<rootDir>/tests/__mocks__/satellite.js'
   },
   testMatch: ['**/__tests__/**/*.test.[tj]s?(x)', '**/__tests__/**/*.spec.[tj]s?(x)']
 };
 
-export default createJestConfig(customJestConfig);
+export default async function jestConfig() {
+  const config = await createJestConfig(customJestConfig)();
+  config.transformIgnorePatterns = [
+    '/node_modules/(?!(satellite\\.js)/)',
+    '^.+\\.module\\.(css|sass|scss)$',
+  ];
+  return config;
+}
