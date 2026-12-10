@@ -136,8 +136,6 @@
     "__tests__/theme-provider.test.tsx",
     "__tests__/theme-config.test.ts",
     "__tests__/theme-constraint-parity.test.ts",
-    "tests/e2e/clear-sky.spec.ts",
-    "__tests__/theme-contrast.test.ts",
     "__tests__/air-quality-display.test.tsx",
     "__tests__/sky/**/*.test.ts",
     "__tests__/sky/**/*.test.tsx",
@@ -149,8 +147,6 @@
   ],
   "exclude": [
     "node_modules",
-    "_archive",
-    "tempest",
     ".next"
   ]
 }

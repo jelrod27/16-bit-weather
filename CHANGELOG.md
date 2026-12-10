@@ -2,6 +2,25 @@
 
 All notable changes to 16-Bit Weather are documented in this file.
 
+## [2026.12.0] - 2026-12-10
+
+### Added
+
+- **Interactive Sky Dome & Multi-Satellite Pass Studio (#767):** High-DPI stereographic/azimuthal-equidistant all-sky planetarium on `/stargazer#sky` with ~185 spectral-colored stars, 40 constellations, Milky Way, planets, 151 equipment-filtered deep-sky objects, active meteor radiants, time-lapse night scrubber, searchable Sky Directory, and 650nm Red Night-Vision mode. Includes server-side SGP4 tracking for 6 spacecraft (ISS, Tiangong, Hubble, NOAA 19, Sentinel-2A, Landsat 9) with cylindrical Earth-shadow visibility, 2D ground tracks, unified NOAA aurora/observing windows, transit curves, and `.ics` observing-plan export.
+- **CONUS Winter Forecasting (#716):** National WPC snow/ice probability and impact maps paired with 72-hour local NWS winter forecasts and truthful source states.
+- **Read Your Sky (#665):** Selected-location cloud-cover estimates, scientific sky illustrations, and two-hour sky outlooks.
+- **15-Minute Radar Nowcast & CONUS Future Radar (#761, #763):** Added 15-minute nowcast framing, CONUS future radar, location marker, clearer playback timing, and mobile zoom controls.
+- **US Turbulence Advisory Map & NBM Temperature Calibration (#658):** Added contiguous-US aviation turbulence advisories and scoped NBM temperature calibration for home, city, and hourly forecasts.
+- **Privacy-First Analytics (#717, #765):** Added production-only PostHog pageview analytics respecting Do Not Track and filtering automated traffic.
+
+### Changed
+
+- **Performance, SEO & News Overhaul (#676, #680, #691, #765, #766):** Reduced serverless latency, verified all 48 city climate normals, fixed Core Web Vitals regressions, uplifted Page-1 SEO pages, and completed news section browsing and hazard imagery attribution.
+- **Space Weather, Alerting & Theme Polish (#682, #704, #706, #711, #712, #714, #735, #736):** Improved Space Weather rendering, accessibility, and stale-Kp recovery; filtered severe alert payloads in Supabase; and repaired theme contrast, guest previews, and first-paint theming.
+- **Newsletter Automation & Repository Cleanup (#678, #701, #729, #747, #753):** Stabilized Sunday/Wednesday newsletter pipelines with verified source evidence and automated publishing; removed archived scratch files, shipped PRDs, and legacy scripts to keep the repository lean.
+
+---
+
 ## [2026.10.0] - 2026-10-03
 
 ### Added

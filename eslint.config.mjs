@@ -13,7 +13,6 @@ export default [
             '.claude/worktrees/**',
             'playwright-report/**',
             'test-results/**',
-            '_archive/**',
             'scripts/**',
         ],
     },

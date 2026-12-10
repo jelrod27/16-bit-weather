@@ -37,8 +37,6 @@
   ],
   "exclude": [
     "node_modules",
-    "_archive",
-    "tempest",
     "**/*.test.ts",
     "**/*.test.tsx",
     "**/*.spec.ts",

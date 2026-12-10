@@ -26,7 +26,6 @@ reviews:
       instructions: |
         Read AGENTS.md and CODING.md before reviewing; CODING.md is the engineering
         source of truth. Use package.json for framework versions and scripts.
-        For product changes, consult the relevant spec under planning/prds/.
         Report actionable defects with a concrete trigger, impact, and supporting
         code or source. Distinguish confirmed defects from uncertain concerns.
         Focus on correctness, security, accessibility, and regressions. Let existing
@@ -116,7 +115,6 @@ reviews:
     - "!**/node_modules/**"
     - "!**/playwright-report/**"
     - "!**/test-results/**"
-    - "!**/_archive/**"
     - "!**/public/fonts/**"
 
 chat:

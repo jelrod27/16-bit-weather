@@ -1,104 +1,73 @@
 # 16-Bit Weather
 
-Weather forecasts, hazard tools, and weather education in a retro-inspired interface.
+[![CI](https://github.com/jelrod27/Weather-application-/actions/workflows/ci.yml/badge.svg)](https://github.com/jelrod27/Weather-application-/actions/workflows/ci.yml)
+[![Live Site](https://img.shields.io/badge/live-16bitweather.co-2563eb)](https://www.16bitweather.co)
+[![License: Fair Source 0.9](https://img.shields.io/badge/license-Fair%20Source%200.9-64748b)](LICENSE)
 
-[Live site](https://www.16bitweather.co) · [Changelog](CHANGELOG.md) · [Security policy](SECURITY.md)
+Live weather forecasts, severe-hazard monitoring, interactive sky & space-weather tools, and meteorology education in a retro-inspired web interface.
+
+[Live site](https://www.16bitweather.co) · [Sky Dome](https://www.16bitweather.co/stargazer#sky) · [Releases](https://github.com/jelrod27/Weather-application-/releases) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md)
 
 ## Features
 
-- **Forecasts:** Current conditions, hourly and daily forecasts, city pages, air quality, and pollen. Forecasts use Open-Meteo and do not require an API key.
-- **Alerts and hazards:** US NWS warning subscriptions by email or web push, severe-weather outlooks and reports, and winter weather information.
-- **Maps and planning:** RainViewer radar, aviation data and aircraft tracking, interstate travel conditions, and outdoor planning.
-- **Space and sky:** Space-weather observations and forecasts, plus Stargazer observing conditions and targets.
-- **Education:** Cloud, weather-systems, and phenomena guides; a meteorology glossary; and learning tools.
-- **News:** Weather articles and a blog/newsletter publishing workflow.
-- **Accounts and themes:** Supabase authentication, saved locations, preferences, and six interface themes.
+- **Forecasts & Read Your Sky:** Current conditions, hourly and 7-day forecasts, US NBM-calibrated temperatures, two-hour cloud-cover outlooks, city climate pages, air quality, and pollen. Primary forecasts run on Open-Meteo with no API key required.
+- **Alerts & Winter Hazards:** Local-first US NWS warning center (**Bitwatch**) with email and web-push subscriptions (including guest alert management), SPC severe-weather outlooks and storm reports, and CONUS winter snow/ice probability and local forecasts.
+- **Radar, Aviation & Travel:** RainViewer-backed radar with 15-minute nowcast and CONUS future radar, live ADS-B aircraft tracking with METAR/PIREP/turbulence advisories, interstate corridor conditions, and hourly outdoor planning.
+- **Space Weather & Stargazer Sky Dome:** NOAA SWPC space-weather observations and solar imagery, plus an interactive all-sky **Sky Dome** planetarium featuring real-time stars, constellations, Milky Way, 151 deep-sky objects, 650nm Red Night-Vision mode, unified aurora & observing windows, and a multi-satellite pass studio (ISS, Tiangong, Hubble, NOAA 19, Sentinel-2A, Landsat 9) with Earth-shadow visibility, live ground tracks, and `.ics` calendar exports.
+- **Education & Science Writing:** Long-form cloud, weather-system, and phenomena guides, a meteorology glossary, and weekly weather news and science articles.
+- **Accounts & Themes:** Optional Supabase authentication for saved locations and preferences, plus six retro themes (`daybreak`, `nord`, `synthwave84`, `dracula`, `cyberpunk`, `matrix`).
 
-## Technology
+## Stack & Data Sources
 
-Next.js 16 App Router, React 19, TypeScript, Tailwind CSS 4, Supabase, Open-Meteo, OpenLayers, MapLibre GL (aviation map), Jest, Playwright, and Vercel.
+- **App:** Next.js 16 (App Router), React 19, TypeScript (strict), Tailwind CSS 4, Supabase, Vercel
+- **Maps & Astronomy:** OpenLayers, MapLibre GL (aviation tracker), `astronomy-engine`, `satellite.js`
+- **Data Providers:** Open-Meteo, NOAA / NWS / SWPC / WPC / SPC, RainViewer, AviationWeather.gov, CelesTrak, USGS, NASA, Google Pollen
+- **Testing & Quality:** Jest, Playwright, Lighthouse CI, Knip, ESLint, Gitleaks
 
-## Run locally
+## Run Locally
 
-Requirements: Node.js 22, npm, and gitleaks (required by the Git hooks).
+Requires **Node.js 22** (`.nvmrc`), **npm**, and **gitleaks** (enforced by Husky Git hooks).
 
 ```bash
 git clone https://github.com/jelrod27/Weather-application-.git
 cd Weather-application-
-npm install
+npm ci
 cp .env.example .env.local
 npm run dev
 ```
 
-Open http://localhost:3000. Forecast browsing works without credentials. Supabase features require the corresponding values in `.env.local`; see `.env.example` for configuration.
+Open [http://localhost:3000](http://localhost:3000). Forecast browsing, radar, space weather, and Stargazer work without credentials. Supabase, alerting, and optional third-party keys are documented in [`.env.example`](.env.example).
 
 ## Commands
 
 | Command | Purpose |
 |---|---|
-| `npm run dev` | Start the development server |
-| `npm run build` | Build the production app |
+| `npm run dev` | Start the local development server |
+| `npm run build` | Build the production Next.js bundle |
 | `npm run lint` | Run ESLint |
-| `npm run typecheck` | Type-check app code |
-| `npm run typecheck:tests` | Type-check the configured test project |
-| `npm test` | Run Jest tests |
-| `npm run test:e2e` | Run Playwright tests |
-| `npm run knip` | Check for unused files, exports, and dependencies |
-| `npm run lighthouse` | Run Lighthouse CI |
-| `npm run validate:pr` | Build, run Playwright, and Lighthouse |
+| `npm run typecheck` | Type-check application source |
+| `npm run typecheck:tests` | Type-check configured test suites |
+| `npm test` | Run Jest unit tests (`npm run test:ci` for CI mode) |
+| `npm run test:security-db` | Run database RLS/grant security tests |
+| `npm run test:e2e` | Run Playwright end-to-end tests |
+| `npm run knip` | Detect unused files, exports, and dependencies |
+| `npm run lighthouse` | Run Lighthouse CI performance checks |
+| `npm run validate:pr` | Full local gate: build, Playwright, and desktop/mobile Lighthouse |
 
-CI runs lint, both configured TypeScript checks, unit tests, and Knip; the build runs after those checks pass. E2E and Lighthouse checks run in separate workflows. See `.github/workflows/` for workflow definitions.
+CI runs lint, both TypeScript checks, unit and database security tests, Knip, production build, and live rendering checks; E2E and Lighthouse run in dedicated PR workflows under [`.github/workflows/`](.github/workflows/).
 
-## Project guidance
+## Documentation
 
-- [`AGENTS.md`](AGENTS.md): shared instructions for coding agents.
-- [`CLAUDE.md`](CLAUDE.md): Claude Code project guidance.
-- [`CODING.md`](CODING.md): engineering conventions, security, testing, and Git workflow.
-- [`CONTEXT.md`](CONTEXT.md): warning-alerting domain terms.
-- [`planning/prds/README.md`](planning/prds/README.md): product requirements documents.
-- [`planning/`](planning/): plans, research, reviews, and architecture decisions.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) — setup, PR checklist, and contribution rules
+- [`CODING.md`](CODING.md) — engineering conventions, security, testing, analytics verification, and Git hooks
+- [`CONTEXT.md`](CONTEXT.md) — domain terminology for alerting, education, and sky forecasts
+- [`planning/adr/`](planning/adr/) — architecture decision records
+- [`CHANGELOG.md`](CHANGELOG.md) — calendar-versioned release history
+- [`AGENTS.md`](AGENTS.md) / [`CLAUDE.md`](CLAUDE.md) — coding-agent entry points and subsystem map
 
-## Data and deployment
+## Deployment & Privacy
 
-The site deploys on Vercel. The primary forecast provider is Open-Meteo. Other features use services including NOAA/NWS, RainViewer, AviationWeather.gov, USGS, NASA, and Google Pollen. See the relevant feature pages and `.env.example` for provider and credential details.
-
-### Analytics
-
-Vercel Analytics and Speed Insights remain enabled. PostHog adds anonymous
-pageviews, repeat-browser visits, and client-side navigation analytics. Its SDK
-loads after hydration, only for Vercel production builds with both
-`NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` and `NEXT_PUBLIC_POSTHOG_HOST` configured.
-The [Vercel Marketplace integration](https://posthog.com/docs/integrations/vercel-marketplace)
-supplies these variables. Keep Vercel's automatic system environment variables
-enabled so `NEXT_PUBLIC_VERCEL_ENV` is available at build time. Preview and local
-development do not send events, even when they share the production token.
-
-PostHog stores an anonymous browser identifier in local storage (with the SDK's
-cookie fallback when local storage is unavailable) to measure repeat visits.
-It respects Do Not Track for capture and identifier storage, does not identify Supabase users, and does not
-create person profiles. Session replay, form/click autocapture, surveys, flags,
-and additional error/performance collection are disabled. Events omit URL query
-strings, fragments, campaign parameters, and person properties; referrer domains
-and page paths remain available. PostHog can derive approximate geography from
-the request IP. Browser identifiers can still be personal data;
-include PostHog in the site's privacy disclosures and apply consent requirements
-appropriate to the audience before release.
-
-After deploying, open the production site in a browser without Do Not Track or
-an analytics blocker, navigate between pages, and check PostHog's live activity
-for `$pageview` events. Existing Vercel history is not imported into PostHog.
-
-The isolated browser regression uses a fixture token and intercepts all PostHog
-requests. Run it locally against a production build:
-
-```bash
-NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN=phc_local_verification NEXT_PUBLIC_POSTHOG_HOST=https://us.i.posthog.com NEXT_PUBLIC_VERCEL_ENV=production npm run build
-npm run start -- --hostname 127.0.0.1 --port 3100
-# In another terminal:
-PLAYWRIGHT_TEST_BASE_URL=http://127.0.0.1:3100 POSTHOG_E2E_PRODUCTION=true npx playwright test tests/e2e/posthog.spec.ts --project=chromium
-```
-
-The current calendar version is **2026.10.0**. Release history is recorded in [`CHANGELOG.md`](CHANGELOG.md).
+16-Bit Weather deploys on Vercel with Vercel Analytics, Speed Insights, and privacy-first PostHog pageviews (production-only, Do Not Track respected, no Supabase user identification, no query strings or session replay). See [`CODING.md`](CODING.md#analytics-verification) for verification details.
 
 ## License
 
