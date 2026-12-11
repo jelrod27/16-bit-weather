@@ -101,7 +101,7 @@ if (command === 'gh' && args[0] === 'api') {
 if (command === 'gh' && args[0] === 'pr' && args[1] === 'create') {
   if (process.env.CREATE_STDERR) process.stderr.write(process.env.CREATE_STDERR + '\\n');
   if (process.env.CREATE_STATUS !== '0') process.exit(Number(process.env.CREATE_STATUS));
-  process.stdout.write('https://github.com/jelrod27/Weather-application-/pull/123\\n');
+  process.stdout.write('https://github.com/jelrod27/16-bit-weather/pull/123\\n');
 }
 if (command === 'gh' && args[0] === 'pr' && args[1] === 'merge') process.exit(Number(process.env.MERGE_STATUS));
 if (command === 'git' && args[0] === 'rev-parse' && args[1] === 'HEAD') process.stdout.write('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\n');

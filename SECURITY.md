@@ -15,7 +15,7 @@ If you discover a security vulnerability, please report it responsibly. **Do not
 ### How to Report
 
 - **Email:** [security@16bitweather.co](mailto:security@16bitweather.co)
-- **GitHub Security Advisories:** Use the [Security Advisories](https://github.com/jelrod27/Weather-application-/security/advisories/new) feature to privately report a vulnerability.
+- **GitHub Security Advisories:** Use the [Security Advisories](https://github.com/jelrod27/16-bit-weather/security/advisories/new) feature to privately report a vulnerability.
 
 ### What to Include
 

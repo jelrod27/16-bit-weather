@@ -35,7 +35,7 @@ it.each<[string, string, string, string, string, number, string]>([
     env: {
       ...process.env,
       GH_TOKEN: '',
-      GITHUB_REPOSITORY: 'jelrod27/Weather-application-',
+      GITHUB_REPOSITORY: 'jelrod27/16-bit-weather',
       GITHUB_OUTPUT: outputFile,
       DEPLOY_APP: app,
       DEPLOY_CREATOR: creator,

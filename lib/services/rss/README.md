@@ -1,6 +1,6 @@
 # News source evidence
 
-Issue [#675, phase 3](https://github.com/jelrod27/Weather-application-/issues/675) replaces publication recency as evidence of an active hazard. Phase 4 owns the full section layout, ranking, view-all controls, and visible-page network refresh.
+Issue [#675, phase 3](https://github.com/jelrod27/16-bit-weather/issues/675) replaces publication recency as evidence of an active hazard. Phase 4 owns the full section layout, ranking, view-all controls, and visible-page network refresh.
 
 `fetchFeed` returns items and source health together. Valid empty collections are successful observations; HTTP failures, invalid document shapes, and all-rejected collections are unavailable or delayed. Mixed valid/invalid or capped collections are partial. Health reports received/accepted/rejected counts, pages, truncation, coverage, observed item-time range, and independent attempt/success times. Response `lastUpdated` means assembly time only. The route, including `featured=true`, sends `no-store`; source snapshots provide caching.
 
