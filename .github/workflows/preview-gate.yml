@@ -20,6 +20,7 @@ concurrency:
 jobs:
   preview-gate:
     name: Trusted Preview Gate
+    if: github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
@@ -75,7 +76,7 @@ jobs:
               raise SystemExit('Invalid Vercel preview URL; refusing to send bypass secret')
           PY
           test -n "$VERCEL_AUTOMATION_BYPASS_SECRET" || { echo '::error::Missing bypass secret'; exit 1; }
-          for route in / /about /weather/new-york-ny /sitemap.xml; do
+          for route in / /about /weather/new-york-ny /stargazer /radar /sitemap.xml; do
             http=$(curl --silent --show-error --connect-timeout 10 --max-time 30 \
               --output /dev/null --write-out '%{http_code}' \
               --header "x-vercel-protection-bypass: $VERCEL_AUTOMATION_BYPASS_SECRET" \

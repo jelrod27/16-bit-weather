@@ -8,12 +8,14 @@ const localE2E = readFileSync(join(process.cwd(), '.github/workflows/e2e-pr.yml'
 it('does not expose secrets or execute PR code in the untrusted deployment-status workflow', () => {
   expect(bridge).toContain('deployment_status:');
   expect(bridge).toContain('permissions: {}');
+  expect(bridge).toContain("github.event.deployment_status.state == 'success'");
   expect(bridge).not.toMatch(/secrets\.|uses: actions\/checkout|run: npm ci|playwright test|x-vercel-protection-bypass/);
 });
 
 it('keeps the privileged smoke gate on the default branch and checks the deployment and PR', () => {
   expect(gate).toContain('workflow_run:');
   expect(gate).toContain('workflows: ["Vercel Preview Event"]');
+  expect(gate).toContain("if: github.event.workflow_run.conclusion == 'success'");
   expect(gate).not.toMatch(/uses: actions\/checkout|run: npm ci|playwright test/);
   expect(gate).toContain('.creator.login == "vercel[bot]"');
   expect(gate).toContain('.head.repo.full_name == $repo');

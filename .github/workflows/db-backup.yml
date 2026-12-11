@@ -16,8 +16,7 @@ name: Database backup
 # Requires the repository secret SUPABASE_BACKUP_DB_PASSWORD: the password of
 # the read-only backup_reader role, nothing else. The user, host, port, and
 # database are not secrets and are fixed below; the job percent-encodes the
-# password and assembles the session-pooler URL itself (see
-# planning/supabase-hardening-plan-2026-09-05.md, Phase C).
+# password and assembles the session-pooler URL itself.
 
 on:
   schedule:
