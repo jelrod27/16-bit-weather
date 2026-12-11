@@ -113,3 +113,21 @@ _Avoid_: Learn page, index, education home
 **Notation**:
 The standardized meteorological symbol and color system used to draw weather — frontal symbols, isobars, wind barbs, station models. Notation carries meaning, so it does not vary with presentation.
 _Avoid_: Chart style, diagram theme, icon set
+
+## Selected Location and Sky Language
+
+**Selected Location**:
+The place whose weather a visitor is currently viewing. It can differ from the visitor's physical location or a place they monitor for weather warnings.
+_Avoid_: Your location, Protected Place
+
+**Sky Estimate**:
+A weather-model estimate of cloud cover and related sky conditions near the Selected Location at a stated time. It describes estimated conditions rather than a direct view or confirmed identification of the clouds overhead.
+_Avoid_: Live sky observation, detected clouds
+
+**Sky Illustration**:
+A small scientific illustration that matches the conditions and time described in a sky explanation. It is an explanatory drawing, not a measured image of the Selected Location.
+_Avoid_: Live sky view, cloud detection
+
+**Sky Window**:
+The current moment through approximately the next two hours for the Selected Location. It includes the current Sky Estimate and distinctly labeled expectations for the near future.
+_Avoid_: Two-hour data-age limit, recent weather history

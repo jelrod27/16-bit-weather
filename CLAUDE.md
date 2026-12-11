@@ -8,9 +8,8 @@ This repo keeps its durable rules in dedicated files. Read them rather than re-d
 
 - **`CODING.md`** — engineering handbook: style, naming, imports, error handling, security, PR workflow. It is the source of truth for *how to write code here*; this file covers *how the system fits together*.
 - **`AGENTS.md`** — shared model-facing entrypoint (also read by Codex/other agents). Includes an auto-generated `nextjs-agent-rules` block written by `next dev`: Next.js 16 differs from training data, so consult `node_modules/next/dist/docs/` before writing App Router code. That block reappears if deleted — commit it with your work.
-- **`CONTEXT.md`** — the alerting domain vocabulary (Subscriber, Protected Place, Warning Event, Source Message, Event Action, Place Match, Freshness State, Delivery). Use these exact terms in alerting code, schemas, and copy; each entry lists the words to *avoid*.
-- **`planning/prds/README.md`** — product specs for in-flight work (Bitwatch, radar v2, condition alerts, news overhaul). Shipped PRDs are deleted; recover from git history.
-- **`planning/`** — design notes for in-progress work. Add new notes here when a task needs written context beyond the conversation.
+- **`CONTEXT.md`** — the domain vocabulary for alerting (Subscriber, Protected Place, Warning Event, Source Message, Event Action, Place Match, Freshness State, Delivery), education, and selected-location/sky language. Use these exact terms in code, schemas, and copy; each entry lists the words to *avoid*.
+- **`planning/adr/`** — architecture decision records (education guide scope, markdown-only prose, invariant notation).
 
 ## Project Overview
 
@@ -66,7 +65,7 @@ All external API calls proxy through `app/api/*` so keys stay server-side. Route
 - **Space weather**: `space-weather/{kp-index,solar-wind,aurora,flares,alerts,coronagraph,enlil,magnetometer,plasma,proton-flux,sdo-image,xray-flux,sunspots,scales}`
 - **Alerting**: `alerts/{guest-subscribe,guest-manage}`, `push/{subscribe,vapid-public}`, `user/alerts`, `webhooks/new-user`, `auth/welcome-email`
 - **Cron**: `cron/{severe-alerts,bitwatch-ingest,keep-alive,aeroapi-usage}`
-- **Other**: `news/rss`, `earth-sciences/earthquakes`, `travel/{corridors,trip-score}`, `stargazer`, `locations`, `dashboard-weather`, `user/preferences`, `gfs-image`, `og`
+- **Other**: `news/rss`, `earth-sciences/earthquakes`, `travel/{corridors,trip-score}`, `stargazer/{,satellites,aurora-window}`, `locations`, `dashboard-weather`, `user/preferences`, `gfs-image`, `og`
 
 ### Shared route wrapper — `lib/api/with-api-route.ts`
 
@@ -142,8 +141,7 @@ Optional/server-only (see `.env.example` for the annotated list): `SUPABASE_SERV
 
 - `@/*` maps to project root; use `@/lib/`, `@/components/`, `@/hooks/`.
 - `supabase/migrations/` — dated SQL migrations (RLS/grant hardening is a recurring theme; do not weaken RLS to make tests pass). `.sql.skip` files are intentionally inert.
-- `_archive/`, `tempest/` — historical plans and legacy E2E; excluded from search/build/knip.
-- `scripts/` — one-off `tsx` utilities; excluded from knip, so unused exports there are not flagged.
+- `scripts/` — CLI pipelines (`newsletter/`, `education/`, `security/`) and maintenance utilities; excluded from knip, so unused exports there are not flagged.
 - `proxy.ts`, `instrumentation*.ts`, `sentry.*.config.ts` — top-level entry points outside the App Router.
 - `lib/cities.ts` is the city catalog facade. `lib/city-metadata.ts` (SEO, neighbors), `lib/city-database.ts` (search index), and `lib/city-data.ts` (random-link catalog) are its internals; import only the facade. A test fails the suite on any other import path.
 

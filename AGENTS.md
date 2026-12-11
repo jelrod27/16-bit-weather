@@ -5,14 +5,14 @@
 ## Start here
 
 1. Read [CODING.md](CODING.md) before changing code. It governs architecture, style, testing, security, and PR workflow.
-2. Check `git status --short` and preserve unrelated work. Use `rg` to find the affected entry point and tests. Read the implementation, reuse shared helpers where they fit, and keep edits scoped to the request. Edit `_archive/` or `tempest/` only on explicit request.
+2. Check `git status --short` and preserve unrelated work. Use `rg` to find the affected entry point and tests. Read the implementation, reuse shared helpers where they fit, and keep edits scoped to the request.
 3. Use `npm` for dependencies and scripts. Check [.nvmrc](.nvmrc) for the Node major version and [package.json](package.json) for the minimum. Install from the lockfile with `npm ci` when needed. See [README.md](README.md) and [.env.example](.env.example) for local setup. Keep `.env.local` and real credentials out of version control.
 
 ## Find the relevant guidance
 
-- **Product changes.** Check the [PRD index](planning/prds/README.md) for approval status and read the relevant acceptance criteria. A proposal needs approval before implementation. Re-audit the affected surface before restoring AI chat or the weather arcade.
+- **Architecture decisions.** Check [`planning/adr/`](planning/adr/) for durable decisions (education guide depth, markdown-only guide prose, and invariant meteorological notation). Re-audit the affected surface before restoring AI chat or the weather arcade.
 - **Subsystem architecture.** Use the architecture sections of [CLAUDE.md](CLAUDE.md) to find entry points. Verify implementation details in the current code and configuration.
-- **Domain terminology.** Use [CONTEXT.md](CONTEXT.md) for alerting and education terms and [GLOSSARY.md](GLOSSARY.md) for selected-location and sky terms. Follow their terminology in code, schemas, and copy.
+- **Domain terminology.** Use [CONTEXT.md](CONTEXT.md) for alerting, education, selected-location, and sky terms. Follow its terminology in code, schemas, and copy.
 - **Forecasts and city pages.** Keep shared home and city loading and caching in [useWeatherSession](hooks/useWeatherSession.ts). Import city data through [the city catalog](lib/cities.ts). Preserve source and freshness labels, coverage limits, and fallback behavior. Distinguish valid results from missing, stale, or out-of-coverage data.
 - **API routes.** Start new routes with [withApiRoute](lib/api/with-api-route.ts). Choose the relevant rate-limit bucket, use `ApiError` for expected failures, and keep the `{ error: string }` response shape. Use `logRouteError` for unexpected errors in routes without the wrapper. Keep private credentials server-side.
 - **Cron routes.** Authenticate with [verifyCronBearer](lib/cron/verify-cron-auth.ts) and set `rateLimit: false` on the wrapper. Use a service-role client when a job needs privileged database access. Keep Bitwatch’s every-minute jobs within their 55-second limit.

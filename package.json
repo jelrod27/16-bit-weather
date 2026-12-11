@@ -1,6 +1,6 @@
 {
   "name": "16-bit-weather",
-  "version": "2026.10.0",
+  "version": "2026.12.0",
   "description": "Retro weather education platform with live forecasts, earth-science and space data, aviation and stargazing tools, automated blog/newsletter, Supabase auth, themes, and Playwright-tested flows. Next.js 16, React 19.",
   "private": true,
   "engines": {
@@ -19,7 +19,6 @@
     "test:production:space-weather": "node --test tests/production/space-weather-rendering.test.mjs",
     "test:production:stargazer": "node --test tests/production/stargazer-rendering.test.mjs",
     "test:security-db": "node --test tests/database/*.test.mjs",
-    "test:profile": "tsx scripts/test-profile-save.ts",
     "analyze": "ANALYZE=true npm run build",
     "test:e2e": "playwright test",
     "test:e2e:ci": "playwright test --reporter=github,html",

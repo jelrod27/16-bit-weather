@@ -17,7 +17,7 @@ const ALLOWED = new Set([
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
-    if (name === 'node_modules' || name === '.next' || name === '_archive') continue
+    if (name === 'node_modules' || name === '.next') continue
     const full = join(dir, name)
     const st = statSync(full)
     if (st.isDirectory()) walk(full, out)
