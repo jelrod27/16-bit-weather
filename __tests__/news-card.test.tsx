@@ -1,10 +1,5 @@
 /**
- * Unit tests for NewsCard (default variant) interactivity.
- *
- * Pins the grid-card fixes: the whole card opens the article (it was only the
- * READ button before), the READ button does not open a second tab, and an
- * image that fails to load falls back to the text layout instead of leaving a
- * blank banner.
+ * Unit tests for NewsCard (default & compact variants) native links and routing.
  */
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
@@ -33,40 +28,54 @@ function makeItem(overrides: Partial<RSSItem> = {}): RSSItem {
   } as RSSItem;
 }
 
-describe('NewsCard default variant', () => {
-  let openSpy: jest.SpyInstance;
-
-  beforeEach(() => {
-    openSpy = jest.spyOn(window, 'open').mockImplementation(() => null);
-  });
-
-  afterEach(() => {
-    jest.clearAllMocks();
-  });
-
-  it('opens the article when the card body is clicked', () => {
+describe('NewsCard default & compact variants', () => {
+  it('renders a native external link on the headline without nested buttons', () => {
     render(<NewsCard item={makeItem()} />);
 
-    fireEvent.click(screen.getByRole('link', { name: /opens in new tab/i }));
-
-    expect(openSpy).toHaveBeenCalledTimes(1);
-    expect(openSpy).toHaveBeenCalledWith('https://example.com/article', '_blank', 'noopener,noreferrer');
+    const link = screen.getByRole('link', { name: /opens in new tab/i });
+    expect(link).toHaveAttribute('href', 'https://example.com/article');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(screen.queryByRole('button', { name: /read full article/i })).toBeNull();
   });
 
-  it('opens exactly once when the READ button is clicked (no double tab)', () => {
-    render(<NewsCard item={makeItem()} />);
+  it('renders a native external link in the compact variant', () => {
+    render(<NewsCard item={makeItem()} variant="compact" />);
 
-    fireEvent.click(screen.getByRole('button', { name: /read full article/i }));
-
-    expect(openSpy).toHaveBeenCalledTimes(1);
+    const link = screen.getByRole('link', { name: /opens in new tab/i });
+    expect(link).toHaveAttribute('href', 'https://example.com/article');
+    expect(link).toHaveAttribute('target', '_blank');
   });
 
-  it('is keyboard activatable as a link', () => {
-    render(<NewsCard item={makeItem()} />);
+  it('routes verified NWS CAP items internally to /warnings/<id> instead of api.weather.gov', () => {
+    render(
+      <NewsCard
+        item={makeItem({
+          source: 'NWS',
+          sourceId: 'nws-alerts',
+          url: 'https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.123',
+          hazard: {
+            event: 'Tornado Warning',
+            messageId: 'urn:oid:2.49.0.1.840.0.123',
+          },
+          identity: {
+            authority: 'nws',
+            productId: 'urn:oid:2.49.0.1.840.0.123',
+          },
+          imageUrl: undefined,
+        })}
+      />,
+    );
 
-    fireEvent.keyDown(screen.getByRole('link', { name: /opens in new tab/i }), { key: 'Enter' });
+    const link = screen.getByRole('link', { name: /View in Warning Center/i });
+    expect(link).toHaveAttribute('href', '/warnings/urn%3Aoid%3A2.49.0.1.840.0.123');
+    expect(link).not.toHaveAttribute('target', '_blank');
+  });
 
-    expect(openSpy).toHaveBeenCalledTimes(1);
+  it('drops unsafe URLs without rendering a broken link', () => {
+    render(<NewsCard item={makeItem({ url: 'javascript:alert(1)', imageUrl: undefined })} />);
+
+    expect(screen.queryByRole('link')).toBeNull();
   });
 
   it('falls back to the placeholder when the image fails to load', () => {
@@ -75,19 +84,15 @@ describe('NewsCard default variant', () => {
     const img = screen.getByAltText(/severe thunderstorm warning/i);
     fireEvent.error(img);
 
-    // After an image error the <img> is removed and the card shows the
-    // category placeholder banner instead, but stays a working link.
     expect(screen.queryByAltText(/severe thunderstorm warning/i)).toBeNull();
-    expect(screen.getByRole('link')).toBeTruthy();
+    expect(screen.getAllByRole('link').length).toBeGreaterThan(0);
   });
 
-  it('renders a placeholder (no <img>) for an imageless item but stays clickable', () => {
+  it('renders a placeholder (no <img>) for an imageless item with a native link', () => {
     render(<NewsCard item={makeItem({ imageUrl: undefined, category: 'earthquakes' })} />);
 
     expect(screen.queryByRole('img')).toBeNull();
-    const link = screen.getByRole('link');
-    fireEvent.click(link);
-    expect(openSpy).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('link')).toHaveAttribute('href', 'https://example.com/article');
   });
 
   it('shows a data-forward magnitude banner for imageless earthquakes', () => {

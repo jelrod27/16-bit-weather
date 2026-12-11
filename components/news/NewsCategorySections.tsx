@@ -35,7 +35,31 @@ export default function NewsCategorySections({ sections, selectedSection, onView
             {countsArePartial ? 'View all available' : `View all (${section.total})`}
           </button>}
         </div>
-        {section.id === 'active' && <Link href="/warnings" className="mb-4 inline-block text-sm text-primary underline">Open the local Warning Center</Link>}
+        {section.id === 'active' && (
+          <Link href="/warnings" className="mb-4 inline-block text-sm text-primary underline">
+            Open the local Warning Center
+          </Link>
+        )}
+        {section.id === 'reports' && (
+          <div className="mb-4 flex flex-wrap gap-x-5 gap-y-2 text-sm font-mono">
+            <Link href="/radar" className="text-primary underline underline-offset-2">
+              Live Radar →
+            </Link>
+            <Link href="/earth-sciences" className="text-primary underline underline-offset-2">
+              Earth Sciences →
+            </Link>
+          </div>
+        )}
+        {section.id === 'reading' && (
+          <div className="mb-4 flex flex-wrap gap-x-5 gap-y-2 text-sm font-mono">
+            <Link href="/blog" className="text-primary underline underline-offset-2">
+              Weather Blog →
+            </Link>
+            <Link href="/education" className="text-primary underline underline-offset-2">
+              Education Hub →
+            </Link>
+          </div>
+        )}
         {section.items.length === 0 && <p className="text-sm">No matching reports are currently displayed in this section. Check source coverage or refresh for the latest available reports.</p>}
         <NewsGrid items={section.items} compact={section.id === 'active'} leadWithHero={section.id === 'reading' && !selectedSection} />
         {selectedSection === section.id && <nav aria-label={`${config.title.toLowerCase()} pages`} className="mt-5 flex flex-wrap items-center gap-3 font-mono text-sm">
