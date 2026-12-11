@@ -231,8 +231,13 @@ export function useHomeHubData(userLocation?: HubUserLocation | null): HomeHubDa
     [],
   );
 
+  const userLat = userLocation?.lat;
+  const userLon = userLocation?.lon;
+  const userLocationLabel = userLocation?.locationLabel;
+  const userCountry = userLocation?.country;
+
   useEffect(() => {
-    if (!userLocation) {
+    if (userLat == null || userLon == null || userLocationLabel == null || userCountry == null) {
       setAlertSummary({
         count: 0,
         headline: 'No active alerts for this pin',
@@ -252,17 +257,23 @@ export function useHomeHubData(userLocation?: HubUserLocation | null): HomeHubDa
       return;
     }
 
+    const location: HubUserLocation = {
+      lat: userLat,
+      lon: userLon,
+      locationLabel: userLocationLabel,
+      country: userCountry,
+    };
     const controller = new AbortController();
-    void loadLocationData(userLocation, controller.signal);
+    void loadLocationData(location, controller.signal);
     const timer = setInterval(
-      () => void loadLocationData(userLocation, controller.signal),
+      () => void loadLocationData(location, controller.signal),
       10 * 60 * 1000,
     );
     return () => {
       controller.abort();
       clearInterval(timer);
     };
-  }, [userLocation?.lat, userLocation?.lon, userLocation?.locationLabel, loadLocationData]);
+  }, [userLat, userLon, userLocationLabel, userCountry, loadLocationData]);
 
   const needsLocation = !userLocation;
   const inRegion = userLocation ? isSpcOutlookRegion(userLocation) : false;

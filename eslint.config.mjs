@@ -73,11 +73,10 @@ export default [
                 'warn',
                 { prefer: 'type-imports', fixStyle: 'separate-type-imports' },
             ],
-            // Warn (not error) until the ~90 pre-existing hits are cleared; then
-            // flip to 'error'. Underscore-prefixed names are the documented
-            // opt-out for intentionally unused parameters and destructures.
+            // Underscore-prefixed names are the documented opt-out for
+            // intentionally unused parameters and destructures.
             '@typescript-eslint/no-unused-vars': [
-                'warn',
+                'error',
                 {
                     argsIgnorePattern: '^_',
                     varsIgnorePattern: '^_',

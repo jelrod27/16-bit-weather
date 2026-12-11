@@ -1,4 +1,3 @@
-import type { FeedCategory } from '@/lib/services/rss/feedSources';
 import type { NWSAlertDetail } from '@/lib/services/nws-alerts-service';
 import type { RSSItem } from '@/lib/services/rss/rssAggregator';
 import {

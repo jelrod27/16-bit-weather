@@ -17,41 +17,9 @@ This repo keeps its durable rules in dedicated files. Read them rather than re-d
 
 The AI chat subsystem and weather arcade/games were removed; if either returns, re-audit that surface first.
 
-## Common Commands
+## Commands, Testing & Hooks
 
-```bash
-# Development
-npm run dev              # Dev server (localhost:3000)
-npm run build            # Production build
-npm run lint             # ESLint
-npm run typecheck        # tsc --noEmit against tsconfig.json
-npm run typecheck:tests  # tsc --noEmit against tsconfig.tests.json
-npm run analyze          # Bundle analysis (ANALYZE=true build)
-
-# Unit tests (Jest + jsdom)
-npm test
-npm test -- weather-utils.test.ts                    # Single file
-npm test -- --testNamePattern="should convert 0°C"   # Single test
-npm run test:watch
-npm run test:ci                                      # CI mode (--runInBand)
-
-# E2E (Playwright)
-npx playwright test
-npx playwright test --project=chromium
-npx playwright test tests/e2e/weather-app.spec.ts
-
-# Quality gates
-npm run knip             # Dead code / unused deps (CI-blocking)
-npm run knip:fix
-npm run lighthouse
-npm run validate:pr      # build + E2E + Lighthouse
-```
-
-`npm` only — do not switch package managers. Node 22 (`.nvmrc`; matches the Vercel project's 22.x. Next.js 16's floor is 20.9).
-
-### What CI actually gates
-
-`.github/workflows/ci.yml` runs, in parallel: `lint`, `typecheck` **and** `typecheck:tests`, `test:ci`, and `knip` — then `build` if all pass. **Knip failures break the build**, so remove orphaned exports/files/deps as you go rather than at the end. E2E (`e2e-pr.yml`, `e2e-preview.yml`) and Lighthouse (`lighthouse-pr.yml`) run as separate workflows.
+See [`CODING.md`](CODING.md) for local commands, Git hooks (`.husky/`), environment variables, and PR rules, and [`.github/workflows/ci.yml`](.github/workflows/ci.yml) for CI gates. Note: `tsconfig.json` excludes tests and `tsconfig.tests.json` covers an explicit allowlist, so add new test files there when type-checking tests.
 
 ## Architecture
 
@@ -111,38 +79,12 @@ OpenLayers (`ol`) draws every map except one: radar (`components/radar-v2/`, `ho
 
 `scripts/education/` drafts one long-form Entry Guide into `content/education/` and opens a PR — manual dispatch only (`.github/workflows/education-guide.yml`), because the queue is finite. It uses the Anthropic API and the shared voice spec. Its model is `EDUCATION_MODEL` (default `claude-opus-5`, chosen in `scripts/education/model.ts`), separate from the newsletter model, and the Anthropic wrapper withholds `temperature` from models that reject it. Two hard rules it enforces, both easy to "fix" wrongly: the eligible set is the **29 Entries already published as Guide URLs**, never the other 47 (ADR-0001), and it only generates for kinds whose route actually calls `getGuideContent` (`KINDS_WITH_GUIDE_RENDERING` in `queue.ts` — all three kinds today, kept honest by a test that reads the routes). Citations come from the catalog in `scripts/education/sources.ts` by id (`npm run validate:education-sources`), ranked by the brief's tag order in `topics.ts` with per-brief pins for the page a focus line depends on; diagrams come from the registry by id; the body gate rejects links, URLs, images and raw HTML outright; and every retry edits the previous draft in place rather than regenerating it. `npm run education:guide -- --list` shows the queue. See `scripts/education/README.md`.
 
-## Testing
-
-- Unit tests: `__tests__/**/*.test.[tj]s?(x)` (Jest + jsdom, `jest.config.mjs`). CSS, images, `react-markdown`, `rehype-sanitize`, and `remark-gfm` are mocked via `moduleNameMapper` — importing markdown libs in a test needs no extra setup.
-- E2E: `tests/e2e/**/*.spec.ts`. Local runs auto-start the dev server against `127.0.0.1:3000`; setting `PLAYWRIGHT_TEST_BASE_URL` targets a deployed preview instead. Both targets use native Playwright browsers; CI selects Chromium with `--project=chromium`.
-- **Type-check gap**: `tsconfig.json` excludes test files and `tsconfig.tests.json` includes only a handful by name, so most of `__tests__/` is never type-checked by the hook or CI. Widening it is tracked separately — new tests are not automatically covered.
-
-## Git Hooks (husky)
-
-Hooks live in `.husky/` (installed via `prepare`):
-- `pre-commit` — gitleaks secret scan of the staged diff
-- `pre-push` — gitleaks scan of unpushed commits, then `tsc --noEmit` against both TS projects
-
-The type check is local-only (skipped when `CI` is set); the secret scan always runs. A push that only deletes refs skips both gates. Both hooks hard-fail if `gitleaks` is missing; pre-push also fails if `node_modules/.bin/tsc` is missing (`npm ci`). Bypass only with explicit justification: `git commit --no-verify` / `git push --no-verify`.
-
-## Environment Variables
-
-Required in `.env.local`:
-
-```bash
-NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_ANON_KEY=
-NEXT_PUBLIC_BASE_URL=http://localhost:3000
-```
-
-Optional/server-only (see `.env.example` for the annotated list): `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `RESEND_API_KEY`/`RESEND_FROM_EMAIL`, `SUPABASE_WEBHOOK_SECRET`, `ADMIN_NOTIFICATION_EMAIL`, `GOOGLE_POLLEN_API_KEY` (US pollen coverage), `NASA_API_KEY`, `OPENAI_API_KEY`/`NEWSLETTER_OPENAI_MODEL`, `ANTHROPIC_API_KEY`/`EDUCATION_MODEL`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `WEATHER_RATE_LIMIT_*`. Weather data itself is keyless.
-
 ## Repo layout notes
 
 - `@/*` maps to project root; use `@/lib/`, `@/components/`, `@/hooks/`.
-- `supabase/migrations/` — dated SQL migrations (RLS/grant hardening is a recurring theme; do not weaken RLS to make tests pass). `.sql.skip` files are intentionally inert.
+- `supabase/migrations/` — dated SQL migrations (RLS/grant hardening is a recurring theme; do not weaken RLS to make tests pass).
 - `scripts/` — CLI pipelines (`newsletter/`, `education/`, `security/`) and maintenance utilities; excluded from knip, so unused exports there are not flagged.
-- `proxy.ts`, `instrumentation*.ts`, `sentry.*.config.ts` — top-level entry points outside the App Router.
+- `instrumentation*.ts`, `sentry.*.config.ts` — top-level entry points outside the App Router.
 - `lib/cities.ts` is the city catalog facade. `lib/city-metadata.ts` (SEO, neighbors), `lib/city-database.ts` (search index), and `lib/city-data.ts` (random-link catalog) are its internals; import only the facade. A test fails the suite on any other import path.
 
 ### `lib/` map

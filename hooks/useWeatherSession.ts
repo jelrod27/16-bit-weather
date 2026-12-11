@@ -100,9 +100,14 @@ export function useWeatherSession({
     return latestLoadId.current
   }, [])
 
+  const preferredTempUnit = preferences?.temperature_unit
   const resolveUnits = useCallback(
-    () => resolveUnitSystem(preferences, userCacheService.getUnitSystem()),
-    [preferences?.temperature_unit],
+    () =>
+      resolveUnitSystem(
+        preferredTempUnit ? { temperature_unit: preferredTempUnit } : null,
+        userCacheService.getUnitSystem(),
+      ),
+    [preferredTempUnit],
   )
 
   useEffect(() => {

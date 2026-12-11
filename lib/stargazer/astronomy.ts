@@ -284,8 +284,8 @@ function calculateMoonUpPercent(
   observer: Observer,
   darkStart: Date,
   darkEnd: Date,
-  moonRise: Date | null,
-  moonSet: Date | null
+  _moonRise: Date | null,
+  _moonSet: Date | null
 ): number {
   const totalMs = darkEnd.getTime() - darkStart.getTime();
   if (totalMs <= 0) return 0;

@@ -55,16 +55,3 @@ export const getServerUser = async () => {
 
   return user
 }
-
-// Helper function to get session on server
-const getServerSession = async () => {
-  const supabase = await createServerSupabaseClient()
-  const { data: { session }, error } = await supabase.auth.getSession()
-
-  if (error) {
-    console.error('Error getting server session:', error)
-    return null
-  }
-
-  return session
-}

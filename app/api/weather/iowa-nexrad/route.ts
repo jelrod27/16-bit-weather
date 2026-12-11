@@ -17,7 +17,7 @@ const ALLOWED_PARAMS = [
 // Proxy Iowa State NEXRAD WMS tiles to bypass CORS restrictions
 // GET /api/weather/iowa-nexrad?REQUEST=GetMap&SERVICE=WMS&...
 export async function GET(request: NextRequest) {
-  return withApiRoute(request, async ({ rateLimitHeaders }) => {
+  return withApiRoute(request, async () => {
     try {
       const { searchParams } = new URL(request.url)
 

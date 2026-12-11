@@ -45,7 +45,7 @@ export interface FlightLookupResponse {
 }
 
 export async function GET(request: NextRequest) {
-  return withApiRoute(request, async ({ rateLimitHeaders }) => {
+  return withApiRoute(request, async () => {
     try {
       // Rate limit: this route is backed by paid FlightAware AeroAPI with a
       // monthly usage cap. Without a limiter, anonymous traffic can burn the

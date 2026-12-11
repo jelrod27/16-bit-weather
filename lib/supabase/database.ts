@@ -1,4 +1,4 @@
-import type { Profile, ProfileUpdate, SavedLocation, SavedLocationInsert, SavedLocationUpdate, UserPreferences, UserPreferencesUpdate } from './types'
+import type { Profile, ProfileUpdate, SavedLocation, UserPreferences } from './types'
 import { captureDbError } from '../error-utils'
 
 // All exports below are called from `'use client'` modules. The browser-only
@@ -177,49 +177,6 @@ export const getSavedLocations = async (userId: string): Promise<SavedLocation[]
   return data || []
 }
 
-const saveLocation = async (locationData: SavedLocationInsert): Promise<SavedLocation | null> => {
-  const supabase = getSupabaseClient()
-
-  const { data, error } = await supabase
-    .from('saved_locations')
-    .insert(locationData)
-    .select()
-    .single()
-
-  if (error) {
-    captureDbError('saveLocation', error, { user_id: locationData.user_id })
-    return null
-  }
-
-  return data
-}
-
-// All saved-location mutators take userId so they always filter by both
-// (id, user_id). Server callers run with the service-role key, which bypasses
-// RLS — without the explicit user_id check, any authenticated session could
-// pass another user's locationId and mutate their row.
-const updateSavedLocation = async (
-  userId: string,
-  locationId: string,
-  updates: SavedLocationUpdate
-): Promise<SavedLocation | null> => {
-  const supabase = getSupabaseClient()
-  const { data, error } = await supabase
-    .from('saved_locations')
-    .update(updates)
-    .eq('id', locationId)
-    .eq('user_id', userId)
-    .select()
-    .single()
-
-  if (error) {
-    captureDbError('updateSavedLocation', error, { userId, locationId })
-    return null
-  }
-
-  return data
-}
-
 export const deleteSavedLocation = async (
   userId: string,
   locationId: string
@@ -274,87 +231,4 @@ export const getUserPreferences = async (userId: string): Promise<UserPreference
   }
 
   return data
-}
-
-const updateUserPreferences = async (
-  userId: string,
-  updates: UserPreferencesUpdate
-): Promise<UserPreferences | null> => {
-  const supabase = getSupabaseClient()
-  const { data, error } = await supabase
-    .from('user_preferences')
-    .update(updates)
-    .eq('user_id', userId)
-    .select()
-    .single()
-
-  if (error) {
-    captureDbError('updateUserPreferences', error, { userId, updates })
-    return null
-  }
-
-  return data
-}
-
-// Utility functions for weather app integration
-const getLocationsByUser = async (userId: string, limit: number = 10): Promise<SavedLocation[]> => {
-  const supabase = getSupabaseClient()
-  const { data, error } = await supabase
-    .from('saved_locations')
-    .select('*')
-    .eq('user_id', userId)
-    .order('is_favorite', { ascending: false })
-    .order('updated_at', { ascending: false })
-    .limit(limit)
-
-  if (error) {
-    captureDbError('getLocationsByUser', error, { userId, limit })
-    return []
-  }
-
-  return data || []
-}
-
-const getFavoriteLocations = async (userId: string): Promise<SavedLocation[]> => {
-  const supabase = getSupabaseClient()
-  const { data, error } = await supabase
-    .from('saved_locations')
-    .select('*')
-    .eq('user_id', userId)
-    .eq('is_favorite', true)
-    .order('updated_at', { ascending: false })
-
-  if (error) {
-    captureDbError('getFavoriteLocations', error, { userId })
-    return []
-  }
-
-  return data || []
-}
-
-// PostgREST .or() interpolates raw strings into a filter expression.
-// Strip characters that have meaning to the filter parser before composing
-// the .or() clause so a search term like `x,user_id.eq.<other>` cannot
-// append OR conditions and exfiltrate other rows.
-const sanitizeSearchTerm = (term: string): string =>
-  term.replace(/[,()*:\\"]/g, '').trim()
-
-const searchSavedLocations = async (userId: string, searchTerm: string): Promise<SavedLocation[]> => {
-  const supabase = getSupabaseClient()
-  const safeTerm = sanitizeSearchTerm(searchTerm)
-  if (!safeTerm) return []
-  const { data, error } = await supabase
-    .from('saved_locations')
-    .select('*')
-    .eq('user_id', userId)
-    .or(`location_name.ilike.%${safeTerm}%,city.ilike.%${safeTerm}%,custom_name.ilike.%${safeTerm}%`)
-    .order('is_favorite', { ascending: false })
-    .order('updated_at', { ascending: false })
-
-  if (error) {
-    captureDbError('searchSavedLocations', error, { userId, searchTerm })
-    return []
-  }
-
-  return data || []
 }

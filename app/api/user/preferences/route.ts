@@ -27,7 +27,7 @@ import { withApiRoute } from '@/lib/api/with-api-route'
 
 // GET /api/user/preferences - Fetch user preferences
 export async function GET(request: NextRequest) {
-  return withApiRoute(request, async ({ rateLimitHeaders }) => {
+  return withApiRoute(request, async () => {
     try {
       const supabase = await createServerSupabaseClient()
       const { data: { user } } = await supabase.auth.getUser()
@@ -71,7 +71,7 @@ export async function GET(request: NextRequest) {
 
 // PUT /api/user/preferences - Update user preferences
 export async function PUT(request: NextRequest) {
-  return withApiRoute(request, async ({ rateLimitHeaders }) => {
+  return withApiRoute(request, async () => {
     try {
       const supabase = await createServerSupabaseClient()
       const { data: { user } } = await supabase.auth.getUser()
@@ -138,7 +138,7 @@ export async function PUT(request: NextRequest) {
 
 // POST /api/user/preferences - Create initial user preferences
 export async function POST(request: NextRequest) {
-  return withApiRoute(request, async ({ rateLimitHeaders }) => {
+  return withApiRoute(request, async () => {
     try {
       const supabase = await createServerSupabaseClient()
       const { data: { user } } = await supabase.auth.getUser()

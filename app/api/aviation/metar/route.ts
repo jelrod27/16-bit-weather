@@ -19,7 +19,7 @@ export type { MetarObservation, MetarResponse } from '@/lib/aviation/metar'
 const metarCache = createTtlCache<MetarResponse>({ ttlMs: 10 * 60 * 1000 })
 
 export async function GET(request: NextRequest) {
-  return withApiRoute(request, async ({ rateLimitHeaders }) => {
+  return withApiRoute(request, async () => {
     try {
       const sp = request.nextUrl.searchParams
       const station = sp.get('station')?.toUpperCase()

@@ -19,7 +19,7 @@ if (sentryDsn && isValidSentryDsn(sentryDsn)) {
 
     environment: process.env.NODE_ENV || 'development',
     
-    beforeSend(event, hint) {
+    beforeSend(event) {
       // Only log in development
       if (process.env.NODE_ENV === 'development') {
         console.log('Sentry server event captured:', event);

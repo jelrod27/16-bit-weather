@@ -10,7 +10,6 @@
 import React from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardHeader, CardContent } from '@/components/ui/card';
-import { cn } from '@/lib/utils';
 
 interface NewsSkeletonProps {
   count?: number;

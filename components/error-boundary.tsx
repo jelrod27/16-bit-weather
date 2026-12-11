@@ -168,39 +168,6 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 }
 
-// Higher-order component for easy wrapping
-function withErrorBoundary<P extends object>(
-  Component: React.ComponentType<P>,
-  errorBoundaryProps?: Omit<Props, 'children'>
-) {
-  const WrappedComponent = (props: P) => (
-    <ErrorBoundary {...errorBoundaryProps}>
-      <Component {...props} />
-    </ErrorBoundary>
-  )
-  
-  WrappedComponent.displayName = `withErrorBoundary(${Component.displayName || Component.name})`
-  return WrappedComponent
-}
-
-// Safe render component for conditional rendering
-function SafeRender({ 
-  children, 
-  fallback = null, 
-  condition = true 
-}: { 
-  children: ReactNode
-  fallback?: ReactNode
-  condition?: boolean 
-}) {
-  try {
-    return condition ? <>{children}</> : <>{fallback}</>
-  } catch (error) {
-    console.error('SafeRender error:', error)
-    return <>{fallback}</>
-  }
-}
-
 // Default export wrapper component for layout.tsx
 export default function ErrorBoundaryWrapper({ 
   children 

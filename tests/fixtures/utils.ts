@@ -443,7 +443,6 @@ export async function setupMockAuth(page: Page, userId: string = '00000000-0000-
   // Mock Supabase REST API endpoints (for profile data)
   await page.route('**/rest/v1/**', async (route) => {
     const request = route.request();
-    const method = request.method();
 
     // Allow profile routes to continue (they're handled by stubSupabaseProfile)
     if (request.url().includes('/profiles')) {
@@ -527,10 +526,6 @@ export async function stubSupabaseProfile(page: Page, profile: any): Promise<voi
     }
 
     if (method === 'PATCH') {
-      const url = new URL(request.url());
-      const params = url.searchParams;
-      const select = params.get('select');
-
       return route.fulfill({
         status: 200,
         contentType: 'application/json',

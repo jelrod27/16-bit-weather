@@ -42,10 +42,6 @@ export const createPreferencesSchema = z.object({
   temperature_unit: temperatureUnitSchema.default('fahrenheit'),
 }).strict()
 
-// Inferred types for internal use
-type UpdatePreferencesInput = z.infer<typeof updatePreferencesSchema>
-type CreatePreferencesInput = z.infer<typeof createPreferencesSchema>
-
 /**
  * Helper to format Zod errors into a user-friendly structure
  */
