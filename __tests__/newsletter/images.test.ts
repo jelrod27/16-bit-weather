@@ -21,7 +21,7 @@ describe('newsletter source links', () => {
     'https://www.usgs.gov/programs/VHP/alert-level-system',
     'https://forecast.weather.gov/product.php?issuedby=REV&product=NPW',
     'https://aviationweather.gov/help/',
-    'https://github.com/jelrod27/Weather-application-/blob/main/scripts/newsletter/topics.ts',
+    'https://github.com/jelrod27/16-bit-weather/blob/main/scripts/newsletter/topics.ts',
   ])('allows an explainer citation without trusting lookalike hosts: %s', (url) => {
     expect(allowedBlogUrl(url)).toBe(url);
     expect(allowedBlogUrl(url.replace('https:', 'http:'))).toBeNull();

@@ -68,7 +68,7 @@ describe('newsletter auto-merge head guard', () => {
       ], { env: {
         ...process.env, PATH: root + path.delimiter + process.env.PATH,
         GITHUB_EVENT_PATH: file, GITHUB_EVENT_NAME: eventName, GITHUB_REF_NAME: 'blog/sun-2026-11-01-42',
-        GITHUB_REPOSITORY: 'jelrod27/Weather-application-', LIVE_PR_FILE: liveFile,
+        GITHUB_REPOSITORY: 'jelrod27/16-bit-weather', LIVE_PR_FILE: liveFile,
       }, encoding: 'utf8' });
       fs.writeFileSync(file, JSON.stringify(event()));
       fs.writeFileSync(liveFile, JSON.stringify(event().pull_request));
@@ -161,7 +161,7 @@ describe('newsletter approval after a merge from main', () => {
     ], { cwd: root, encoding: 'utf8', env: {
       ...process.env, PATH: root + path.delimiter + process.env.PATH,
       GITHUB_EVENT_PATH: payload, GITHUB_EVENT_NAME: 'pull_request',
-      GITHUB_REPOSITORY: 'jelrod27/Weather-application-', LIVE_PR_FILE: live,
+      GITHUB_REPOSITORY: 'jelrod27/16-bit-weather', LIVE_PR_FILE: live,
     } });
     expect(result.status).toBe(0);
   });

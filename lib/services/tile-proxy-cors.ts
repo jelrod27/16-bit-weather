@@ -51,7 +51,7 @@ function resolveAllowedOrigin(requestOrigin: string | null): string | null {
     //   weather-application-<hash>-justin-elrods-projects.vercel.app
     //   weather-application-git-<branch>-justin-elrods-projects.vercel.app
     const host = parsed.hostname.toLowerCase();
-    if (/^weather-application-[a-z0-9-]+-justin-elrods-projects\.vercel\.app$/.test(host)) {
+    if (/^(?:weather-application|16-bit-weather)-[a-z0-9-]+-justin-elrods-projects\.vercel\.app$/.test(host)) {
       return requestOrigin;
     }
     // Belt and suspenders for a future project/team rename: the deployment's

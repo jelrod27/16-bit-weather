@@ -64,7 +64,7 @@ export async function runWednesday(onAudit: (audit: CoverageAudit) => void = () 
     version: 1, cadence: 'wednesday_topic', generatedAt: now.toISOString(), window,
     sources: [{
       id: 'editorial-topic', label: `Curated educational topic outline: ${topic.title} (not current observations)`,
-      url: 'https://github.com/jelrod27/Weather-application-/blob/main/scripts/newsletter/topics.ts',
+      url: 'https://github.com/jelrod27/16-bit-weather/blob/main/scripts/newsletter/topics.ts',
       retrievedAt: now.toISOString(), requested: window, covered: [window], status: 'complete', usable: true,
       records: 1, observationStart: null, observationEnd: null, unit: 'curated topic outlines', reasons: [],
     }],

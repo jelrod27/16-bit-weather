@@ -1,12 +1,16 @@
 # 16-Bit Weather
 
-[![CI](https://github.com/jelrod27/Weather-application-/actions/workflows/ci.yml/badge.svg)](https://github.com/jelrod27/Weather-application-/actions/workflows/ci.yml)
+[![CI](https://github.com/jelrod27/16-bit-weather/actions/workflows/ci.yml/badge.svg)](https://github.com/jelrod27/16-bit-weather/actions/workflows/ci.yml)
 [![Live Site](https://img.shields.io/badge/live-16bitweather.co-2563eb)](https://www.16bitweather.co)
 [![License: Fair Source 0.9](https://img.shields.io/badge/license-Fair%20Source%200.9-64748b)](LICENSE)
 
 Live weather forecasts, severe-hazard monitoring, interactive sky & space-weather tools, and meteorology education in a retro-inspired web interface.
 
-[Live site](https://www.16bitweather.co) · [Sky Dome](https://www.16bitweather.co/stargazer#sky) · [Releases](https://github.com/jelrod27/Weather-application-/releases) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md)
+[Live site](https://www.16bitweather.co) · [Sky Dome](https://www.16bitweather.co/stargazer#sky) · [Releases](https://github.com/jelrod27/16-bit-weather/releases) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md)
+
+| Daybreak Forecast | Interactive Sky Dome |
+| :---: | :---: |
+| ![16-Bit Weather Daybreak forecast interface](.github/images/features/forecast-daybreak.png) | ![16-Bit Weather interactive Sky Dome planetarium](.github/images/features/sky-dome.png) |
 
 ## Features
 
@@ -29,8 +33,8 @@ Live weather forecasts, severe-hazard monitoring, interactive sky & space-weathe
 Requires **Node.js 22** (`.nvmrc`), **npm**, and **gitleaks** (enforced by Husky Git hooks).
 
 ```bash
-git clone https://github.com/jelrod27/Weather-application-.git
-cd Weather-application-
+git clone https://github.com/jelrod27/16-bit-weather.git
+cd 16-bit-weather
 npm ci
 cp .env.example .env.local
 npm run dev

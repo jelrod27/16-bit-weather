@@ -3,7 +3,7 @@
 Generates the 16bitweather.co weekly blog posts on two cadences.
 
 - **Wednesday — topic deep-dive.** Pulls one of 16 topics via weighted-random rotation, finds a current-news angle, writes a 600–900-word piece.
-- **Sunday — Rearview + Roadmap.** Recap of past 7 days using real data (Iowa Mesonet, NOAA SPC, NOAA SWPC, USGS), dated NOAA/WPC Lower 48 forecast discussions, and seven UTC days of point forecasts for nine named cities. Source coverage and publication rules are defined by [issue #675](https://github.com/jelrod27/Weather-application-/issues/675), phase 2.
+- **Sunday — Rearview + Roadmap.** Recap of past 7 days using real data (Iowa Mesonet, NOAA SPC, NOAA SWPC, USGS), dated NOAA/WPC Lower 48 forecast discussions, and seven UTC days of point forecasts for nine named cities. Source coverage and publication rules are defined by [issue #675](https://github.com/jelrod27/16-bit-weather/issues/675), phase 2.
 
 See [`planning/prds/PRD-newsletter-redesign.md`](../../planning/prds/PRD-newsletter-redesign.md) for the design.
 
