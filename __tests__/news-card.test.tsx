@@ -60,6 +60,7 @@ describe('NewsCard default & compact variants', () => {
           },
           identity: {
             authority: 'nws',
+            eventId: 'nws:KFWD:TO:W:0001',
             productId: 'urn:oid:2.49.0.1.840.0.123',
           },
           imageUrl: undefined,

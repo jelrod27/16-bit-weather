@@ -107,6 +107,8 @@ describe('BlogArticle live weather cross-links and hero priority', () => {
       external: true,
     })
     expect(resolveArticleMarkdownLink('https://untrusted.example.com/phish')).toBeNull()
+    expect(resolveArticleMarkdownLink('https://www.16bitweather.co//example.org/path')).toBeNull()
+    expect(resolveArticleMarkdownLink('https://www.16bitweather.co/\\example.org/path')).toBeNull()
   })
 
   it('sets fetchPriority="high" on the hero image', () => {

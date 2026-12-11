@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { ArrowRight, MapPin, Newspaper } from 'lucide-react';
 import PageWrapper from '@/components/page-wrapper';
 import NewsFilter from '@/components/news/NewsFilter';
@@ -17,7 +18,7 @@ import { getNewsCategoryToolLink } from '@/lib/news/card-target';
 import {
   buildNewsHref,
   extractLocationNewsToken,
-  parseNewsSearchParams,
+  parseNewsUrlSearchParams,
   type NewsFilterCategory,
   type NewsViewState,
 } from '@/lib/news/query';
@@ -51,6 +52,9 @@ export default function NewsPageClient({
   children,
 }: NewsPageClientProps): React.JSX.Element {
   const [view, setView] = useState<NewsViewState>(initialView);
+  const viewRef = useRef<NewsViewState>(initialView);
+  const searchParams = useSearchParams();
+  const searchKey = searchParams?.toString() ?? '';
   const { currentLocation } = useLocationContext();
   const focusAfterLoad = useRef<NewsSectionId | 'overview' | null>(null);
   const preservePosition = useNewsReadingPosition();
@@ -66,25 +70,34 @@ export default function NewsPageClient({
   const toolLink = getNewsCategoryToolLink(view.category);
 
   const updateView = (updater: (previous: NewsViewState) => NewsViewState, mode: 'push' | 'replace' = 'push') => {
-    setView(previous => {
-      const next = updater(previous);
-      if (typeof window !== 'undefined') {
-        const nextUrl = buildNewsHref(next);
-        const currentUrl = `${window.location.pathname}${window.location.search}`;
-        if (nextUrl !== currentUrl) {
-          if (mode === 'push') window.history.pushState(null, '', nextUrl);
-          else window.history.replaceState(null, '', nextUrl);
-        }
+    const next = updater(viewRef.current);
+    viewRef.current = next;
+    setView(next);
+    if (typeof window !== 'undefined') {
+      const nextUrl = buildNewsHref(next);
+      const currentUrl = `${window.location.pathname}${window.location.search}`;
+      if (nextUrl !== currentUrl) {
+        if (mode === 'push') window.history.pushState(null, '', nextUrl);
+        else window.history.replaceState(null, '', nextUrl);
       }
-      return next;
-    });
+    }
   };
 
   useEffect(() => {
-    const onPopState = () => {
-      const params = Object.fromEntries(new URLSearchParams(window.location.search).entries());
+    const parsed = parseNewsUrlSearchParams(new URLSearchParams(searchKey));
+    if (buildNewsHref(viewRef.current) !== buildNewsHref(parsed)) {
       focusAfterLoad.current = null;
-      setView(parseNewsSearchParams(params));
+      viewRef.current = parsed;
+      setView(parsed);
+    }
+  }, [searchKey]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      const parsed = parseNewsUrlSearchParams(new URLSearchParams(window.location.search));
+      focusAfterLoad.current = null;
+      viewRef.current = parsed;
+      setView(parsed);
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);

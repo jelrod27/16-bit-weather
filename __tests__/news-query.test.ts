@@ -2,6 +2,7 @@ import {
   buildNewsHref,
   extractLocationNewsToken,
   parseNewsSearchParams,
+  parseNewsUrlSearchParams,
 } from '@/lib/news/query';
 import { getNewsCategoryToolLink, resolveNewsCardTarget } from '@/lib/news/card-target';
 import type { RSSItem } from '@/lib/services/rss/parse-feed';
@@ -35,6 +36,21 @@ describe('news URL query helpers', () => {
       query: '',
       offset: 0,
     });
+  });
+
+  it('bounds offset to the feed API maximum (10000) and rejects out-of-range offsets', () => {
+    expect(parseNewsSearchParams({ section: 'reading', offset: '24' }).offset).toBe(24);
+    expect(parseNewsSearchParams({ section: 'reading', offset: '10000' }).offset).toBe(10_000);
+    expect(parseNewsSearchParams({ section: 'reading', offset: '10001' }).offset).toBe(0);
+    expect(parseNewsSearchParams({ section: 'reading', offset: '99999999999999999999' }).offset).toBe(0);
+  });
+
+  it('matches server first-value duplicate-parameter policy in URLSearchParams parsing', () => {
+    const params = new URLSearchParams('category=space&category=severe&section=reading&offset=24');
+    expect(parseNewsUrlSearchParams(params)).toEqual(
+      parseNewsSearchParams({ category: ['space', 'severe'], section: 'reading', offset: '24' }),
+    );
+    expect(parseNewsUrlSearchParams(params).category).toBe('space');
   });
 
   it('builds minimal canonical /news URLs', () => {

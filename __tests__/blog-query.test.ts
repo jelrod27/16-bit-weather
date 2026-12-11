@@ -11,6 +11,7 @@ import {
   blogPostHref,
   blogTotalPages,
   filterBlogPosts,
+  getPostCadence,
   parseBlogIndexQuery,
   tagSlug,
 } from '@/lib/blog/query'
@@ -108,6 +109,22 @@ describe('filterBlogPosts', () => {
 
   it('returns everything when neither filter is set', () => {
     expect(filterBlogPosts(posts, { category: null, tag: null })).toHaveLength(3)
+  })
+
+  it('preserves legacy Sunday dispatches lacking cadence and weekly tags while keeping explicit cadence authoritative', () => {
+    const legacySunday = {
+      slug: '2026-03-29-spring-storms-solar-flares-late-freeze',
+      tags: ['severe weather', 'space weather'],
+    }
+    const explicitWednesday = {
+      slug: '2026-03-29-spring-storms-solar-flares-late-freeze',
+      cadence: 'wednesday_topic',
+      tags: ['weekly-dispatch'],
+    }
+    expect(getPostCadence(legacySunday)).toBe('sunday')
+    expect(getPostCadence(explicitWednesday)).toBe('wednesday')
+    expect(filterBlogPosts([legacySunday], { category: null, tag: null, cadence: 'sunday' })).toHaveLength(1)
+    expect(filterBlogPosts([legacySunday], { category: null, tag: null, cadence: 'wednesday' })).toHaveLength(0)
   })
 })
 

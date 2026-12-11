@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import { Suspense, type ReactElement } from 'react';
 import NewsPageClient, { type LatestNewsDispatch } from '@/components/news/NewsPageClient';
 import NewsSeoContent from '@/components/news/news-seo-content';
 import { getAllPosts } from '@/lib/blog';
@@ -28,8 +28,10 @@ export default async function NewsPage({ searchParams }: NewsPageProps): Promise
     : null;
 
   return (
-    <NewsPageClient initialView={initialView} latestDispatch={latestDispatch}>
-      <NewsSeoContent />
-    </NewsPageClient>
+    <Suspense fallback={<NewsSeoContent />}>
+      <NewsPageClient initialView={initialView} latestDispatch={latestDispatch}>
+        <NewsSeoContent />
+      </NewsPageClient>
+    </Suspense>
   );
 }

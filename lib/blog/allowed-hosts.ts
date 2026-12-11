@@ -95,6 +95,13 @@ export function resolveArticleMarkdownLink(
     const parsed = new URL(safe);
     const host = parsed.hostname.toLowerCase();
     if (host === 'www.16bitweather.co' || host === '16bitweather.co') {
+      if (
+        !parsed.pathname.startsWith('/') ||
+        parsed.pathname.startsWith('//') ||
+        parsed.pathname.startsWith('/\\')
+      ) {
+        return null;
+      }
       const relative = `${parsed.pathname}${parsed.search}${parsed.hash}`;
       return { href: relative || '/', external: false };
     }

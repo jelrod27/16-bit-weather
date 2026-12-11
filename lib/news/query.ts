@@ -29,6 +29,7 @@ export interface NewsViewState {
 const VALID_CATEGORIES = new Set<string>(NEWS_FILTER_CATEGORIES);
 const VALID_SECTIONS = new Set<string>(NEWS_SECTION_IDS);
 const MAX_QUERY_LENGTH = 200;
+const MAX_NEWS_OFFSET = 10_000;
 
 function firstParam(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
@@ -52,10 +53,26 @@ export function parseNewsSearchParams(
   const rawOffset = firstParam(params.offset);
   let offset = 0;
   if (section && rawOffset && /^\d+$/.test(rawOffset)) {
-    offset = Number(rawOffset);
+    const parsedOffset = Number(rawOffset);
+    if (Number.isSafeInteger(parsedOffset) && parsedOffset >= 0 && parsedOffset <= MAX_NEWS_OFFSET) {
+      offset = parsedOffset;
+    }
   }
 
   return section ? { category, query, section, offset } : { category, query, offset: 0 };
+}
+
+/**
+ * Parse a browser `URLSearchParams` instance using the exact same first-value
+ * policy for duplicate parameters as server `parseNewsSearchParams`.
+ */
+export function parseNewsUrlSearchParams(searchParams: URLSearchParams): NewsViewState {
+  return parseNewsSearchParams({
+    category: searchParams.get('category') ?? undefined,
+    q: searchParams.get('q') ?? undefined,
+    section: searchParams.get('section') ?? undefined,
+    offset: searchParams.get('offset') ?? undefined,
+  });
 }
 
 /** Canonical href for a /news view state (omits default values). */

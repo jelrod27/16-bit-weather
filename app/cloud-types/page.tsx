@@ -16,7 +16,7 @@
 
 
 import React, { useState } from "react"
-import Link from "next/link"
+import Link from "@/components/education/weather-learning-link"
 import PageWrapper from "@/components/page-wrapper"
 import EducationBreadcrumb from "@/components/education/education-breadcrumb"
 import GuideIndex from "@/components/education/guide-index"

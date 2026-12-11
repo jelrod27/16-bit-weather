@@ -49,12 +49,30 @@ export interface BlogIndexQuery {
   page: number | null
 }
 
-/** Infer editorial cadence (`sunday` dispatch vs `wednesday` deep-dive) from frontmatter/tags. */
-export function getPostCadence(post: { cadence?: string; tags: string[] }): BlogCadenceFilter {
+/** Known legacy Sunday dispatches that predate frontmatter `cadence` and `weekly-*` tags. */
+const LEGACY_SUNDAY_DISPATCH_SLUGS: ReadonlySet<string> = new Set([
+  '2026-03-29-spring-storms-solar-flares-late-freeze',
+  '2026-04-05-shaking-earth-quiet-sun-pacific-tremors',
+  '2026-04-12-super-el-nino-severe-weather-week',
+  '2026-04-19-this-week-in-weather-lyrids-severe-pattern-earth-day',
+])
+
+/** Infer editorial cadence (`sunday` dispatch vs `wednesday` deep-dive) from frontmatter/tags/legacy slug. */
+export function getPostCadence(post: {
+  slug?: string
+  cadence?: string
+  tags: string[]
+}): BlogCadenceFilter {
   if (post.cadence === 'sunday_rearview') return 'sunday'
   if (post.cadence === 'wednesday_topic') return 'wednesday'
   const slugs = post.tags.map(tagSlug)
   if (slugs.includes('weekly-recap') || slugs.includes('weekly-dispatch')) return 'sunday'
+  if (
+    post.slug &&
+    (LEGACY_SUNDAY_DISPATCH_SLUGS.has(post.slug) || post.slug.startsWith('this-week-in-weather'))
+  ) {
+    return 'sunday'
+  }
   return 'wednesday'
 }
 
@@ -92,6 +110,7 @@ export function parseBlogIndexQuery(params: BlogIndexSearchParams): BlogIndexQue
 
 /** A post as far as index filtering is concerned. */
 interface FilterablePost {
+  slug?: string
   tags: string[]
   cadence?: string
   title?: string
