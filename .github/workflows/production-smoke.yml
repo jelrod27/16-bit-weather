@@ -60,7 +60,7 @@ jobs:
         run: |
           set -euo pipefail
           base='https://www.16bitweather.co'
-          for route in / /about /weather/new-york-ny /sitemap.xml; do
+          for route in / /about /weather/new-york-ny /stargazer /radar /sitemap.xml; do
             status=$(curl --silent --show-error --connect-timeout 10 --max-time 30 \
               --output /dev/null --write-out '%{http_code}' "$base$route")
             if [ "$status" != 200 ]; then

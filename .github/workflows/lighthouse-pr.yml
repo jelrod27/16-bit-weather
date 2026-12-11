@@ -52,4 +52,4 @@ jobs:
         with:
           name: lighthouseci-${{ github.run_id }}
           path: lighthouseci-reports/
-          retention-days: 14
+          retention-days: 7

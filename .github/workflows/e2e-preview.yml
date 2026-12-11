@@ -11,7 +11,11 @@ permissions: {}
 jobs:
   preview-event:
     name: Preview Event
-    if: contains(github.event.deployment.environment, 'Preview')
+    if: >-
+      contains(github.event.deployment.environment, 'Preview') &&
+      (github.event.deployment_status.state == 'success' ||
+       github.event.deployment_status.state == 'failure' ||
+       github.event.deployment_status.state == 'error')
     runs-on: ubuntu-latest
     timeout-minutes: 1
     steps:

@@ -8,7 +8,7 @@
 // Run from the repository root. js-yaml is already a transitive dependency.
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import yaml from 'js-yaml';
+import { load } from 'js-yaml';
 
 const dir = path.join(process.cwd(), '.github', 'workflows');
 let failures = 0;
@@ -16,7 +16,7 @@ let failures = 0;
 for (const file of readdirSync(dir).filter((name) => /\.ya?ml$/.test(name)).sort()) {
   let doc;
   try {
-    doc = yaml.load(readFileSync(path.join(dir, file), 'utf8'));
+    doc = load(readFileSync(path.join(dir, file), 'utf8'));
   } catch (error) {
     console.log(`PARSE FAIL ${file}: ${error.message}`);
     failures += 1;
