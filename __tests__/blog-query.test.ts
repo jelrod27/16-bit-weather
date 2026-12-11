@@ -31,7 +31,13 @@ describe('tagSlug', () => {
 
 describe('parseBlogIndexQuery', () => {
   it('defaults to the unfiltered first page', () => {
-    expect(parseBlogIndexQuery({})).toEqual({ category: null, tag: null, page: 1 })
+    expect(parseBlogIndexQuery({})).toEqual({
+      category: null,
+      tag: null,
+      cadence: null,
+      q: null,
+      page: 1,
+    })
   })
 
   it('accepts a known category and ignores an unknown one', () => {
@@ -44,10 +50,29 @@ describe('parseBlogIndexQuery', () => {
     expect(parseBlogIndexQuery({ tag: '' }).tag).toBeNull()
   })
 
+  it('parses valid cadence and trimmed q parameters', () => {
+    expect(parseBlogIndexQuery({ cadence: 'sunday', q: '  tornado  ' })).toEqual({
+      category: null,
+      tag: null,
+      cadence: 'sunday',
+      q: 'tornado',
+      page: 1,
+    })
+    expect(parseBlogIndexQuery({ cadence: 'daily', q: '   ' })).toEqual({
+      category: null,
+      tag: null,
+      cadence: null,
+      q: null,
+      page: 1,
+    })
+  })
+
   it('takes the first value when a parameter repeats', () => {
     expect(parseBlogIndexQuery({ tag: ['tornadoes', 'aurora'], page: ['2', '9'] })).toEqual({
       category: null,
       tag: 'tornadoes',
+      cadence: null,
+      q: null,
       page: 2,
     })
   })
@@ -117,6 +142,9 @@ describe('blogIndexHref', () => {
       '/blog?category=space-weather&page=2',
     )
     expect(blogIndexHref({ tag: 'severe-weather' })).toBe('/blog?tag=severe-weather')
+    expect(blogIndexHref({ cadence: 'wednesday', q: 'aurora', page: 2 })).toBe(
+      '/blog?cadence=wednesday&q=aurora&page=2',
+    )
   })
 })
 

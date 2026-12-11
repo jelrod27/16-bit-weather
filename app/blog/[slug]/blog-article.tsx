@@ -9,8 +9,9 @@ import Image from 'next/image'
 import { cn } from '@/lib/utils'
 import PageWrapper from '@/components/page-wrapper'
 import { ShareButtons } from '@/components/share-buttons'
+import { getPostCategoryIds } from '@/lib/blog/categories'
 import type { BlogPost } from '@/lib/blog'
-import { allowedBlogUrl } from '@/lib/blog/allowed-hosts'
+import { allowedBlogUrl, resolveArticleMarkdownLink } from '@/lib/blog/allowed-hosts'
 import { blogHeroImage } from '@/lib/blog/hero'
 import { formatBlogDate } from '@/lib/blog/date'
 import { blogIndexHref, tagSlug } from '@/lib/blog/query'
@@ -50,11 +51,18 @@ export function BlogArticle({ post, relatedPosts }: BlogArticleProps) {
     strong: ({ children }) => <strong>{children}</strong>,
     em: ({ children }) => <em>{children}</em>,
     a: ({ href, children }) => {
-      // Keep the existing allow-list for generated source links.
-      const safe = allowedBlogUrl(typeof href === 'string' ? href : null)
-      if (!safe) return <span>{children}</span>
+      // Keep the existing allow-list for generated source links, opening same-site links in-tab.
+      const target = resolveArticleMarkdownLink(typeof href === 'string' ? href : null)
+      if (!target) return <span>{children}</span>
+      if (!target.external) {
+        return (
+          <Link href={target.href} className="underline text-[hsl(var(--primary))]">
+            {children}
+          </Link>
+        )
+      }
       return (
-        <a href={safe} className="underline text-[hsl(var(--primary))]" target="_blank" rel="noopener noreferrer">{children}</a>
+        <a href={target.href} className="underline text-[hsl(var(--primary))]" target="_blank" rel="noopener noreferrer">{children}</a>
       )
     },
     code: ({ children }) => (
@@ -224,6 +232,66 @@ export function BlogArticle({ post, relatedPosts }: BlogArticleProps) {
             >
               City Climate Guides →
             </Link>
+            <Link
+              href="/news"
+              className="text-[hsl(var(--primary))] underline underline-offset-4 hover:opacity-80 transition-opacity"
+            >
+              Earth &amp; Space News →
+            </Link>
+            <Link
+              href="/alerts"
+              className="text-[hsl(var(--primary))] underline underline-offset-4 hover:opacity-80 transition-opacity"
+            >
+              Bitwatch Alerts →
+            </Link>
+            {getPostCategoryIds(post.tags).includes('space-weather') && (
+              <>
+                <Link
+                  href="/space-weather"
+                  className="text-[hsl(var(--primary))] underline underline-offset-4 hover:opacity-80 transition-opacity"
+                >
+                  Space Weather Monitor →
+                </Link>
+                <Link
+                  href="/stargazer"
+                  className="text-[hsl(var(--primary))] underline underline-offset-4 hover:opacity-80 transition-opacity"
+                >
+                  Stargazer Sky Forecast →
+                </Link>
+              </>
+            )}
+            {getPostCategoryIds(post.tags).includes('severe-weather') && (
+              <>
+                <Link
+                  href="/severe"
+                  className="text-[hsl(var(--primary))] underline underline-offset-4 hover:opacity-80 transition-opacity"
+                >
+                  SPC Severe Outlook →
+                </Link>
+                <Link
+                  href="/weather-systems"
+                  className="text-[hsl(var(--primary))] underline underline-offset-4 hover:opacity-80 transition-opacity"
+                >
+                  Weather Systems →
+                </Link>
+              </>
+            )}
+            {getPostCategoryIds(post.tags).includes('climate-earth') && (
+              <>
+                <Link
+                  href="/earth-sciences"
+                  className="text-[hsl(var(--primary))] underline underline-offset-4 hover:opacity-80 transition-opacity"
+                >
+                  Earth Sciences →
+                </Link>
+                <Link
+                  href="/education/glossary"
+                  className="text-[hsl(var(--primary))] underline underline-offset-4 hover:opacity-80 transition-opacity"
+                >
+                  Weather Glossary →
+                </Link>
+              </>
+            )}
           </div>
         </section>
 

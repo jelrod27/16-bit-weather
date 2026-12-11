@@ -4,6 +4,7 @@ import matter from 'gray-matter'
 
 import { publicationErrors } from '@/lib/newsletter/publication'
 import { BLOG_CATEGORIES, getPostCategoryIds, type BlogCategory } from './categories'
+import { extractKeyTermsFromGlossary } from './key-terms'
 
 // Re-export the category layer so server code can import everything from
 // `@/lib/blog`. Client components should import from `@/lib/blog/categories`
@@ -121,7 +122,9 @@ export function getAllPosts(): BlogPost[] {
       generation_retries: data.generation_retries,
       word_count: data.word_count,
       closer_used: data.closer_used,
-      keyTerms: Array.isArray(data.keyTerms) ? data.keyTerms : undefined,
+      keyTerms: Array.isArray(data.keyTerms)
+        ? data.keyTerms
+        : extractKeyTermsFromGlossary(content, Array.isArray(data.tags) ? data.tags : [], 4),
     } as BlogPost
   })
   

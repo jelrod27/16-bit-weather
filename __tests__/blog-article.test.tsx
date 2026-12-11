@@ -26,6 +26,7 @@ jest.mock('@/components/share-buttons', () => ({
 }))
 
 import { BlogArticle } from '@/app/blog/[slug]/blog-article'
+import { resolveArticleMarkdownLink } from '@/lib/blog/allowed-hosts'
 
 const basePost: BlogPost = {
   slug: 'sunday-outlook',
@@ -68,13 +69,44 @@ describe('BlogArticle source coverage disclosure', () => {
 })
 
 describe('BlogArticle live weather cross-links and hero priority', () => {
-  it('renders Track Live Weather cross-links to radar, warnings, and climate guides', () => {
+  it('renders Track Live Weather cross-links to radar, warnings, news, alerts, and climate guides', () => {
     render(<BlogArticle post={{ ...basePost, coverageStatus: 'complete' }} relatedPosts={[]} />)
 
     const strip = screen.getByRole('heading', { name: 'Track Live Weather' }).closest('section')!
     expect(within(strip).getByRole('link', { name: /Live & 3h Future Radar/ })).toHaveAttribute('href', '/radar')
     expect(within(strip).getByRole('link', { name: /Active NWS Warnings/ })).toHaveAttribute('href', '/warnings')
     expect(within(strip).getByRole('link', { name: /City Climate Guides/ })).toHaveAttribute('href', '/weather')
+    expect(within(strip).getByRole('link', { name: /Earth & Space News/ })).toHaveAttribute('href', '/news')
+    expect(within(strip).getByRole('link', { name: /Bitwatch Alerts/ })).toHaveAttribute('href', '/alerts')
+  })
+
+  it('renders topic-matched links for space-weather dispatches', () => {
+    render(
+      <BlogArticle
+        post={{ ...basePost, tags: ['aurora', 'solar flare'], coverageStatus: 'complete' }}
+        relatedPosts={[]}
+      />,
+    )
+
+    const strip = screen.getByRole('heading', { name: 'Track Live Weather' }).closest('section')!
+    expect(within(strip).getByRole('link', { name: /Space Weather Monitor/ })).toHaveAttribute('href', '/space-weather')
+    expect(within(strip).getByRole('link', { name: /Stargazer Sky Forecast/ })).toHaveAttribute('href', '/stargazer')
+  })
+
+  it('opens verified 16bitweather.co markdown links in-tab and keeps allowlisted hosts external', () => {
+    expect(resolveArticleMarkdownLink('https://www.16bitweather.co/radar?lat=37#map')).toEqual({
+      href: '/radar?lat=37#map',
+      external: false,
+    })
+    expect(resolveArticleMarkdownLink('https://16bitweather.co/education/glossary')).toEqual({
+      href: '/education/glossary',
+      external: false,
+    })
+    expect(resolveArticleMarkdownLink('https://www.noaa.gov/')).toEqual({
+      href: 'https://www.noaa.gov/',
+      external: true,
+    })
+    expect(resolveArticleMarkdownLink('https://untrusted.example.com/phish')).toBeNull()
   })
 
   it('sets fetchPriority="high" on the hero image', () => {

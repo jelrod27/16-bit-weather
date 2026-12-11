@@ -80,3 +80,26 @@ export function allowedBlogUrl(href: string | undefined | null): string | null {
   if (parsed.protocol !== 'https:') return null;
   return ALLOWED_BLOG_LINK_HOSTS.has(parsed.hostname.toLowerCase()) ? href : null;
 }
+
+/**
+ * Resolves an allowlisted blog markdown link for navigation: first-party
+ * 16bitweather.co URLs become relative same-tab routes while external authorities
+ * stay external links. Disallowed or unsafe URLs return null.
+ */
+export function resolveArticleMarkdownLink(
+  href: string | undefined | null,
+): { href: string; external: boolean } | null {
+  const safe = allowedBlogUrl(href);
+  if (!safe) return null;
+  try {
+    const parsed = new URL(safe);
+    const host = parsed.hostname.toLowerCase();
+    if (host === 'www.16bitweather.co' || host === '16bitweather.co') {
+      const relative = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+      return { href: relative || '/', external: false };
+    }
+  } catch {
+    return null;
+  }
+  return { href: safe, external: true };
+}

@@ -18,7 +18,7 @@ import { getPostCategoryIds } from './categories'
 /** Accent types understood by /api/og/blog (see app/api/og/blog/route.tsx). */
 type OgType = 'severe' | 'space' | 'education' | 'record' | 'dispatch'
 
-function ogTypeForTags(tags: string[]): OgType {
+export function ogTypeForTags(tags: string[]): OgType {
   const categories = getPostCategoryIds(tags)
   if (categories.includes('severe-weather')) return 'severe'
   if (categories.includes('space-weather')) return 'space'
