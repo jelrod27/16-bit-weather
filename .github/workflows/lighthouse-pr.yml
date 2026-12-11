@@ -3,20 +3,22 @@ name: Lighthouse (PR)
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: lighthouse-pr-${{ github.workflow }}-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: lighthouse-pr-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lighthouse:
     name: Lighthouse Performance Gate
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 25
     env:
       NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
       NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder-anon-key
@@ -40,10 +42,13 @@ jobs:
       - name: Build app
         run: npm run build
 
-      - name: Run Lighthouse CI
+      - name: Run Lighthouse CI (desktop gate)
         run: npm run lighthouse
 
+      # Mobile Lighthouse assertions are warn-only; run post-merge on main and on
+      # manual dispatch so PRs don't wait ~2.5 extra minutes for non-blocking checks.
       - name: Run Lighthouse CI on mobile forecast, radar, and sky reading
+        if: github.event_name != 'pull_request'
         run: npm run lighthouse:mobile
 
       - name: Upload Lighthouse artifacts
