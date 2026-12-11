@@ -61,14 +61,28 @@ jobs:
           # could read it. Git is authenticated explicitly at the push instead.
           persist-credentials: false
 
+      # Re-verify edition eligibility before installing or generating so reruns
+      # of failed jobs and runs delayed past 00:00 UTC never open duplicate PRs
+      # or generate outside the edition day.
+      - name: Re-verify edition eligibility
+        id: edition
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEWSLETTER_DRY_RUN: ${{ inputs.dry_run }}
+          NEWSLETTER_CRON: ${{ github.event.schedule }}
+        run: bash scripts/newsletter/check-edition.sh
+
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.edition.outputs.date != ''
         with:
           node-version-file: '.nvmrc'
           cache: 'npm'
 
       - run: npm ci
+        if: steps.edition.outputs.date != ''
 
       - name: Install gitleaks
+        if: steps.edition.outputs.date != ''
         env:
           GITLEAKS_VERSION: '8.30.1'
         run: |
@@ -84,6 +98,7 @@ jobs:
           gitleaks version
 
       - name: Generate newsletter post
+        if: steps.edition.outputs.date != ''
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           NEWSLETTER_OPENAI_MODEL: ${{ vars.NEWSLETTER_OPENAI_MODEL }}
@@ -97,7 +112,7 @@ jobs:
           fi
 
       - name: Preserve candidate and audit artifacts
-        if: always()
+        if: ${{ always() && steps.edition.outputs.date != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: newsletter-${{ inputs.cadence }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -110,14 +125,14 @@ jobs:
 
       - name: Prepare validated PR inputs
         id: candidate
-        if: ${{ inputs.dry_run != true }}
+        if: ${{ steps.edition.outputs.date != '' && inputs.dry_run != true }}
         run: npx tsx scripts/newsletter/workflow-result.ts
 
       - name: Open PR for editorial review
-        if: ${{ inputs.dry_run != true }}
+        if: ${{ steps.edition.outputs.date != '' && inputs.dry_run != true }}
         env:
           GH_TOKEN: ${{ secrets.CONTENT_BOT_TOKEN }}
-          EDITION_DATE: ${{ needs.preflight.outputs.edition_date }}
+          EDITION_DATE: ${{ steps.edition.outputs.date }}
           POST_FILE: ${{ steps.candidate.outputs.post_file }}
           AUDIT_FILE: ${{ steps.candidate.outputs.audit_file }}
           RECEIPT_FILE: ${{ steps.candidate.outputs.receipt_file }}

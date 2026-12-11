@@ -4,6 +4,8 @@ import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 
+import { load as loadYaml } from 'js-yaml';
+
 import { validateNewsletterAutoMergeHead } from '../scripts/newsletter/check-auto-merge-head';
 
 const WORKFLOW_FILES = [
@@ -301,18 +303,25 @@ describe.each(WORKFLOW_FILES)('%s', (workflowPath) => {
     expect(result.calls).toEqual([]);
   });
 
-  it('runs preflight outside the production environment before installing or generating', () => {
-    const preflightJob = shared.slice(shared.indexOf('  preflight:'), shared.indexOf('  generate:'));
-    const generateJob = shared.slice(shared.indexOf('  generate:'));
-    expect(preflightJob).not.toContain('environment: production');
-    expect(preflightJob).toContain('NEWSLETTER_CRON: ${{ github.event.schedule }}');
-    expect(preflightJob).toContain('run: bash scripts/newsletter/check-edition.sh');
-    expect(generateJob).toContain('needs: preflight');
-    expect(generateJob).toContain("if: needs.preflight.outputs.edition_date != ''");
-    expect(generateJob).toContain('environment: production');
-    expect(shared.indexOf('run: bash scripts/newsletter/check-edition.sh')).toBeLessThan(
-      shared.indexOf('run: npm ci'),
-    );
+  it('runs preflight outside the production environment and re-checks eligibility in generate before npm ci', () => {
+    const parsed = loadYaml(shared) as {
+      jobs: {
+        preflight: { environment?: unknown; steps: Array<{ run?: string }> };
+        generate: { needs?: string; if?: string; environment?: unknown; steps: Array<{ id?: string; if?: string; run?: string }> };
+      };
+    };
+    expect(parsed.jobs.preflight.environment).toBeUndefined();
+    expect(parsed.jobs.preflight.steps.some(step => step.run === 'bash scripts/newsletter/check-edition.sh')).toBe(true);
+    expect(parsed.jobs.generate.needs).toBe('preflight');
+    expect(parsed.jobs.generate.if).toBe("needs.preflight.outputs.edition_date != ''");
+    expect(parsed.jobs.generate.environment).toBe('production');
+
+    const generateSteps = parsed.jobs.generate.steps;
+    const recheckIdx = generateSteps.findIndex(step => step.id === 'edition' && step.run === 'bash scripts/newsletter/check-edition.sh');
+    const npmCiIdx = generateSteps.findIndex(step => step.run === 'npm ci');
+    expect(recheckIdx).toBeGreaterThanOrEqual(0);
+    expect(npmCiIdx).toBeGreaterThan(recheckIdx);
+    expect(generateSteps[npmCiIdx].if).toContain("steps.edition.outputs.date != ''");
   });
 
   it('installs the pinned gitleaks release before generating content', () => {
@@ -346,7 +355,7 @@ describe.each(WORKFLOW_FILES)('%s', (workflowPath) => {
     expect(validateNewsletterAutoMergeHead({ pull_request: { ...pr, head: { ...pr.head, sha: 'b'.repeat(40) } } }).length).toBeGreaterThan(0);
     expect(shared).not.toContain('--admin');
     const step = shared.slice(shared.indexOf('      - name: Open PR'));
-    expect(step).toContain('if: ${{ inputs.dry_run != true }}');
+    expect(step).toContain("if: ${{ steps.edition.outputs.date != '' && inputs.dry_run != true }}");
   });
 
   it('does not request a merge when PR creation fails', () => {
@@ -418,7 +427,7 @@ describe.each(WORKFLOW_FILES)('%s', (workflowPath) => {
   });
 
   it('preserves failure artifacts and opens publishing PRs for both coverage outcomes', () => {
-    expect(shared).toContain('if: always()');
+    expect(shared).toContain("if: ${{ always() && steps.edition.outputs.date != '' }}");
     expect(shared).toContain('name: newsletter-${{ inputs.cadence }}-${{ github.run_id }}-${{ github.run_attempt }}');
     expect(shared).toContain('newsletter-output/');
     expect(shared).toContain('content/blog/');
