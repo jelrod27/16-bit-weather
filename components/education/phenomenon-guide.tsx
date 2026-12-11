@@ -153,7 +153,12 @@ export default function PhenomenonGuide({ phenomenon, guide }: PhenomenonGuidePr
 
         <RelatedGuides kind="phenomenon" slug={guide.slug} />
 
-        <LiveWeatherStrip />
+        <LiveWeatherStrip
+          extraLinks={[
+            { href: '/severe', label: 'Severe Weather Outlook →' },
+            { href: '/news', label: 'Earth & Space News →' },
+          ]}
+        />
 
         <nav className="mt-10 pt-6 border-t border-subtle flex flex-wrap gap-x-6 gap-y-2 guide-data">
           <Link href="/fun-facts" style={{ color: 'var(--weather-primary)' }}>

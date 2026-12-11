@@ -16,11 +16,13 @@
 
 
 import { useState } from "react"
+import Link from "next/link"
 import PageWrapper from "@/components/page-wrapper"
 import EducationBreadcrumb from "@/components/education/education-breadcrumb"
 import GuideIndex from "@/components/education/guide-index"
 import EducationBackLink from "@/components/education/education-back-link"
 import PhenomenonSources from "@/components/education/phenomenon-sources"
+import { FEATURED_DETAIL_SLUGS, getEducationDetailHref } from "@/lib/education/entries"
 import { ChevronDown, ChevronUp } from "lucide-react"
 import { themeTokens } from '@/lib/theme-tokens'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
@@ -244,6 +246,17 @@ export default function FunFactsPage() {
                           {phenomenon.bitFact}
                         </p>
                       </div>
+
+                      {FEATURED_DETAIL_SLUGS.phenomenon.includes(phenomenon.id) && (
+                        <div className="pt-2">
+                          <Link
+                            href={getEducationDetailHref('phenomenon', phenomenon.id)}
+                            className="inline-block font-mono text-xs font-bold uppercase tracking-wider text-primary underline underline-offset-4"
+                          >
+                            Open shareable guide →
+                          </Link>
+                        </div>
+                      )}
                     </div>
                   )}
                   <PhenomenonSources sources={phenomenon.sources} />

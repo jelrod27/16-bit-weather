@@ -101,7 +101,12 @@ export default function PhenomenonDetail({ phenomenon, related }: PhenomenonDeta
 
         {related}
 
-        <LiveWeatherStrip />
+        <LiveWeatherStrip
+          extraLinks={[
+            { href: '/severe', label: 'Severe Weather Outlook →' },
+            { href: '/news', label: 'Earth & Space News →' },
+          ]}
+        />
 
         <div className="flex flex-wrap gap-4 justify-center mt-8">
           <Link href="/fun-facts" className={cn('text-sm font-mono uppercase', themeClasses.text)}>

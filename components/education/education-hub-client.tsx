@@ -226,6 +226,52 @@ export default function EducationHubClient({ latestPosts, shareableGuides }: Edu
               </Card>
             ))}
           </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+            <Card className="container-nested border border-primary/30">
+              <CardContent className="p-5 flex flex-col justify-between h-full">
+                <div>
+                  <span className="text-xs font-mono font-bold uppercase text-primary">
+                    Interactive Lessons
+                  </span>
+                  <h3 className="text-lg font-semibold text-foreground mt-1">
+                    Weather Skills: Clouds, Storms &amp; Radar
+                  </h3>
+                  <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
+                    Three short illustrated lessons linking sky reading directly to your forecast.
+                  </p>
+                </div>
+                <Link
+                  href="/education/weather-skills"
+                  className="inline-flex items-center gap-1 mt-4 text-sm font-semibold text-primary hover:underline"
+                >
+                  Open Weather Skills
+                  <ArrowRight size={14} />
+                </Link>
+              </CardContent>
+            </Card>
+            <Card className="container-nested border border-primary/30">
+              <CardContent className="p-5 flex flex-col justify-between h-full">
+                <div>
+                  <span className="text-xs font-mono font-bold uppercase text-primary">
+                    Live Sky Field Guide
+                  </span>
+                  <h3 className="text-lg font-semibold text-foreground mt-1">
+                    Read Your Sky
+                  </h3>
+                  <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
+                    Match the clouds and sky cues above you to incoming front and storm signals.
+                  </p>
+                </div>
+                <Link
+                  href="/read-your-sky"
+                  className="inline-flex items-center gap-1 mt-4 text-sm font-semibold text-primary hover:underline"
+                >
+                  Open Read Your Sky
+                  <ArrowRight size={14} />
+                </Link>
+              </CardContent>
+            </Card>
+          </div>
         </section>
 
         {/* Main encyclopedia — moved up */}

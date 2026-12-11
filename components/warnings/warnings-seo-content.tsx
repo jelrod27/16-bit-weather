@@ -86,6 +86,18 @@ export default function WarningsSeoContent() {
         <Link href="/severe" className="text-primary underline underline-offset-2">
           severe weather outlook
         </Link>
+        . Review storm terminology in the{' '}
+        <Link href="/education/glossary" className="text-primary underline underline-offset-2">
+          weather glossary
+        </Link>
+        , practice reading radar in{' '}
+        <Link href="/education/weather-skills" className="text-primary underline underline-offset-2">
+          weather skills lessons
+        </Link>
+        , or follow active advisories on the{' '}
+        <Link href="/news" className="text-primary underline underline-offset-2">
+          hazard news wire
+        </Link>
         .
       </p>
 

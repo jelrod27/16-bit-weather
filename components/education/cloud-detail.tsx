@@ -86,7 +86,12 @@ export default function CloudDetail({ cloud, related }: CloudDetailProps) {
 
         {related}
 
-        <LiveWeatherStrip />
+        <LiveWeatherStrip
+          extraLinks={[
+            { href: '/read-your-sky', label: 'Read Your Sky →' },
+            { href: '/stargazer', label: 'Stargazer Sky Forecast →' },
+          ]}
+        />
 
         <div className="flex flex-wrap gap-4 justify-center mt-8">
           <Link href="/cloud-types" className={cn('text-sm font-mono uppercase', themeClasses.text)}>
