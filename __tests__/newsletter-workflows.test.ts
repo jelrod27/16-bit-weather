@@ -10,6 +10,7 @@ const WORKFLOW_FILES = [
   '.github/workflows/newsletter-sunday.yml',
   '.github/workflows/newsletter-wednesday.yml',
 ];
+const SHARED_WORKFLOW_FILE = '.github/workflows/newsletter-shared.yml';
 const GITLEAKS_VERSION = '8.30.1';
 const GITLEAKS_CHECKSUM =
   '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb';
@@ -61,6 +62,7 @@ function extractShellStep(workflow: string, name: string): string {
 }
 
 function runPublicationStep(workflow: string, {
+  cadence = 'sunday' as 'sunday' | 'wednesday',
   createStatus = '0',
   createStderr = '',
   botToken = 'fixture',
@@ -109,7 +111,7 @@ if (command === 'git' && args[0] === 'rev-parse' && args[1] === 'HEAD') process.
       cwd: root, encoding: 'utf8', env: {
         PATH: [bin, dirname(process.execPath), '/usr/bin', '/bin'].join(delimiter),
         GH_TOKEN: botToken, CALL_LOG: log, CREATE_STATUS: createStatus, CREATE_STDERR: createStderr, MERGE_STATUS: mergeStatus,
-        CADENCE: workflow.match(/^\s+CADENCE: (sunday|wednesday)$/m)?.[1],
+        CADENCE: cadence,
         GITHUB_REPOSITORY: 'owner/weather', EDITION_PULLS: JSON.stringify(existingPRs),
         GITHUB_RUN_ID: '42', GITHUB_EVENT_NAME: event, EDITION_DATE: '2026-11-18',
         POST_FILE: `content/blog/${publicationDate}-edition.md`, AUDIT_FILE: 'content/newsletter-audits/edition.json',
@@ -269,39 +271,52 @@ describe('newsletter edition preflight', () => {
   });
 });
 describe.each(WORKFLOW_FILES)('%s', (workflowPath) => {
-  const workflow = readWorkflow(workflowPath);
+  const caller = readWorkflow(workflowPath);
+  const shared = readWorkflow(SHARED_WORKFLOW_FILE);
+  const cadence: 'sunday' | 'wednesday' = workflowPath.endsWith('-sunday.yml') ? 'sunday' : 'wednesday';
+  const prefix = cadence === 'sunday' ? 'sun' : 'wed';
+
+  it('delegates to the shared newsletter workflow with staggered crons and main-push recovery', () => {
+    const day = cadence === 'sunday' ? '0' : '3';
+    const slots = [...caller.matchAll(/cron: '(\d+) (\d+) \* \* (\d)'/g)];
+    expect(slots.map(([, minute, hour, weekday]) => [`${hour}:${minute}`, weekday]))
+      .toEqual(['12:17', '13:29', '14:37', '16:43', '18:09', '21:23'].map(time => [time, day]));
+    expect(caller).toContain('  push:\n    branches: [main]');
+    expect(caller).toContain('cancel-in-progress: false');
+    expect(caller).toContain('uses: ./.github/workflows/newsletter-shared.yml');
+    expect(caller).toContain(`cadence: ${cadence}`);
+    expect(caller).toContain('secrets: inherit');
+  });
 
   it('uses the OpenAI secret for generation and the GitHub bot secret for publishing', () => {
-    const generation = workflow.slice(workflow.indexOf('      - name: Generate'), workflow.indexOf('      - name: Preserve'));
-    const publishing = workflow.slice(workflow.indexOf('      - name: Open PR'));
+    const generation = shared.slice(shared.indexOf('      - name: Generate'), shared.indexOf('      - name: Preserve'));
+    const publishing = shared.slice(shared.indexOf('      - name: Open PR'));
     expect(generation).toContain('OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}');
     expect(generation).not.toContain('CONTENT_BOT_TOKEN');
-    expect(workflow).not.toContain('ANTHROPIC_API_KEY');
+    expect(shared).not.toContain('ANTHROPIC_API_KEY');
     expect(publishing).toContain('GH_TOKEN: ${{ secrets.CONTENT_BOT_TOKEN }}');
     expect(publishing).not.toContain('secrets.OPENAI_API_KEY');
-    const result = runPublicationStep(workflow, { botToken: 'sk-fixture' });
+    const result = runPublicationStep(shared, { cadence, botToken: 'sk-fixture' });
     expect(result.status).toBe(1);
     expect(result.calls).toEqual([]);
   });
 
-  it('schedules staggered opportunities and recovers from pushes to main', () => {
-    const day = workflowPath.endsWith('-sunday.yml') ? '0' : '3';
-    const slots = [...workflow.matchAll(/cron: '(\d+) (\d+) \* \* (\d)'/g)];
-    expect(slots.map(([, minute, hour, weekday]) => [`${hour}:${minute}`, weekday]))
-      .toEqual(['12:17', '13:29', '14:37', '16:43', '18:09', '21:23'].map(time => [time, day]));
-    expect(workflow).toContain('  push:\n    branches: [main]');
-    expect(workflow).toContain('cancel-in-progress: false');
-    expect(workflow).toContain('NEWSLETTER_CRON: ${{ github.event.schedule }}');
-    expect(workflow).toContain('run: bash scripts/newsletter/check-edition.sh');
-    expect(workflow.indexOf('run: bash scripts/newsletter/check-edition.sh')).toBeLessThan(
-      workflow.indexOf('run: npm ci'),
+  it('runs preflight outside the production environment before installing or generating', () => {
+    const preflightJob = shared.slice(shared.indexOf('  preflight:'), shared.indexOf('  generate:'));
+    const generateJob = shared.slice(shared.indexOf('  generate:'));
+    expect(preflightJob).not.toContain('environment: production');
+    expect(preflightJob).toContain('NEWSLETTER_CRON: ${{ github.event.schedule }}');
+    expect(preflightJob).toContain('run: bash scripts/newsletter/check-edition.sh');
+    expect(generateJob).toContain('needs: preflight');
+    expect(generateJob).toContain("if: needs.preflight.outputs.edition_date != ''");
+    expect(generateJob).toContain('environment: production');
+    expect(shared.indexOf('run: bash scripts/newsletter/check-edition.sh')).toBeLessThan(
+      shared.indexOf('run: npm ci'),
     );
-    const prStep = workflow.slice(workflow.indexOf('      - name: Open PR'));
-    expect(prStep).toContain("steps.edition.outputs.date != ''");
   });
 
   it('installs the pinned gitleaks release before generating content', () => {
-    const installerBlock = extractInstallerBlock(workflow);
+    const installerBlock = extractInstallerBlock(shared);
 
     expect(installerBlock).toContain(
       `GITLEAKS_VERSION: '${GITLEAKS_VERSION}'`,
@@ -311,13 +326,13 @@ describe.each(WORKFLOW_FILES)('%s', (workflowPath) => {
     );
     expect(installerBlock).toContain(GITLEAKS_CHECKSUM);
     expectRequiredInstallerCommands(installerBlock);
-    expect(workflow.indexOf('- name: Install gitleaks')).toBeLessThan(
-      workflow.indexOf('- name: Generate '),
+    expect(shared.indexOf('- name: Install gitleaks')).toBeLessThan(
+      shared.indexOf('- name: Generate '),
     );
   });
 
   it('opens a publishing PR for editorial review without requesting auto-merge', () => {
-    const { status, calls, body } = runPublicationStep(workflow);
+    const { status, calls, body } = runPublicationStep(shared, { cadence });
     expect(status).toBe(0);
     const create = calls.findIndex(call => call.command === 'gh' && call.args[0] === 'pr' && call.args[1] === 'create');
     const merge = calls.findIndex(call => call.command === 'gh' && call.args[0] === 'pr' && call.args[1] === 'merge');
@@ -325,17 +340,18 @@ describe.each(WORKFLOW_FILES)('%s', (workflowPath) => {
     expect(merge).toBe(-1);
     expect(body).toContain('<!-- newsletter-generated-head: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -->');
     const ref = calls.find(call => call.command === 'git' && call.args[0] === 'checkout')!.args[2];
-    expect(ref).toBe(`blog/${workflowPath.endsWith('-sunday.yml') ? 'sun' : 'wed'}-2026-11-18-42`);
+    expect(ref).toBe(`blog/${prefix}-2026-11-18-42`);
     const pr = { body, base: { ref: 'main' }, head: { ref, sha: 'a'.repeat(40) } };
     expect(validateNewsletterAutoMergeHead({ pull_request: pr })).toEqual([]);
     expect(validateNewsletterAutoMergeHead({ pull_request: { ...pr, head: { ...pr.head, sha: 'b'.repeat(40) } } }).length).toBeGreaterThan(0);
-    expect(workflow).not.toContain('--admin');
-    const step = workflow.slice(workflow.indexOf('      - name: Open PR'));
-    expect(step).toContain("if: ${{ steps.edition.outputs.date != '' && inputs.dry_run != true }}");
+    expect(shared).not.toContain('--admin');
+    const step = shared.slice(shared.indexOf('      - name: Open PR'));
+    expect(step).toContain('if: ${{ inputs.dry_run != true }}');
   });
 
   it('does not request a merge when PR creation fails', () => {
-    const { status, calls, stdout } = runPublicationStep(workflow, {
+    const { status, calls, stdout } = runPublicationStep(shared, {
+      cadence,
       createStatus: '1',
       createStderr: 'pull request create failed: GraphQL: A pull request already exists (createPullRequest)',
     });
@@ -345,8 +361,8 @@ describe.each(WORKFLOW_FILES)('%s', (workflowPath) => {
   });
 
   it('surfaces an actionable token-permission error when CONTENT_BOT_TOKEN cannot open a PR', () => {
-    const prefix = workflowPath.endsWith('-sunday.yml') ? 'sun' : 'wed';
-    const { status, stdout, stderr } = runPublicationStep(workflow, {
+    const { status, stdout, stderr } = runPublicationStep(shared, {
+      cadence,
       createStatus: '1',
       createStderr: 'pull request create failed: GraphQL: Resource not accessible by personal access token (createPullRequest)',
     });
@@ -358,34 +374,34 @@ describe.each(WORKFLOW_FILES)('%s', (workflowPath) => {
   });
 
   it('does not need merge permission to create an editorial PR', () => {
-    const { status } = runPublicationStep(workflow, { mergeStatus: '1' });
+    const { status } = runPublicationStep(shared, { cadence, mergeStatus: '1' });
     expect(status).toBe(0);
   });
 
   it('leaves a candidate as an artifact if the scheduled edition day ended during generation', () => {
-    const { status, calls } = runPublicationStep(workflow, { publicationDate: '2026-11-19' });
+    const { status, calls } = runPublicationStep(shared, { cadence, publicationDate: '2026-11-19' });
     expect(status).toBe(0);
     expect(calls).toEqual([]);
   });
 
   it('retains a push-triggered candidate that crosses midnight without opening a different edition', () => {
-    const { status, calls } = runPublicationStep(workflow, {
-      event: 'push', publicationDate: '2026-11-19',
+    const { status, calls } = runPublicationStep(shared, {
+      cadence, event: 'push', publicationDate: '2026-11-19',
     });
     expect(status).toBe(0);
     expect(calls).toEqual([]);
   });
 
   it('uses the candidate date in the branch for a manual run that crosses midnight', () => {
-    const { status, calls } = runPublicationStep(workflow, { event: 'workflow_dispatch', publicationDate: '2026-11-19' });
+    const { status, calls } = runPublicationStep(shared, { cadence, event: 'workflow_dispatch', publicationDate: '2026-11-19' });
     expect(status).toBe(0);
     const ref = calls.find(call => call.command === 'git' && call.args[0] === 'checkout')!.args[2];
-    expect(ref).toMatch(/^blog\/(sun|wed)-2026-11-19-42$/);
+    expect(ref).toBe(`blog/${prefix}-2026-11-19-42`);
   });
 
   it('keeps a manual candidate as an artifact if its post-midnight date already has an edition PR', () => {
-    const prefix = workflowPath.endsWith('-sunday.yml') ? 'sun' : 'wed';
-    const { status, calls } = runPublicationStep(workflow, {
+    const { status, calls } = runPublicationStep(shared, {
+      cadence,
       event: 'workflow_dispatch',
       publicationDate: '2026-11-19',
       existingPRs: [{ created_at: '2026-11-19T00:01:00Z', head: {
@@ -397,20 +413,20 @@ describe.each(WORKFLOW_FILES)('%s', (workflowPath) => {
   });
 
   it('keeps the Husky secret scan enabled', () => {
-    expect(workflow).not.toMatch(/\bHUSKY=0\b/);
-    expect(workflow).not.toContain('--no-verify');
+    expect(shared).not.toMatch(/\bHUSKY=0\b/);
+    expect(shared).not.toContain('--no-verify');
   });
 
   it('preserves failure artifacts and opens publishing PRs for both coverage outcomes', () => {
-    expect(workflow).toContain("if: ${{ always() && steps.edition.outputs.date != '' }}");
-    expect(workflow).toMatch(/name: newsletter-(sunday|wednesday)-\$\{\{ github\.run_id \}\}-\$\{\{ github\.run_attempt \}\}/);
-    expect(workflow).toContain('newsletter-output/');
-    expect(workflow).toContain('content/blog/');
-    expect(workflow).not.toContain('--draft');
-    expect(workflow).toContain('git add -- "$POST_FILE" "$AUDIT_FILE" "$RECEIPT_FILE"');
-    expect(workflow).toContain('--body-file newsletter-output/pr-body.md');
-    expect(workflow).toContain('run: npx tsx scripts/newsletter/workflow-result.ts');
-    expect(workflow).not.toContain('git add content/blog/');
+    expect(shared).toContain('if: always()');
+    expect(shared).toContain('name: newsletter-${{ inputs.cadence }}-${{ github.run_id }}-${{ github.run_attempt }}');
+    expect(shared).toContain('newsletter-output/');
+    expect(shared).toContain('content/blog/');
+    expect(shared).not.toContain('--draft');
+    expect(shared).toContain('git add -- "$POST_FILE" "$AUDIT_FILE" "$RECEIPT_FILE"');
+    expect(shared).toContain('--body-file newsletter-output/pr-body.md');
+    expect(shared).toContain('run: npx tsx scripts/newsletter/workflow-result.ts');
+    expect(shared).not.toContain('git add content/blog/');
   });
 });
 
@@ -425,16 +441,13 @@ it('runs coverage enforcement in the required Unit Tests job with base history a
   expect(job).not.toContain('continue-on-error: true');
 });
 
-it('keeps the newsletter installer blocks identical', () => {
-  const installerBlocks = WORKFLOW_FILES.map(readWorkflow)
-    .map(extractInstallerBlock)
-    .map(normalizeInstallerBlock);
-
-  expect(installerBlocks[1]).toBe(installerBlocks[0]);
+it('uses one shared gitleaks installer block across both newsletter cadences', () => {
+  const installerBlock = normalizeInstallerBlock(extractInstallerBlock(readWorkflow(SHARED_WORKFLOW_FILE)));
+  expectRequiredInstallerCommands(installerBlock);
 });
 
 it('rejects an installer block missing a required command', () => {
-  const workflow = readWorkflow(WORKFLOW_FILES[0]).replace(
+  const workflow = readWorkflow(SHARED_WORKFLOW_FILE).replace(
     'tar -xzf "$asset" gitleaks',
     '',
   );
