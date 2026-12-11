@@ -10,7 +10,7 @@ import { ShareButtons } from '@/components/share-buttons'
 import type { BlogCategory, BlogCategoryId } from '@/lib/blog/categories'
 import { blogHeroImage } from '@/lib/blog/hero'
 import { formatBlogDate } from '@/lib/blog/date'
-import { blogIndexHref, blogPostHref, tagSlug } from '@/lib/blog/query'
+import { blogIndexHref, blogPostHref, tagSlug, type BlogCadenceFilter } from '@/lib/blog/query'
 
 /**
  * The subset of a post a card renders. Deliberately not `BlogPost`: the index
@@ -27,6 +27,7 @@ export interface BlogIndexCard {
   tags: string[]
   heroImage: string
   readTime: number
+  cadence?: 'wednesday_topic' | 'sunday_rearview'
 }
 
 interface BlogIndexProps {
@@ -36,6 +37,8 @@ interface BlogIndexProps {
   activeCategory: BlogCategoryId | null
   activeTag: string | null
   activeTagLabel: string | null
+  activeCadence?: BlogCadenceFilter | null
+  activeQuery?: string | null
   page: number
   totalPages: number
   /** Posts matching the active filter across all pages. */
@@ -48,6 +51,12 @@ const CHIP_ON =
   'bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))] border-[hsl(var(--primary))]'
 const CHIP_OFF =
   'border-[hsl(var(--border))] text-[hsl(var(--muted-foreground))] hover:border-[hsl(var(--primary))]'
+
+const CADENCE_OPTIONS: readonly { id: BlogCadenceFilter | null; label: string }[] = [
+  { id: null, label: 'ALL SERIES' },
+  { id: 'sunday', label: 'SUNDAY DISPATCHES' },
+  { id: 'wednesday', label: 'WEDNESDAY DEEP DIVES' },
+]
 
 /**
  * Page numbers to link: always the first, last and current page, plus two
@@ -71,6 +80,8 @@ export function BlogIndex({
   activeCategory,
   activeTag,
   activeTagLabel,
+  activeCadence = null,
+  activeQuery = null,
   page,
   totalPages,
   totalPosts,
@@ -82,7 +93,10 @@ export function BlogIndex({
   const gridPosts = featured ? posts.slice(1) : posts
 
   const filterHref = (category: BlogCategoryId | null) =>
-    blogIndexHref({ category, tag: activeTag })
+    blogIndexHref({ category, cadence: activeCadence, tag: activeTag, q: activeQuery })
+
+  const cadenceHref = (cadence: BlogCadenceFilter | null) =>
+    blogIndexHref({ category: activeCategory, cadence, tag: activeTag, q: activeQuery })
 
   return (
     <PageWrapper>
@@ -118,6 +132,52 @@ export function BlogIndex({
           />
         </div>
 
+        {/* Archive search */}
+        <form
+          method="GET"
+          action="/blog"
+          role="search"
+          aria-label="Search blog archive"
+          className="flex flex-wrap gap-2 justify-center max-w-xl mx-auto"
+        >
+          {activeCategory && <input type="hidden" name="category" value={activeCategory} />}
+          {activeCadence && <input type="hidden" name="cadence" value={activeCadence} />}
+          {activeTag && <input type="hidden" name="tag" value={activeTag} />}
+          <input
+            type="search"
+            name="q"
+            defaultValue={activeQuery ?? ''}
+            placeholder="Search dispatches & deep dives..."
+            aria-label="Search dispatches"
+            maxLength={120}
+            className="flex-1 min-w-[200px] rounded border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3 py-1.5 text-xs font-mono text-foreground placeholder:text-muted-foreground focus:border-[hsl(var(--primary))] focus:outline-none"
+          />
+          <button type="submit" className={cn(CHIP_BASE, CHIP_ON)}>
+            SEARCH
+          </button>
+          {activeQuery && (
+            <Link
+              href={blogIndexHref({ category: activeCategory, cadence: activeCadence, tag: activeTag })}
+              className={cn(CHIP_BASE, CHIP_OFF)}
+            >
+              CLEAR SEARCH
+            </Link>
+          )}
+        </form>
+
+        {/* Cadence switcher */}
+        <div className="flex flex-wrap gap-2 justify-center" aria-label="Editorial series">
+          {CADENCE_OPTIONS.map(option => (
+            <Link
+              key={option.label}
+              href={cadenceHref(option.id)}
+              className={cn(CHIP_BASE, activeCadence === option.id ? CHIP_ON : CHIP_OFF)}
+            >
+              {option.label}
+            </Link>
+          ))}
+        </div>
+
         {/* Category filter — links, not state, so every filtered view is a
             crawlable URL and the server can page within the filter. */}
         {categories.length > 0 && (
@@ -148,7 +208,7 @@ export function BlogIndex({
             </span>
             <span className={cn(CHIP_BASE, CHIP_ON)}>{activeTagLabel ?? activeTag}</span>
             <Link
-              href={blogIndexHref({ category: activeCategory })}
+              href={blogIndexHref({ category: activeCategory, cadence: activeCadence, q: activeQuery })}
               className={cn(CHIP_BASE, CHIP_OFF)}
             >
               CLEAR
@@ -296,7 +356,7 @@ export function BlogIndex({
           >
             {page > 1 ? (
               <Link
-                href={blogIndexHref({ category: activeCategory, tag: activeTag, page: page - 1 })}
+                href={blogIndexHref({ category: activeCategory, cadence: activeCadence, tag: activeTag, q: activeQuery, page: page - 1 })}
                 rel="prev"
                 className={cn(CHIP_BASE, CHIP_OFF)}
               >
@@ -317,7 +377,7 @@ export function BlogIndex({
                   </span>
                 ) : (
                   <Link
-                    href={blogIndexHref({ category: activeCategory, tag: activeTag, page: target })}
+                    href={blogIndexHref({ category: activeCategory, cadence: activeCadence, tag: activeTag, q: activeQuery, page: target })}
                     className={cn(CHIP_BASE, CHIP_OFF)}
                   >
                     {target}
@@ -328,7 +388,7 @@ export function BlogIndex({
 
             {page < totalPages ? (
               <Link
-                href={blogIndexHref({ category: activeCategory, tag: activeTag, page: page + 1 })}
+                href={blogIndexHref({ category: activeCategory, cadence: activeCadence, tag: activeTag, q: activeQuery, page: page + 1 })}
                 rel="next"
                 className={cn(CHIP_BASE, CHIP_OFF)}
               >

@@ -8,16 +8,16 @@
 'use client';
 
 import React from 'react';
-import { ExternalLink, Clock, MapPin, Activity } from 'lucide-react';
+import Link from 'next/link';
+import { ExternalLink, Clock, MapPin, Activity, ArrowRight } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { themeTokens } from '@/lib/theme-tokens';
 import CategoryBadge from './CategoryBadge';
 import PriorityIndicator from './PriorityIndicator';
 import NewsVisual, { NewsHazardFacts } from './NewsVisual';
 import type { RSSItem } from '@/lib/services/rss/rssAggregator';
-import { safeExternalUrl } from '@/lib/safe-url';
+import { resolveNewsCardTarget, type NewsCardTarget } from '@/lib/news/card-target';
 
 interface NewsCardProps {
   item: RSSItem;
@@ -25,20 +25,41 @@ interface NewsCardProps {
   className?: string;
 }
 
+const OVERLAY_LINK_CLASS =
+  'absolute inset-0 z-0 rounded-[inherit] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary';
+
+function CardOverlayLink({
+  target,
+  ariaLabel,
+}: {
+  target: NewsCardTarget | null;
+  ariaLabel: string;
+}) {
+  if (!target) return null;
+  if (!target.external) {
+    return <Link href={target.href} aria-label={ariaLabel} className={OVERLAY_LINK_CLASS} />;
+  }
+  return (
+    <a
+      href={target.href}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={ariaLabel}
+      className={OVERLAY_LINK_CLASS}
+    />
+  );
+}
+
 export default function NewsCard({ item, variant = 'default', className }: NewsCardProps): React.ReactElement {
   const themeClasses = themeTokens.weather;
-  const safeUrl = safeExternalUrl(item.url);
-
-  const openSafeUrl = () => {
-    if (!safeUrl) {
-      console.warn('[NewsCard] dropping unsafe URL', item.url);
-      return;
-    }
-    window.open(safeUrl, '_blank', 'noopener,noreferrer');
-  };
+  const target = resolveNewsCardTarget(item);
 
   // Calculate time ago
   const timeAgo = getTimeAgo(new Date(item.timestamp));
+
+  const ariaLabel = `${item.title} from ${item.source}, ${timeAgo}. ${
+    target?.external === false ? 'View in Warning Center' : 'Opens in new tab'
+  }`;
 
   // Truncate title and description
   const maxTitleLength = variant === 'compact' ? 60 : 80;
@@ -66,31 +87,18 @@ export default function NewsCard({ item, variant = 'default', className }: NewsC
       ? 'border-yellow-500 hover:border-yellow-400'
       : 'border-border';
 
-  // Handle keyboard navigation
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.target !== e.currentTarget) return;
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      openSafeUrl();
-    }
-  };
-
   // Compact variant
   if (variant === 'compact') {
     return (
       <Card
         className={cn(
-          'border-2 transition-all hover:shadow-lg cursor-pointer group card-interactive',
+          'relative border-2 transition-all hover:shadow-lg group card-interactive',
           priorityBorderClass,
           'bg-card',
           className
         )}
-        onClick={openSafeUrl}
-        onKeyDown={handleKeyDown}
-        role="link"
-        tabIndex={0}
-        aria-label={`${item.title} from ${item.source}, ${timeAgo}. Opens in new tab`}
       >
+        <CardOverlayLink target={target} ariaLabel={ariaLabel} />
         <CardContent className="p-4">
           <div className="flex gap-3">
             <NewsVisual item={item} variant="compact" />
@@ -135,17 +143,13 @@ export default function NewsCard({ item, variant = 'default', className }: NewsC
   return (
     <Card
       className={cn(
-        'border-2 transition-all hover:shadow-lg overflow-hidden group flex flex-col h-full cursor-pointer card-interactive',
+        'relative border-2 transition-all hover:shadow-lg overflow-hidden group flex flex-col h-full card-interactive',
         priorityBorderClass,
         'bg-card',
         className
       )}
-      onClick={openSafeUrl}
-      onKeyDown={handleKeyDown}
-      role="link"
-      tabIndex={0}
-      aria-label={`${item.title} from ${item.source}, ${timeAgo}. Opens in new tab`}
     >
+      <CardOverlayLink target={target} ariaLabel={ariaLabel} />
       <NewsVisual item={item} />
 
       {/* Header */}
@@ -168,7 +172,7 @@ export default function NewsCard({ item, variant = 'default', className }: NewsC
         </div>
         <CardTitle
           className={cn(
-            'text-base sm:text-lg font-bold font-mono line-clamp-3',
+            'text-base sm:text-lg font-bold font-mono line-clamp-3 group-hover:underline',
             themeClasses.headerText
           )}
         >
@@ -201,18 +205,19 @@ export default function NewsCard({ item, variant = 'default', className }: NewsC
             {item.source}
           </div>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          className={cn('font-mono font-bold text-xs border-2 flex-shrink-0', 'text-primary')}
-          onClick={(e) => {
-            e.stopPropagation();
-            openSafeUrl();
-          }}
-          aria-label={`Read full article: ${item.title}`}
-        >
-          READ <ExternalLink className="w-3 h-3 ml-1" aria-hidden="true" />
-        </Button>
+        {target && (
+          <span
+            aria-hidden="true"
+            className="inline-flex items-center justify-center rounded-md border-2 border-input bg-background px-3 py-1.5 font-mono font-bold text-xs text-primary flex-shrink-0 group-hover:bg-accent group-hover:text-accent-foreground transition-colors"
+          >
+            {target.actionLabel}{' '}
+            {target.external ? (
+              <ExternalLink className="w-3 h-3 ml-1" aria-hidden="true" />
+            ) : (
+              <ArrowRight className="w-3 h-3 ml-1" aria-hidden="true" />
+            )}
+          </span>
+        )}
       </CardFooter>
     </Card>
   );

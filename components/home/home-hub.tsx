@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { themeTokens } from '@/lib/theme-tokens';
 import { getCategoryConfig } from '@/components/news/CategoryBadge';
@@ -113,11 +114,22 @@ export default function HomeHub({ userLocation, className }: HomeHubProps) {
           />
           LOCAL WEATHER & GLOBAL UPDATES
         </h2>
-        {data.headline.lastUpdatedLabel ? (
-          <p className={cn('text-[10px] font-mono opacity-60', themeClasses.text)}>
-            {data.headline.lastUpdatedLabel}
-          </p>
-        ) : null}
+        <div className="flex items-center gap-3 shrink-0">
+          {data.headline.lastUpdatedLabel ? (
+            <p className={cn('text-[10px] font-mono opacity-60', themeClasses.text)}>
+              {data.headline.lastUpdatedLabel}
+            </p>
+          ) : null}
+          <Link
+            href="/news"
+            className={cn(
+              'text-[11px] font-mono font-semibold underline underline-offset-2 hover:opacity-80',
+              themeClasses.accentText,
+            )}
+          >
+            News wire →
+          </Link>
+        </div>
       </div>
 
       <div className="flex gap-2 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">

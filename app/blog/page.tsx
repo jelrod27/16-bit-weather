@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 
 import { getAllPosts, getCategoriesInUse, BLOG_CATEGORIES, type BlogPost } from '@/lib/blog'
+import { buildBlogIndexJsonLd } from '@/lib/blog/post-jsonld'
 import {
   blogIndexHref,
   blogPageSlice,
@@ -12,6 +13,7 @@ import {
   type BlogIndexSearchParams,
 } from '@/lib/blog/query'
 import { clampDescription } from '@/lib/seo/clamp-description'
+import { safeJsonLd } from '@/lib/utils'
 import { BlogIndex, type BlogIndexCard } from './blog-index'
 
 const BASE_URL = 'https://www.16bitweather.co'
@@ -40,7 +42,7 @@ function tagLabel(posts: BlogPost[], slug: string): string {
 }
 
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
-  const { category, tag, page } = parseBlogIndexQuery(await searchParams)
+  const { category, tag, cadence, q, page } = parseBlogIndexQuery(await searchParams)
 
   // `alternates` is replaced wholesale per segment, so both /blog and the post
   // route have to advertise the feed themselves.
@@ -49,7 +51,14 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
   // Filtered URLs are near-duplicates of the index — keep them out of the
   // index so crawl budget concentrates on canonical /blog and the posts.
   const categoryLabel = BLOG_CATEGORIES.find(c => c.id === category)?.label
-  const filterLabel = categoryLabel ?? (tag ? tagLabel(getAllPosts(), tag) : null)
+  const cadenceLabel =
+    cadence === 'sunday'
+      ? 'Sunday Dispatches'
+      : cadence === 'wednesday'
+        ? 'Wednesday Deep Dives'
+        : null
+  const filterLabel =
+    categoryLabel ?? cadenceLabel ?? (tag ? tagLabel(getAllPosts(), tag) : q ? `Search: ${q}` : null)
   if (filterLabel) {
     return {
       title: `${filterLabel} — Weather Blog`,
@@ -107,30 +116,43 @@ function toCard(post: ReturnType<typeof getAllPosts>[number]): BlogIndexCard {
     tags: post.tags,
     heroImage: post.heroImage,
     readTime: post.readTime,
+    cadence: post.cadence,
   }
 }
 
 export default async function BlogPage({ searchParams }: PageProps) {
-  const { category, tag, page } = parseBlogIndexQuery(await searchParams)
+  const { category, tag, cadence, q, page } = parseBlogIndexQuery(await searchParams)
 
   // One read per request: getAllPosts hits the filesystem for every post.
   const allPosts = getAllPosts()
-  const filtered = filterBlogPosts(allPosts, { category, tag })
+  const filtered = filterBlogPosts(allPosts, { category, tag, cadence, q })
   const totalPages = blogTotalPages(filtered.length)
 
   // A non-integer or out-of-range ?page= is a URL that never existed.
   if (page === null || page > totalPages) notFound()
 
+  const isFiltered = Boolean(category || tag || cadence || q)
+
   return (
-    <BlogIndex
-      posts={blogPageSlice(filtered, page).map(toCard)}
-      categories={getCategoriesInUse(allPosts)}
-      activeCategory={category}
-      activeTag={tag}
-      activeTagLabel={tag ? tagLabel(allPosts, tag) : null}
-      page={page}
-      totalPages={totalPages}
-      totalPosts={filtered.length}
-    />
+    <>
+      {!isFiltered && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: safeJsonLd(buildBlogIndexJsonLd(allPosts)) }}
+        />
+      )}
+      <BlogIndex
+        posts={blogPageSlice(filtered, page).map(toCard)}
+        categories={getCategoriesInUse(allPosts)}
+        activeCategory={category}
+        activeTag={tag}
+        activeTagLabel={tag ? tagLabel(allPosts, tag) : null}
+        activeCadence={cadence}
+        activeQuery={q}
+        page={page}
+        totalPages={totalPages}
+        totalPosts={filtered.length}
+      />
+    </>
   )
 }

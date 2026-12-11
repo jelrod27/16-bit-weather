@@ -57,6 +57,7 @@ export function isCorrectCloudLayer(question: CloudQuizQuestion, layer: Altitude
 export default function CloudAltitudeStack() {
   const [step, setStep] = useState(0)
   const [correctCount, setCorrectCount] = useState(0)
+  const [hintRevealed, setHintRevealed] = useState(false)
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string } | null>(
     null,
   )
@@ -70,6 +71,7 @@ export default function CloudAltitudeStack() {
     if (isCorrectCloudLayer(question, layer)) {
       const nextCorrect = correctCount + 1
       setCorrectCount(nextCorrect)
+      setHintRevealed(false)
       if (step === CLOUD_QUIZ_QUESTIONS.length - 1) {
         setFeedback({
           kind: 'success',
@@ -83,6 +85,7 @@ export default function CloudAltitudeStack() {
       return
     }
 
+    setHintRevealed(true)
     setFeedback({
       kind: 'error',
       message: `Not quite. ${question.hint}`,
@@ -92,6 +95,7 @@ export default function CloudAltitudeStack() {
   const reset = () => {
     setStep(0)
     setCorrectCount(0)
+    setHintRevealed(false)
     setFeedback(null)
   }
 
@@ -118,11 +122,26 @@ export default function CloudAltitudeStack() {
             </div>
 
             <div className="rounded-lg border border-border/60 bg-card/50 p-5">
-              <p className="text-xs font-mono uppercase tracking-widest text-primary mb-2">
-                Which layer?
-              </p>
-              <h3 className="text-2xl font-bold text-foreground">{question.name}</h3>
-              <p className="text-sm text-muted-foreground mt-2 leading-relaxed">{question.hint}</p>
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-xs font-mono uppercase tracking-widest text-primary">
+                  Which layer?
+                </p>
+                {!hintRevealed && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setHintRevealed(true)}
+                    className="h-auto px-2 py-1 text-xs font-mono"
+                  >
+                    Show hint
+                  </Button>
+                )}
+              </div>
+              <h3 className="text-2xl font-bold text-foreground mt-2">{question.name}</h3>
+              {hintRevealed && (
+                <p className="text-sm text-muted-foreground mt-2 leading-relaxed">{question.hint}</p>
+              )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

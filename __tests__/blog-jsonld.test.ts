@@ -96,13 +96,25 @@ describe('buildBlogPostJsonLd', () => {
     )
   })
 
-  it('falls back to the absolute generated banner for a relative or empty hero', () => {
+  it('falls back to the absolute generated banner with topic type for a relative or empty hero', () => {
     for (const heroImage of ['/images/test.png', '']) {
       const image = graphNode(buildBlogPostJsonLd({ ...mockPost, heroImage }), 'Article').image
       expect(image).toBe(
-        'https://www.16bitweather.co/api/og/blog?title=Test%20Weather%20Post&subtitle=16bitbot+Weekly+Dispatch',
+        'https://www.16bitweather.co/api/og/blog?title=Test%20Weather%20Post&subtitle=16bitbot%20Weekly%20Dispatch&type=education',
       )
     }
+  })
+
+  it('uses severe accent type and Wednesday subtitle when tagged and scheduled for Wednesday', () => {
+    const wednesdaySevere = {
+      ...mockPost,
+      heroImage: '',
+      tags: ['severe storms', 'tornadoes'],
+      cadence: 'wednesday_topic' as const,
+    }
+    expect(graphNode(buildBlogPostJsonLd(wednesdaySevere), 'Article').image).toBe(
+      'https://www.16bitweather.co/api/og/blog?title=Test%20Weather%20Post&subtitle=16bitbot%20Wednesday%20Deep%20Dive&type=severe',
+    )
   })
 
   it('walks Home → Blog → post in the BreadcrumbList', () => {

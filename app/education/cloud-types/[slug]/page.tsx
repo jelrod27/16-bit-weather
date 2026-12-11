@@ -13,6 +13,8 @@ interface PageProps {
   params: Promise<{ slug: string }>
 }
 
+export const dynamicParams = false
+
 export function generateStaticParams() {
   // Featured Entries plus anything that has a Guide, so a new markdown file is
   // statically rendered without also being added to the featured list.

@@ -112,7 +112,12 @@ export default function CloudGuide({ cloud, guide }: CloudGuideProps) {
 
         <RelatedGuides kind="cloud" slug={guide.slug} />
 
-        <LiveWeatherStrip />
+        <LiveWeatherStrip
+          extraLinks={[
+            { href: '/read-your-sky', label: 'Read Your Sky →' },
+            { href: '/stargazer', label: 'Stargazer Sky Forecast →' },
+          ]}
+        />
 
         <nav className="mt-10 pt-6 border-t border-subtle flex flex-wrap gap-x-6 gap-y-2 guide-data">
           <Link href="/cloud-types" style={{ color: 'var(--weather-primary)' }}>

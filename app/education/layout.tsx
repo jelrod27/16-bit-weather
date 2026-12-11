@@ -1,4 +1,8 @@
 import type { Metadata } from 'next'
+import { safeJsonLd } from '@/lib/utils'
+
+const BASE_URL = 'https://www.16bitweather.co'
+const EDUCATION_URL = `${BASE_URL}/education`
 
 export const metadata: Metadata = {
   // The root layout's title template appends the brand.
@@ -8,7 +12,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'Weather Education Hub',
     description: 'Interactive meteorology lessons and weather science resources.',
-    url: 'https://www.16bitweather.co/education',
+    url: EDUCATION_URL,
     siteName: '16 Bit Weather',
     images: [
       {
@@ -28,8 +32,28 @@ export const metadata: Metadata = {
     images: ['/api/og?title=Weather+Education+Hub&subtitle=Learn+Meteorology'],
   },
   alternates: {
-    canonical: 'https://www.16bitweather.co/education',
+    canonical: EDUCATION_URL,
   },
+}
+
+const educationJsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'CollectionPage',
+      name: 'Weather Education Hub',
+      description: 'Encyclopedias, weather glossary, interactive lessons, and shareable meteorology guides.',
+      url: EDUCATION_URL,
+      isPartOf: { '@type': 'WebSite', name: '16 Bit Weather', url: BASE_URL },
+    },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: BASE_URL },
+        { '@type': 'ListItem', position: 2, name: 'Education', item: EDUCATION_URL },
+      ],
+    },
+  ],
 }
 
 export default function EducationLayout({
@@ -37,5 +61,13 @@ export default function EducationLayout({
 }: {
   children: React.ReactNode
 }) {
-  return children
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(educationJsonLd) }}
+      />
+      {children}
+    </>
+  )
 }

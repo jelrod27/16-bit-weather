@@ -63,6 +63,14 @@ export default function HomeSeoContent() {
           <Link href="/stargazer" className="text-primary underline underline-offset-2">
             tonight&apos;s sky
           </Link>
+          . Follow developing events on the{' '}
+          <Link href="/news" className="text-primary underline underline-offset-2">
+            earth and space news wire
+          </Link>{' '}
+          or read the twice-weekly{' '}
+          <Link href="/blog" className="text-primary underline underline-offset-2">
+            weather blog
+          </Link>
           .
         </p>
 

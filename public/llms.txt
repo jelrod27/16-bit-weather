@@ -17,6 +17,7 @@
 - Severe weather (SPC outlooks + NWS alerts): https://www.16bitweather.co/severe
 - Earth and space hazard news: https://www.16bitweather.co/news
 - Weather education hub: https://www.16bitweather.co/education
+- Weather skills (3 interactive lessons on clouds, storms, and radar): https://www.16bitweather.co/education/weather-skills
 - Weather metric glossary: https://www.16bitweather.co/education/glossary
 - Weather systems reference: https://www.16bitweather.co/weather-systems
 - Cloud atlas: https://www.16bitweather.co/cloud-types
@@ -26,7 +27,8 @@
 - Live radar: https://www.16bitweather.co/radar
 - Stargazer / tonight's sky forecast: https://www.16bitweather.co/stargazer
 - Space weather monitor / solar flare tracker: https://www.16bitweather.co/space-weather
-- Blog (weekly weather dispatches): https://www.16bitweather.co/blog
+- Blog (twice-weekly Sunday severe-weather rearviews & Wednesday meteorology deep-dives): https://www.16bitweather.co/blog
+- Blog RSS feed: https://www.16bitweather.co/blog/rss.xml
 - About: https://www.16bitweather.co/about
 
 ## Topics we cover well
@@ -59,4 +61,4 @@
 ## Contact
 
 - Site: https://www.16bitweather.co/about
-- Issues: https://github.com/jelrod27/Weather-application-/issues
+- Issues: https://github.com/jelrod27/16-bit-weather/issues

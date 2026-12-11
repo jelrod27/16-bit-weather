@@ -16,10 +16,12 @@
 
 
 import React, { useState } from "react"
+import Link from "@/components/education/weather-learning-link"
 import PageWrapper from "@/components/page-wrapper"
 import EducationBreadcrumb from "@/components/education/education-breadcrumb"
 import GuideIndex from "@/components/education/guide-index"
 import EducationBackLink from "@/components/education/education-back-link"
+import { cloudSlug, FEATURED_DETAIL_SLUGS, getEducationDetailHref } from "@/lib/education/entries"
 import { themeTokens } from '@/lib/theme-tokens'
 import { cn } from '@/lib/utils'
 
@@ -35,7 +37,6 @@ import { CLOUD_TYPES_FAQ } from "@/lib/education/cloud-types-faq"
 export default function CloudTypesPage() {
   const [selectedCategory, setSelectedCategory] = useState<string>('all')
   const [expandedCloudId, setExpandedCloudId] = useState<number | null>(null)
-  const [achievementUnlocked, setAchievementUnlocked] = useState<string>('')
 
   const themeClasses = themeTokens.card
 
@@ -50,37 +51,8 @@ export default function CloudTypesPage() {
     return cloudDatabase.filter(cloud => cloud.cloudType === selectedCategory)
   })()
 
-  // Achievement system
-  const checkAchievements = (cloudId: number) => {
-    const cloud = cloudDatabase.find(c => c.id === cloudId)
-    if (!cloud) return
-
-    if (cloud.rarity === 'legendary') {
-      setAchievementUnlocked('LEGENDARY SPOTTER: Rare cloud discovered!')
-      setTimeout(() => setAchievementUnlocked(''), 3000)
-    } else if (cloud.category === 'rare') {
-      setAchievementUnlocked('RARE HUNTER: Unusual formation identified!')
-      setTimeout(() => setAchievementUnlocked(''), 3000)
-    } else if (cloud.name === 'CUMULONIMBUS') {
-      setAchievementUnlocked('STORM CHASER: Storm boss encountered!')
-      setTimeout(() => setAchievementUnlocked(''), 3000)
-    } else if (cloud.cloudType === 'species') {
-      setAchievementUnlocked('TAXONOMIST: Cloud species classified!')
-      setTimeout(() => setAchievementUnlocked(''), 3000)
-    } else if (cloud.cloudType === 'feature') {
-      setAchievementUnlocked('FEATURE FINDER: Supplementary feature detected!')
-      setTimeout(() => setAchievementUnlocked(''), 3000)
-    } else if (cloud.cloudType === 'special') {
-      setAchievementUnlocked('PHENOMENON TRACKER: Special cloud phenomenon logged!')
-      setTimeout(() => setAchievementUnlocked(''), 3000)
-    }
-  }
-
   const handleCloudToggle = (cloudId: number) => {
     setExpandedCloudId(expandedCloudId === cloudId ? null : cloudId)
-    if (expandedCloudId !== cloudId) {
-      checkAchievements(cloudId)
-    }
   }
 
   const getRarityVariant = (rarity: string): "default" | "secondary" | "destructive" | "outline" => {
@@ -120,16 +92,6 @@ export default function CloudTypesPage() {
           ]}
         />
         <EducationBackLink />
-        {/* Achievement Notification */}
-        {achievementUnlocked && (
-          <Card className={`fixed top-4 right-4 z-50 container-primary ${themeClasses.glow}`}>
-            <CardContent className="p-4">
-              <p className={`font-mono text-sm font-bold ${themeClasses.accentText}`}>
-                {achievementUnlocked}
-              </p>
-            </CardContent>
-          </Card>
-        )}
 
         {/* Header */}
         <div className="text-center mb-12">
@@ -444,7 +406,15 @@ export default function CloudTypesPage() {
                     </div>
 
                     {/* Close Button */}
-                    <div className="mt-8 text-center">
+                    <div className="mt-8 flex flex-wrap justify-center gap-4">
+                      {FEATURED_DETAIL_SLUGS.cloud.includes(cloudSlug(cloud)) && (
+                        <Link
+                          href={getEducationDetailHref('cloud', cloudSlug(cloud))}
+                          className="inline-flex items-center justify-center rounded-md border border-primary px-4 py-2 font-mono text-sm font-bold uppercase tracking-wider text-primary hover:bg-primary/10 transition-colors"
+                        >
+                          Open shareable guide →
+                        </Link>
+                      )}
                       <Button
                         onClick={() => {
                           setExpandedCloudId(null)
@@ -515,28 +485,24 @@ export default function CloudTypesPage() {
           </CardContent>
         </Card>
 
-        {/* Achievement System */}
+        {/* Continue Learning */}
         <Card className="mt-8 max-w-4xl mx-auto container-nested">
           <CardHeader>
             <CardTitle className={`text-lg font-mono uppercase text-center ${themeClasses.accentText}`}>
-              CLOUD SPOTTER ACHIEVEMENTS
+              CONTINUE LEARNING
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs font-mono">
-              <div className={themeClasses.text}>Cloud Spotter: Identify 5 basic types</div>
-              <div className={themeClasses.text}>Storm Chaser: Witness cumulonimbus</div>
-              <div className={themeClasses.text}>Rare Hunter: Spot unusual formations</div>
-              <div className={themeClasses.text}>High Altitude: Observe cirrus family</div>
-              <div className={themeClasses.text}>Weather Prophet: Predict from clouds</div>
-              <div className={themeClasses.text}>Taxonomist: Classify a cloud species</div>
-              <div className={themeClasses.text}>Feature Finder: Detect a supplementary feature</div>
-              <div className={themeClasses.text}>Phenomenon Tracker: Log a special cloud</div>
-              <div className={themeClasses.text}>Completionist: All {cloudDatabase.length} types documented</div>
-              <div className={themeClasses.text}>Legendary Spotter: Discover a legendary cloud</div>
-            </div>
-            <div className={`mt-4 text-center text-xs ${themeClasses.mutedText}`}>
-              Open cloud details to unlock achievements!
+            <div className="flex flex-wrap justify-center gap-6 text-xs font-mono">
+              <Link href="/education/weather-skills" className="text-primary underline underline-offset-4">
+                Weather Skills Lessons →
+              </Link>
+              <Link href="/education/glossary" className="text-primary underline underline-offset-4">
+                Weather Glossary →
+              </Link>
+              <Link href="/read-your-sky" className="text-primary underline underline-offset-4">
+                Read Your Sky →
+              </Link>
             </div>
           </CardContent>
         </Card>

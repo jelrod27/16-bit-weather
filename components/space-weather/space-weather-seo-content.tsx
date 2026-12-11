@@ -119,6 +119,14 @@ export default function SpaceWeatherSeoContent({
         <Link href="/blog" className="text-weather-primary underline underline-offset-2">
           weather blog
         </Link>
+        . Follow incoming NASA and NOAA bulletins on the{' '}
+        <Link href="/news?category=space" className="text-weather-primary underline underline-offset-2">
+          space weather news wire
+        </Link>{' '}
+        or explore sky science in the{' '}
+        <Link href="/education" className="text-weather-primary underline underline-offset-2">
+          education hub
+        </Link>
         .
       </p>
       <p className="mb-6 text-weather-text">

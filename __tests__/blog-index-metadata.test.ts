@@ -42,7 +42,12 @@ describe('/blog metadata', () => {
   })
 
   it('noindexes filtered views and points them at /blog', async () => {
-    for (const params of [{ category: 'severe-weather' }, { tag: 'tornadoes' }]) {
+    for (const params of [
+      { category: 'severe-weather' },
+      { tag: 'tornadoes' },
+      { cadence: 'sunday' },
+      { q: 'tornado' },
+    ]) {
       const metadata = await metadataFor(params)
       expect(metadata.robots).toEqual({ index: false, follow: true })
       expect(metadata.alternates?.canonical).toBe('https://www.16bitweather.co/blog')

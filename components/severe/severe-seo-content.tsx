@@ -79,6 +79,18 @@ export default function SevereSeoContent() {
         <Link href="/alerts" className="text-primary underline underline-offset-2">
           Bitwatch alerts
         </Link>
+        . Brush up on{' '}
+        <Link href="/education/weather-systems/cyclones" className="text-primary underline underline-offset-2">
+          cyclone and storm dynamics
+        </Link>
+        , decode CAPE and wind shear in the{' '}
+        <Link href="/education/glossary" className="text-primary underline underline-offset-2">
+          weather glossary
+        </Link>
+        , or check national bulletins on the{' '}
+        <Link href="/news" className="text-primary underline underline-offset-2">
+          news wire
+        </Link>
         .
       </p>
 

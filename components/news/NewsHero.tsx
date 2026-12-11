@@ -8,9 +8,9 @@
 'use client';
 
 import React from 'react';
-import { ExternalLink, Clock, MapPin, Activity } from 'lucide-react';
+import Link from 'next/link';
+import { ExternalLink, Clock, MapPin, Activity, ArrowRight } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { themeTokens } from '@/lib/theme-tokens';
 import { isVerifiedActiveWarning } from '@/lib/news/rails';
@@ -18,51 +18,50 @@ import CategoryBadge from './CategoryBadge';
 import PriorityIndicator from './PriorityIndicator';
 import NewsVisual, { NewsHazardFacts } from './NewsVisual';
 import type { RSSItem } from '@/lib/services/rss/rssAggregator';
-import { safeExternalUrl } from '@/lib/safe-url';
+import { resolveNewsCardTarget } from '@/lib/news/card-target';
 
 interface NewsHeroProps {
   item: RSSItem;
   className?: string;
 }
 
+const OVERLAY_LINK_CLASS =
+  'absolute inset-0 z-0 rounded-[inherit] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary';
+
 export default function NewsHero({ item, className }: NewsHeroProps): React.ReactElement {
   const themeClasses = themeTokens.weather;
-  const safeUrl = safeExternalUrl(item.url);
+  const target = resolveNewsCardTarget(item);
   const activeWarning = isVerifiedActiveWarning(item);
-
-  const openSafeUrl = () => {
-    if (!safeUrl) {
-      console.warn('[NewsHero] dropping unsafe URL', item.url);
-      return;
-    }
-    window.open(safeUrl, '_blank', 'noopener,noreferrer');
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.target !== e.currentTarget) return;
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      openSafeUrl();
-    }
-  };
 
   // Calculate time ago
   const timeAgo = getTimeAgo(new Date(item.timestamp));
+  const ariaLabel = `${item.title} from ${item.source}, ${timeAgo}. ${
+    target?.external === false ? 'View in Warning Center' : 'Opens in new tab'
+  }`;
 
   return (
     <Card
       className={cn(
-        'overflow-hidden group cursor-pointer transition-all hover:shadow-xl container-primary card-interactive',
+        'relative overflow-hidden group transition-all hover:shadow-xl container-primary card-interactive',
         activeWarning && 'ring-2 ring-destructive',
         themeClasses.background,
         className
       )}
-      onClick={openSafeUrl}
-      onKeyDown={handleKeyDown}
-      role="link"
-      tabIndex={0}
-      aria-label={`${item.title} from ${item.source}, ${timeAgo}. Opens in new tab`}
     >
+      {target && (
+        target.external ? (
+          <a
+            href={target.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={ariaLabel}
+            className={OVERLAY_LINK_CLASS}
+          />
+        ) : (
+          <Link href={target.href} aria-label={ariaLabel} className={OVERLAY_LINK_CLASS} />
+        )
+      )}
+
       <div className="flex flex-col lg:flex-row">
         <NewsVisual item={item} variant="hero" className="w-full lg:w-1/2 shrink-0" />
 
@@ -115,16 +114,19 @@ export default function NewsHero({ item, className }: NewsHeroProps): React.Reac
                 </div>
               )}
             </div>
-            <Button
-              variant="outline"
-              className={cn('font-mono font-bold border-2', 'text-primary')}
-              onClick={(e) => {
-                e.stopPropagation();
-                openSafeUrl();
-              }}
-            >
-              READ FULL STORY <ExternalLink className="w-4 h-4 ml-2" />
-            </Button>
+            {target && (
+              <span
+                aria-hidden="true"
+                className="inline-flex items-center justify-center rounded-md border-2 border-input bg-background px-4 py-2 font-mono font-bold text-sm text-primary flex-shrink-0 group-hover:bg-accent group-hover:text-accent-foreground transition-colors"
+              >
+                {target.external ? 'READ FULL STORY' : 'VIEW WARNING'}{' '}
+                {target.external ? (
+                  <ExternalLink className="w-4 h-4 ml-2" aria-hidden="true" />
+                ) : (
+                  <ArrowRight className="w-4 h-4 ml-2" aria-hidden="true" />
+                )}
+              </span>
+            )}
           </div>
         </CardContent>
       </div>

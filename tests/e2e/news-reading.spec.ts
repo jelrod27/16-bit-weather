@@ -117,7 +117,7 @@ test('background checks preserve reading position, focus, and official bulletin 
   await expect(original).toHaveAttribute('rel', /noopener/);
 
   const anchor = page.locator('[data-news-key="reading-1"]');
-  const focused = anchor.getByRole('button', { name: /Read/i }).first();
+  const focused = anchor.getByRole('link').first();
   await anchor.scrollIntoViewIfNeeded();
   await focused.focus();
   const top = await anchor.evaluate(element => element.getBoundingClientRect().top);

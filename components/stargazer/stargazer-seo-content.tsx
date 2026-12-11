@@ -79,7 +79,19 @@ export default function StargazerSeoContent() {
         <Link href="/radar" className="text-primary underline underline-offset-2">
           live radar
         </Link>{' '}
-        to follow precipitation nearby; rain radar does not show all cloud cover.
+        to follow precipitation nearby; rain radar does not show all cloud cover. Learn cloud signatures in the{' '}
+        <Link href="/cloud-types" className="text-primary underline underline-offset-2">
+          cloud atlas
+        </Link>
+        , review lunar illumination in the{' '}
+        <Link href="/education/glossary#moon-phase" className="text-primary underline underline-offset-2">
+          moon phase guide
+        </Link>
+        , or follow solar news on the{' '}
+        <Link href="/news?category=space" className="text-primary underline underline-offset-2">
+          space news wire
+        </Link>
+        .
       </p>
 
       <h3 className="mb-3 text-lg font-semibold text-primary">Stargazing FAQ</h3>

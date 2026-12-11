@@ -44,6 +44,26 @@ export const metadata: Metadata = {
   },
 }
 
+const cloudTypesCollectionJsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'CollectionPage',
+      name: '16-Bit Cloud Atlas',
+      description: DESCRIPTION,
+      url: 'https://www.16bitweather.co/cloud-types',
+      isPartOf: { '@type': 'WebSite', name: '16 Bit Weather', url: 'https://www.16bitweather.co' },
+    },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Education', item: 'https://www.16bitweather.co/education' },
+        { '@type': 'ListItem', position: 2, name: 'Cloud Atlas', item: 'https://www.16bitweather.co/cloud-types' },
+      ],
+    },
+  ],
+}
+
 export default function CloudTypesLayout({
   children,
 }: {
@@ -54,6 +74,10 @@ export default function CloudTypesLayout({
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(buildCloudTypesFaqJsonLd()) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(cloudTypesCollectionJsonLd) }}
       />
       {children}
     </>

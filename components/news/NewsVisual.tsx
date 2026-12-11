@@ -50,13 +50,13 @@ export default function NewsVisual({ item, variant = 'default', className }: New
         ) : <CategoryIcon className="h-10 w-10 text-primary" aria-hidden="true" />}
       </div>
       {(showImage || showProductFacts) && image ? (
-        <figcaption className={cn('px-3 py-2 text-muted-foreground leading-relaxed break-words', compact ? 'text-[10px]' : 'text-xs')}>
+        <figcaption className={cn('relative z-10 pointer-events-none px-3 py-2 text-muted-foreground leading-relaxed break-words', compact ? 'text-[10px]' : 'text-xs')}>
           {!showImage && family ? <p className="font-mono">TYPE ILLUSTRATION</p> : null}
           <p>{!showImage ? 'Map unavailable · ' : ''}{image.caption}</p>
           {image.issuedAt ? <p>Issued <time dateTime={image.issuedAt}>{visualTime(image.issuedAt)}</time></p> : null}
           {image.validFrom && image.validUntil ? <p>Valid <time dateTime={image.validFrom}>{visualTime(image.validFrom)}</time>
             {' – '}<time dateTime={image.validUntil}>{visualTime(image.validUntil)}</time></p> : null}
-          {sourceUrl ? <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2"
+          {sourceUrl ? <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className="pointer-events-auto underline underline-offset-2"
             onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
             {showImage ? image.credit : `Product source: ${image.credit}`}
           </a> : <span>{image.credit}</span>}
@@ -83,7 +83,7 @@ export function NewsHazardFacts({ item }: NewsHazardFactsProps): ReactElement | 
     : item.kind === 'outlook' ? 'Outlook'
     : item.occurredAt ? 'Earthquake occurrence' : item.kind === 'event' ? 'Event report' : null;
   if (!item.hazard && !label) return null;
-  return <div className="my-2 text-xs leading-relaxed text-muted-foreground">
+  return <div className="relative z-10 pointer-events-none my-2 text-xs leading-relaxed text-muted-foreground">
     {label ? <p className="font-mono font-bold text-foreground">{label}</p> : null}
     {item.hazard ? <p className="font-mono font-bold text-foreground">{item.hazard.event}</p> : null}
     {item.location ? <p>{item.location}</p> : null}
@@ -92,7 +92,7 @@ export function NewsHazardFacts({ item }: NewsHazardFactsProps): ReactElement | 
     {item.hazard?.effective ? <p>Effective <time dateTime={item.hazard.effective}>{visualTime(item.hazard.effective)}</time></p> : null}
     {item.hazard?.expires ? <p>Expires <time dateTime={item.hazard.expires}>{visualTime(item.hazard.expires)}</time></p> : null}
     {item.sourceCheckedAt ? <p>Source checked <time dateTime={item.sourceCheckedAt}>{visualTime(item.sourceCheckedAt)}</time></p> : null}
-    {item.updates && item.updates.length > 0 ? <details className="mt-2" onClick={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}>
+    {item.updates && item.updates.length > 0 ? <details className="mt-2 pointer-events-auto" onClick={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}>
       <summary className="cursor-pointer underline">Official updates ({item.updates.length})</summary>
       <ul className="mt-1 space-y-1">{item.updates.map(update => {
         const url = safeExternalUrl(update.url);

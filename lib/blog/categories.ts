@@ -50,6 +50,7 @@ const TAG_TO_CATEGORY: Record<string, BlogCategoryId> = {
   'lyrid meteor shower': 'space-weather',
   // Severe Weather
   'severe weather': 'severe-weather',
+  'severe storms': 'severe-weather',
   'tornadoes': 'severe-weather',
   'supercells': 'severe-weather',
   'plains': 'severe-weather',
@@ -61,6 +62,11 @@ const TAG_TO_CATEGORY: Record<string, BlogCategoryId> = {
   'california rain': 'severe-weather',
   'forecast': 'severe-weather',
   // Climate & Earth
+  'agricultural': 'climate-earth',
+  'biometeorology': 'climate-earth',
+  'marine': 'climate-earth',
+  'tech and models': 'climate-earth',
+  'urban climate': 'climate-earth',
   'climate': 'climate-earth',
   'paleoclimate': 'climate-earth',
   'cryosphere': 'climate-earth',
