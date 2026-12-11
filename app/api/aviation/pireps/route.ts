@@ -95,7 +95,7 @@ const CONUS_BOUNDS = {
 };
 
 export async function GET(request: NextRequest) {
-  return withApiRoute(request, async ({ rateLimitHeaders }) => {
+  return withApiRoute(request, async () => {
     const { searchParams } = new URL(request.url);
 
     // Parse and validate query parameters

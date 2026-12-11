@@ -17,8 +17,11 @@ jest.mock('@/lib/geocoding/lookup', () => ({
   resolveGeocodingQuery: jest.fn(),
 }));
 
+import type * as TripRoutingService from '@/lib/services/trip-routing-service';
+import type * as TravelCorridorService from '@/lib/services/travel-corridor-service';
+
 jest.mock('@/lib/services/trip-routing-service', () => {
-  const actual = jest.requireActual('@/lib/services/trip-routing-service') as typeof import('@/lib/services/trip-routing-service');
+  const actual = jest.requireActual('@/lib/services/trip-routing-service') as typeof TripRoutingService;
   return {
     ...actual,
     matchCorridor: jest.fn(),
@@ -26,7 +29,7 @@ jest.mock('@/lib/services/trip-routing-service', () => {
 });
 
 jest.mock('@/lib/services/travel-corridor-service', () => {
-  const actual = jest.requireActual('@/lib/services/travel-corridor-service') as typeof import('@/lib/services/travel-corridor-service');
+  const actual = jest.requireActual('@/lib/services/travel-corridor-service') as typeof TravelCorridorService;
   return {
     ...actual,
     fetchWeatherForWaypoints: jest.fn(),

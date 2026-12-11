@@ -114,16 +114,17 @@ export function useWarningsDesk() {
     }
   }, [load])
 
+  const pinLat = pin?.lat
+  const pinLon = pin?.lon
   useEffect(() => {
     setPointActiveKeys(undefined)
     setPointCoverage('loading')
-    if (!pin) return
-    const { lat, lon } = pin
+    if (pinLat == null || pinLon == null) return
     const ctrl = new AbortController()
     const run = async () => {
       try {
         const res = await fetch(
-          `/api/weather/alerts?detail=1&point=${encodeURIComponent(`${lat},${lon}`)}`,
+          `/api/weather/alerts?detail=1&point=${encodeURIComponent(`${pinLat},${pinLon}`)}`,
           { cache: 'no-store', signal: ctrl.signal },
         )
         if (!res.ok) throw new Error('point alerts unavailable')
@@ -148,7 +149,7 @@ export function useWarningsDesk() {
       clearInterval(timer)
       ctrl.abort()
     }
-  }, [pin?.lat, pin?.lon])
+  }, [pinLat, pinLon])
 
   const deferredSearch = useDeferredValue(search)
   const deferredEventFilter = useDeferredValue(eventFilter)

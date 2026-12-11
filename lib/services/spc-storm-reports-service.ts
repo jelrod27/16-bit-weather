@@ -134,7 +134,7 @@ export async function fetchRecentSpcReports(
   })
 
   const settled = await Promise.allSettled(
-    dayJobs.map(async ({ yymmdd, isoDate, url }) => {
+    dayJobs.map(async ({ isoDate, url }) => {
       const text = await fetchText(url)
       return parseCsv(text, isoDate)
     })

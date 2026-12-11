@@ -15,7 +15,7 @@
 import { toast } from "@/components/ui/use-toast"
 
 export const toastService = {
-  success: (message: string, description?: string) => {
+  success: (message: string, _description?: string) => {
     toast({
       title: "✅ SUCCESS",
       description: message,
@@ -24,7 +24,7 @@ export const toastService = {
     })
   },
 
-  error: (message: string, description?: string) => {
+  error: (message: string, _description?: string) => {
     toast({
       title: "❌ ERROR",
       description: message,
@@ -34,7 +34,7 @@ export const toastService = {
     })
   },
 
-  warning: (message: string, description?: string) => {
+  warning: (message: string, _description?: string) => {
     toast({
       title: "⚠️ WARNING",
       description: message,
@@ -43,7 +43,7 @@ export const toastService = {
     })
   },
 
-  info: (message: string, description?: string) => {
+  info: (message: string, _description?: string) => {
     toast({
       title: "ℹ️ INFO",
       description: message,

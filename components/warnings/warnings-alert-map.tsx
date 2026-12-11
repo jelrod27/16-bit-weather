@@ -101,7 +101,6 @@ export default function WarningsAlertMap({
       const hit = map.forEachFeatureAtPixel(evt.pixel, (f) => f)
       if (hit) {
         const props = hit.getProperties() as Record<string, unknown>
-        const id = String(props.id ?? '')
         const event = String(props.event ?? 'Alert')
         const headline = String(props.headline ?? '')
         const area = String(props.areaDesc ?? '')

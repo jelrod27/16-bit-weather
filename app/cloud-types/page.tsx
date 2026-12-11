@@ -39,9 +39,6 @@ export default function CloudTypesPage() {
 
   const themeClasses = themeTokens.card
 
-  // All filter options including cloud type classifications
-  type FilterValue = 'all' | 'high' | 'mid' | 'low' | 'vertical' | 'rare' | 'genus' | 'species' | 'variety' | 'feature' | 'special'
-
   // Filter clouds by category or cloudType
   const filteredClouds = (() => {
     if (selectedCategory === 'all') return cloudDatabase

@@ -8,7 +8,7 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 export default function AuthButton() {
-  const { user, profile, loading, isInitialized, signOut } = useAuth()
+  const { user, profile, isInitialized, signOut } = useAuth()
   const [isDropdownOpen, setIsDropdownOpen] = useState(false)
 
   // Handle click to toggle dropdown

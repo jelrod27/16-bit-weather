@@ -578,17 +578,11 @@ export interface Database {
 
 // Helper types for easier usage
 export type Profile = Database['public']['Tables']['profiles']['Row']
-type ProfileInsert = Database['public']['Tables']['profiles']['Insert']
 export type ProfileUpdate = Database['public']['Tables']['profiles']['Update']
 
 export type SavedLocation = Database['public']['Tables']['saved_locations']['Row']
-export type SavedLocationInsert = Database['public']['Tables']['saved_locations']['Insert']
-export type SavedLocationUpdate = Database['public']['Tables']['saved_locations']['Update']
 
 export type UserPreferences = Database['public']['Tables']['user_preferences']['Row']
-type UserPreferencesInsert = Database['public']['Tables']['user_preferences']['Insert']
 export type UserPreferencesUpdate = Database['public']['Tables']['user_preferences']['Update']
 
 export type UserAlert = Database['public']['Tables']['user_alerts']['Row']
-
-type UserAIMemoryRow = Database['public']['Tables']['user_ai_memory']['Row']

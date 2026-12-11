@@ -451,8 +451,6 @@ export class UserCacheService {
       key.startsWith(this.STORAGE_PREFIX + this.WEATHER_CACHE_KEY)
     );
 
-    let removedCount = 0;
-
     weatherCacheKeys.forEach(key => {
       try {
         const stored = safeStorage.getItem(key);
@@ -460,13 +458,11 @@ export class UserCacheService {
           const cacheEntry: CachedWeatherData = JSON.parse(stored);
           if (Date.now() > cacheEntry.expiresAt) {
             safeStorage.removeItem(key);
-            removedCount++;
           }
         }
       } catch {
         // Remove corrupted entries
         safeStorage.removeItem(key);
-        removedCount++;
       }
     });
   }
@@ -508,13 +504,11 @@ export class UserCacheService {
 
     // Remove oldest entries until under size limit
     let currentSize = entries.reduce((sum, entry) => sum + entry.size, 0);
-    let removedCount = 0;
 
     while (currentSize > this.MAX_CACHE_SIZE && entries.length > 0) {
       const entry = entries.shift()!;
       safeStorage.removeItem(entry.key);
       currentSize -= entry.size;
-      removedCount++;
     }
   }
 

@@ -133,10 +133,6 @@ export const getThemeConfig = (themeId: string): ThemeConfig | undefined => {
   return THEME_CONFIGS.find(theme => theme.id === themeId)
 }
 
-const getThemesByCategory = (category: string): ThemeConfig[] => {
-  return THEME_CONFIGS.filter(theme => theme.category === category)
-}
-
 // Preview settings
 export const THEME_PREVIEW_DURATION = 30000 // 30 seconds
 export const THEME_PREVIEW_WARNING_TIME = 25000 // Warning at 25 seconds

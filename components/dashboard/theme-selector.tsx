@@ -15,7 +15,6 @@ import { useAuth } from '@/lib/auth'
 import { useTheme } from '@/components/theme-provider'
 import { useThemePreview } from '@/hooks/use-theme-preview'
 import { 
-  THEME_CONFIGS, 
   getFreeThemes, 
   getPremiumThemes, 
   getThemeConfig,

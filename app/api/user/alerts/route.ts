@@ -16,7 +16,7 @@ const patchSchema = z
   })
 
 export async function GET(request: NextRequest) {
-  return withApiRoute(request, async ({ rateLimitHeaders }) => {
+  return withApiRoute(request, async () => {
     try {
       const supabase = await createServerSupabaseClient()
       const {
@@ -63,7 +63,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  return withApiRoute(request, async ({ rateLimitHeaders }) => {
+  return withApiRoute(request, async () => {
     try {
       const supabase = await createServerSupabaseClient()
       const {

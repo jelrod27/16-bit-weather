@@ -12,17 +12,7 @@
     "lib/**/*.{ts,tsx}",
     "__tests__/**/*.{ts,tsx}"
   ],
-  "ignore": [
-    "scripts/**",
-    "public/**",
-    "tests/__mocks__/**",
-    "supabase/**",
-    "content/**",
-    "planning/**"
-  ],
   "ignoreDependencies": [
-    "autoprefixer",
-    "cross-env",
     "ts-jest",
     "@jest/globals",
     "@eslint/eslintrc",

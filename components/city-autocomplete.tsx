@@ -2,20 +2,20 @@
 
 /**
  * 16-Bit Weather Platform - v1.0.0
- * 
+ *
  * Copyright (C) 2025 16-Bit Weather
  * Licensed under Fair Source License, Version 0.9
- * 
+ *
  * Use Limitation: 5 users
  * See LICENSE file for full terms
- * 
+ *
  * BETA SOFTWARE NOTICE:
  * This software is in active development. Features may change.
  * Report issues: https://github.com/jelrod27/Weather-application-/issues
  */
 
 
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect, useRef, useCallback } from "react"
 import { useRouter } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { searchCities, type CityData } from "@/lib/cities"
@@ -33,8 +33,8 @@ interface CityAutocompleteProps {
 export default function CityAutocomplete({
   query,
   onSelect,
-  onQueryChange,
-  theme = 'nord',
+  onQueryChange: _onQueryChange,
+  theme: _theme = 'nord',
   isVisible,
   onVisibilityChange
 }: CityAutocompleteProps) {
@@ -67,12 +67,25 @@ export default function CityAutocomplete({
     }
   }, [query, onVisibilityChange]);
 
+  // Handle city selection
+  const handleCitySelect = useCallback((city: CityData) => {
+    if (city.hasPage && city.pageSlug) {
+      // Navigate to dedicated page
+      router.push(`/weather/${city.pageSlug}`);
+    } else {
+      // Use search term for weather API
+      onSelect(city);
+    }
+    onVisibilityChange(false);
+    setSelectedIndex(-1);
+  }, [router, onSelect, onVisibilityChange]);
+
   // Handle keyboard navigation - only for autocomplete-specific keys
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Only handle keys when autocomplete is visible and has suggestions
       if (!isVisible || suggestions.length === 0) return;
-      
+
       // Only prevent default for navigation keys we specifically handle
       // Let all other keys (including backspace, delete, typing) pass through naturally
       switch (e.key) {
@@ -81,7 +94,7 @@ export default function CityAutocomplete({
           const activeElement = document.activeElement as HTMLInputElement;
           if (activeElement && (activeElement.type === 'text' || activeElement.tagName === 'INPUT')) {
             e.preventDefault();
-            setSelectedIndex(prev => 
+            setSelectedIndex(prev =>
               prev < suggestions.length - 1 ? prev + 1 : prev
             );
           }
@@ -118,20 +131,7 @@ export default function CityAutocomplete({
 
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isVisible, suggestions, selectedIndex, onVisibilityChange]);
-
-  // Handle city selection
-  const handleCitySelect = (city: CityData) => {
-    if (city.hasPage && city.pageSlug) {
-      // Navigate to dedicated page
-      router.push(`/weather/${city.pageSlug}`);
-    } else {
-      // Use search term for weather API
-      onSelect(city);
-    }
-    onVisibilityChange(false);
-    setSelectedIndex(-1);
-  };
+  }, [isVisible, suggestions, selectedIndex, onVisibilityChange, handleCitySelect]);
 
   // Handle click outside to close
   useEffect(() => {
@@ -150,7 +150,7 @@ export default function CityAutocomplete({
   }
 
   return (
-    <div 
+    <div
       ref={containerRef}
       className={cn(
         "absolute top-full left-0 right-0 z-50 mt-1 border-0 rounded glow-subtle",
@@ -196,7 +196,7 @@ export default function CityAutocomplete({
           )}
         </div>
       ))}
-      
+
       {/* Footer hint */}
       <div className={cn(
         "px-4 py-2 text-xs opacity-60 border-t border-border/20",

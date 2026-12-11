@@ -2,15 +2,7 @@
  * Unit tests for Open-Meteo API types
  */
 
-import type {
-  OpenMeteoForecastResponse,
-  OpenMeteoUnits,
-  OpenMeteoCurrent,
-  OpenMeteoHourly,
-  OpenMeteoDaily,
-  OpenMeteoAirQualityResponse,
-  OpenMeteoAirQualityCurrent,
-} from '@/lib/open-meteo-types';
+import type { OpenMeteoForecastResponse } from '@/lib/open-meteo-types';
 
 describe('OpenMeteoForecastResponse', () => {
   it('should accept a valid forecast response object', () => {

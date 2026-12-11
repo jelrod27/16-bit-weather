@@ -24,8 +24,9 @@ export const useSavedLocations = (): {
     }
   }, [userId, authLoading])
   useEffect(() => {
+    const activeRequestRef = requestId
     void refetch()
-    return () => { requestId.current++ }
+    return () => { activeRequestRef.current++ }
   }, [refetch])
   return {
     locations: state.userId === userId && !authLoading ? state.locations : [],
