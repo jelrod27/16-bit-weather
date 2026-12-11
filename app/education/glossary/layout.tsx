@@ -3,8 +3,10 @@
  */
 
 import type { Metadata } from 'next'
-import { safeJsonLd } from '@/lib/utils'
 import FeaturedCityLinks from '@/components/featured-city-links'
+import { safeJsonLd } from '@/lib/utils'
+import { getAllConcepts } from '@/lib/weather-concepts'
+import { getAllMetrics } from '@/lib/weather-definitions'
 
 const GLOSSARY_URL = 'https://www.16bitweather.co/education/glossary'
 
@@ -12,18 +14,18 @@ export const metadata: Metadata = {
   // The root layout's title template appends the brand.
   title: 'English Weather Glossary: Forecast Terms',
   description:
-    'English-language glossary of forecast metrics: UV Index, humidity, barometric pressure, wind, visibility, feels-like temperature, precipitation and pollen.',
+    'Plain-English glossary of UV Index, humidity, pressure, dew point, CAPE, supercells, mesocyclones, and wind shear.',
   keywords:
-    'english weather glossary, weather terms explained, UV index explained, humidity definition, barometric pressure meaning, meteorology glossary, forecast metrics',
+    'english weather glossary, weather terms explained, UV index explained, humidity definition, barometric pressure meaning, CAPE, supercell, mesocyclone, wind shear, dew point, meteorology glossary',
   openGraph: {
-    title: 'English Weather Glossary — Forecast Terms Explained',
+    title: 'English Weather Glossary — Forecast & Storm Terms Explained',
     description:
-      'English definitions of UV Index, humidity, pressure, wind, and other forecast metrics. Not a live city forecast.',
+      'Plain-English definitions of UV Index, humidity, pressure, dew point, CAPE, supercells, and storm spotter concepts. Not a live city forecast.',
     url: GLOSSARY_URL,
     siteName: '16 Bit Weather',
     images: [
       {
-        url: '/api/og?title=Weather+Glossary&subtitle=UV%2C+Humidity%2C+Pressure+%26+More',
+        url: '/api/og?title=Weather+Glossary&subtitle=UV%2C+Humidity%2C+CAPE+%26+More',
         width: 1200,
         height: 630,
         alt: 'Weather Glossary - 16 Bit Weather',
@@ -34,9 +36,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'English Weather Glossary — Forecast Terms',
-    description: 'English definitions of UV Index, humidity, pressure, wind, and other forecast metrics.',
-    images: ['/api/og?title=Weather+Glossary&subtitle=UV%2C+Humidity%2C+Pressure+%26+More'],
+    title: 'English Weather Glossary — Forecast & Storm Terms',
+    description: 'Plain-English definitions of forecast metrics and severe weather concepts.',
+    images: ['/api/og?title=Weather+Glossary&subtitle=UV%2C+Humidity%2C+CAPE+%26+More'],
   },
   alternates: {
     canonical: GLOSSARY_URL,
@@ -46,6 +48,13 @@ export const metadata: Metadata = {
     },
   },
 }
+
+const definedTerms = [...getAllMetrics(), ...getAllConcepts()].map((entry) => ({
+  '@type': 'DefinedTerm',
+  name: entry.name,
+  description: entry.brief,
+  url: `${GLOSSARY_URL}#${entry.id}`,
+}))
 
 const glossarySchema = {
   '@context': 'https://schema.org',
@@ -69,29 +78,18 @@ const glossarySchema = {
     },
     {
       '@type': 'DefinedTermSet',
-      name: 'Weather Metric Glossary',
-      description: 'Comprehensive definitions of weather measurements and metrics',
+      name: 'Weather Metric & Storm Concept Glossary',
+      description: 'Comprehensive definitions of forecast measurements and meteorology concepts',
       url: GLOSSARY_URL,
-      hasDefinedTerm: [
-        { '@type': 'DefinedTerm', name: 'UV Index', description: 'Measures ultraviolet radiation strength from the sun' },
-        { '@type': 'DefinedTerm', name: 'Humidity', description: 'Amount of water vapor present in the air' },
-        { '@type': 'DefinedTerm', name: 'Barometric Pressure', description: 'Weight of the atmosphere pressing down on Earth' },
-        { '@type': 'DefinedTerm', name: 'Wind', description: 'Movement of air from high to low pressure areas' },
-        { '@type': 'DefinedTerm', name: 'Visibility', description: 'Maximum distance objects can be clearly seen' },
-        { '@type': 'DefinedTerm', name: 'Feels Like', description: 'Apparent temperature accounting for wind and humidity' },
-        { '@type': 'DefinedTerm', name: 'Precipitation', description: 'Total rainfall and snowfall measurement' },
-        { '@type': 'DefinedTerm', name: 'Pollen Count', description: 'Concentration of airborne pollen grains' },
-        { '@type': 'DefinedTerm', name: 'Sun Times', description: 'Sunrise and sunset times for a location' },
-        { '@type': 'DefinedTerm', name: 'Moon Phase', description: 'Current shape of the moon illuminated portion' },
-      ],
+      hasDefinedTerm: definedTerms,
     },
     {
       '@type': 'WebPage',
-      name: 'English Weather Glossary: UV Index, Humidity, Pressure & Forecast Terms',
+      name: 'English Weather Glossary: Forecast Metrics & Storm Concepts',
       url: GLOSSARY_URL,
       inLanguage: 'en',
       description:
-        'English-language definitions of forecast metrics — not a live city weather page',
+        'Plain-English definitions of forecast metrics and spotter concepts — not a live city weather page',
       isPartOf: { '@id': 'https://www.16bitweather.co/#website' },
       about: { '@type': 'DefinedTermSet', url: GLOSSARY_URL },
     },

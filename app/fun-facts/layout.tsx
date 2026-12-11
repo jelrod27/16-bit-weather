@@ -4,6 +4,9 @@
  */
 
 import type { Metadata } from 'next'
+import { safeJsonLd } from '@/lib/utils'
+
+const FUN_FACTS_URL = 'https://www.16bitweather.co/fun-facts'
 
 export const metadata: Metadata = {
   // The root layout's title template appends the brand.
@@ -13,7 +16,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: '16-Bit Takes - Weather Fun Facts',
     description: 'Discover amazing weather facts and rare atmospheric phenomena. Ball lightning, thundersnow, and more.',
-    url: 'https://www.16bitweather.co/fun-facts',
+    url: FUN_FACTS_URL,
     siteName: '16 Bit Weather',
     images: [
       {
@@ -24,7 +27,7 @@ export const metadata: Metadata = {
       },
     ],
     locale: 'en_US',
-    type: 'article',
+    type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
@@ -33,8 +36,28 @@ export const metadata: Metadata = {
     images: ['/api/og?title=Weather+Fun+Facts&subtitle=Strange+Phenomena+Explained'],
   },
   alternates: {
-    canonical: 'https://www.16bitweather.co/fun-facts',
+    canonical: FUN_FACTS_URL,
   },
+}
+
+const funFactsJsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'CollectionPage',
+      name: '16-Bit Takes — Rare Weather Phenomena',
+      description: 'Rare atmospheric phenomena explained with sourced scientific mechanisms and 16-bit analogies.',
+      url: FUN_FACTS_URL,
+      isPartOf: { '@type': 'WebSite', name: '16 Bit Weather', url: 'https://www.16bitweather.co' },
+    },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Education', item: 'https://www.16bitweather.co/education' },
+        { '@type': 'ListItem', position: 2, name: '16-Bit Takes', item: FUN_FACTS_URL },
+      ],
+    },
+  ],
 }
 
 export default function FunFactsLayout({
@@ -42,5 +65,13 @@ export default function FunFactsLayout({
 }: {
   children: React.ReactNode
 }) {
-  return children
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(funFactsJsonLd) }}
+      />
+      {children}
+    </>
+  )
 }

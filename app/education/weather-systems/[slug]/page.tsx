@@ -13,6 +13,8 @@ interface PageProps {
   params: Promise<{ slug: string }>
 }
 
+export const dynamicParams = false
+
 export function generateStaticParams() {
   return getAllWeatherSystemSlugs().map((slug) => ({ slug }))
 }

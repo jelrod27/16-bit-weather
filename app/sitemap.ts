@@ -69,6 +69,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       { url: `${baseUrl}/blog`, lastModified: latestPostDate, changeFrequency: 'weekly', priority: 0.9 },
       { url: `${baseUrl}/news`, lastModified: monthly, changeFrequency: 'monthly', priority: 0.8 },
       { url: `${baseUrl}/education`, lastModified: monthly, changeFrequency: 'monthly', priority: 0.8 },
+      { url: `${baseUrl}/education/weather-skills`, lastModified: monthly, changeFrequency: 'monthly', priority: 0.75 },
       { url: `${baseUrl}/cloud-types`, lastModified: monthly, changeFrequency: 'monthly', priority: 0.8 },
       { url: `${baseUrl}/weather-systems`, lastModified: monthly, changeFrequency: 'monthly', priority: 0.8 },
       { url: `${baseUrl}/fun-facts`, lastModified: monthly, changeFrequency: 'monthly', priority: 0.7 },

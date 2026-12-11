@@ -31,7 +31,6 @@ import { getEducationDetailHref, systemSlug } from "@/lib/education/entries"
 export default function WeatherSystemsPage() {
   const [selectedCategory, setSelectedCategory] = useState<string>('all')
   const [expandedSystemId, setExpandedSystemId] = useState<number | null>(null)
-  const [achievementUnlocked, setAchievementUnlocked] = useState<string>('')
 
   const themeClasses = themeTokens.weather
 
@@ -40,34 +39,8 @@ export default function WeatherSystemsPage() {
     ? weatherSystemsDatabase
     : weatherSystemsDatabase.filter(system => system.category === selectedCategory)
 
-  // Achievement system
-  const checkAchievements = (systemId: number) => {
-    const system = weatherSystemsDatabase.find(s => s.id === systemId)
-    if (!system) return
-
-    let achievement = ''
-
-    if (system.rarity === 'boss-level') {
-      achievement = '🏆 BOSS LEVEL UNLOCKED! You discovered a legendary weather system!'
-    } else if (system.rarity === 'elite-tier') {
-      achievement = '⭐ ELITE TIER! You found a high-level atmospheric phenomenon!'
-    } else if (system.category === 'large-scale') {
-      achievement = '🌍 PLANETARY SCALE! You explored a global weather system!'
-    }
-
-    if (achievement) {
-      setAchievementUnlocked(achievement)
-      setTimeout(() => setAchievementUnlocked(''), 3000)
-    }
-  }
-
   const handleSystemToggle = (systemId: number) => {
-    if (expandedSystemId === systemId) {
-      setExpandedSystemId(null)
-    } else {
-      setExpandedSystemId(systemId)
-      checkAchievements(systemId)
-    }
+    setExpandedSystemId(expandedSystemId === systemId ? null : systemId)
   }
 
   const getRarityColor = (rarity: string) => {
@@ -111,16 +84,6 @@ export default function WeatherSystemsPage() {
             Interactive 16-bit atmospheric phenomena database • {weatherSystemsDatabase.length} systems documented
           </p>
         </div>
-
-        {/* Achievement Display */}
-        {achievementUnlocked && (
-          <div className={`fixed top-4 right-4 z-50 ${themeClasses.cardBg} p-4 border-2 ${themeClasses.borderColor} max-w-sm animate-pulse`}
-            style={{ boxShadow: `0 0 20px ${themeClasses.shadowColor}` }}>
-            <div className={`${themeClasses.successText} font-mono text-sm font-bold`}>
-              {achievementUnlocked}
-            </div>
-          </div>
-        )}
 
         {/* Category Filter Navigation */}
         <div className="mb-8">
@@ -437,7 +400,7 @@ export default function WeatherSystemsPage() {
           </Card>
         </div>
 
-        {/* Achievement System */}
+        {/* Continue Learning */}
         <div className="mt-8 max-w-4xl mx-auto">
           <Card
             className="text-center"
@@ -445,20 +408,20 @@ export default function WeatherSystemsPage() {
           >
             <CardHeader>
               <CardTitle className={`text-lg font-bold font-mono uppercase ${themeClasses.headerText}`}>
-                METEOROLOGIST ACHIEVEMENTS
+                CONTINUE LEARNING
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs font-mono">
-                <div className={themeClasses.text}>Storm Tracker: Identify 5 pressure systems</div>
-                <div className={themeClasses.text}>Front Hunter: Master frontal boundaries</div>
-                <div className={themeClasses.text}>Global Observer: Discover large-scale systems</div>
-                <div className={themeClasses.text}>Elite Meteorologist: BOSS LEVEL unlocked</div>
-                <div className={themeClasses.text}>System Specialist: All categories explored</div>
-                <div className={themeClasses.text}>Weather Master: Complete database analyzed</div>
-              </div>
-              <div className={`mt-4 ${themeClasses.secondaryText} text-xs`}>
-                Click on weather systems to unlock achievements and explore the atmospheric physics!
+              <div className="flex flex-wrap justify-center gap-6 text-xs font-mono">
+                <Link href="/severe" className="text-primary underline underline-offset-4">
+                  Severe Weather Outlook →
+                </Link>
+                <Link href="/radar" className="text-primary underline underline-offset-4">
+                  Live Radar →
+                </Link>
+                <Link href="/education/weather-skills" className="text-primary underline underline-offset-4">
+                  Weather Skills Lessons →
+                </Link>
               </div>
             </CardContent>
           </Card>
