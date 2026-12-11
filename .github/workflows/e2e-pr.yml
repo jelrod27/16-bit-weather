@@ -9,18 +9,21 @@ permissions:
   contents: read
 
 concurrency:
-  group: e2e-pr-${{ github.workflow }}-${{ github.event.pull_request.number }}
+  group: e2e-pr-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
-  e2e-pr:
-    name: E2E Chromium
+  e2e-shard:
+    name: E2E Chromium (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     env:
       CI: true
       PLAYWRIGHT_TEST_MODE: 'true'
-      NEXT_PUBLIC_PLAYWRIGHT_TEST_MODE: 'true'
       NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
       NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder-anon-key
       NEXT_PUBLIC_BASE_URL: http://127.0.0.1:3000
@@ -55,14 +58,14 @@ jobs:
         if: steps.playwright-cache.outputs.cache-hit == 'true'
         run: npx playwright install-deps chromium
 
-      - name: Run PR E2E suite (Chromium)
-        run: npx playwright test --project=chromium --reporter=github,html
+      - name: Run PR E2E shard (${{ matrix.shard }}/3)
+        run: npx playwright test --project=chromium --shard=${{ matrix.shard }}/3 --reporter=github,html
 
       - name: Upload Playwright report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: playwright-report-pr-${{ github.run_id }}
+          name: playwright-report-pr-${{ github.run_id }}-shard-${{ matrix.shard }}
           path: playwright-report/
           retention-days: 7
 
@@ -70,6 +73,24 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: playwright-test-results-pr-${{ github.run_id }}
+          name: playwright-test-results-pr-${{ github.run_id }}-shard-${{ matrix.shard }}
           path: test-results/
           retention-days: 7
+
+  # Required status check aggregator for main branch protection.
+  e2e-pr:
+    name: E2E Chromium
+    needs: [e2e-shard]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify all E2E shards passed
+        env:
+          SHARD_RESULT: ${{ needs.e2e-shard.result }}
+        run: |
+          if [ "$SHARD_RESULT" != "success" ]; then
+            echo "::error::E2E Chromium shards ended in state: $SHARD_RESULT"
+            exit 1
+          fi
+          echo "All E2E Chromium shards passed."
