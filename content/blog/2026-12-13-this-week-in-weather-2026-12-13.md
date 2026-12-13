@@ -16,9 +16,9 @@ tags:
 heroImage: "/api/og/blog?title=This%20Week%20in%20Weather&type=severe"
 readTime: 7
 cadence: sunday_rearview
-opener_hash: 0ed2add3
+opener_hash: 109982b2
 key_phrases:
-  - "a separate, less visible signal"
+  - 228 preliminary storm reports
   - the clearest severe-weather episode in the validated record
   - 329 polygon warnings
   - the warning archive and SPC reports should be read as separate records
@@ -36,19 +36,19 @@ images_used:
 image_audit:
   - "id=wall-cloud-lightning; lane=severe; anchor=estimated winds of 110 mph.; tags=severe_storms; caption=Supercell wall cloud illuminated by lightning."
   - "id=sumatra-moment-tensor-2004; lane=earthquake; anchor=No tsunami signal was listed for either.; tags=earthquakes,tech_and_models; caption=USGS moment tensor (beachball) solution for the magnitude 9.1 2004 Sumatra-Andaman earthquake."
-  - "id=goes16-water-vapor; lane=forecast; anchor=northern Cascades and northern Rockies.; tags=atmosphere_layers,tropical,tech_and_models; caption=GOES-16 mid-level water vapor — visualizes upper-tropospheric moisture and jet stream flow."
+  - "id=goes16-water-vapor; lane=forecast; anchor=northern Cascades and northern Rockies.; tags=atmosphere_layers,tropical,tech_and_models; caption=Live GOES-East imagery showing mid-level water vapor over the contiguous United States."
 spotlight_active: null
 generation_retries: 1
-word_count: 1254
+word_count: 1301
 closer_used: looking-ahead
 ---
 
-A severe-weather sequence produced **329 polygon warnings** and **228 preliminary SPC reports** during the December 6–13 interval. The most concentrated signal came on December 6, when reports included an EF1 tornado near Hamilton, Alabama, with estimated winds of 100 mph, and another EF1 near Columbiana with estimated winds of 110 mph.
+From December 6 to 13, the National Weather Service issued **329 polygon warnings** for tornadoes, severe thunderstorms, flash floods and marine hazards. Over the same seven days, the Storm Prediction Center (SPC) logged **228 preliminary storm reports**. The first 24 hours, starting at noon UTC on December 6, accounted for 222 of those reports. They included two EF1 tornadoes in Alabama, one near Hamilton with estimated winds of 100 mph and another near Columbiana with estimated winds of 110 mph.
 
 ![Supercell wall cloud illuminated by lightning.](https://commons.wikimedia.org/wiki/Special:FilePath/Wall_cloud_with_lightning_-_NOAA.jpg?width=1280)
 *NOAA*
 
-The following week also carried a separate, less visible signal: a **5.9 earthquake on the western Indian-Antarctic Ridge** and a planetary Kp peak of **3.67** among the available space-weather observations.
+On December 9, a [magnitude 5.9 earthquake](https://earthquake.usgs.gov/earthquakes/eventpage/us6000uh7x) struck the western Indian-Antarctic Ridge. The planetary Kp index, a measure of geomagnetic activity, peaked at **3.67** during the December 6–13 reporting period.
 
 ## Rearview
 
@@ -69,14 +69,16 @@ The largest listed earthquake was the magnitude 5.9 event on the western Indian-
 
 ## Roadmap
 
-For the Lower 48, the [NOAA short-range outlook](https://www.wpc.ncep.noaa.gov/discussions/pmdspdbody.txt), issued at 7:59 a.m. UTC on December 13 and valid from **12Z Sunday, December 13, through 12Z Tuesday, December 15**, identifies a storm system affecting the South and East first. Heavy rain and thunderstorms are expected from eastern Texas and Louisiana toward the eastern Gulf Coast, Florida, Georgia, and South Carolina. Coastal portions of the Florida Panhandle, northern Florida, and the Southeast coast could receive **3 to 5 inches** through Tuesday morning.
+For the Lower 48, the [NOAA short-range outlook](https://github.com/jelrod27/16-bit-weather/blob/dd1bed161d1b8cb830107746fe8b5109ec13c685/content/newsletter-audits/2026-12-13-sunday-rearview-fe6892f1-7fe4-4f0b-993e-357ad95ef8df.json#L580), issued at 7:59 a.m. UTC on December 13 and valid from **12Z Sunday, December 13, through 12Z Tuesday, December 15**, identifies a storm system affecting the South and East first. Heavy rain and thunderstorms are expected from eastern Texas and Louisiana toward the eastern Gulf Coast, Florida, Georgia, and South Carolina. Coastal portions of the Florida Panhandle, northern Florida, and the Southeast coast could receive **3 to 5 inches** through Tuesday morning.
 
 The same discussion places lighter snow from Missouri through Lower Michigan, generally **2 to 4 inches through late Monday**, with locally higher amounts possible. The East Coast storm could also bring wind gusts up to **60 mph** along parts of the southeastern New England coast on Monday and Monday night. In the Northwest, the forecast calls for coastal rain and mountain snow Monday into Tuesday, with locally more than a foot in the northern Cascades and northern Rockies.
 
-![GOES-16 mid-level water vapor — visualizes upper-tropospheric moisture and jet stream flow.](https://cdn.star.nesdis.noaa.gov/GOES16/ABI/CONUS/09/1250x750.jpg)
+![Live GOES-East imagery showing mid-level water vapor over the contiguous United States.](https://cdn.star.nesdis.noaa.gov/GOES16/ABI/CONUS/09/1250x750.jpg)
 *NOAA NESDIS*
 
-The point forecasts reflect that timing at several representative locations. Dallas is forecast to reach **69°F on Sunday, December 13**, with a 67 percent precipitation probability and 0.23 inches of predicted precipitation. On Monday, December 14, the Dallas-area point falls to 51°F with no predicted accumulation. Atlanta reaches 64°F Monday with an 86 percent precipitation probability, followed by a colder Wednesday at 47°F with a forecast low near 33°F.
+All dates and weekdays in the city forecasts use **UTC calendar days**. In New York, for example, Monday’s forecast covers 7 p.m. Sunday to 7 p.m. Monday EST.
+
+Dallas is forecast to reach **69°F on Sunday, December 13**, with a 67 percent precipitation probability and 0.23 inches of predicted precipitation. On Monday, December 14, the Dallas-area point falls to 51°F with no predicted accumulation. Atlanta reaches 64°F Monday with an 86 percent precipitation probability, followed by a colder Wednesday at 47°F with a forecast low near 33°F.
 
 New York City is forecast to reach **61°F on Tuesday, December 15**, while carrying a 100 percent precipitation probability and 0.65 inches of predicted precipitation. Monday brings a 61°F high and 0.51 inches at an 89 percent probability. The point forecast then turns cooler and drier: 44°F Wednesday, 47°F Thursday, and 44°F Saturday.
 
@@ -84,7 +86,7 @@ Chicago has a narrower thermal range and a colder middle of the week. The foreca
 
 Denver remains dry in the supplied point forecast, with highs from **36°F Sunday to 47°F Thursday** and lows generally between 20°F and 33°F. San Francisco also shows no meaningful rain signal through Saturday, with highs from 58°F to 62°F and precipitation probabilities no higher than 12 percent. These city values describe the selected coordinates rather than regional coverage.
 
-For the latter part of the week, the [NOAA extended outlook](https://www.wpc.ncep.noaa.gov/discussions/pmdepdbody.txt), issued at 5:31 a.m. UTC on December 13 and valid from **12Z Wednesday, December 16, through 12Z Sunday, December 20**, favors wetter conditions across the West, with periodic rain and mountain snow in the Northwest and northern California. It also notes increasing uncertainty in the central and eastern United States. The discussion allows for renewed precipitation chances from the southern Plains and Mississippi Valley into the Southeast, Ohio Valley, and Great Lakes late in the period, with some precipitation potentially reaching the Mid-Atlantic and Northeast by Saturday.
+For the latter part of the week, the [NOAA extended outlook](https://github.com/jelrod27/16-bit-weather/blob/dd1bed161d1b8cb830107746fe8b5109ec13c685/content/newsletter-audits/2026-12-13-sunday-rearview-fe6892f1-7fe4-4f0b-993e-357ad95ef8df.json#L606), issued at 5:31 a.m. UTC on December 13 and valid from **12Z Wednesday, December 16, through 12Z Sunday, December 20**, favors wetter conditions across the West, with periodic rain and mountain snow in the Northwest and northern California. It also notes increasing uncertainty in the central and eastern United States. The discussion allows for renewed precipitation chances from the southern Plains and Mississippi Valley into the Southeast, Ohio Valley, and Great Lakes late in the period, with some precipitation potentially reaching the Mid-Atlantic and Northeast by Saturday.
 
 The extended discussion does not support a single high-confidence national outcome. It does support a practical division in timing: the main South and East storm threat is concentrated Sunday through Tuesday, while western precipitation becomes more relevant from midweek into the weekend.
 
