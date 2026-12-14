@@ -36,6 +36,22 @@ test.describe('Radar precipitation rendering and recovery', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
   })
 
+  test('keeps radar and independent county controls when the detailed basemap fails', async ({ page }) => {
+    await page.route('https://tiles.openfreemap.org/planet', route => route.abort())
+    await page.goto('/radar?lat=37.779&lon=-121.978&label=San+Ramon&layers=precip&zoom=11')
+    await waitForRadarToLoad(page)
+    await expect(page.locator('.radar-basemap-layer canvas')).toBeVisible()
+    await expect(page.locator('.radar-counties canvas')).toBeVisible()
+    await page.getByRole('button', { name: /layers/i }).click()
+    await expect(page.getByText(/Detailed map unavailable/)).toBeVisible()
+    await page.getByRole('checkbox', { name: /US county lines/ }).uncheck()
+    await expect(page.locator('.radar-counties')).toHaveCount(0)
+    await expect.poll(() => new URL(page.url()).searchParams.get('counties')).toBe('0')
+    await page.getByRole('button', { name: 'Regional view' }).click()
+    await expect.poll(() => new URL(page.url()).searchParams.get('zoom')).toBe('7')
+    await expect(page.locator('.radar-precip-layer canvas')).toBeVisible()
+  })
+
   test('shares a panned view without moving the selected place or losing a paused rain-only frame', async ({ page }) => {
     await page.goto('/radar?lat=37.779&lon=-121.978&label=San+Ramon&layers=precip&frame=4')
     await waitForRadarToLoad(page)

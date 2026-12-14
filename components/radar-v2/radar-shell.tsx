@@ -47,6 +47,7 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
   const {
     mapRef,
     showRadarArea,
+    geography,
     isFullPage,
     isWidget,
     tilePreferences,
@@ -162,6 +163,7 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
         {isFullPage ? (
           <RadarLayerSheet
             open={layerSheetOpen}
+            geography={geography}
             onShowArea={(area) => { showRadarArea(area); setLayerSheetOpen(false) }}
             mobileControls={(
               <>

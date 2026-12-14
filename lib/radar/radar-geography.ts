@@ -1,0 +1,35 @@
+import countyTiles from './county-tiles.json'
+
+const countyCoverage = new Set(countyTiles)
+
+export function countyTileUrl([zoom, x, y]: number[]): string | undefined {
+  const name = x + '-' + y
+  return zoom === 5 && countyCoverage.has(name) ? '/maps/counties-2025/' + name + '.pbf' : undefined
+}
+
+// The dataset revision rotates. Accept only the expected HTTPS XYZ template.
+export function planetTemplate(metadata: unknown): string {
+  const tiles = (metadata as { tiles?: unknown } | null)?.tiles
+  const url: unknown = Array.isArray(tiles) ? tiles[0] : null
+  if (typeof url !== 'string' || !/^https:\/\/tiles\.openfreemap\.org\/planet\/[\w-]+\/\{z\}\/\{x\}\/\{y\}\.pbf$/.test(url)) {
+    throw new Error('Unexpected map tile template')
+  }
+  return url
+}
+
+export function placeSize(kind: string, rank: number, zoom: number): number | null {
+  if (kind === 'country' && zoom < 5) return 16
+  if (kind === 'state' && zoom >= 4 && zoom < 8) return 13
+  if (kind === 'city' && zoom >= (rank <= 4 ? 4 : 6)) return rank <= 6 ? 17 : 15
+  if (kind === 'town' && zoom >= (rank <= 12 ? 8 : 9)) return 14
+  if (zoom >= 10 && (kind === 'village' || kind === 'suburb')) return 13
+  if (zoom >= 11 && (kind === 'neighbourhood' || kind === 'hamlet')) return 12
+  return null
+}
+
+export function roadNumber(network: string, ref: string): string | null {
+  if (!/^[A-Za-z0-9 -]{1,7}$/.test(ref)) return null
+  if (network === 'us-interstate') return 'I-' + ref
+  if (network === 'us-highway') return 'US ' + ref
+  return ref
+}

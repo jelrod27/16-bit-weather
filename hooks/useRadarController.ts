@@ -21,6 +21,7 @@ import {
 import { formatLocationTime } from '@/lib/format-location-time'
 import type { RadarTileHealth } from '@/lib/radar/radar-tile-recovery'
 import { useRadarMapEngine, type RadarCoordinates } from '@/hooks/useRadarMapEngine'
+import { useRadarGeography } from '@/hooks/useRadarGeography'
 import { useRadarNowcast } from '@/hooks/useRadarNowcast'
 import { useRadarOverlayLoader } from '@/hooks/useRadarOverlayLoader'
 import { useRadarUrlSnapshot, useRadarUrlState } from '@/hooks/useRadarUrlState'
@@ -50,6 +51,7 @@ export type UseRadarControllerResult = {
   showRadarArea: (area: 'local' | 'regional') => void
   isFullPage: boolean
   isWidget: boolean
+  geography: ReturnType<typeof useRadarGeography>
   tilePreferences: RadarTilePreferences
   locationName?: string
   onLocationSearch?: (location: string) => void
@@ -131,6 +133,7 @@ export function useRadarController({
     latitude,
     longitude,
     markerLocation,
+    locationName,
     isFullPage,
     parsedUrlStateRef,
   })
@@ -145,6 +148,10 @@ export function useRadarController({
     radarLayerRef: map.radarLayerRef,
     coverageLayerRef: map.coverageLayerRef,
   })
+
+  const geography = useRadarGeography(
+    map.mapInstanceRef, isFullPage, overlay.tilePreferences, selectedWarning ? null : markerLocation, locationName,
+  )
 
   const nowcast = useRadarNowcast({
     latitude,
@@ -196,6 +203,7 @@ export function useRadarController({
     showRadarArea: map.showRadarArea,
     isFullPage,
     isWidget,
+    geography,
     tilePreferences: overlay.tilePreferences,
     locationName,
     onLocationSearch,

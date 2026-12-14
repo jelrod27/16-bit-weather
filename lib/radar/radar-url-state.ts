@@ -25,6 +25,8 @@ export interface RadarTilePreferences {
   smooth: boolean
   snow: boolean
   coverage: boolean
+  detail?: boolean
+  counties?: boolean
 }
 
 export const DEFAULT_RADAR_TILE_PREFERENCES: RadarTilePreferences = {
@@ -112,6 +114,9 @@ export function parseRadarUrlState(searchParams: URLSearchParams): ParsedRadarUr
     tilePreferences.coverage = searchParams.get('coverage') === '1'
   }
 
+  if (searchParams.get('detail') === '0') tilePreferences.detail = false
+  if (searchParams.get('counties') === '0') tilePreferences.counties = false
+
   return { layers, frameIndex, zoom, center, tilePreferences, explicitLayers }
 }
 
@@ -126,7 +131,8 @@ export function layersMatchDefault(layers: RadarShareLayerState): boolean {
 
 export function tilePreferencesMatchDefault(preferences: RadarTilePreferences): boolean {
   return (
-    preferences.smooth === DEFAULT_RADAR_TILE_PREFERENCES.smooth
+    preferences.counties !== false && preferences.detail !== false
+    && preferences.smooth === DEFAULT_RADAR_TILE_PREFERENCES.smooth
     && preferences.snow === DEFAULT_RADAR_TILE_PREFERENCES.snow
     && preferences.coverage === DEFAULT_RADAR_TILE_PREFERENCES.coverage
   )
@@ -210,6 +216,8 @@ export function serializeRadarUrlParams(state: {
     if (tilePreferences.snow !== DEFAULT_RADAR_TILE_PREFERENCES.snow) {
       params.set('snow', tilePreferences.snow ? '1' : '0')
     }
+    if (tilePreferences.detail === false) params.set('detail', '0')
+    if (tilePreferences.counties === false) params.set('counties', '0')
     if (tilePreferences.coverage) {
       params.set('coverage', '1')
     }
@@ -231,6 +239,8 @@ export function mergeRadarUrlParams(
   merged.delete('smooth')
   merged.delete('snow')
   merged.delete('coverage')
+  merged.delete('counties')
+  merged.delete('detail')
 
   for (const [key, value] of radarParams.entries()) {
     merged.set(key, value)

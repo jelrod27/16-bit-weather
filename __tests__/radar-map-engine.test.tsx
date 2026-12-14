@@ -42,6 +42,10 @@ const mapState = {
   fitCalls: 0,
 }
 
+jest.mock('@/components/radar-v2/geography-styles', () => ({
+  placeLabel: jest.fn(),
+}))
+
 jest.mock('@/components/radar-v2/radar-styles', () => ({
   selectedLocationStyle: [],
 }))
@@ -302,6 +306,7 @@ describe('useRadarMapEngine selected-location marker', () => {
     const layer = findLocationLayer()
     expect(layer?.getSource()?.getFeatures()).toHaveLength(0)
     expect(mapState.fitCalls).toBe(1)
+    expect(mapState.layers.filter(item => item.get('name') === 'selectedWarning').map(item => item.options.zIndex)).toEqual([560, 720])
 
     rerender(
       <Harness

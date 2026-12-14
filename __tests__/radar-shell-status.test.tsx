@@ -14,6 +14,7 @@ const retainedRadar: ReturnType<typeof useRadarController> = {
   showRadarArea: jest.fn(),
   isFullPage: true,
   isWidget: false,
+  geography: { fallback: false, countyError: false },
   tilePreferences: { smooth: true, snow: true, coverage: false },
   metadata: {
     location: { lat: 35.47, lon: -97.52 },

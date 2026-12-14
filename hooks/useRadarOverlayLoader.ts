@@ -478,6 +478,7 @@ export function useRadarOverlayLoader({
     }
 
     removeNamedLayer('alerts')
+    removeNamedLayer('alertFill')
     if (activeLayers.alerts && alertsGeoJson?.features?.length) {
       const source = new VectorSource({
         features: new GeoJSON().readFeatures(
@@ -485,12 +486,16 @@ export function useRadarOverlayLoader({
           { featureProjection: 'EPSG:3857', dataProjection: 'EPSG:4326' },
         ),
       })
-      const layer = new VectorLayer({ source, style: alertStyle, zIndex: 700 })
+      const fill = new VectorLayer({ source, style: (feature) => alertStyle(feature, 'fill'), zIndex: 550 })
+      fill.set('name', 'alertFill')
+      map.addLayer(fill)
+      const layer = new VectorLayer({ source, style: (feature) => alertStyle(feature, 'outline'), zIndex: 700 })
       layer.set('name', 'alerts')
       map.addLayer(layer)
     }
 
     removeNamedLayer('spc')
+    removeNamedLayer('spcFill')
     if (activeLayers.spc && spcGeoJson?.features?.length) {
       const source = new VectorSource({
         features: new GeoJSON().readFeatures(
@@ -498,7 +503,10 @@ export function useRadarOverlayLoader({
           { featureProjection: 'EPSG:3857', dataProjection: 'EPSG:4326' },
         ),
       })
-      const layer = new VectorLayer({ source, style: spcStyle, zIndex: 650 })
+      const fill = new VectorLayer({ source, style: (feature) => spcStyle(feature, 'fill'), zIndex: 540 })
+      fill.set('name', 'spcFill')
+      map.addLayer(fill)
+      const layer = new VectorLayer({ source, style: (feature) => spcStyle(feature, 'outline'), zIndex: 650 })
       layer.set('name', 'spc')
       map.addLayer(layer)
     }
@@ -516,7 +524,7 @@ export function useRadarOverlayLoader({
           state: report.state,
         }))
       }
-      const layer = new VectorLayer({ source, style: stormReportStyle, zIndex: 640 })
+      const layer = new VectorLayer({ source, style: stormReportStyle, zIndex: 710 })
       layer.set('name', 'stormReports')
       map.addLayer(layer)
     }

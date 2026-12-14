@@ -5,6 +5,7 @@ import type { ParsedRadarUrlState } from '@/lib/radar'
 import { localRadarZoom, type RadarCamera } from '@/lib/radar/radar-camera'
 import { DEFAULT_RADAR_ZOOM } from '@/lib/radar'
 import { CARTO_VOYAGER_URL } from '@/components/radar-v2/radar-constants'
+import { placeLabel } from '@/components/radar-v2/geography-styles'
 import { selectedLocationStyle } from '@/components/radar-v2/radar-styles'
 import { RAINVIEWER_MAX_ZOOM } from '@/lib/radar/rainviewer'
 
@@ -36,6 +37,7 @@ export interface RadarInspectorState {
 }
 
 export interface UseRadarMapEngineProps {
+  locationName?: string
   isFullPage?: boolean
   selectedWarning?: NWSAlertDetail | null
   latitude?: number
@@ -98,6 +100,7 @@ function getTrustedWeatherLink(uri: unknown): string | null {
 export function useRadarMapEngine({
   selectedWarning,
   isFullPage = true,
+  locationName,
   latitude,
   longitude,
   markerLocation,
@@ -121,6 +124,7 @@ export function useRadarMapEngine({
   const resolvedMarker = resolveMarkerLocation(markerLocation, selectedWarning, latitude, longitude)
   const markerLat = resolvedMarker?.latitude ?? null
   const markerLon = resolvedMarker?.longitude ?? null
+  const locationLayerRef = useRef<VectorLayer | null>(null)
   const initialMarkerRef = useRef<RadarCoordinates | null>(resolvedMarker)
 
   useEffect(() => {
@@ -130,10 +134,12 @@ export function useRadarMapEngine({
     const locationLayer = new VectorLayer({
       source: locationSource,
       style: selectedLocationStyle,
+      declutter: 'geography',
       zIndex: 750,
     })
     locationLayer.set('name', SELECTED_LOCATION_LAYER_NAME)
     locationSourceRef.current = locationSource
+    locationLayerRef.current = locationLayer
 
     if (initialMarkerRef.current) {
       const feature = new Feature({
@@ -163,6 +169,7 @@ export function useRadarMapEngine({
       layers: [
         new TileLayer({
           className: 'radar-basemap-layer',
+          properties: { name: 'carto' },
           source: new XYZ({
             url: CARTO_VOYAGER_URL,
             crossOrigin: 'anonymous',
@@ -197,9 +204,9 @@ export function useRadarMapEngine({
     map.on('click', (event) => {
       const feature = map.forEachFeatureAtPixel(
         event.pixel,
-        (item, layer) => (layer?.get('name') === SELECTED_LOCATION_LAYER_NAME ? undefined : item),
+        item => item,
         {
-          layerFilter: (layer) => layer.get('name') !== SELECTED_LOCATION_LAYER_NAME,
+          layerFilter: (layer) => ['alerts', 'alertFill', 'spc', 'spcFill', 'stormReports', 'selectedWarning'].includes(layer.get('name')),
         },
       )
       if (!feature) {
@@ -247,6 +254,7 @@ export function useRadarMapEngine({
       radarLayerRef.current = null
       coverageLayerRef.current = null
       locationSourceRef.current = null
+      locationLayerRef.current = null
       locationFeatureRef.current = null
     }
   }, [isFullPage])
@@ -269,6 +277,14 @@ export function useRadarMapEngine({
     map.getView().setCenter(fromLonLat([longitude!, latitude!]))
     map.getView().setZoom(isFullPage ? localRadarZoom(latitude!, mapRef.current?.clientWidth || 390) : DEFAULT_RADAR_ZOOM)
   }, [latitude, longitude, isFullPage])
+
+  useEffect(() => {
+    const label = locationName?.split(',')[0].trim()
+    if (!isFullPage || selectedWarning || !label || label.length > 36 || !/\p{L}/u.test(label)) return
+    const layer = locationLayerRef.current
+    layer?.setStyle([...selectedLocationStyle, placeLabel(label, 17, -24)])
+    return () => { layer?.setStyle(selectedLocationStyle) }
+  }, [isFullPage, locationName, selectedWarning])
 
   useEffect(() => {
     const source = locationSourceRef.current
@@ -301,9 +317,15 @@ export function useRadarMapEngine({
       type: 'Feature', geometry,
       properties: { ...properties, uri: getOfficialWarningHref(selectedWarning.id) },
     }, { featureProjection: 'EPSG:3857' }) })
-    const layer = new VectorLayer({ source, zIndex: 500,
-      style: new Style({ stroke: new Stroke({ color: '#facc15', width: 4 }), fill: new Fill({ color: 'rgba(250,204,21,0.12)' }) }),
+    const fill = new VectorLayer({ source, zIndex: 560,
+      style: new Style({ fill: new Fill({ color: 'rgba(250,204,21,0.12)' }) }),
     })
+    const layer = new VectorLayer({ source, zIndex: 720,
+      style: new Style({ stroke: new Stroke({ color: '#facc15', width: 4 }) }),
+    })
+    fill.set('name', 'selectedWarning')
+    layer.set('name', 'selectedWarning')
+    map.addLayer(fill)
     map.addLayer(layer)
     const extent = source.getExtent()
     if (!initialView.current.center && initialView.current.zoom == null && extent && extent.every(Number.isFinite)) {
@@ -315,6 +337,7 @@ export function useRadarMapEngine({
     }
     return () => {
       refitWarning.current = null
+      map.removeLayer(fill)
       map.removeLayer(layer)
     }
   }, [selectedWarning])
