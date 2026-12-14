@@ -127,7 +127,8 @@ test.describe('Radar precipitation rendering and recovery', () => {
         ? { status: 502, contentType: 'application/json', body: '{"error":"Failed to fetch radar tile"}' }
         : { contentType: 'image/png', body })
     })
-    await page.goto('/radar?lat=40.7&lon=-74&layers=precip')
+    // At local zoom one native tile can cover the entire viewport. Force a mixed tile set.
+    await page.goto('/radar?lat=40.7&lon=-74&layers=precip&zoom=7')
     await waitForRadarToLoad(page)
 
     await expect(page.getByTestId('radar-tile-status')).toContainText(/reload to try again/i)

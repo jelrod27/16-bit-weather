@@ -105,6 +105,7 @@
     "__tests__/radar-shell-status.test.tsx",
     "__tests__/radar-tile-recovery.test.ts",
     "tests/e2e/radar-tile-rendering.spec.ts",
+    "tests/e2e/radar-geography.spec.ts",
     "__tests__/travel-controls.test.tsx",
     "__tests__/travel-corridor-map.test.tsx",
     "__tests__/outdoor-windows.test.ts",
