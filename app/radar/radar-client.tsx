@@ -248,6 +248,7 @@ export default function RadarClient() {
   return (
     <div className="fixed inset-0 z-40 flex flex-col overflow-hidden bg-black">
       <RadarShell
+        key={JSON.stringify([warningId, activeTarget.latitude, activeTarget.longitude])}
         selectedWarning={warning}
         returnHref={returnHref}
         returnLabel={returnLabel}

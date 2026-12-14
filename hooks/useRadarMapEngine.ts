@@ -2,8 +2,10 @@
 
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { ParsedRadarUrlState } from '@/lib/radar'
+import { localRadarZoom, type RadarCamera } from '@/lib/radar/radar-camera'
 import { DEFAULT_RADAR_ZOOM } from '@/lib/radar'
 import { CARTO_VOYAGER_URL } from '@/components/radar-v2/radar-constants'
+import { placeLabel } from '@/components/radar-v2/geography-styles'
 import { selectedLocationStyle } from '@/components/radar-v2/radar-styles'
 import { RAINVIEWER_MAX_ZOOM } from '@/lib/radar/rainviewer'
 
@@ -13,7 +15,7 @@ import Feature from 'ol/Feature'
 import Point from 'ol/geom/Point'
 import TileLayer from 'ol/layer/Tile'
 import XYZ from 'ol/source/XYZ'
-import { fromLonLat } from 'ol/proj'
+import { fromLonLat, toLonLat } from 'ol/proj'
 import GeoJSON from 'ol/format/GeoJSON'
 import VectorLayer from 'ol/layer/Vector'
 import VectorSource from 'ol/source/Vector'
@@ -35,6 +37,8 @@ export interface RadarInspectorState {
 }
 
 export interface UseRadarMapEngineProps {
+  locationName?: string
+  isFullPage?: boolean
   selectedWarning?: NWSAlertDetail | null
   latitude?: number
   longitude?: number
@@ -45,6 +49,8 @@ export interface UseRadarMapEngineProps {
 
 export interface UseRadarMapEngineResult {
   mapRef: RefObject<HTMLDivElement | null>
+  camera: RadarCamera | null
+  showRadarArea: (area: 'local' | 'regional') => void
   mapInstanceRef: RefObject<Map | null>
   radarLayerRef: RefObject<TileLayer<XYZ> | null>
   coverageLayerRef: RefObject<TileLayer<XYZ> | null>
@@ -93,6 +99,8 @@ function getTrustedWeatherLink(uri: unknown): string | null {
 
 export function useRadarMapEngine({
   selectedWarning,
+  isFullPage = true,
+  locationName,
   latitude,
   longitude,
   markerLocation,
@@ -105,9 +113,9 @@ export function useRadarMapEngine({
   const locationSourceRef = useRef<VectorSource | null>(null)
   const locationFeatureRef = useRef<Feature<Point> | null>(null)
   const initialCameraRef = useRef<{ latitude?: number; longitude?: number }>({ latitude, longitude })
-  const initialZoomRef = useRef<number | null>(parsedUrlStateRef.current.zoom)
-  const parsedUrlStateLatestRef = useRef(parsedUrlStateRef)
-  parsedUrlStateLatestRef.current = parsedUrlStateRef
+  const initialView = useRef(parsedUrlStateRef.current)
+  const [camera, setCamera] = useState<RadarCamera | null>(null)
+  const refitWarning = useRef<(() => void) | null>(null)
   const lastCameraTargetRef = useRef<RadarCoordinates | null>(
     isValidCoordinates(latitude, longitude) ? { latitude: latitude!, longitude: longitude! } : null,
   )
@@ -116,6 +124,7 @@ export function useRadarMapEngine({
   const resolvedMarker = resolveMarkerLocation(markerLocation, selectedWarning, latitude, longitude)
   const markerLat = resolvedMarker?.latitude ?? null
   const markerLon = resolvedMarker?.longitude ?? null
+  const locationLayerRef = useRef<VectorLayer | null>(null)
   const initialMarkerRef = useRef<RadarCoordinates | null>(resolvedMarker)
 
   useEffect(() => {
@@ -125,10 +134,12 @@ export function useRadarMapEngine({
     const locationLayer = new VectorLayer({
       source: locationSource,
       style: selectedLocationStyle,
+      declutter: 'geography',
       zIndex: 750,
     })
     locationLayer.set('name', SELECTED_LOCATION_LAYER_NAME)
     locationSourceRef.current = locationSource
+    locationLayerRef.current = locationLayer
 
     if (initialMarkerRef.current) {
       const feature = new Feature({
@@ -148,11 +159,17 @@ export function useRadarMapEngine({
       ? initialCameraRef.current.latitude!
       : 39.8283
 
+    const target = mapRef.current
+    const restored = isFullPage ? initialView.current.center : null
+    const zoom = isFullPage
+      ? initialView.current.zoom ?? localRadarZoom(initialLat, target.clientWidth || 390)
+      : DEFAULT_RADAR_ZOOM
     const map = new Map({
       target: mapRef.current,
       layers: [
         new TileLayer({
           className: 'radar-basemap-layer',
+          properties: { name: 'carto' },
           source: new XYZ({
             url: CARTO_VOYAGER_URL,
             crossOrigin: 'anonymous',
@@ -163,20 +180,33 @@ export function useRadarMapEngine({
         locationLayer,
       ],
       view: new View({
-        center: fromLonLat([initialLon, initialLat]),
-        zoom: initialZoomRef.current ?? DEFAULT_RADAR_ZOOM,
+        center: fromLonLat(restored ? [restored.longitude, restored.latitude] : [initialLon, initialLat]),
+        zoom,
+        minZoom: 1,
         maxZoom: RAINVIEWER_MAX_ZOOM,
       }),
     })
 
     mapInstanceRef.current = map
+    if (isFullPage) {
+      map.on('moveend', () => {
+        const view = map.getView()
+        const point = view.getCenter()
+        const level = view.getZoom()
+        if (!point || level == null) return
+        const [longitude, latitude] = toLonLat(point)
+        setCamera({ longitude, latitude, zoom: level })
+      })
+      map.on('pointerdrag', () => { refitWarning.current = null })
+      map.getView().on('change:resolution', () => { refitWarning.current = null })
+    }
 
     map.on('click', (event) => {
       const feature = map.forEachFeatureAtPixel(
         event.pixel,
-        (item, layer) => (layer?.get('name') === SELECTED_LOCATION_LAYER_NAME ? undefined : item),
+        item => item,
         {
-          layerFilter: (layer) => layer.get('name') !== SELECTED_LOCATION_LAYER_NAME,
+          layerFilter: (layer) => ['alerts', 'alertFill', 'spc', 'spcFill', 'stormReports', 'selectedWarning'].includes(layer.get('name')),
         },
       )
       if (!feature) {
@@ -197,8 +227,24 @@ export function useRadarMapEngine({
       })
     })
 
-    const resizeObserver = new ResizeObserver(() => map.updateSize())
-    if (mapRef.current) resizeObserver.observe(mapRef.current)
+    const header = target.parentElement?.querySelector<HTMLElement>('[data-radar-header]')
+    const dock = target.parentElement?.querySelector<HTMLElement>('[data-radar-dock]')
+    const resizeObserver = new ResizeObserver(() => {
+      map.updateSize()
+      if (!isFullPage) return
+      const view = map.getView()
+      const center = view.getCenter()
+      const top = header?.offsetHeight ?? 0
+      const bottom = Math.min(dock?.offsetHeight ?? 0, Math.max(0, target.clientHeight - top - 80))
+      target.style.setProperty('--radar-dock', bottom + 'px')
+      // OpenLayers adjusts the logical center when padding changes. Retain the user's pan.
+      view.padding = [top, 0, bottom, 0]
+      if (center) view.setCenter(center)
+      refitWarning.current?.()
+    })
+    resizeObserver.observe(target)
+    if (header) resizeObserver.observe(header)
+    if (dock) resizeObserver.observe(dock)
 
     return () => {
       resizeObserver.disconnect()
@@ -208,9 +254,19 @@ export function useRadarMapEngine({
       radarLayerRef.current = null
       coverageLayerRef.current = null
       locationSourceRef.current = null
+      locationLayerRef.current = null
       locationFeatureRef.current = null
     }
-  }, [])
+  }, [isFullPage])
+
+  function showRadarArea(area: 'local' | 'regional'): void {
+    const map = mapInstanceRef.current
+    if (!map || latitude == null || longitude == null) return
+    refitWarning.current = null
+    const width = mapRef.current?.clientWidth || 390
+    map.getView().setCenter(fromLonLat([longitude, latitude]))
+    map.getView().setZoom(area === 'local' ? localRadarZoom(latitude, width) : DEFAULT_RADAR_ZOOM)
+  }
 
   useEffect(() => {
     const map = mapInstanceRef.current
@@ -219,8 +275,16 @@ export function useRadarMapEngine({
     if (prev && prev.latitude === latitude && prev.longitude === longitude) return
     lastCameraTargetRef.current = { latitude: latitude!, longitude: longitude! }
     map.getView().setCenter(fromLonLat([longitude!, latitude!]))
-    map.getView().setZoom(parsedUrlStateLatestRef.current.current.zoom ?? DEFAULT_RADAR_ZOOM)
-  }, [latitude, longitude])
+    map.getView().setZoom(isFullPage ? localRadarZoom(latitude!, mapRef.current?.clientWidth || 390) : DEFAULT_RADAR_ZOOM)
+  }, [latitude, longitude, isFullPage])
+
+  useEffect(() => {
+    const label = locationName?.split(',')[0].trim()
+    if (!isFullPage || selectedWarning || !label || label.length > 36 || !/\p{L}/u.test(label)) return
+    const layer = locationLayerRef.current
+    layer?.setStyle([...selectedLocationStyle, placeLabel(label, 17, -24)])
+    return () => { layer?.setStyle(selectedLocationStyle) }
+  }, [isFullPage, locationName, selectedWarning])
 
   useEffect(() => {
     const source = locationSourceRef.current
@@ -253,20 +317,36 @@ export function useRadarMapEngine({
       type: 'Feature', geometry,
       properties: { ...properties, uri: getOfficialWarningHref(selectedWarning.id) },
     }, { featureProjection: 'EPSG:3857' }) })
-    const layer = new VectorLayer({ source, zIndex: 500,
-      style: new Style({ stroke: new Stroke({ color: '#facc15', width: 4 }), fill: new Fill({ color: 'rgba(250,204,21,0.12)' }) }),
+    const fill = new VectorLayer({ source, zIndex: 560,
+      style: new Style({ fill: new Fill({ color: 'rgba(250,204,21,0.12)' }) }),
     })
+    const layer = new VectorLayer({ source, zIndex: 720,
+      style: new Style({ stroke: new Stroke({ color: '#facc15', width: 4 }) }),
+    })
+    fill.set('name', 'selectedWarning')
+    layer.set('name', 'selectedWarning')
+    map.addLayer(fill)
     map.addLayer(layer)
     const extent = source.getExtent()
-    if (extent && extent.every(Number.isFinite)) {
-      map.getView().fit(extent, { padding: [100, 50, 200, 50], maxZoom: 10 })
+    if (!initialView.current.center && initialView.current.zoom == null && extent && extent.every(Number.isFinite)) {
+      const fit = () => {
+        map.getView().fit(extent, { padding: [24, 32, 24, 32], maxZoom: 10 })
+        refitWarning.current = fit
+      }
+      fit()
     }
-    return () => { map.removeLayer(layer) }
+    return () => {
+      refitWarning.current = null
+      map.removeLayer(fill)
+      map.removeLayer(layer)
+    }
   }, [selectedWarning])
 
   return {
     mapRef,
     mapInstanceRef,
+    camera,
+    showRadarArea,
     radarLayerRef,
     coverageLayerRef,
     inspector,

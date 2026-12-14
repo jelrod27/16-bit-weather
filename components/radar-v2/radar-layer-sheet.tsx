@@ -9,6 +9,8 @@ import type { RadarShareLayerState, RadarTilePreferences } from '@/lib/radar/rad
 
 interface RadarLayerSheetProps {
   open: boolean
+  geography?: { fallback: boolean; countyError: boolean }
+  onShowArea?: (area: 'local' | 'regional') => void
   mobileControls?: ReactNode
   layers: RadarShareLayerState
   tilePreferences: RadarTilePreferences
@@ -26,6 +28,8 @@ interface RadarLayerSheetProps {
 
 export function RadarLayerSheet({
   open,
+  geography,
+  onShowArea,
   mobileControls,
   layers,
   tilePreferences,
@@ -74,6 +78,34 @@ export function RadarLayerSheet({
           </DialogDescription>
           {mobileControls ? <div className="mb-4 space-y-3 border-b border-[var(--border-subtle)] pb-4 sm:hidden">{mobileControls}</div> : null}
           <div className="space-y-4">
+            {onShowArea && (
+              <section aria-label="Center on selected location" className="grid grid-cols-2 gap-2">
+                <button type="button" className="min-h-11 rounded-lg border border-[var(--border-subtle)] text-sm" onClick={() => onShowArea('local')}>Local view</button>
+                <button type="button" className="min-h-11 rounded-lg border border-[var(--border-subtle)] text-sm" onClick={() => onShowArea('regional')}>Regional view</button>
+              </section>
+            )}
+            {geography && (
+              <section>
+                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">Map details</h3>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {process.env.NEXT_PUBLIC_RADAR_VECTOR_MAP !== '0' && (
+                    <label className="flex min-h-11 items-center justify-between gap-3 rounded-lg bg-[var(--bg)] px-3 py-2 text-sm">
+                      Detailed cities &amp; highways
+                      <input type="checkbox" className="h-5 w-5 accent-primary" checked={tilePreferences.detail !== false}
+                        onChange={event => onTilePreferencesChange({ ...tilePreferences, detail: event.target.checked })} />
+                    </label>
+                  )}
+                  <label className="flex min-h-11 items-center justify-between gap-3 rounded-lg bg-[var(--bg)] px-3 py-2 text-sm">
+                    US county lines &amp; names
+                    <input type="checkbox" className="h-5 w-5 accent-primary" checked={tilePreferences.counties !== false}
+                      onChange={event => onTilePreferencesChange({ ...tilePreferences, counties: event.target.checked })} />
+                  </label>
+                </div>
+                {geography.fallback && <p role="status" className="mt-2 text-sm">Detailed map unavailable. Showing the standard map.</p>}
+                {geography.countyError && <p role="status" className="mt-2 text-sm">Some county boundaries are unavailable.</p>}
+                <p className="mt-2 text-xs text-[var(--text-muted)]">Zoom in for county detail. Boundaries are geographic references. Alerts apply to your selected location.</p>
+              </section>
+            )}
             <section>
               <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">Radar</h3>
               <p className="mb-3 text-sm text-[var(--text-muted)]">
@@ -96,7 +128,7 @@ export function RadarLayerSheet({
                   type="range"
                   min={0.1}
                   max={1}
-                  step={0.05}
+                  step={0.01}
                   value={opacity}
                   onChange={(event) => onOpacityChange(Number.parseFloat(event.target.value))}
                   className="h-8 w-full accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"

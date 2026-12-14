@@ -42,6 +42,10 @@ const mapState = {
   fitCalls: 0,
 }
 
+jest.mock('@/components/radar-v2/geography-styles', () => ({
+  placeLabel: jest.fn(),
+}))
+
 jest.mock('@/components/radar-v2/radar-styles', () => ({
   selectedLocationStyle: [],
 }))
@@ -143,6 +147,9 @@ jest.mock('ol/View', () => ({
   __esModule: true,
   default: class MockView {
     constructor(public options: Record<string, unknown>) {}
+    on() {}
+    getCenter() { return this.options.center }
+    getZoom() { return this.options.zoom }
     setCenter(coords: number[]) { mapState.setCenterCalls.push(coords) }
     setZoom(zoom: number) { mapState.setZoomCalls.push(zoom) }
     fit() { mapState.fitCalls += 1 }
@@ -189,9 +196,10 @@ function findLocationLayer(): MockLayer | undefined {
 }
 
 function Harness(props: Omit<UseRadarMapEngineProps, 'parsedUrlStateRef'> & {
+  initialSearch?: string
   onResult: (result: UseRadarMapEngineResult) => void
 }): React.JSX.Element {
-  const parsedUrlStateRef = useRef(parseRadarUrlState(new URLSearchParams()))
+  const parsedUrlStateRef = useRef(parseRadarUrlState(new URLSearchParams(props.initialSearch)))
   const result = useRadarMapEngine({ ...props, parsedUrlStateRef })
   props.onResult(result)
   return <div ref={result.mapRef} />
@@ -243,6 +251,23 @@ describe('useRadarMapEngine selected-location marker', () => {
       disconnect() {}
       unobserve() {}
     }
+  })
+
+  it('opens a shared view at the saved center and zoom while keeping the marker at the selected place', () => {
+    let latest!: UseRadarMapEngineResult
+    render(
+      <Harness
+        latitude={37.779}
+        longitude={-121.978}
+        initialSearch="center=37.8,-122.2&zoom=9.25"
+        onResult={(result) => { latest = result }}
+      />,
+    )
+
+    const view = latest.mapInstanceRef.current?.getView()
+    expect(view?.getCenter()).toEqual([-122.2, 37.8])
+    expect(view?.getZoom()).toBe(9.25)
+    expect(findLocationLayer()?.getSource()?.getFeatures()[0].getGeometry()?.coordinates).toEqual([-121.978, 37.779])
   })
 
   it('creates one marker layer per map instance, accepts 0/0 coordinates, updates without snapping view, and clears on null', () => {
@@ -301,6 +326,7 @@ describe('useRadarMapEngine selected-location marker', () => {
     const layer = findLocationLayer()
     expect(layer?.getSource()?.getFeatures()).toHaveLength(0)
     expect(mapState.fitCalls).toBe(1)
+    expect(mapState.layers.filter(item => item.get('name') === 'selectedWarning').map(item => item.options.zIndex)).toEqual([560, 720])
 
     rerender(
       <Harness

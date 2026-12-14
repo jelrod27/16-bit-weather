@@ -1,0 +1,129 @@
+import { readFileSync } from 'node:fs'
+import { GeoJSONVT } from '@maplibre/geojson-vt'
+import { fromGeojsonVt } from '@maplibre/vt-pbf'
+import { test, expect } from './fixtures'
+import { setupStableApp, stubRadarApis, waitForRadarToLoad } from '../fixtures/utils'
+
+test('keeps a separate vector label canvas above opaque precipitation', async ({ page }) => {
+  await setupStableApp(page)
+  await stubRadarApis(page)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const places = new GeoJSONVT({
+    type: 'Feature',
+    geometry: { type: 'Point', coordinates: [-121.98, 37.70] },
+    properties: { class: 'town', rank: 10, name: 'Dublin' },
+  })
+  await page.route('https://tiles.openfreemap.org/planet', route => route.fulfill({
+    json: { tiles: ['https://tiles.openfreemap.org/planet/test/{z}/{x}/{y}.pbf'] },
+  }))
+  await page.route('https://tiles.openfreemap.org/planet/test/**', route => {
+    const [z, x, y] = new URL(route.request().url()).pathname.replace('.pbf', '').split('/').slice(-3).map(Number)
+    const tile = places.getTile(z, x, y)
+    const body = Buffer.from(fromGeojsonVt(tile ? { place: tile } : {}))
+    return route.fulfill({ body, contentType: 'application/x-protobuf' })
+  })
+  const rain = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 512
+    const paint = canvas.getContext('2d')!
+    paint.fillStyle = '#075a99'
+    paint.fillRect(0, 0, 512, 512)
+    return canvas.toDataURL().split(',')[1]
+  })
+  await page.route('**/api/radar/tile/**', route => route.fulfill({
+    contentType: 'image/png', body: Buffer.from(rain, 'base64'),
+  }))
+  await page.goto('/radar?lat=37.779&lon=-121.978&layers=precip&frame=4&zoom=11')
+  await waitForRadarToLoad(page)
+  await expect(page.locator('.radar-precip-layer ~ .radar-labels canvas')).toBeVisible()
+  await expect.poll(() => page.locator('.radar-labels canvas').evaluate(element => {
+    const canvas = element as HTMLCanvasElement
+    const pixels = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data
+    let count = 0
+    for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 150) count++
+    return count
+  })).toBeGreaterThan(40)
+  await expect(page.locator('.radar-basemap-layer')).toHaveCount(0)
+})
+
+// Local benchmark. Never rely on changing public data in CI.
+const sampleFile = process.env.RADAR_SAMPLE_FILE
+const scenes = [
+  { city: 'Seattle', lat: 47.6062, lon: -122.3321, zoom: 9.75 },
+  { city: 'San Ramon', lat: 37.779, lon: -121.978, zoom: 10.75 },
+]
+test.describe('Recorded radar map', () => {
+  test.skip(!sampleFile, 'Requires an offline sample file')
+  for (const scene of scenes) {
+    for (const width of [960, 390]) {
+      test(scene.city + ' at ' + width, async ({ page }, testInfo) => {
+        const { samples } = JSON.parse(readFileSync(sampleFile!, 'utf8')) as { samples: Record<string, string> }
+        await page.setViewportSize({ width, height: width === 390 ? 844 : 650 })
+        await setupStableApp(page)
+        await stubRadarApis(page)
+        await page.route('**/api/radar/nowcast**', route => route.fulfill({ json: {} }))
+        await page.emulateMedia({ reducedMotion: 'reduce' })
+        const errors: string[] = []
+        const requested = new Set<string>()
+        let countyRequests = 0
+        page.on('request', request => { if (request.url().includes('/maps/counties-2025/')) countyRequests++ })
+        let mapRequests = 0
+        page.on('pageerror', error => errors.push(error.message))
+        await page.route('https://tiles.openfreemap.org/planet', route => route.fulfill({
+          json: { tiles: ['https://tiles.openfreemap.org/planet/test/{z}/{x}/{y}.pbf'] },
+        }))
+        await page.route('https://tiles.openfreemap.org/planet/test/**', route => {
+          const id = new URL(route.request().url()).pathname.split('/').slice(-3).join('-')
+          const tile = samples['map-' + id]
+          mapRequests++
+          requested.add(id)
+          if (!tile) {
+            errors.push('Missing ' + id)
+            return route.abort()
+          }
+          return route.fulfill({ body: Buffer.from(tile, 'base64'), contentType: 'application/x-protobuf' })
+        })
+        await page.route('**/api/radar/tile/**', route => {
+          const id = new URL(route.request().url()).pathname.split('/').slice(-5, -2).join('-')
+          const tile = samples['radar-' + id + '.png']
+          if (!tile) {
+            errors.push('Missing precipitation ' + id)
+            return route.abort()
+          }
+          return route.fulfill({ body: Buffer.from(tile, 'base64'), contentType: 'image/png' })
+        })
+        const { lat, lon, city, zoom } = scene
+        const start = Date.now()
+        await page.goto('/radar?lat=' + lat + '&lon=' + lon + '&label=' + encodeURIComponent(city) + '&zoom=' + zoom + '&layers=precip&frame=4')
+        await waitForRadarToLoad(page)
+        expect(errors).toEqual([])
+        await expect(page.locator('.radar-labels canvas')).toBeVisible()
+        await expect(page.locator('.radar-counties canvas')).toBeVisible()
+        await expect(page.locator('.radar-precip-layer canvas')).toBeVisible()
+        const elapsed = Date.now() - start
+        const initialCount = mapRequests
+        expect(initialCount).toEqual(requested.size)
+        mapRequests = 0
+        requested.clear()
+        countyRequests = 0
+        const reloadStart = Date.now()
+        await page.reload()
+        await waitForRadarToLoad(page)
+        await expect(page.locator('.radar-labels canvas')).toBeVisible()
+        await expect(page.locator('.radar-counties canvas')).toBeVisible()
+        await expect(page.locator('.radar-precip-layer canvas')).toBeVisible()
+        const reloadMs = Date.now() - reloadStart
+        await page.screenshot({ path: testInfo.outputPath('map.png') })
+        const before = mapRequests + countyRequests
+        await page.getByRole('button', { name: 'Play', exact: true }).click()
+        const timeline = page.getByRole('slider', { name: /Radar timeline/i })
+        await expect.poll(async () => Number(await timeline.inputValue()), { timeout: 9000 }).toBeGreaterThanOrEqual(7)
+        await page.getByRole('button', { name: 'Pause', exact: true }).click()
+        console.log({ city, width, elapsed, reloadMs, initialCount, uniqueTiles: requested.size, mapRequests, countyRequests, playback: mapRequests + countyRequests - before, errors })
+        expect(mapRequests).toEqual(requested.size)
+        expect(mapRequests + countyRequests - before).toBe(0)
+        expect(errors).toEqual([])
+      })
+    }
+  }
+})

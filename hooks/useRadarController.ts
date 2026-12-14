@@ -21,6 +21,7 @@ import {
 import { formatLocationTime } from '@/lib/format-location-time'
 import type { RadarTileHealth } from '@/lib/radar/radar-tile-recovery'
 import { useRadarMapEngine, type RadarCoordinates } from '@/hooks/useRadarMapEngine'
+import { useRadarGeography } from '@/hooks/useRadarGeography'
 import { useRadarNowcast } from '@/hooks/useRadarNowcast'
 import { useRadarOverlayLoader } from '@/hooks/useRadarOverlayLoader'
 import { useRadarUrlSnapshot, useRadarUrlState } from '@/hooks/useRadarUrlState'
@@ -47,8 +48,10 @@ export interface UseRadarControllerProps {
 
 export type UseRadarControllerResult = {
   mapRef: RefObject<HTMLDivElement | null>
+  showRadarArea: (area: 'local' | 'regional') => void
   isFullPage: boolean
   isWidget: boolean
+  geography: ReturnType<typeof useRadarGeography>
   tilePreferences: RadarTilePreferences
   locationName?: string
   onLocationSearch?: (location: string) => void
@@ -130,6 +133,8 @@ export function useRadarController({
     latitude,
     longitude,
     markerLocation,
+    locationName,
+    isFullPage,
     parsedUrlStateRef,
   })
 
@@ -144,6 +149,10 @@ export function useRadarController({
     coverageLayerRef: map.coverageLayerRef,
   })
 
+  const geography = useRadarGeography(
+    map.mapInstanceRef, isFullPage, overlay.tilePreferences, selectedWarning ? null : markerLocation, locationName,
+  )
+
   const nowcast = useRadarNowcast({
     latitude,
     longitude,
@@ -157,7 +166,8 @@ export function useRadarController({
     frames: overlay.frames,
     activeLayers: overlay.activeLayers,
     tilePreferences: overlay.tilePreferences,
-    mapInstanceRef: map.mapInstanceRef,
+    camera: map.camera,
+    shareUrl: shareConfig?.url,
     frameIndex: overlay.frameIndex,
     setFrameIndex: overlay.setFrameIndex,
     isPlaying: overlay.isPlaying,
@@ -190,13 +200,15 @@ export function useRadarController({
 
   return {
     mapRef: map.mapRef,
+    showRadarArea: map.showRadarArea,
     isFullPage,
     isWidget,
+    geography,
     tilePreferences: overlay.tilePreferences,
     locationName,
     onLocationSearch,
     searchError,
-    shareConfig,
+    shareConfig: shareConfig && url.shareUrl ? { ...shareConfig, url: url.shareUrl } : shareConfig,
     metadata: overlay.metadata,
     nowcast,
     effectiveTimeZone,

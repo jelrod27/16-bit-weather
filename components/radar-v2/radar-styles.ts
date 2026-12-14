@@ -2,7 +2,7 @@ import type { FeatureLike } from 'ol/Feature'
 import { Fill, Stroke, Circle as CircleStyle } from 'ol/style'
 import { Style } from 'ol/style'
 
-export function alertStyle(feature: FeatureLike): Style {
+export function alertStyle(feature: FeatureLike, part: 'fill' | 'outline'): Style {
   const severity = String(feature.get('severity') ?? 'Minor')
   const color = severity === 'Extreme'
     ? '#dc2626'
@@ -12,19 +12,17 @@ export function alertStyle(feature: FeatureLike): Style {
         ? '#ca8a04'
         : '#2563eb'
 
-  return new Style({
-    fill: new Fill({ color: `${color}33` }),
-    stroke: new Stroke({ color, width: 2 }),
-  })
+  return part === 'fill'
+    ? new Style({ fill: new Fill({ color: `${color}33` }) })
+    : new Style({ stroke: new Stroke({ color, width: 2 }) })
 }
 
-export function spcStyle(feature: FeatureLike): Style {
+export function spcStyle(feature: FeatureLike, part: 'fill' | 'outline'): Style {
   const fill = String(feature.get('fill') ?? '#facc15')
   const stroke = String(feature.get('stroke') ?? '#fef08a')
-  return new Style({
-    fill: new Fill({ color: `${fill}66` }),
-    stroke: new Stroke({ color: stroke, width: 2 }),
-  })
+  return part === 'fill'
+    ? new Style({ fill: new Fill({ color: `${fill}66` }) })
+    : new Style({ stroke: new Stroke({ color: stroke, width: 2 }) })
 }
 
 export function stormReportStyle(feature: FeatureLike): Style {
@@ -50,6 +48,7 @@ export const selectedLocationStyle: Style[] = [
   new Style({
     image: new CircleStyle({
       radius: 3,
+      declutterMode: 'none',
       fill: new Fill({ color: '#1d4ed8' }),
     }),
   }),

@@ -12,7 +12,7 @@ const replaceMock = jest.fn()
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ replace: replaceMock }),
   usePathname: () => '/radar',
-  useSearchParams: () => new URLSearchParams('location=New+York'),
+  useSearchParams: () => new URLSearchParams('location=New+York&zoom=9&center=40.7%2C-74'),
 }))
 
 const frames: RadarFrame[] = [
@@ -22,6 +22,7 @@ const frames: RadarFrame[] = [
 ]
 
 const stubMetadata = { frames } as unknown as RadarMetadata
+const savedCamera = { latitude: 40.7, longitude: -74, zoom: 9 }
 
 describe('useRadarUrlState playback timing and URL sync', () => {
   beforeEach(() => {
@@ -31,6 +32,35 @@ describe('useRadarUrlState playback timing and URL sync', () => {
 
   afterEach(() => {
     jest.useRealTimers()
+  })
+
+  it('preserves the shared view until the first map position arrives, then syncs the paused frame', () => {
+    const { rerender } = renderHook(
+      ({ ready }) => useRadarUrlState({
+        isFullPage: true,
+        metadata: stubMetadata,
+        frames,
+        activeLayers: DEFAULT_RADAR_LAYERS,
+        tilePreferences: DEFAULT_RADAR_TILE_PREFERENCES,
+        camera: ready ? savedCamera : null,
+        frameIndex: 1,
+        frameIndexRef: { current: 1 },
+        setFrameIndex: jest.fn(),
+        isPlaying: false,
+        setIsPlaying: jest.fn(),
+      }),
+      { initialProps: { ready: false } },
+    )
+
+    act(() => { jest.advanceTimersByTime(URL_SYNC_DEBOUNCE_MS) })
+    expect(replaceMock).not.toHaveBeenCalled()
+
+    rerender({ ready: true })
+    act(() => { jest.advanceTimersByTime(URL_SYNC_DEBOUNCE_MS) })
+    expect(replaceMock).toHaveBeenCalledWith(
+      '/radar?location=New+York&zoom=9&center=40.7%2C-74&frame=1',
+      { scroll: false },
+    )
   })
 
   it('dwells on the newest frame at load and loop rollover, and avoids router.replace during active playback', () => {
@@ -46,7 +76,7 @@ describe('useRadarUrlState playback timing and URL sync', () => {
           frames,
           activeLayers: DEFAULT_RADAR_LAYERS,
           tilePreferences: DEFAULT_RADAR_TILE_PREFERENCES,
-          mapInstanceRef: { current: null },
+          camera: savedCamera,
           frameIndex,
           setFrameIndex,
           isPlaying,
@@ -78,7 +108,10 @@ describe('useRadarUrlState playback timing and URL sync', () => {
     // Pausing on a historical frame syncs the URL after debounce.
     rerender({ isPlaying: false, frameIndex: 1 })
     act(() => { jest.advanceTimersByTime(URL_SYNC_DEBOUNCE_MS) })
-    expect(replaceMock).toHaveBeenCalledWith('/radar?location=New+York&frame=1', { scroll: false })
+    expect(replaceMock).toHaveBeenCalledWith(
+      '/radar?location=New+York&zoom=9&center=40.7%2C-74&frame=1',
+      { scroll: false },
+    )
   })
 
   it('syncs layer changes to the URL during active playback without emitting per-frame URL updates', () => {
@@ -93,7 +126,7 @@ describe('useRadarUrlState playback timing and URL sync', () => {
           frames,
           activeLayers,
           tilePreferences: DEFAULT_RADAR_TILE_PREFERENCES,
-          mapInstanceRef: { current: null },
+          camera: savedCamera,
           frameIndex,
           setFrameIndex,
           isPlaying: true,
@@ -116,7 +149,7 @@ describe('useRadarUrlState playback timing and URL sync', () => {
     })
     act(() => { jest.advanceTimersByTime(URL_SYNC_DEBOUNCE_MS) })
     expect(replaceMock).toHaveBeenCalledWith(
-      '/radar?location=New+York&layers=precip%2Calerts%2CstormReports',
+      '/radar?location=New+York&layers=precip%2Calerts%2CstormReports&zoom=9&center=40.7%2C-74',
       { scroll: false },
     )
   })
@@ -133,7 +166,7 @@ describe('useRadarUrlState playback timing and URL sync', () => {
         frames,
         activeLayers: DEFAULT_RADAR_LAYERS,
         tilePreferences: DEFAULT_RADAR_TILE_PREFERENCES,
-        mapInstanceRef: { current: null },
+        camera: null,
         frameIndex: 0,
         setFrameIndex,
         isPlaying: true,
@@ -163,7 +196,7 @@ describe('useRadarUrlState playback timing and URL sync', () => {
         frames,
         activeLayers: DEFAULT_RADAR_LAYERS,
         tilePreferences: DEFAULT_RADAR_TILE_PREFERENCES,
-        mapInstanceRef: { current: null },
+        camera: null,
         frameIndex: 0,
         setFrameIndex,
         isPlaying: true,
@@ -196,7 +229,7 @@ describe('useRadarUrlState playback timing and URL sync', () => {
         frames: withForecast,
         activeLayers: DEFAULT_RADAR_LAYERS,
         tilePreferences: DEFAULT_RADAR_TILE_PREFERENCES,
-        mapInstanceRef: { current: null },
+        camera: null,
         frameIndex: 3,
         setFrameIndex,
         isPlaying: false,
