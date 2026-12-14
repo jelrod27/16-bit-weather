@@ -143,7 +143,8 @@ export function useRadarUrlState({
   const next = mergeRadarUrlParams(new URLSearchParams(searchParams.toString()), radarParams).toString()
 
   useEffect(() => {
-    if (!isFullPage || !metadata || frames.length === 0) return
+    // Keep the shared center and zoom intact until OpenLayers reports its first view.
+    if (!isFullPage || !camera || !metadata || frames.length === 0) return
     if (urlSyncTimerRef.current != null) window.clearTimeout(urlSyncTimerRef.current)
     urlSyncTimerRef.current = window.setTimeout(() => {
       if (urlSyncSuspendedRef.current) return
@@ -156,7 +157,7 @@ export function useRadarUrlState({
     return () => {
       if (urlSyncTimerRef.current != null) window.clearTimeout(urlSyncTimerRef.current)
     }
-  }, [frames.length, isFullPage, metadata, next, pathname, router, searchParams])
+  }, [camera, frames.length, isFullPage, metadata, next, pathname, router, searchParams])
 
   const handlePlayPause = useCallback(() => {
     const nextPlaying = !isPlaying

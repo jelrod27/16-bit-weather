@@ -57,6 +57,9 @@ test.describe('Radar precipitation rendering and recovery', () => {
     await waitForRadarToLoad(page)
     const params = () => new URL(page.url()).searchParams
     await expect.poll(() => Number(params().get('zoom'))).toBeGreaterThan(9)
+    const localZoom = Number(params().get('zoom'))
+    await page.locator('.ol-zoom-out').click()
+    await expect.poll(() => Number(params().get('zoom'))).toBeCloseTo(localZoom - 1, 3)
     const start = params().get('center')
     await page.mouse.move(420, 285)
     await page.mouse.down()
@@ -74,6 +77,13 @@ test.describe('Radar precipitation rendering and recovery', () => {
     expect(params().get('zoom')).toBe(zoom)
     expect(params().get('layers')).toBe('precip')
     expect(params().get('frame')).toBe('4')
+
+    // Force a fresh moveend from the restored OpenLayers view. Zooming preserves its center.
+    await page.locator('.ol-zoom-in').click()
+    await expect.poll(() => {
+      const current = params()
+      return { center: current.get('center'), zoom: Number(current.get('zoom')) }
+    }).toEqual({ center, zoom: localZoom })
   })
 
   for (const mobile of [false, true]) {
