@@ -36,6 +36,30 @@ test.describe('Radar precipitation rendering and recovery', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
   })
 
+  test('shares a panned view without moving the selected place or losing a paused rain-only frame', async ({ page }) => {
+    await page.goto('/radar?lat=37.779&lon=-121.978&label=San+Ramon&layers=precip&frame=4')
+    await waitForRadarToLoad(page)
+    const params = () => new URL(page.url()).searchParams
+    await expect.poll(() => Number(params().get('zoom'))).toBeGreaterThan(9)
+    const start = params().get('center')
+    await page.mouse.move(420, 285)
+    await page.mouse.down()
+    await page.mouse.move(540, 300, { steps: 10 })
+    await page.mouse.up()
+    await expect.poll(() => params().get('center')).not.toBe(start)
+    const center = params().get('center')
+    expect(center).toBeTruthy()
+    const zoom = params().get('zoom')
+    await page.reload()
+    await waitForRadarToLoad(page)
+    await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible()
+    expect(params().get('lat')).toBe('37.779')
+    expect(params().get('center')).toBe(center)
+    expect(params().get('zoom')).toBe(zoom)
+    expect(params().get('layers')).toBe('precip')
+    expect(params().get('frame')).toBe('4')
+  })
+
   for (const mobile of [false, true]) {
     test(`draws precipitation pixels on ${mobile ? 'phone' : 'desktop'}`, async ({ page }) => {
       if (mobile) await page.setViewportSize({ width: 390, height: 844 })

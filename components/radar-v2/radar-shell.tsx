@@ -46,6 +46,7 @@ interface RadarShellProps {
 function RadarShell(props: RadarShellProps): React.JSX.Element {
   const {
     mapRef,
+    showRadarArea,
     isFullPage,
     isWidget,
     tilePreferences,
@@ -161,6 +162,7 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
         {isFullPage ? (
           <RadarLayerSheet
             open={layerSheetOpen}
+            onShowArea={(area) => { showRadarArea(area); setLayerSheetOpen(false) }}
             mobileControls={(
               <>
                 <RadarPresetBar activePreset={activePreset} onPresetChange={handlePresetChange} />
@@ -192,8 +194,8 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
           />
         ) : null}
 
-        {isFullPage && (frames.length > 0 || inspector) ? (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[2500] flex flex-col">
+        {isFullPage ? (
+          <div data-radar-dock className="pointer-events-none absolute inset-x-0 bottom-0 z-[2500] flex flex-col">
             {inspector ? (
               <RadarInspector
                 title={inspector.title}

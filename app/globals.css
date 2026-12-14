@@ -999,7 +999,7 @@ input:focus-visible,
 }
 
 [data-radar-v2]:not([data-radar-widget='true']) .ol-attribution {
-  bottom: calc(8.75rem + env(safe-area-inset-bottom));
+  bottom: calc(var(--radar-dock, 8.75rem) + 0.5rem);
   right: 0.75rem;
   max-width: calc(100% - 1.5rem);
   border-radius: 0.5rem;
@@ -1043,7 +1043,7 @@ input:focus-visible,
 
 @media (min-width: 640px) {
   [data-radar-v2]:not([data-radar-widget='true']) .ol-attribution {
-    bottom: calc(13.5rem + env(safe-area-inset-bottom));
+    bottom: calc(var(--radar-dock, 13.5rem) + 0.5rem);
   }
 }
 

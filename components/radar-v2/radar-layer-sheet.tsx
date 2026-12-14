@@ -9,6 +9,7 @@ import type { RadarShareLayerState, RadarTilePreferences } from '@/lib/radar/rad
 
 interface RadarLayerSheetProps {
   open: boolean
+  onShowArea?: (area: 'local' | 'regional') => void
   mobileControls?: ReactNode
   layers: RadarShareLayerState
   tilePreferences: RadarTilePreferences
@@ -26,6 +27,7 @@ interface RadarLayerSheetProps {
 
 export function RadarLayerSheet({
   open,
+  onShowArea,
   mobileControls,
   layers,
   tilePreferences,
@@ -74,6 +76,12 @@ export function RadarLayerSheet({
           </DialogDescription>
           {mobileControls ? <div className="mb-4 space-y-3 border-b border-[var(--border-subtle)] pb-4 sm:hidden">{mobileControls}</div> : null}
           <div className="space-y-4">
+            {onShowArea && (
+              <section aria-label="Center on selected location" className="grid grid-cols-2 gap-2">
+                <button type="button" className="min-h-11 rounded-lg border border-[var(--border-subtle)] text-sm" onClick={() => onShowArea('local')}>Local view</button>
+                <button type="button" className="min-h-11 rounded-lg border border-[var(--border-subtle)] text-sm" onClick={() => onShowArea('regional')}>Regional view</button>
+              </section>
+            )}
             <section>
               <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">Radar</h3>
               <p className="mb-3 text-sm text-[var(--text-muted)]">
@@ -96,7 +104,7 @@ export function RadarLayerSheet({
                   type="range"
                   min={0.1}
                   max={1}
-                  step={0.05}
+                  step={0.01}
                   value={opacity}
                   onChange={(event) => onOpacityChange(Number.parseFloat(event.target.value))}
                   className="h-8 w-full accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"

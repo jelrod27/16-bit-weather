@@ -11,6 +11,7 @@ jest.mock('@/hooks/useRadarController', () => ({
 
 const retainedRadar: ReturnType<typeof useRadarController> = {
   mapRef: createRef<HTMLDivElement>(),
+  showRadarArea: jest.fn(),
   isFullPage: true,
   isWidget: false,
   tilePreferences: { smooth: true, snow: true, coverage: false },

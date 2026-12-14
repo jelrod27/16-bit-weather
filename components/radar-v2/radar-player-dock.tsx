@@ -134,7 +134,7 @@ export function RadarPlayerDock({
             {isPlaying ? 'Pause' : 'Play'}
           </button>
 
-          <button type="button" onClick={onSkipToEnd} className={iconButtonClass} aria-label="Go to latest frame">
+          <button type="button" onClick={onSkipToEnd} className={iconButtonClass} aria-label={hasForecastFrames ? 'Go to end of forecast' : 'Go to latest frame'} title={hasForecastFrames ? 'End of forecast' : 'Latest observation'}>
             <SkipForward className="h-4 w-4" aria-hidden="true" />
           </button>
 
@@ -162,6 +162,7 @@ export function RadarPlayerDock({
           <button
             type="button"
             onClick={onLiveTap}
+            title="Latest observation"
             aria-pressed={isLiveFrame}
             className={cn(
               'inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg border px-2 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:px-2.5',

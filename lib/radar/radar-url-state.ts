@@ -1,3 +1,6 @@
+import { parseRadarCenter, type RadarCenter } from './radar-camera'
+import { RAINVIEWER_MAX_ZOOM } from './rainviewer/constants'
+
 export const DEFAULT_RADAR_ZOOM = 7
 
 export type RadarLayerParam = 'precip' | 'alerts' | 'spc' | 'stormReports'
@@ -35,6 +38,7 @@ export interface ParsedRadarUrlState {
   frameIndex: number | null
   zoom: number | null
   tilePreferences: RadarTilePreferences
+  center: RadarCenter | null
   explicitLayers: boolean
 }
 
@@ -93,9 +97,9 @@ export function parseRadarUrlState(searchParams: URLSearchParams): ParsedRadarUr
   const frameParsed = frameRaw != null ? Number.parseInt(frameRaw, 10) : Number.NaN
   const frameIndex = Number.isFinite(frameParsed) && frameParsed >= 0 ? frameParsed : null
 
-  const zoomRaw = searchParams.get('zoom')
-  const zoomParsed = zoomRaw != null ? Number.parseInt(zoomRaw, 10) : Number.NaN
-  const zoom = Number.isFinite(zoomParsed) && zoomParsed >= 1 && zoomParsed <= 18 ? zoomParsed : null
+  const zoomParsed = Number(searchParams.get('zoom'))
+  const zoom = Number.isFinite(zoomParsed) && zoomParsed >= 1 ? Math.min(zoomParsed, RAINVIEWER_MAX_ZOOM) : null
+  const center = parseRadarCenter(searchParams.get('center'))
 
   const tilePreferences = { ...DEFAULT_RADAR_TILE_PREFERENCES }
   if (searchParams.has('smooth')) {
@@ -108,7 +112,7 @@ export function parseRadarUrlState(searchParams: URLSearchParams): ParsedRadarUr
     tilePreferences.coverage = searchParams.get('coverage') === '1'
   }
 
-  return { layers, frameIndex, zoom, tilePreferences, explicitLayers }
+  return { layers, frameIndex, zoom, center, tilePreferences, explicitLayers }
 }
 
 export function layersMatchDefault(layers: RadarShareLayerState): boolean {
@@ -166,13 +170,16 @@ export function serializeRadarUrlParams(state: {
   layers: RadarShareLayerState
   frameIndex: number
   zoom: number | null
+  center?: RadarCenter | null
+  preserveLayers?: boolean
+  paused?: boolean
   frameCount: number
   defaultFrameIndex?: number
   tilePreferences?: RadarTilePreferences
 }): URLSearchParams {
   const params = new URLSearchParams()
 
-  if (!layersMatchDefault(state.layers)) {
+  if (state.preserveLayers || !layersMatchDefault(state.layers)) {
     const enabled = (Object.keys(STATE_TO_LAYER_PARAM) as Array<keyof RadarShareLayerState>)
       .filter((layerKey) => state.layers[layerKey])
       .map((layerKey) => STATE_TO_LAYER_PARAM[layerKey])
@@ -180,8 +187,9 @@ export function serializeRadarUrlParams(state: {
     params.set('layers', enabled.length > 0 ? enabled.join(',') : 'none')
   }
 
-  if (state.zoom != null && Math.round(state.zoom) !== DEFAULT_RADAR_ZOOM) {
-    params.set('zoom', String(Math.round(state.zoom)))
+  if (state.zoom != null) params.set('zoom', String(Number(state.zoom.toFixed(3))))
+  if (state.center) {
+    params.set('center', [state.center.latitude, state.center.longitude].map(n => Number(n.toFixed(5))).join(','))
   }
 
   const defaultIndex = state.defaultFrameIndex ?? Math.max(0, state.frameCount - 1)
@@ -189,7 +197,7 @@ export function serializeRadarUrlParams(state: {
     state.frameCount > 0
     && state.frameIndex >= 0
     && state.frameIndex < state.frameCount
-    && state.frameIndex !== defaultIndex
+    && (state.paused || state.frameIndex !== defaultIndex)
   ) {
     params.set('frame', String(state.frameIndex))
   }
@@ -217,6 +225,7 @@ export function mergeRadarUrlParams(
   const merged = new URLSearchParams(existing.toString())
   merged.delete('layers')
   merged.delete('zoom')
+  merged.delete('center')
   merged.delete('frame')
   merged.delete('scheme')
   merged.delete('smooth')

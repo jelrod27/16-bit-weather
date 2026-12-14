@@ -143,6 +143,7 @@ jest.mock('ol/View', () => ({
   __esModule: true,
   default: class MockView {
     constructor(public options: Record<string, unknown>) {}
+    on() {}
     setCenter(coords: number[]) { mapState.setCenterCalls.push(coords) }
     setZoom(zoom: number) { mapState.setZoomCalls.push(zoom) }
     fit() { mapState.fitCalls += 1 }

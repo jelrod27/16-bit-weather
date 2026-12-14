@@ -47,6 +47,7 @@ export interface UseRadarControllerProps {
 
 export type UseRadarControllerResult = {
   mapRef: RefObject<HTMLDivElement | null>
+  showRadarArea: (area: 'local' | 'regional') => void
   isFullPage: boolean
   isWidget: boolean
   tilePreferences: RadarTilePreferences
@@ -130,6 +131,7 @@ export function useRadarController({
     latitude,
     longitude,
     markerLocation,
+    isFullPage,
     parsedUrlStateRef,
   })
 
@@ -157,7 +159,8 @@ export function useRadarController({
     frames: overlay.frames,
     activeLayers: overlay.activeLayers,
     tilePreferences: overlay.tilePreferences,
-    mapInstanceRef: map.mapInstanceRef,
+    camera: map.camera,
+    shareUrl: shareConfig?.url,
     frameIndex: overlay.frameIndex,
     setFrameIndex: overlay.setFrameIndex,
     isPlaying: overlay.isPlaying,
@@ -190,13 +193,14 @@ export function useRadarController({
 
   return {
     mapRef: map.mapRef,
+    showRadarArea: map.showRadarArea,
     isFullPage,
     isWidget,
     tilePreferences: overlay.tilePreferences,
     locationName,
     onLocationSearch,
     searchError,
-    shareConfig,
+    shareConfig: shareConfig && url.shareUrl ? { ...shareConfig, url: url.shareUrl } : shareConfig,
     metadata: overlay.metadata,
     nowcast,
     effectiveTimeZone,
