@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import countyTiles from '@/lib/radar/county-tiles.json'
-import { countyTileUrl, placeSize, planetTemplate, roadNumber } from '@/lib/radar/radar-geography'
+import { HIGHWAY_WIDTH, countyTileUrl, placeSize, planetTemplate, roadNumber } from '@/lib/radar/radar-geography'
 import { DEFAULT_RADAR_LAYERS, parseRadarUrlState, serializeRadarUrlParams } from '@/lib/radar/radar-url-state'
 
 describe('radar geography', () => {
@@ -26,6 +26,15 @@ describe('radar geography', () => {
     expect(roadNumber('us-interstate', '680')).toBe('I-680')
     expect(roadNumber('us-highway', '101')).toBe('US 101')
     expect(roadNumber('us-interstate', '680;580')).toBeNull()
+  })
+  it('uses 30% thinner highways and preserves only valid map options', () => {
+    expect(HIGHWAY_WIDTH).toBe(2.5 * 0.7)
+    const state = parseRadarUrlState(new URLSearchParams('states=0&basemap=dark&density=-1&size=1&outline=1&zoom=16'))
+    const params = serializeRadarUrlParams({ ...state, frameIndex: 0, frameCount: 1 })
+    expect(parseRadarUrlState(params).tilePreferences).toEqual(state.tilePreferences)
+    expect(params.get('zoom')).toBe('16')
+    expect(parseRadarUrlState(new URLSearchParams('density=999&size=bad&basemap=other')).tilePreferences)
+      .toEqual(parseRadarUrlState(new URLSearchParams()).tilePreferences)
   })
   it('shares independent map settings with the weather preset', () => {
     const tilePreferences = parseRadarUrlState(new URLSearchParams('counties=0&detail=0')).tilePreferences

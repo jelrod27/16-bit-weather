@@ -1,17 +1,30 @@
 'use client'
 
-import { useEffect, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import type Map from 'ol/Map'
 import MVT from 'ol/format/MVT'
 import { fromLonLat } from 'ol/proj'
+import TileLayer from 'ol/layer/Tile'
+import XYZ from 'ol/source/XYZ'
 import VectorTileLayer from 'ol/layer/VectorTile'
 import VectorTileSource from 'ol/source/VectorTile'
-import { countyStyle, referenceStyle, terrainStyle } from '@/components/radar-v2/geography-styles'
+import { countyStyle, referenceStyle, stateStyle, terrainStyle } from '@/components/radar-v2/geography-styles'
 import { countyTileUrl, planetTemplate } from '@/lib/radar/radar-geography'
 import type { RadarTilePreferences } from '@/lib/radar/radar-url-state'
 
 const PLANET = 'https://tiles.openfreemap.org/planet'
 const ATTRIBUTION = '<a href="https://openfreemap.org/">OpenFreeMap</a> &copy; <a href="https://openmaptiles.org/">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+
+const BACKGROUNDS = {
+  satellite: {
+    url: 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_NextGeneration/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg',
+    maxZoom: 8, attributions: 'Blue Marble Next Generation · NASA Earth Observatory / GIBS',
+  },
+  terrain: {
+    url: 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSShadedReliefOnly/MapServer/tile/{z}/{y}/{x}',
+    maxZoom: 16, attributions: 'USGS The National Map · 3DEP / EROS GMTED2010',
+  },
+}
 
 /** Geography stays mounted across playback, palette changes and weather refreshes. */
 export function useRadarGeography(
@@ -20,10 +33,17 @@ export function useRadarGeography(
   preferences: RadarTilePreferences,
   place?: { latitude: number; longitude: number } | null,
   locationName?: string,
-): { fallback: boolean; countyError: boolean } {
+): { fallback: boolean; countyError: boolean; backgroundError?: boolean } {
   const [fallback, setFallback] = useState(false)
   const [countyError, setCountyError] = useState(false)
   const detailed = fullPage && process.env.NEXT_PUBLIC_RADAR_VECTOR_MAP !== '0' && preferences.detail !== false
+  const [ready, setReady] = useState(false)
+  const [backgroundError, setBackgroundError] = useState(false)
+  const options = useRef(preferences)
+  const terrainLayer = useRef<VectorTileLayer | null>(null)
+  const labelLayer = useRef<VectorTileLayer | null>(null)
+  const stateLayer = useRef<VectorTileLayer | null>(null)
+  const base = preferences.basemap ?? 'light'
   const latitude = place?.latitude
   const longitude = place?.longitude
   const name = locationName?.split(',')[0].trim().toLowerCase()
@@ -63,15 +83,21 @@ export function useRadarGeography(
     })
     const terrain = new VectorTileLayer({
       source, className: 'radar-terrain', zIndex: -1, background: '#eeeee6',
-      style: terrainStyle,
+      style: (feature, resolution) => terrainStyle(feature, resolution, options.current.basemap),
+    })
+    const states = new VectorTileLayer({
+      source, className: 'radar-states', renderMode: 'vector', visible: false, zIndex: 610, style: stateStyle,
     })
     const selected = name && latitude != null && longitude != null
       ? { name, point: fromLonLat([longitude, latitude]) }
       : undefined
     const labels = new VectorTileLayer({
       source, className: 'radar-labels', visible: false, renderMode: 'vector',
-      declutter: 'geography', zIndex: 620, style: (feature, resolution) => referenceStyle(feature, resolution, selected),
+      declutter: 'geography', zIndex: 620, style: (feature, resolution) => referenceStyle(feature, resolution, selected, options.current),
     })
+    terrainLayer.current = terrain
+    labelLayer.current = labels
+    stateLayer.current = states
     let pending = 0
     let settled = false
     const timeout = window.setTimeout(fail, 12000)
@@ -81,6 +107,8 @@ export function useRadarGeography(
       window.clearTimeout(timeout)
       terrain.setVisible(false)
       labels.setVisible(false)
+      states.setVisible(false)
+      setReady(false)
       carto?.setVisible(true)
       setFallback(true)
     }
@@ -92,6 +120,7 @@ export function useRadarGeography(
       window.clearTimeout(timeout)
       carto.setVisible(false)
       labels.setVisible(true)
+      setReady(true)
     }
     source.on('tileloadstart', started)
     source.on('tileloadend', loaded)
@@ -103,6 +132,7 @@ export function useRadarGeography(
       if (controller.signal.aborted) return
       source.setUrl(template)
       map?.addLayer(terrain)
+      map?.addLayer(states)
       map?.addLayer(labels)
     }
     void start().catch(fail)
@@ -114,6 +144,10 @@ export function useRadarGeography(
       source.un('tileloaderror', fail)
       map.removeLayer(terrain)
       map.removeLayer(labels)
+      map.removeLayer(states)
+      states.dispose()
+      terrainLayer.current = labelLayer.current = stateLayer.current = null
+      setReady(false)
       labels.dispose()
       terrain.dispose()
       source.dispose()
@@ -122,5 +156,38 @@ export function useRadarGeography(
     }
   }, [mapRef, detailed, latitude, longitude, name])
 
-  return { fallback, countyError }
+  useEffect(() => {
+    options.current = backgroundError ? { ...preferences, basemap: 'light' } : preferences
+    stateLayer.current?.setVisible(ready && preferences.states !== false)
+    const style = options.current.basemap
+    const terrain = terrainLayer.current
+    terrain?.setBackground(style === 'dark' ? '#303641' : style === 'satellite' || style === 'terrain' ? undefined : '#eeeee6')
+    terrain?.changed()
+    labelLayer.current?.changed()
+  }, [preferences, backgroundError, ready, detailed])
+
+  useEffect(() => {
+    const map = mapRef.current
+    setBackgroundError(false)
+    if (!map || !ready || (base !== 'satellite' && base !== 'terrain')) return
+    const source = new XYZ({ ...BACKGROUNDS[base], crossOrigin: 'anonymous', transition: 0 })
+    const layer = new TileLayer({ source, zIndex: -2, className: 'radar-imagery' })
+    const fail = () => {
+      layer.setVisible(false)
+      setBackgroundError(true)
+    }
+    const timer = window.setTimeout(fail, 12000)
+    source.once('tileloadend', () => window.clearTimeout(timer))
+    source.once('tileloaderror', fail)
+    map.addLayer(layer)
+    return () => {
+      window.clearTimeout(timer)
+      source.un('tileloaderror', fail)
+      map.removeLayer(layer)
+      layer.dispose()
+      source.dispose()
+    }
+  }, [base, ready, mapRef])
+
+  return { fallback, countyError, backgroundError }
 }

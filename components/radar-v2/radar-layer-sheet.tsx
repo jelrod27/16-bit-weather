@@ -9,7 +9,7 @@ import type { RadarShareLayerState, RadarTilePreferences } from '@/lib/radar/rad
 
 interface RadarLayerSheetProps {
   open: boolean
-  geography?: { fallback: boolean; countyError: boolean }
+  geography?: { fallback: boolean; countyError: boolean; backgroundError?: boolean }
   onShowArea?: (area: 'local' | 'regional') => void
   mobileControls?: ReactNode
   layers: RadarShareLayerState
@@ -44,6 +44,7 @@ export function RadarLayerSheet({
   onTilePreferencesChange,
   onOpacityChange,
 }: RadarLayerSheetProps): React.JSX.Element {
+  const unavailable = geography?.fallback || tilePreferences.detail === false || process.env.NEXT_PUBLIC_RADAR_VECTOR_MAP === '0'
   const openerRef = useRef<HTMLElement | null>(null)
 
   return (
@@ -101,9 +102,42 @@ export function RadarLayerSheet({
                       onChange={event => onTilePreferencesChange({ ...tilePreferences, counties: event.target.checked })} />
                   </label>
                 </div>
+                <fieldset disabled={unavailable} className="mt-3 space-y-2 disabled:opacity-60">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                    <label>Background
+                      <select className="ml-2 min-h-10 rounded bg-[var(--bg)] px-2" value={tilePreferences.basemap ?? 'light'}
+                        onChange={event => onTilePreferencesChange({ ...tilePreferences, basemap: event.target.value as RadarTilePreferences['basemap'] })}>
+                        <option value="light">Light</option>
+                        <option value="dark">Dark</option>
+                        <option value="satellite">Satellite · static</option>
+                        <option value="terrain">Terrain</option>
+                      </select>
+                    </label>
+                    <label className="flex items-center gap-2">State borders
+                      <input type="checkbox" className="h-5 w-5 accent-primary" checked={tilePreferences.states !== false}
+                        onChange={event => onTilePreferencesChange({ ...tilePreferences, states: event.target.checked })} />
+                    </label>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 text-xs">
+                    {(['density', 'size', 'outline'] as const).map(key => (
+                      <label key={key}>Label {key}
+                        <select className="block min-h-10 w-full rounded bg-[var(--bg)] px-1 text-sm"
+                          value={tilePreferences[key] ?? 0} onChange={event => onTilePreferencesChange({ ...tilePreferences, [key]: Number(event.target.value) })}>
+                          <option value="-1">{{ density: 'Sparse', size: 'Small', outline: 'Thin' }[key]}</option>
+                          <option value="0">Default</option>
+                          <option value="1">{{ density: 'Dense', size: 'Large', outline: 'Bold' }[key]}</option>
+                        </select>
+                      </label>
+                    ))}
+                  </div>
+                  <button type="button" className="min-h-9 text-sm underline"
+                    onClick={() => onTilePreferencesChange({ ...tilePreferences, density: 0, size: 0, outline: 0 })}>Reset labels</button>
+                </fieldset>
+                {unavailable && <p className="text-xs">Background, state borders and labels require the detailed map.</p>}
+                {geography.backgroundError && <p role="status" className="text-sm">Background unavailable. Showing the light map.</p>}
                 {geography.fallback && <p role="status" className="mt-2 text-sm">Detailed map unavailable. Showing the standard map.</p>}
                 {geography.countyError && <p role="status" className="mt-2 text-sm">Some county boundaries are unavailable.</p>}
-                <p className="mt-2 text-xs text-[var(--text-muted)]">Zoom in for county detail. Boundaries are geographic references. Alerts apply to your selected location.</p>
+                <p className="mt-2 text-xs text-[var(--text-muted)]">Zoom in for county detail. Closer zoom enlarges weather pixels without adding radar measurements. Boundaries are geographic references. Alerts apply to your selected location.</p>
               </section>
             )}
             <section>

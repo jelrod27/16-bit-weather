@@ -8,6 +8,11 @@ test('keeps a separate vector label canvas above opaque precipitation', async ({
   await setupStableApp(page)
   await stubRadarApis(page)
   await page.emulateMedia({ reducedMotion: 'reduce' })
+  const borders = new GeoJSONVT({
+    type: 'Feature',
+    geometry: { type: 'LineString', coordinates: [[-122.05, 37.7], [-122.05, 37.9]] },
+    properties: { admin_level: 4 },
+  })
   const places = new GeoJSONVT({
     type: 'Feature',
     geometry: { type: 'Point', coordinates: [-121.98, 37.70] },
@@ -19,7 +24,8 @@ test('keeps a separate vector label canvas above opaque precipitation', async ({
   await page.route('https://tiles.openfreemap.org/planet/test/**', route => {
     const [z, x, y] = new URL(route.request().url()).pathname.replace('.pbf', '').split('/').slice(-3).map(Number)
     const tile = places.getTile(z, x, y)
-    const body = Buffer.from(fromGeojsonVt(tile ? { place: tile } : {}))
+    const boundary = borders.getTile(z, x, y)
+    const body = Buffer.from(fromGeojsonVt({ ...(tile ? { place: tile } : {}), ...(boundary ? { boundary } : {}) }))
     return route.fulfill({ body, contentType: 'application/x-protobuf' })
   })
   const rain = await page.evaluate(() => {
@@ -44,6 +50,18 @@ test('keeps a separate vector label canvas above opaque precipitation', async ({
     return count
   })).toBeGreaterThan(40)
   await expect(page.locator('.radar-basemap-layer')).toHaveCount(0)
+  await expect(page.locator('.radar-precip-layer ~ .radar-states canvas')).toBeVisible()
+  await page.getByRole('button', { name: /layers|radar controls/i }).first().click()
+  await page.getByLabel('State borders').uncheck()
+  await page.getByLabel('Background', { exact: false }).selectOption('dark')
+  await page.getByLabel('Label size').selectOption('1')
+  await expect(page.locator('.radar-states')).toHaveCount(0)
+  await expect(page).toHaveURL(/states=0/)
+  await page.reload()
+  await waitForRadarToLoad(page)
+  await expect(page.locator('.radar-labels canvas')).toBeVisible()
+  await expect(page.locator('.radar-states')).toHaveCount(0)
+  await expect(page).toHaveURL(/basemap=dark/)
 })
 
 // Local benchmark. Never rely on changing public data in CI.

@@ -2,7 +2,8 @@ import type { FeatureLike } from 'ol/Feature'
 import Point from 'ol/geom/Point'
 import RenderFeature from 'ol/render/Feature'
 import { Fill, Stroke, Style, Text } from 'ol/style'
-import { placeSize, roadNumber } from '@/lib/radar/radar-geography'
+import type { RadarTilePreferences } from '@/lib/radar/radar-url-state'
+import { HIGHWAY_WIDTH, placeSize, roadNumber } from '@/lib/radar/radar-geography'
 
 function line(color: string, width: number, lineDash?: number[]): Style {
   return new Style({ stroke: new Stroke({ color, width, lineDash }) })
@@ -12,7 +13,15 @@ const water = new Style({ fill: new Fill({ color: '#abcddd' }) })
 const park = new Style({ fill: new Fill({ color: '#dae6d1' }) })
 const river = line('#a4c8da', 1.5)
 const border = line('#65606e', 1.6)
-const highway = line('#cf924a', 2.5)
+const highway = line('#cf924a', HIGHWAY_WIDTH)
+const states = [line('rgba(255,255,255,0.94)', 3.6), line('#283655', 1.9)]
+const darkWater = new Style({ fill: new Fill({ color: '#122438' }) })
+const darkPark = new Style({ fill: new Fill({ color: '#223e39' }) })
+const darkBorder = line('#efedf7', 1.6)
+
+export function stateStyle(feature: FeatureLike): Style[] | undefined {
+  if (feature.get('layer') === 'boundary' && Number(feature.get('admin_level')) === 4 && !feature.get('maritime')) return states
+}
 const majorRoad = line('#c5ad8b', 1.7)
 const secondary = line('#c2c2b8', 1.2)
 const street = line('#d6d5ca', 0.8)
@@ -22,14 +31,16 @@ function zoomLevel(resolution: number): number {
   return Math.log2(156543.03392804097 / resolution)
 }
 
-export function terrainStyle(feature: FeatureLike, resolution: number): Style | undefined {
+export function terrainStyle(feature: FeatureLike, resolution: number, base: RadarTilePreferences['basemap'] = 'light'): Style | undefined {
+  const dark = base === 'dark'
   const kind = feature.get('class')
+  if ((base === 'satellite' || base === 'terrain') && !['boundary', 'transportation'].includes(feature.get('layer'))) return
   const zoom = zoomLevel(resolution)
   switch (feature.get('layer')) {
-    case 'water': return water
+    case 'water': return dark ? darkWater : water
     case 'waterway': return zoom >= 9 && kind === 'river' ? river : undefined
-    case 'landcover': return kind === 'wood' || kind === 'grass' ? park : undefined
-    case 'boundary': return Number(feature.get('admin_level')) <= 4 && !feature.get('maritime') ? border : undefined
+    case 'landcover': return kind === 'wood' || kind === 'grass' ? (dark ? darkPark : park) : undefined
+    case 'boundary': return Number(feature.get('admin_level')) < 4 && !feature.get('maritime') ? (dark ? darkBorder : border) : undefined
     case 'transportation':
       if (kind === 'motorway' || kind === 'trunk') return highway
       if (kind === 'primary') return majorRoad
@@ -38,12 +49,12 @@ export function terrainStyle(feature: FeatureLike, resolution: number): Style | 
   }
 }
 
-export function placeLabel(text: string, size: number, offsetY = 0): Style {
+export function placeLabel(text: string, size: number, offsetY = 0, outline = 0): Style {
   return new Style({
     text: new Text({
       text, offsetY, font: 'bold ' + size + 'px Arial, sans-serif',
       fill: new Fill({ color: '#10283e' }),
-      stroke: new Stroke({ color: '#fff', width: 4 }),
+      stroke: new Stroke({ color: '#fff', width: 4 + outline * 1.5 }),
       padding: [3, 5, 3, 5],
     }),
     zIndex: size,
@@ -96,7 +107,7 @@ function routeAnchor(feature: RenderFeature): Point {
   return new Point(midpoints.slice(index, index + 2))
 }
 
-export function referenceStyle(feature: FeatureLike, resolution: number, selected?: { name: string; point: number[] }): Style | undefined {
+export function referenceStyle(feature: FeatureLike, resolution: number, selected?: { name: string; point: number[] }, options?: RadarTilePreferences): Style | undefined {
   const zoom = zoomLevel(resolution)
   const name = feature.get('name:en') || feature.get('name')
   if (feature.get('layer') === 'place' && typeof name === 'string') {
@@ -104,8 +115,8 @@ export function referenceStyle(feature: FeatureLike, resolution: number, selecte
       const extent = feature.getGeometry()?.getExtent()
       if (extent && Math.hypot(extent[0] - selected.point[0], extent[1] - selected.point[1]) < 15000) return
     }
-    const size = placeSize(feature.get('class'), Number(feature.get('rank')), zoom)
-    if (size) return placeLabel(name, size)
+    const size = placeSize(feature.get('class'), Number(feature.get('rank')), zoom + (options?.density ?? 0))
+    if (size) return placeLabel(name, size + 2 * (options?.size ?? 0), 0, options?.outline)
   }
   if (feature.get('layer') === 'water_name' && zoom >= 10 && name) {
     return new Style({ text: new Text({

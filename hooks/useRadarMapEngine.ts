@@ -2,12 +2,11 @@
 
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { ParsedRadarUrlState } from '@/lib/radar'
-import { localRadarZoom, type RadarCamera } from '@/lib/radar/radar-camera'
+import { RADAR_VIEW_MAX_ZOOM, localRadarZoom, type RadarCamera } from '@/lib/radar/radar-camera'
 import { DEFAULT_RADAR_ZOOM } from '@/lib/radar'
 import { CARTO_VOYAGER_URL } from '@/components/radar-v2/radar-constants'
 import { placeLabel } from '@/components/radar-v2/geography-styles'
 import { selectedLocationStyle } from '@/components/radar-v2/radar-styles'
-import { RAINVIEWER_MAX_ZOOM } from '@/lib/radar/rainviewer'
 
 import Map from 'ol/Map'
 import View from 'ol/View'
@@ -184,7 +183,7 @@ export function useRadarMapEngine({
         center: fromLonLat(restored ? [restored.longitude, restored.latitude] : [initialLon, initialLat]),
         zoom,
         minZoom: 1,
-        maxZoom: RAINVIEWER_MAX_ZOOM,
+        maxZoom: RADAR_VIEW_MAX_ZOOM,
       }),
     })
 
