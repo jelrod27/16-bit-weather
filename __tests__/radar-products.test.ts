@@ -1,6 +1,30 @@
 import { readObservationLayers } from '@/lib/radar/nowcoast'
 import { observationAt, observationRegion } from '@/lib/radar/observation-time'
 import { readRainfallOutlook, rainfallAtPoint } from '@/lib/radar/rainfall-outlook'
+import capture from '../scripts/fixtures/mrms-2026-12-15.json'
+import { cadenceSeconds, distribution, matchFrames, publicationBounds } from '../scripts/mrms-samples'
+
+it('replays the matched capture and leaves a missing observation unpaired', () => {
+  const frames = capture.pairs.map(({ time, path }) => ({ time: time / 1000, path }))
+  expect(matchFrames(frames, capture.times)).toEqual(capture.pairs)
+  const missing = capture.times.filter(t => t !== capture.pairs[1].mrms)
+  expect(matchFrames(frames, missing)[1]).toMatchObject({ mrms: null, offsetSeconds: null })
+  expect(cadenceSeconds(capture.times)).toEqual({ n: 100, median: 240, p95: 259 })
+  expect(cadenceSeconds(capture.rv)).toEqual({ n: 12, median: 600, p95: 600 })
+  const first = capture.samples.filter(s => s.provider === 'mrms' && s.pass === 'first')
+  expect(distribution(first.map(s => s.elapsed))).toEqual({ n: 9, median: 45, p95: 89 })
+  expect(distribution([])).toEqual({ n: 0, median: null, p95: null })
+})
+
+it('bounds first availability only when a new scan appears between polls', () => {
+  const started = Date.parse('2026-12-15T15:45:13Z')
+  const previous = { started, completed: started + 5000, latest: Date.parse('2026-12-15T15:35:46Z') }
+  const latest = Date.parse('2026-12-15T15:39:54Z')
+  const next = { started: started + 25000, completed: started + 30000, latest }
+  expect(publicationBounds(previous, { ...next, latest: previous.latest })).toBeNull()
+  // A scan could have appeared while the slower request was still in flight.
+  expect(publicationBounds(previous, next)).toEqual({ latest, minMs: 319000, maxMs: 349000 })
+})
 
 const first = Date.parse('2026-12-14T18:00Z')
 const minute = 60000

@@ -72,10 +72,33 @@ Use the [NASA imagery guidelines](https://www.nasa.gov/nasa-brand-center/images-
 
 ### MRMS comparison and decision
 
-Keep RainViewer as the global production source. [NOAA MRMS via nowCOAST](https://nowcoast.noaa.gov/geoserver/observations/weather_radar/ows?SERVICE=WMS&REQUEST=GetCapabilities) provides a CONUS base reflectivity mosaic in dBZ at a nominal 1 km. It has a different legend and coverage from the [RainViewer composite](https://www.rainviewer.com/api/weather-maps-api.html). The WMS server handles projection and rasterization. More output pixels do not establish improved observation quality. Continue to distinguish missing radar coverage from dry areas, and keep HRRR separate.
+**Keep RainViewer as the production feed.** The US [NOAA MRMS base reflectivity mosaic](https://nowcoast.noaa.gov/geoserver/observations/weather_radar/ows?SERVICE=WMS&REQUEST=GetCapabilities) updated more often and transferred fewer bytes in this sample. The WMS catalog took longer to publish a new scan. Its CONUS footprint also leaves international users without radar. Retain the existing coverage mask and missing-frame handling. Never fill gaps with forecast HRRR or silently mix products in one loop.
 
-The CONUS catalog sampled from 2026-12-14 18:04:04 to 2026-12-15 00:20:08 UTC contained 95 frames. The 94 intervals had a median of 241 seconds, 95th percentile of 257 seconds and a maximum of 269 seconds. The available RainViewer catalog covered 2026-12-10 04:00–06:00 UTC with 13 observations at 600-second intervals. The catalogs did not overlap. The cadence advantage alone is insufficient evidence to change feeds.
+#### Matched observations on December 15, 2026
 
-Run `npx tsx scripts/benchmark-mrms.ts --storm=35.47,-97.52 --dry=37.78,-121.98 --edge=48.9,-106.7` with locations verified against the current mosaic. The example coordinates are starting points only. The collector pairs the last three observed frames with a preceding MRMS scan within five minutes. It requests the same Web Mercator extent and 512 × 512 pixels, records offsets, failed requests and first/repeat latency, and estimates transfer at 100,000 views of 12 one-tile frames. Repeat latency does not guarantee a cache hit. At 100 kB per tile that scenario transfers 120 GB. A hypothetical proxy at $0.09/GB would cost $10.80 in egress before cache savings and compute. Direct WMS requires no local tile storage or raster processing.
+[Raw sample](../../scripts/fixtures/mrms-2026-12-15.json) at 15:46:04 UTC. Three observed RainViewer frames at 15:20, 15:30 and 15:40 matched MRMS at 15:19:54, 15:28:11 and 15:39:54 UTC. The offsets were 6, 109 and 6 seconds. No unpaired frames or invalid PNGs in 36 requests. An intentionally removed scan in the replay test leaves an unmatched frame. Never substitute a later scan.
 
-Matched storm, dry and coverage-edge image latency, first publication delay, bytes and rendered playback smoothness still require a networked run. The local runner could not resolve the upstream hosts. Before any production change, repeat the capture, check missing and transparent tiles visually, compare full playback on real devices and verify the requested traffic volume with the providers.
+| View at z7 | Tile x/y | Ground m per output pixel at query latitude | Nontransparent pixels at 15:20, RainViewer / MRMS |
+| --- | --- | ---: | ---: |
+| Central Florida storm, 28, −81 | 35/53 | 540 | 207,275 / 180,726 |
+| Dry Oklahoma, 36, −97 | 29/50 | 495 | 0 / 0 |
+| Atlantic coverage edge, 37.8, −69 | 39/49 | 483 | 11,395 / 10,505 |
+
+All requests used the same EPSG:3857 tile footprints and 512 × 512 output. RainViewer’s coverage mask marked 140,565 of 262,144 pixels outside coverage offshore, zero in the other two views. Transparency alone cannot distinguish missing observations from dry conditions. These counts describe rendering, not accuracy. The NOAA grid is nominally 1 km. Projection, oversampling, RainViewer smoothing and different thresholds affect what is visible.
+
+| Product | First p50 / p95 ms | Repeat p50 / p95 ms | Mean PNG bytes | Buffered draw p50 / p95 ms | Cadence p50 / p95 s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| RainViewer | 116 / 516 | 116 / 187 | 41,972 | 7 / 7 | 600 / 600 (12 gaps) |
+| MRMS | 45 / 89 | 11 / 55 | 30,618 | 12 / 13 | 240 / 259 (100 gaps) |
+
+Each latency and draw distribution has nine samples, with nearest-rank percentiles. A new Node process made the first requests and immediately repeated each pair. This measures a cold client and warm repeat, with possible shared upstream cache hits on either pass. One RainViewer first request exceeded 500 ms. Chromium decoded and drew each preloaded PNG through the next animation frame at 500 ms intervals. Neither product missed a draw deadline. This isolates a single tile, excluding network stalls, full map composition and device limits.
+
+For publication delay, successive live catalog reads bracketed the appearance of the 15:44:07 MRMS scan between 15:48:25 and 15:48:45 UTC (258–278 seconds after observation). The 15:50:00 RainViewer frame appeared between 15:50:24 and 15:50:39 (24–39 seconds). These are one observed transition each, including service caches and polling uncertainty. They do not measure internal processing time or guarantee future freshness.
+
+#### Reproduce and price the trial
+
+Run `npx tsx scripts/benchmark-mrms.ts --storm=28,-81 --dry=36,-97 --edge=37.8,-69 --playback --watch` with Chromium installed. Verify new sites on the current mosaic and [coverage mask](https://tilecache.rainviewer.com/v2/coverage/0/512/7/39/49/0/0_0.png). The optional flags measure buffered playback and poll the two catalogs once per minute for 12 minutes. The collector matches the most recent preceding MRMS scan within five minutes. Live calls stay outside CI.
+
+At 100,000 monthly views of 12 one-tile frames with this equal site mix, 1.2 million transfers total 50.37 GB for RainViewer and 36.74 GB for MRMS. At illustrative proxy egress of $0.09/GB, that is $4.53 and $3.31. At 10 ms of processing per request and $0.05 per CPU-hour, proxy compute adds $0.17 each. Keeping all those responses for a month at $0.02/GB would add $1.01 or $0.73. Direct WMS needs no application image storage, raster processing or proxy egress. NOAA handles reprojection, clipping and PNG encoding. More visible tiles or pans scale the totals.
+
+Credit NOAA/NWS nowCOAST and [NOAA/NSSL MRMS](https://www.nssl.noaa.gov/projects/mrms/), follow the [NWS public-use terms](https://www.weather.gov/disclaimer), and use the [NOAA dBZ legend](https://nowcoast.noaa.gov/geoserver/observations/weather_radar/ows?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetLegendGraphic&FORMAT=image/png&LAYER=conus_base_reflectivity_mosaic). RainViewer palette 2 with smooth and snow enabled uses different colors and precipitation classification. Preserve the linked RainViewer credit and check [personal and educational usage limits](https://www.rainviewer.com/api.html) before expanding traffic. The volume model is hypothetical. Neither service promises availability.
