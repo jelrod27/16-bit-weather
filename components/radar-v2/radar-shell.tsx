@@ -219,7 +219,7 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
             {observations?.some(item => item.enabled) && (
               <div role="status" className="mx-auto mb-1 flex flex-wrap justify-center gap-x-3 rounded bg-black/85 px-3 py-1 text-xs text-white">
                 {observations.filter(item => item.enabled).map(item => <span key={item.kind}>
-                  {item.kind === 'satellite' ? 'GOES IR' : 'Lightning · 15 min'} · {item.message}
+                  {item.kind === 'satellite' ? 'GOES IR' : item.kind === 'flashes' ? 'NOAA GLM' : 'Lightning · 15 min'} · {item.message}
                 </span>)}
               </div>
             )}

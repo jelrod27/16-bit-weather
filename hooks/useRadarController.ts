@@ -23,6 +23,7 @@ import { formatLocationTime } from '@/lib/format-location-time'
 import type { RadarTileHealth } from '@/lib/radar/radar-tile-recovery'
 import { useRadarMapEngine, type RadarCoordinates } from '@/hooks/useRadarMapEngine'
 import { useRadarObservation } from '@/hooks/useRadarObservation'
+import { useRadarFlashes } from '@/hooks/useRadarFlashes'
 import { useRadarMeasure } from '@/hooks/useRadarMeasure'
 import { useRadarGeography } from '@/hooks/useRadarGeography'
 import { useRadarNowcast } from '@/hooks/useRadarNowcast'
@@ -55,7 +56,7 @@ export type UseRadarControllerResult = {
   showRadarArea: (area: 'local' | 'regional' | 'national') => void
   isFullPage: boolean
   isWidget: boolean
-  observations?: ReturnType<typeof useRadarObservation>[]
+  observations?: ReturnType<typeof useRadarObservation | typeof useRadarFlashes>[]
   measure?: ReturnType<typeof useRadarMeasure>
   geography: ReturnType<typeof useRadarGeography>
   tilePreferences: RadarTilePreferences
@@ -223,6 +224,7 @@ export function useRadarController({
   const isForecastFrame = isRadarForecastFrame(currentFrame)
   const satellite = useRadarObservation('satellite', mapInstanceRef, map.camera, currentFrame?.timestamp ?? null, isForecastFrame)
   const lightning = useRadarObservation('lightning', mapInstanceRef, map.camera, currentFrame?.timestamp ?? null, isForecastFrame)
+  const flashes = useRadarFlashes(mapInstanceRef, currentFrame?.timestamp ?? null, isForecastFrame)
   const isLiveFrame = latestObservedFrame
     ? currentFrame === latestObservedFrame
     : (currentFrame?.isLive ?? false)
@@ -239,7 +241,7 @@ export function useRadarController({
     isWidget,
     geography,
     measure,
-    observations: [satellite, lightning],
+    observations: [satellite, lightning, flashes],
     tilePreferences: overlay.tilePreferences,
     locationName,
     onLocationSearch,

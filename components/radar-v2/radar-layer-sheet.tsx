@@ -2,6 +2,8 @@
 
 import Link from 'next/link'
 import type { useRadarObservation } from '@/hooks/useRadarObservation'
+import type { useRadarFlashes } from '@/hooks/useRadarFlashes'
+import { FLASH_BANDS } from '@/lib/radar/flashes'
 import type { useRadarMeasure } from '@/hooks/useRadarMeasure'
 import { useRef } from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
@@ -13,7 +15,7 @@ import { serializeRadarUrlParams, type RadarShareLayerState, type RadarTilePrefe
 interface RadarLayerSheetProps {
   open: boolean
   rainfallLink?: string
-  observations?: ReturnType<typeof useRadarObservation>[]
+  observations?: ReturnType<typeof useRadarObservation | typeof useRadarFlashes>[]
   national?: boolean
   onNavigate?: () => void
   measure?: ReturnType<typeof useRadarMeasure>
@@ -107,17 +109,29 @@ export function RadarLayerSheet({
                 <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">Observed weather · contiguous US pilot</h3>
                 {observations.map(item => {
                   const lightning = item.kind === 'lightning'
-                  const title = lightning ? 'Lightning density' : 'GOES infrared'
+                  const flashes = item.kind === 'flashes'
+                  const title = flashes ? 'Lightning flashes' : lightning ? 'Lightning density' : 'GOES infrared'
                   return <div key={item.kind} className="rounded-lg bg-[var(--bg)] px-3">
                     <label className="flex min-h-11 items-center justify-between gap-3">
                       {title}
                       <input type="checkbox" className="h-5 w-5 accent-primary" checked={item.enabled} onChange={event => item.setEnabled(event.target.checked)} />
                     </label>
                     {item.enabled && <div className="space-y-1 pb-3 text-xs">
-                      <p>NOAA nowCOAST · {item.message}</p>
-                      <p>{lightning
+                      <p>{flashes ? 'NOAA GOES-19 GLM' : 'NOAA nowCOAST'} · {item.message}</p>
+                      {flashes ? <>
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 py-1" aria-label="Flash age at radar time">
+                          {FLASH_BANDS.map(band => <span key={band.label} className="inline-flex items-center gap-1">
+                            <span className="inline-block rounded-full border border-black" style={{
+                              background: band.color, width: 2 * band.radius + 4, height: 2 * band.radius + 4,
+                            }} />{band.label}
+                          </span>)}
+                        </div>
+                        <p>Age at radar time, based on each flash’s last event. Satellite detections include in-cloud lightning.
+                          Positions are approximate. Nearby dots merge at low zoom. Scans can lag or miss flashes.
+                          An empty map does not mean it’s safe.</p>
+                      </> : <p>{lightning
                         ? 'Vaisala NLDN/GLD360 · Each cell covers 8 km and totals activity over the 15 minutes ending at the time shown. Blank areas may lack coverage.'
-                        : 'Day and night cloud temperatures. Scans up to 10 minutes before the radar frame.'}</p>
+                        : 'Day and night cloud temperatures. Scans up to 10 minutes before the radar frame.'}</p>}
                       <label className="flex items-center gap-3">Opacity {Math.round(item.opacity * 100)}%
                         <input aria-label={title + ' opacity'} type="range" className="h-8 flex-1 accent-primary" min={0.1} max={1} step={0.05}
                           value={item.opacity} onChange={event => item.setOpacity(Number(event.target.value))} />

@@ -4,6 +4,99 @@ import { setupStableApp, stubRadarApis } from '../fixtures/utils'
 const frame = 1718841600000
 const observed = frame - 5 * 60_000
 
+test('skips GLM outside the pilot region', async ({ page }) => {
+  await setupStableApp(page)
+  await stubRadarApis(page)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const requests: string[] = []
+  await page.route('**/api/radar/flashes**', route => {
+    requests.push(route.request().url())
+    return route.abort()
+  })
+  await page.goto('/radar?lat=51.51&lon=-0.12&zoom=9&layers=precip&frame=12')
+  await page.getByRole('button', { name: 'Layers', exact: true }).click()
+  await page.getByRole('checkbox', { name: 'Lightning flashes' }).check()
+  await expect(page.getByRole('dialog').getByText(/Outside pilot coverage/)).toBeVisible()
+  expect(requests).toEqual([])
+})
+
+test('keeps mobile warnings usable under dense GLM flashes and clears the layer on gaps', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await setupStableApp(page)
+  await stubRadarApis(page)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const requests: URL[] = []
+  await page.route('**/api/weather/alerts**', route => route.fulfill({
+    json: { type: 'FeatureCollection', features: [{
+      type: 'Feature', properties: {
+        id: 'dense-storm', event: 'Storm warning', severity: 'Severe',
+        effective: new Date(frame - 3600000).toISOString(), expires: new Date(Date.now() + 3600000).toISOString(),
+      },
+      geometry: { type: 'Polygon', coordinates: [[[-82, 27], [-80, 27], [-80, 29], [-82, 29], [-82, 27]]] },
+    }] },
+  }))
+  await page.route('**/api/radar/flashes**', route => {
+    const url = new URL(route.request().url())
+    requests.push(url)
+    const through = Number(url.searchParams.get('end'))
+    if (through === frame - 600000) return route.fulfill({ status: 502, json: { error: 'Offline' } })
+    const flashes = through === frame ? Array.from({ length: 10000 }, (_, i) =>
+      [frame - i * 29, -81.2 + (i % 100) / 250, 27.8 + Math.floor(i / 100) / 250]) : []
+    if (through === frame - 1800000) {
+      return route.fulfill({ json: { status: 'partial', through, flashes: [[through, -81, 28]] } })
+    }
+    return route.fulfill({ json: { status: 'complete', through, flashes } })
+  })
+  await page.goto('/radar?lat=28&lon=-81&zoom=9&layers=precip,alerts&detail=0&frame=12')
+  const controls = page.getByRole('button', { name: 'Controls', exact: true })
+  const toggle = page.getByRole('checkbox', { name: 'Lightning flashes' })
+  const close = page.getByRole('button', { name: 'Close', exact: true })
+  const status = page.locator('[data-radar-dock]').getByRole('status').filter({ hasText: 'NOAA GLM' })
+  await controls.click()
+  expect(requests).toHaveLength(0)
+  await page.evaluate(() => {
+    const observer = new MutationObserver(() => {
+      if (!document.querySelector('.radar-flashes canvas')) return
+      observer.disconnect()
+      requestAnimationFrame(() => performance.mark('glm-rendered'))
+    })
+    observer.observe(document.body, { childList: true, subtree: true })
+  })
+  await toggle.check()
+  await expect(page.getByText('Under 1 min')).toBeVisible()
+  await expect(page.locator('.radar-flashes canvas')).toBeVisible()
+  expect(requests[0].searchParams.get('bbox')?.split(',')).toHaveLength(4)
+  await close.click()
+  await expect(status).toContainText('10000 flashes')
+  const renderMs = await page.evaluate(() => {
+    const response = performance.getEntriesByType('resource').find(entry => entry.name.includes('/api/radar/flashes?'))
+    const rendered = performance.getEntriesByName('glm-rendered')[0]
+    return rendered && response ? Math.round(rendered.startTime - (response.startTime + response.duration)) : null
+  })
+  console.log({ viewportWidth: 390, flashes: 10000, renderMs })
+  await expect(async () => {
+    await page.locator('[aria-label="Radar map"]').click()
+    await expect(page.getByRole('heading', { name: 'Storm warning' })).toBeVisible({ timeout: 1000 })
+  }).toPass({ timeout: 10000 })
+  const timeline = page.getByRole('slider', { name: 'Radar timeline' })
+  await timeline.fill('11')
+  await expect(status).toContainText('Feed unavailable')
+  await expect(page.locator('.radar-flashes')).toHaveCount(0)
+  await expect(page.locator('.radar-precip-layer')).toBeVisible()
+  await timeline.fill('10')
+  await expect(status).toContainText('No flashes detected in view')
+  await timeline.fill('9')
+  await expect(status).toContainText('Partial data')
+  await expect(page.locator('.radar-flashes canvas')).toBeVisible()
+  await controls.click()
+  await toggle.uncheck()
+  await close.click()
+  const count = requests.length
+  await timeline.fill('8')
+  await expect(page).toHaveURL(/frame=8/)
+  expect(requests).toHaveLength(count)
+})
+
 test('keeps inspected warnings across valid frames and closes them before issuance', async ({ page }) => {
   await setupStableApp(page)
   await stubRadarApis(page)

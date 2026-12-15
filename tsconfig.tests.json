@@ -103,6 +103,8 @@
     "__tests__/radar-geography.test.ts",
     "__tests__/radar-warning-window.test.ts",
     "__tests__/radar-products.test.ts",
+    "__tests__/radar-flashes.test.ts",
+    "types/jsfive.d.ts",
     "__tests__/radar-rainfall-route.test.ts",
     "__tests__/radar-observation.test.tsx",
     "__tests__/radar-playback-timing.test.tsx",
