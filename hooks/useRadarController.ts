@@ -22,6 +22,7 @@ import { warningFrameMessage } from '@/lib/radar/warning-window'
 import { formatLocationTime } from '@/lib/format-location-time'
 import type { RadarTileHealth } from '@/lib/radar/radar-tile-recovery'
 import { useRadarMapEngine, type RadarCoordinates } from '@/hooks/useRadarMapEngine'
+import { useRadarMeasure } from '@/hooks/useRadarMeasure'
 import { useRadarGeography } from '@/hooks/useRadarGeography'
 import { useRadarNowcast } from '@/hooks/useRadarNowcast'
 import { useRadarOverlayLoader } from '@/hooks/useRadarOverlayLoader'
@@ -29,6 +30,7 @@ import { useRadarUrlSnapshot, useRadarUrlState } from '@/hooks/useRadarUrlState'
 import type { RadarNowcastSnapshot } from '@/lib/radar/radar-nowcast'
 
 export interface UseRadarControllerProps {
+  national?: boolean
   selectedWarning?: NWSAlertDetail | null
   latitude?: number
   longitude?: number
@@ -52,6 +54,7 @@ export type UseRadarControllerResult = {
   showRadarArea: (area: 'local' | 'regional') => void
   isFullPage: boolean
   isWidget: boolean
+  measure?: ReturnType<typeof useRadarMeasure>
   geography: ReturnType<typeof useRadarGeography>
   tilePreferences: RadarTilePreferences
   locationName?: string
@@ -105,6 +108,7 @@ export type UseRadarControllerResult = {
 }
 
 export function useRadarController({
+  national,
   selectedWarning,
   latitude,
   longitude,
@@ -131,6 +135,7 @@ export function useRadarController({
   const parsedUrlStateRef = useRadarUrlSnapshot()
 
   const map = useRadarMapEngine({
+    national,
     selectedWarning,
     latitude,
     longitude,
@@ -141,6 +146,7 @@ export function useRadarController({
   })
 
   const overlay = useRadarOverlayLoader({
+    national,
     now,
     latitude,
     longitude,
@@ -152,6 +158,7 @@ export function useRadarController({
     coverageLayerRef: map.coverageLayerRef,
   })
 
+  const measure = useRadarMeasure(map.mapInstanceRef, markerLocation)
   const geography = useRadarGeography(
     map.mapInstanceRef, isFullPage, overlay.tilePreferences, selectedWarning ? null : markerLocation, locationName,
   )
@@ -159,7 +166,7 @@ export function useRadarController({
   const nowcast = useRadarNowcast({
     latitude,
     longitude,
-    enabled: isFullPage && !isWidget,
+    enabled: isFullPage && !isWidget && !national && !selectedWarning,
   })
   const effectiveTimeZone = timeZone || nowcast?.timezone || undefined
 
@@ -221,6 +228,7 @@ export function useRadarController({
     isFullPage,
     isWidget,
     geography,
+    measure,
     tilePreferences: overlay.tilePreferences,
     locationName,
     onLocationSearch,

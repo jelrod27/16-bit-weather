@@ -64,6 +64,24 @@ test('keeps a separate vector label canvas above opaque precipitation', async ({
   await expect(page).toHaveURL(/basemap=dark/)
 })
 
+test('national radar supports measurement without inventing a local pin', async ({ page }) => {
+  await setupStableApp(page)
+  await stubRadarApis(page)
+  const requests: string[] = []
+  page.on('request', request => requests.push(request.url()))
+  await page.goto('/radar?overview=us&detail=0')
+  await waitForRadarToLoad(page)
+  await expect(page.getByText('US overview', { exact: true }).first()).toBeVisible()
+  await page.getByRole('button', { name: 'Layers', exact: true }).click()
+  await page.getByRole('button', { name: 'Measure distance' }).click()
+  await page.getByRole('button', { name: 'Use map center' }).click()
+  await page.locator('[aria-label="Radar map"]').click({ position: { x: 400, y: 340 } })
+  await expect(page.getByRole('status').filter({ hasText: /[0-9] (mi|km)/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Clear', exact: true }).click()
+  expect(requests.some(url => url.includes('/api/radar/nowcast') || url.includes('geojson=1&point='))).toBe(false)
+  await expect(page).not.toHaveURL(/[?&](lat|lon|location)=/)
+})
+
 // Local benchmark. Never rely on changing public data in CI.
 const sampleFile = process.env.RADAR_SAMPLE_FILE
 const scenes = [

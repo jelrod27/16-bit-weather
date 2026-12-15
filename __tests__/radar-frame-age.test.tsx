@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { useRadarController } from '@/hooks/useRadarController'
+jest.mock('@/hooks/useRadarMeasure', () => ({ useRadarMeasure: () => undefined }))
 const timestamp = Date.parse('2026-09-26T20:00Z')
 jest.mock('@/hooks/useRadarGeography', () => ({ useRadarGeography: () => ({ fallback: false, countyError: false }) }))
 jest.mock('@/hooks/useRadarMapEngine', () => ({ useRadarMapEngine: () => ({ setInspector: jest.fn() }) }))

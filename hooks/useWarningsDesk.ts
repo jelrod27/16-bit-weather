@@ -215,8 +215,8 @@ export function useWarningsDesk() {
   }, [spcReports, community])
 
   const selected = useMemo(
-    () => alerts.find((a) => a.id === selectedId) ?? onYou[0] ?? nearby[0] ?? null,
-    [alerts, selectedId, onYou, nearby],
+    () => filtered.find((a) => a.id === selectedId) ?? onYou[0] ?? nearby[0] ?? null,
+    [filtered, selectedId, onYou, nearby],
   )
 
   useEffect(() => {
@@ -246,7 +246,10 @@ export function useWarningsDesk() {
     pointCoverage,
     alerts,
     wis,
-    geoJson,
+    geoJson: useMemo(() => {
+      const ids = new Set(filtered.map(a => a.id))
+      return geoJson && { ...geoJson, features: geoJson.features.filter(item => ids.has(String(item.properties?.id))) }
+    }, [filtered, geoJson]),
     loading,
     error,
     freshness,

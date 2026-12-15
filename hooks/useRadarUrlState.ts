@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
 import type { ParsedRadarUrlState, RadarFrame, RadarMetadata, RadarShareLayerState, RadarTilePreferences } from '@/lib/radar'
 import { isRadarForecastFrame, mergeRadarUrlParams, parseRadarUrlState, serializeRadarUrlParams } from '@/lib/radar'
 import {
@@ -64,7 +64,6 @@ export function useRadarUrlState({
   frameIndexRef,
   isFrameLoadingRef,
 }: UseRadarUrlStateProps): UseRadarUrlStateResult {
-  const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
 
@@ -150,14 +149,16 @@ export function useRadarUrlState({
       if (urlSyncSuspendedRef.current) return
       const current = searchParams.toString()
       if (next !== current) {
-        router.replace(next ? `${pathname}?${next}` : pathname, { scroll: false })
+        // Camera and display preferences are entirely client-side. Navigating to
+        // the route here can unmount the open control sheet during rapid edits.
+        window.history.replaceState(null, '', next ? `${pathname}?${next}` : pathname)
       }
     }, URL_SYNC_DEBOUNCE_MS)
 
     return () => {
       if (urlSyncTimerRef.current != null) window.clearTimeout(urlSyncTimerRef.current)
     }
-  }, [camera, frames.length, isFullPage, metadata, next, pathname, router, searchParams])
+  }, [camera, frames.length, isFullPage, metadata, next, pathname, searchParams])
 
   const handlePlayPause = useCallback(() => {
     const nextPlaying = !isPlaying

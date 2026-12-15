@@ -39,6 +39,7 @@ export interface RadarInspectorState {
 export interface UseRadarMapEngineProps {
   locationName?: string
   isFullPage?: boolean
+  national?: boolean
   selectedWarning?: NWSAlertDetail | null
   latitude?: number
   longitude?: number
@@ -98,6 +99,7 @@ function getTrustedWeatherLink(uri: unknown): string | null {
 }
 
 export function useRadarMapEngine({
+  national,
   selectedWarning,
   isFullPage = true,
   locationName,
@@ -188,6 +190,15 @@ export function useRadarMapEngine({
     })
 
     mapInstanceRef.current = map
+    if (national && !restored && initialView.current.zoom == null) {
+      const fit = () => {
+        const southwest = fromLonLat([-125, 24])
+        const northeast = fromLonLat([-66, 50])
+        map.getView().fit([...southwest, ...northeast], { padding: [12, 10, 12, 10], maxZoom: 6 })
+        refitWarning.current = fit
+      }
+      fit()
+    }
     if (isFullPage) {
       map.on('moveend', () => {
         const view = map.getView()
@@ -202,6 +213,7 @@ export function useRadarMapEngine({
     }
 
     map.on('click', (event) => {
+      if (map.get('measuring')) return
       const feature = map.forEachFeatureAtPixel(
         event.pixel,
         item => item,
@@ -258,7 +270,7 @@ export function useRadarMapEngine({
       locationLayerRef.current = null
       locationFeatureRef.current = null
     }
-  }, [isFullPage])
+  }, [isFullPage, national])
 
   function showRadarArea(area: 'local' | 'regional'): void {
     const map = mapInstanceRef.current

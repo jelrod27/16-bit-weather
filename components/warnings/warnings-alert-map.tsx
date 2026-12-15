@@ -38,6 +38,7 @@ export type AlertsFeatureCollection = {
 }
 
 interface WarningsAlertMapProps {
+  selectedId?: string
   geoJson: AlertsFeatureCollection | null
   extraPoints?: MapPoint[]
   onSelectFeature?: (props: Record<string, unknown>) => void
@@ -58,11 +59,16 @@ const strokeForSeverity = (sev: string): string => {
 }
 
 export default function WarningsAlertMap({
+  selectedId,
   geoJson,
   extraPoints = [],
   onSelectFeature,
   className,
 }: WarningsAlertMapProps) {
+  const selection = useRef(onSelectFeature)
+  useEffect(() => { selection.current = onSelectFeature }, [onSelectFeature])
+  const fitted = useRef<string | null>(null)
+  const [missing, setMissing] = useState(false)
   const mapRef = useRef<HTMLDivElement>(null)
   const mapInstanceRef = useRef<OLMap | null>(null)
   const alertsLayerRef = useRef<VectorLayer<VectorSource> | null>(null)
@@ -113,7 +119,7 @@ export default function WarningsAlertMap({
           title: event,
           body,
         })
-        onSelectFeature?.(props)
+        selection.current?.(props)
       } else {
         setPopup(null)
       }
@@ -135,58 +141,58 @@ export default function WarningsAlertMap({
       clearTimeout(t1)
       ro.disconnect()
       map.setTarget(undefined)
+      alertsLayerRef.current = pointsLayerRef.current = null
+      fitted.current = null
       map.dispose()
       mapInstanceRef.current = null
     }
-  }, [onSelectFeature])
+  }, [])
+
+  const resetOverview = useCallback(() => {
+    const map = mapInstanceRef.current
+    if (!map) return
+    map.getView().fit([...fromLonLat([-125, 24]), ...fromLonLat([-66, 50])], { padding: [24, 16, 16, 16] })
+    setPopup(null)
+  }, [])
 
   const refreshAlertsLayer = useCallback((fc: AlertsFeatureCollection | null) => {
     const map = mapInstanceRef.current
     if (!map) return
 
-    if (alertsLayerRef.current) {
-      map.removeLayer(alertsLayerRef.current)
-      alertsLayerRef.current = null
+    setPopup(null)
+    const features = new GeoJSON().readFeatures({
+      type: 'FeatureCollection', features: fc?.features.filter(f => f.geometry != null) ?? [],
+    }, { featureProjection: 'EPSG:3857' })
+    if (!alertsLayerRef.current) {
+      alertsLayerRef.current = new VectorLayer({ source: new VectorSource(), zIndex: 20 })
+      map.addLayer(alertsLayerRef.current)
     }
-    if (!fc?.features?.length) return
-
-    const filtered = {
-      ...fc,
-      features: fc.features.filter((f) => f.geometry != null),
-    }
-    if (!filtered.features.length) return
-
-    const source = new VectorSource({
-      features: new GeoJSON().readFeatures(filtered, {
-        featureProjection: 'EPSG:3857',
-        dataProjection: 'EPSG:4326',
-      }),
+    const source = alertsLayerRef.current.getSource()!
+    source.clear(true)
+    source.addFeatures(features)
+    alertsLayerRef.current.setStyle(feature => {
+      const selected = selectedId && feature.get('id') === selectedId
+      const color = strokeForSeverity(String(feature.get('severity')))
+      const normal = new Style({
+        fill: new Fill({ color: color + (selected ? '55' : '33') }),
+        stroke: new Stroke({ color, width: selected ? 4 : 2 }), zIndex: selected ? 2 : 0,
+      })
+      return selected ? [new Style({ stroke: new Stroke({ color: 'white', width: 7 }), zIndex: 1 }), normal] : normal
     })
-
-    const layer = new VectorLayer({
-      source,
-      style: (feature: FeatureLike) => {
-        const p = feature.getProperties() as Record<string, unknown>
-        const sev = String(p.severity ?? 'Minor')
-        const color = strokeForSeverity(sev)
-        return new Style({
-          fill: new Fill({ color: `${color}33` }),
-          stroke: new Stroke({ color, width: 2 }),
-        })
-      },
-      zIndex: 20,
-    })
-    alertsLayerRef.current = layer
-    map.addLayer(layer)
-    try {
-      const extent = source.getExtent()
-      if (extent && extent.every((n) => Number.isFinite(n))) {
-        map.getView().fit(extent, { padding: [80, 80, 80, 80], maxZoom: 8, duration: 400 })
-      }
-    } catch {
-      /* ignore fit errors */
+    const geometry = features.find(item => item.get('id') === selectedId)?.getGeometry()
+    const extent = geometry?.getExtent()
+    const valid = selectedId && extent?.every(Number.isFinite) && ['Polygon', 'MultiPolygon'].includes(geometry!.getType())
+    setMissing(Boolean(selectedId && !valid))
+    if (!valid || !extent) {
+      if (fitted.current) resetOverview()
+      fitted.current = null
+      return
     }
-  }, [])
+    if (fitted.current === selectedId) return
+    fitted.current = selectedId
+    const pad = Math.min(48, Math.round((map.getSize()?.[0] ?? 320) * 0.08))
+    map.getView().fit(extent, { padding: [48, pad, pad, pad], maxZoom: 11 })
+  }, [selectedId, resetOverview])
 
   const refreshPointsLayer = useCallback((points: MapPoint[]) => {
     const map = mapInstanceRef.current
@@ -241,6 +247,8 @@ export default function WarningsAlertMap({
   return (
     <div className={cn('relative rounded-lg border border-border overflow-hidden bg-card/40', className)}>
       <div ref={mapRef} className="w-full h-[420px] md:h-[520px]" role="application" aria-label="NWS alerts map" />
+      <button type="button" onClick={resetOverview} className="absolute right-2 top-2 rounded border bg-background px-3 py-2 text-sm">Reset overview</button>
+      {missing && <p role="status" className="absolute inset-x-3 bottom-7 rounded bg-background p-2 text-sm">No mapped polygon for this warning. See its text for affected areas.</p>}
       {popup && (
         <div
           className="absolute z-20 max-w-sm rounded border border-border bg-background/95 p-3 text-xs font-mono shadow-xl pointer-events-none"

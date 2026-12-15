@@ -341,10 +341,11 @@ export default function WarningsClient() {
           </p>
           <WarningsAlertMap
             geoJson={geoJson}
+            selectedId={selected?.id}
             extraPoints={mapPoints}
             onSelectFeature={(p) => {
               const id = String(p.id ?? '')
-              if (id) setSelectedId(id)
+              if (id && !p.kind) setSelectedId(id)
             }}
           />
           <div className="flex flex-wrap gap-3 text-xs font-mono">

@@ -22,6 +22,7 @@ import type { NWSAlertDetail } from '@/lib/services/nws-alerts-service'
 import type { RadarCoordinates } from '@/hooks/useRadarMapEngine'
 
 interface RadarShellProps {
+  national?: boolean
   selectedWarning?: NWSAlertDetail | null
   returnHref?: string
   returnLabel?: string
@@ -48,6 +49,7 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
     mapRef,
     showRadarArea,
     geography,
+    measure,
     isFullPage,
     isWidget,
     tilePreferences,
@@ -110,7 +112,7 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
       className={cn('relative flex h-full min-h-0 w-full flex-col', isFullPage && 'bg-black')}
     >
       <div className={cn('relative min-h-0 flex-1 h-full', !isFullPage && 'min-h-[280px]')}>
-        <div ref={mapRef} className={cn('h-full w-full', isFullPage ? 'bg-black' : 'rounded-lg bg-[#e8e4dc]')} />
+        <div ref={mapRef} tabIndex={isFullPage ? 0 : undefined} aria-label="Radar map" className={cn('h-full w-full', isFullPage ? 'bg-black' : 'rounded-lg bg-[#e8e4dc]')} />
 
         {isFullPage && locationName && onLocationSearch && shareConfig ? (
           <RadarTopBar
@@ -171,6 +173,9 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
           <RadarLayerSheet
             open={layerSheetOpen}
             geography={geography}
+            national={props.national}
+            onNavigate={suspendUrlSync}
+            measure={measure}
             onShowArea={(area) => { showRadarArea(area); setLayerSheetOpen(false) }}
             mobileControls={(
               <>
@@ -205,6 +210,13 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
 
         {isFullPage ? (
           <div data-radar-dock className="pointer-events-none absolute inset-x-0 bottom-0 z-[2500] flex flex-col">
+            {measure && (measure.picking || measure.distance || measure.spacing > 0) && (
+              <div className="pointer-events-auto mx-auto mb-2 flex flex-wrap items-center justify-center gap-3 rounded-lg bg-black/90 px-3 text-sm text-white">
+                <span role="status">{measure.prompt ?? measure.distance ?? 'Range rings'}</span>
+                {measure.picking && <button className="min-h-11 underline" onClick={measure.pickCenter}>Use map center</button>}
+                <button className="min-h-11 underline" onClick={measure.clear}>{measure.picking ? 'Cancel' : 'Clear'}</button>
+              </div>
+            )}
             {inspector ? (
               <RadarInspector
                 title={inspector.title}

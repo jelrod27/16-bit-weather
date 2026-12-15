@@ -1,5 +1,7 @@
 'use client'
 
+import Link from 'next/link'
+import type { useRadarMeasure } from '@/hooks/useRadarMeasure'
 import { useRef } from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { Dialog, DialogPortal, DialogOverlay, DialogTitle, DialogDescription } from '@/components/ui/dialog'
@@ -9,6 +11,9 @@ import type { RadarShareLayerState, RadarTilePreferences } from '@/lib/radar/rad
 
 interface RadarLayerSheetProps {
   open: boolean
+  national?: boolean
+  onNavigate?: () => void
+  measure?: ReturnType<typeof useRadarMeasure>
   geography?: { fallback: boolean; countyError: boolean; backgroundError?: boolean }
   onShowArea?: (area: 'local' | 'regional') => void
   mobileControls?: ReactNode
@@ -29,6 +34,9 @@ interface RadarLayerSheetProps {
 export function RadarLayerSheet({
   open,
   geography,
+  national,
+  onNavigate,
+  measure,
   onShowArea,
   mobileControls,
   layers,
@@ -79,10 +87,26 @@ export function RadarLayerSheet({
           </DialogDescription>
           {mobileControls ? <div className="mb-4 space-y-3 border-b border-[var(--border-subtle)] pb-4 sm:hidden">{mobileControls}</div> : null}
           <div className="space-y-4">
-            {onShowArea && (
+            {onShowArea && !national && (
               <section aria-label="Center on selected location" className="grid grid-cols-2 gap-2">
                 <button type="button" className="min-h-11 rounded-lg border border-[var(--border-subtle)] text-sm" onClick={() => onShowArea('local')}>Local view</button>
                 <button type="button" className="min-h-11 rounded-lg border border-[var(--border-subtle)] text-sm" onClick={() => onShowArea('regional')}>Regional view</button>
+              </section>
+            )}
+            {measure && (
+              <section className="space-y-2 text-sm" aria-label="Distance tools">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Link href="/radar?overview=us" onNavigate={onNavigate} className="underline">US overview</Link>
+                  <button type="button" className="min-h-11 rounded border px-3" onClick={() => { measure.start(); onClose() }}>Measure distance</button>
+                  <label>Range rings
+                    <select className="ml-2 min-h-10 rounded bg-[var(--bg)] px-2" value={measure.spacing}
+                      disabled={!measure.hasAnchor} onChange={event => measure.setSpacing(Number(event.target.value))}>
+                      <option value="0">Off</option>
+                      {[5, 10, 25, 50, 100].map(n => <option key={n} value={n}>{n} {measure.unit}</option>)}
+                    </select>
+                  </label>
+                </div>
+                <p className="text-xs text-[var(--text-muted)]">Rings start at your first measurement point or selected place. Distance alone cannot predict arrival time.</p>
               </section>
             )}
             {geography && (

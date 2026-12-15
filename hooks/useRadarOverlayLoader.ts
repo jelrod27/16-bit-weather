@@ -52,6 +52,7 @@ import GeoJSON from 'ol/format/GeoJSON'
 import { fromLonLat } from 'ol/proj'
 
 export interface UseRadarOverlayLoaderProps {
+  national?: boolean
   now?: number
   latitude?: number
   longitude?: number
@@ -102,6 +103,7 @@ function getRadarTileFetchKey(preferences: RadarTilePreferences, tileSize: numbe
 }
 
 export function useRadarOverlayLoader({
+  national,
   now = Date.now(),
   latitude,
   longitude,
@@ -312,8 +314,8 @@ export function useRadarOverlayLoader({
 
   useEffect(() => {
     if (!isMounted || latitude == null || longitude == null || !isFullPage || isWidget) return
-    const resolvedLatitude = latitude
-    const resolvedLongitude = longitude
+    const resolvedLatitude = national ? null : latitude
+    const resolvedLongitude = national ? null : longitude
     const controller = new AbortController()
     setAlertsGeoJson(null)
     setSpcGeoJson(null)
@@ -351,7 +353,7 @@ export function useRadarOverlayLoader({
       if (refreshTimer != null) window.clearTimeout(refreshTimer)
       controller.abort()
     }
-  }, [isFullPage, isMounted, isWidget, latitude, longitude])
+  }, [isFullPage, isMounted, isWidget, latitude, longitude, national])
 
   const updateRadarTiles = useCallback(() => {
     const map = mapInstanceRef.current
