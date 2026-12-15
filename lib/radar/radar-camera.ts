@@ -1,4 +1,4 @@
-import { RAINVIEWER_MAX_ZOOM } from './rainviewer/constants'
+export const RADAR_VIEW_MAX_ZOOM = 16
 
 export interface RadarCenter {
   latitude: number
@@ -13,7 +13,7 @@ export interface RadarCamera extends RadarCenter {
 export function localRadarZoom(latitude: number, width: number): number {
   const circumference = 40_075_017 * Math.cos(Math.min(Math.abs(latitude), 85) * Math.PI / 180)
   const zoom = Math.log2(circumference * width / (256 * 65_000))
-  return Math.min(RAINVIEWER_MAX_ZOOM, Math.max(1, zoom))
+  return Math.min(12, Math.max(1, zoom))
 }
 
 export function parseRadarCenter(value: string | null): RadarCenter | null {

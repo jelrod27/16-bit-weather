@@ -201,7 +201,7 @@ export default function WarningsClient() {
       )}
       </div>
 
-      <SPCDay1RiskStrip />
+      <SPCDay1RiskStrip pin={pin} />
 
       {tickerAlerts.length > 0 && (
         <div className="rounded-lg border border-amber-500/40 bg-amber-500/5 overflow-hidden">
@@ -341,10 +341,11 @@ export default function WarningsClient() {
           </p>
           <WarningsAlertMap
             geoJson={geoJson}
+            selectedId={selected?.id}
             extraPoints={mapPoints}
             onSelectFeature={(p) => {
               const id = String(p.id ?? '')
-              if (id) setSelectedId(id)
+              if (id && !p.kind) setSelectedId(id)
             }}
           />
           <div className="flex flex-wrap gap-3 text-xs font-mono">

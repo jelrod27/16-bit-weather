@@ -8,6 +8,11 @@ test('keeps a separate vector label canvas above opaque precipitation', async ({
   await setupStableApp(page)
   await stubRadarApis(page)
   await page.emulateMedia({ reducedMotion: 'reduce' })
+  const borders = new GeoJSONVT({
+    type: 'Feature',
+    geometry: { type: 'LineString', coordinates: [[-122.05, 37.7], [-122.05, 37.9]] },
+    properties: { admin_level: 4 },
+  })
   const places = new GeoJSONVT({
     type: 'Feature',
     geometry: { type: 'Point', coordinates: [-121.98, 37.70] },
@@ -19,7 +24,8 @@ test('keeps a separate vector label canvas above opaque precipitation', async ({
   await page.route('https://tiles.openfreemap.org/planet/test/**', route => {
     const [z, x, y] = new URL(route.request().url()).pathname.replace('.pbf', '').split('/').slice(-3).map(Number)
     const tile = places.getTile(z, x, y)
-    const body = Buffer.from(fromGeojsonVt(tile ? { place: tile } : {}))
+    const boundary = borders.getTile(z, x, y)
+    const body = Buffer.from(fromGeojsonVt({ ...(tile ? { place: tile } : {}), ...(boundary ? { boundary } : {}) }))
     return route.fulfill({ body, contentType: 'application/x-protobuf' })
   })
   const rain = await page.evaluate(() => {
@@ -44,6 +50,48 @@ test('keeps a separate vector label canvas above opaque precipitation', async ({
     return count
   })).toBeGreaterThan(40)
   await expect(page.locator('.radar-basemap-layer')).toHaveCount(0)
+  await expect(page.locator('.radar-precip-layer ~ .radar-states canvas')).toBeVisible()
+  await page.getByRole('button', { name: /layers|radar controls/i }).first().click()
+  await page.getByLabel('State borders').uncheck()
+  await page.getByLabel('Background', { exact: false }).selectOption('dark')
+  await page.getByLabel('Label size').selectOption('1')
+  await expect(page.locator('.radar-states')).toHaveCount(0)
+  await expect(page).toHaveURL(/states=0/)
+  await page.reload()
+  await waitForRadarToLoad(page)
+  await expect(page.locator('.radar-labels canvas')).toBeVisible()
+  await expect(page.locator('.radar-states')).toHaveCount(0)
+  await expect(page).toHaveURL(/basemap=dark/)
+  await page.getByRole('button', { name: 'Layers', exact: true }).click()
+  const overview = page.getByRole('link', { name: 'US overview' })
+  const params = new URL(await overview.getAttribute('href') ?? '', page.url()).searchParams
+  expect(Object.fromEntries(params)).toEqual({
+    overview: 'us', layers: 'precip', states: '0', basemap: 'dark', size: '1',
+  })
+  await overview.click()
+  await expect(page.getByText('US overview', { exact: true }).first()).toBeVisible()
+  await page.getByRole('button', { name: 'Layers', exact: true }).click()
+  await expect(page.getByLabel('Background')).toHaveValue('dark')
+  await expect(page.getByLabel('State borders')).not.toBeChecked()
+  await expect(page.getByLabel('Label size')).toHaveValue('1')
+})
+
+test('national radar supports measurement without inventing a local pin', async ({ page }) => {
+  await setupStableApp(page)
+  await stubRadarApis(page)
+  const requests: string[] = []
+  page.on('request', request => requests.push(request.url()))
+  await page.goto('/radar?overview=us&detail=0')
+  await waitForRadarToLoad(page)
+  await expect(page.getByText('US overview', { exact: true }).first()).toBeVisible()
+  await page.getByRole('button', { name: 'Layers', exact: true }).click()
+  await page.getByRole('button', { name: 'Measure distance' }).click()
+  await page.getByRole('button', { name: 'Use map center' }).click()
+  await page.locator('[aria-label="Radar map"]').click({ position: { x: 400, y: 340 } })
+  await expect(page.getByRole('status').filter({ hasText: /[0-9] (mi|km)/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Clear', exact: true }).click()
+  expect(requests.some(url => url.includes('/api/radar/nowcast') || url.includes('geojson=1&point='))).toBe(false)
+  await expect(page).not.toHaveURL(/[?&](lat|lon|location)=/)
 })
 
 // Local benchmark. Never rely on changing public data in CI.

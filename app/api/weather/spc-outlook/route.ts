@@ -4,8 +4,8 @@ import {
   fetchSPCOutlook,
   type SPCOutlookDay,
   type SPCOutlookType,
-  type SPCOutlookGeoJSON,
 } from '@/lib/services/spc-outlook-service';
+import { filterEmptyGeometries } from './filter-empty-geometries';
 import { getHighestSpcRiskAtPoint } from '@/lib/geo/spc-point-risk';
 import { logRouteError } from '@/lib/error-utils'
 import { withApiRoute } from '@/lib/api/with-api-route'
@@ -19,33 +19,6 @@ function parsePoint(raw: string | null): { lat: number; lon: number } | null {
   const [lat, lon] = parts;
   if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
   return { lat, lon };
-}
-
-/**
- * Filter out features with empty GeometryCollections.
- * SPC returns these for "no risk" outlooks (e.g., "Less Than 2% All Areas").
- * OpenLayers crashes on empty GeometryCollections, so we strip them server-side
- * and pass the "no risk" label as metadata.
- */
-export function filterEmptyGeometries(geojson: SPCOutlookGeoJSON) {
-  const validFeatures: typeof geojson.features = [];
-  let noRiskLabel: string | null = null;
-
-  for (const feature of geojson.features) {
-    const geom = feature.geometry;
-    if (geom.type === 'GeometryCollection' && (!geom.geometries || geom.geometries.length === 0)) {
-      if (!noRiskLabel && feature.properties.LABEL) {
-        noRiskLabel = feature.properties.LABEL;
-      }
-      continue;
-    }
-    validFeatures.push(feature);
-  }
-
-  return {
-    geojson: { ...geojson, features: validFeatures },
-    noRiskLabel,
-  };
 }
 
 export async function GET(request: NextRequest) {
@@ -75,7 +48,11 @@ export async function GET(request: NextRequest) {
     const { geojson, noRiskLabel } = filterEmptyGeometries(rawGeojson);
     const pointRisk = point ? getHighestSpcRiskAtPoint(geojson, point.lat, point.lon) : null;
 
-    return NextResponse.json({ ...geojson, noRiskLabel, pointRisk }, {
+    const period = rawGeojson.features[0]?.properties;
+    return NextResponse.json({ ...geojson, noRiskLabel, pointRisk,
+      issued: period?.ISSUE_ISO || period?.ISSUE,
+      expires: period?.EXPIRE_ISO || period?.EXPIRE,
+    }, {
       headers: {
         'Cache-Control': 'public, s-maxage=900, stale-while-revalidate=300',
         ...rateLimitHeaders,

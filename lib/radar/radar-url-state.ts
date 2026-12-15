@@ -1,5 +1,4 @@
-import { parseRadarCenter, type RadarCenter } from './radar-camera'
-import { RAINVIEWER_MAX_ZOOM } from './rainviewer/constants'
+import { RADAR_VIEW_MAX_ZOOM, parseRadarCenter, type RadarCenter } from './radar-camera'
 
 export const DEFAULT_RADAR_ZOOM = 7
 
@@ -27,6 +26,11 @@ export interface RadarTilePreferences {
   coverage: boolean
   detail?: boolean
   counties?: boolean
+  states?: boolean
+  basemap?: 'light' | 'dark' | 'satellite' | 'terrain'
+  density?: number
+  size?: number
+  outline?: number
 }
 
 export const DEFAULT_RADAR_TILE_PREFERENCES: RadarTilePreferences = {
@@ -100,7 +104,7 @@ export function parseRadarUrlState(searchParams: URLSearchParams): ParsedRadarUr
   const frameIndex = Number.isFinite(frameParsed) && frameParsed >= 0 ? frameParsed : null
 
   const zoomParsed = Number(searchParams.get('zoom'))
-  const zoom = Number.isFinite(zoomParsed) && zoomParsed >= 1 ? Math.min(zoomParsed, RAINVIEWER_MAX_ZOOM) : null
+  const zoom = Number.isFinite(zoomParsed) && zoomParsed >= 1 ? Math.min(zoomParsed, RADAR_VIEW_MAX_ZOOM) : null
   const center = parseRadarCenter(searchParams.get('center'))
 
   const tilePreferences = { ...DEFAULT_RADAR_TILE_PREFERENCES }
@@ -114,6 +118,13 @@ export function parseRadarUrlState(searchParams: URLSearchParams): ParsedRadarUr
     tilePreferences.coverage = searchParams.get('coverage') === '1'
   }
 
+  const basemap = searchParams.get('basemap')
+  if (basemap === 'dark' || basemap === 'terrain' || basemap === 'satellite') tilePreferences.basemap = basemap
+  for (const key of ['density', 'size', 'outline'] as const) {
+    const value = searchParams.get(key)
+    if (value === '1' || value === '-1') tilePreferences[key] = Number(value)
+  }
+  if (searchParams.get('states') === '0') tilePreferences.states = false
   if (searchParams.get('detail') === '0') tilePreferences.detail = false
   if (searchParams.get('counties') === '0') tilePreferences.counties = false
 
@@ -131,7 +142,9 @@ export function layersMatchDefault(layers: RadarShareLayerState): boolean {
 
 export function tilePreferencesMatchDefault(preferences: RadarTilePreferences): boolean {
   return (
-    preferences.counties !== false && preferences.detail !== false
+    preferences.states !== false && (!preferences.basemap || preferences.basemap === 'light')
+    && !preferences.density && !preferences.size && !preferences.outline
+    && preferences.counties !== false && preferences.detail !== false
     && preferences.smooth === DEFAULT_RADAR_TILE_PREFERENCES.smooth
     && preferences.snow === DEFAULT_RADAR_TILE_PREFERENCES.snow
     && preferences.coverage === DEFAULT_RADAR_TILE_PREFERENCES.coverage
@@ -193,7 +206,9 @@ export function serializeRadarUrlParams(state: {
     params.set('layers', enabled.length > 0 ? enabled.join(',') : 'none')
   }
 
-  if (state.zoom != null) params.set('zoom', String(Number(state.zoom.toFixed(3))))
+  if (state.zoom != null && Number.isFinite(state.zoom) && state.zoom >= 1) {
+    params.set('zoom', String(Number(Math.min(RADAR_VIEW_MAX_ZOOM, state.zoom).toFixed(3))))
+  }
   if (state.center) {
     params.set('center', [state.center.latitude, state.center.longitude].map(n => Number(n.toFixed(5))).join(','))
   }
@@ -215,6 +230,11 @@ export function serializeRadarUrlParams(state: {
     }
     if (tilePreferences.snow !== DEFAULT_RADAR_TILE_PREFERENCES.snow) {
       params.set('snow', tilePreferences.snow ? '1' : '0')
+    }
+    if (tilePreferences.states === false) params.set('states', '0')
+    if (tilePreferences.basemap && tilePreferences.basemap !== 'light') params.set('basemap', tilePreferences.basemap)
+    for (const key of ['density', 'size', 'outline'] as const) {
+      if (tilePreferences[key]) params.set(key, String(tilePreferences[key]))
     }
     if (tilePreferences.detail === false) params.set('detail', '0')
     if (tilePreferences.counties === false) params.set('counties', '0')
@@ -241,6 +261,7 @@ export function mergeRadarUrlParams(
   merged.delete('coverage')
   merged.delete('counties')
   merged.delete('detail')
+  for (const key of ['states', 'basemap', 'density', 'size', 'outline']) merged.delete(key)
 
   for (const [key, value] of radarParams.entries()) {
     merged.set(key, value)

@@ -1,5 +1,7 @@
 import countyTiles from './county-tiles.json'
 
+export const HIGHWAY_WIDTH = 1.75
+
 const countyCoverage = new Set(countyTiles)
 
 export function countyTileUrl([zoom, x, y]: number[]): string | undefined {

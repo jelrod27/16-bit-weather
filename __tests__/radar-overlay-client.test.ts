@@ -9,6 +9,15 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 describe('fetchRadarOverlaySnapshot', () => {
+  it('requests national alerts without using the camera as a pin', async () => {
+    const urls: string[] = []
+    await fetchRadarOverlaySnapshot(null, null, new AbortController().signal, async input => {
+      urls.push(String(input))
+      return jsonResponse({})
+    })
+    expect(urls).toContain('/api/weather/alerts?geojson=1')
+    expect(urls.join(' ')).not.toContain('point=')
+  })
   it('returns successful feeds when one overlay endpoint fails', async () => {
     const fetchImpl: typeof fetch = async (input) => {
       const url = String(input)

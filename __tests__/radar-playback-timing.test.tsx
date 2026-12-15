@@ -10,7 +10,6 @@ import { useRadarUrlState } from '@/hooks/useRadarUrlState'
 const replaceMock = jest.fn()
 
 jest.mock('next/navigation', () => ({
-  useRouter: () => ({ replace: replaceMock }),
   usePathname: () => '/radar',
   useSearchParams: () => new URLSearchParams('location=New+York&zoom=9&center=40.7%2C-74'),
 }))
@@ -28,9 +27,11 @@ describe('useRadarUrlState playback timing and URL sync', () => {
   beforeEach(() => {
     jest.useFakeTimers()
     replaceMock.mockReset()
+    jest.spyOn(window.history, 'replaceState').mockImplementation(replaceMock)
   })
 
   afterEach(() => {
+    jest.restoreAllMocks()
     jest.useRealTimers()
   })
 
@@ -57,13 +58,12 @@ describe('useRadarUrlState playback timing and URL sync', () => {
 
     rerender({ ready: true })
     act(() => { jest.advanceTimersByTime(URL_SYNC_DEBOUNCE_MS) })
-    expect(replaceMock).toHaveBeenCalledWith(
+    expect(replaceMock).toHaveBeenCalledWith(null, '',
       '/radar?location=New+York&zoom=9&center=40.7%2C-74&frame=1',
-      { scroll: false },
     )
   })
 
-  it('dwells on the newest frame at load and loop rollover, and avoids router.replace during active playback', () => {
+  it('dwells on the newest frame at load and loop rollover, and avoids history.replaceState during active playback', () => {
     const frameIndexRef = { current: 2 }
     const setFrameIndex = jest.fn((next: number) => { frameIndexRef.current = next })
     const setIsPlaying = jest.fn()
@@ -102,15 +102,14 @@ describe('useRadarUrlState playback timing and URL sync', () => {
     act(() => { jest.advanceTimersByTime(BASE_ANIMATION_INTERVAL_MS) })
     expect(setFrameIndex).toHaveBeenLastCalledWith(2)
 
-    // No router.replace churn while playing.
+    // No history.replaceState churn while playing.
     expect(replaceMock).not.toHaveBeenCalled()
 
     // Pausing on a historical frame syncs the URL after debounce.
     rerender({ isPlaying: false, frameIndex: 1 })
     act(() => { jest.advanceTimersByTime(URL_SYNC_DEBOUNCE_MS) })
-    expect(replaceMock).toHaveBeenCalledWith(
+    expect(replaceMock).toHaveBeenCalledWith(null, '',
       '/radar?location=New+York&zoom=9&center=40.7%2C-74&frame=1',
-      { scroll: false },
     )
   })
 
@@ -137,7 +136,7 @@ describe('useRadarUrlState playback timing and URL sync', () => {
       { initialProps: { activeLayers: DEFAULT_RADAR_LAYERS, frameIndex: 1 } },
     )
 
-    // Advancing frames during playback does not trigger router.replace.
+    // Advancing frames during playback does not trigger history.replaceState.
     rerender({ activeLayers: DEFAULT_RADAR_LAYERS, frameIndex: 2 })
     act(() => { jest.advanceTimersByTime(URL_SYNC_DEBOUNCE_MS) })
     expect(replaceMock).not.toHaveBeenCalled()
@@ -148,9 +147,8 @@ describe('useRadarUrlState playback timing and URL sync', () => {
       frameIndex: 0,
     })
     act(() => { jest.advanceTimersByTime(URL_SYNC_DEBOUNCE_MS) })
-    expect(replaceMock).toHaveBeenCalledWith(
+    expect(replaceMock).toHaveBeenCalledWith(null, '',
       '/radar?location=New+York&layers=precip%2Calerts%2CstormReports&zoom=9&center=40.7%2C-74',
-      { scroll: false },
     )
   })
 

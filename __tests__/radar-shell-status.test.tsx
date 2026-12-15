@@ -49,6 +49,7 @@ const retainedRadar: ReturnType<typeof useRadarController> = {
   opacity: 0.92,
   setOpacity: jest.fn(),
   setTilePreferences: jest.fn(),
+  warningMessage: null,
   alertsGeoJson: null,
   spcGeoJson: null,
   stormReports: [],

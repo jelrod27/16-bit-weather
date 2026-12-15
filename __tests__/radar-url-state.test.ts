@@ -16,7 +16,7 @@ describe('radar-url-state', () => {
     expect(phone).toBeCloseTo(9.54, 1)
     expect(desktop - phone).toBeCloseTo(Math.log2(1440 / 390))
     expect(localRadarZoom(0, 3840)).toBe(12)
-    expect(parseRadarUrlState(new URLSearchParams('zoom=18')).zoom).toBe(12)
+    expect(parseRadarUrlState(new URLSearchParams('zoom=18')).zoom).toBe(16)
   })
 
   it('round-trips a paused latest observation and an independent camera for a US rain-only view', () => {

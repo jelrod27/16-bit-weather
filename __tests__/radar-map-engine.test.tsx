@@ -165,6 +165,7 @@ jest.mock('ol/Map', () => ({
       mapState.layers = [...options.layers]
       this.view = options.view
     }
+    get() { return undefined }
     getView() { return this.view }
     addLayer(layer: MockLayer) { mapState.layers.push(layer) }
     removeLayer(layer: MockLayer) {
@@ -251,6 +252,12 @@ describe('useRadarMapEngine selected-location marker', () => {
       disconnect() {}
       unobserve() {}
     }
+  })
+
+  it('fits a US overview without creating a center marker', () => {
+    render(<Harness national latitude={39.8} longitude={-98.5} markerLocation={null} onResult={() => {}} />)
+    expect(findLocationLayer()?.getSource()?.getFeatures()).toHaveLength(0)
+    expect(mapState.fitCalls).toBe(1)
   })
 
   it('opens a shared view at the saved center and zoom while keeping the marker at the selected place', () => {
@@ -363,6 +370,7 @@ describe('useRadarMapEngine selected-location marker', () => {
     }
     const warningFeature: MockFeature = {
       properties: {
+        id: 'okc-warning',
         event: 'Severe Thunderstorm Warning',
         headline: 'Severe Thunderstorm Warning in effect',
         areaDesc: 'Oklahoma County',
@@ -387,6 +395,7 @@ describe('useRadarMapEngine selected-location marker', () => {
       mapState.clickHandlers[0]({ pixel: [100, 100] })
     })
     expect(latest.current?.inspector).toEqual({
+      warningId: 'okc-warning',
       title: 'Severe Thunderstorm Warning',
       body: 'Severe Thunderstorm Warning in effect\n\nOklahoma County',
       link: null,

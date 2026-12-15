@@ -22,6 +22,7 @@ import type { NWSAlertDetail } from '@/lib/services/nws-alerts-service'
 import type { RadarCoordinates } from '@/hooks/useRadarMapEngine'
 
 interface RadarShellProps {
+  national?: boolean
   selectedWarning?: NWSAlertDetail | null
   returnHref?: string
   returnLabel?: string
@@ -48,6 +49,8 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
     mapRef,
     showRadarArea,
     geography,
+    measure,
+    observations,
     isFullPage,
     isWidget,
     tilePreferences,
@@ -69,6 +72,7 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
     opacity,
     setOpacity,
     setTilePreferences,
+    warningMessage,
     alertsGeoJson,
     spcGeoJson,
     stormReports,
@@ -95,6 +99,9 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
     handleFrameChange,
     handleLiveTap,
   } = useRadarController(props)
+  const rainfallLink = props.markerLocation
+    ? '/severe?' + new URLSearchParams({ lat: String(props.markerLocation.latitude), lon: String(props.markerLocation.longitude), label: locationName ?? '' }) + '#rainfall'
+    : '/severe#rainfall'
   const selectedFrame = frames[frameIndex]
   const resolvedTimeZone = props.timeZone ?? effectiveTimeZone ?? nowcast?.timezone ?? undefined
   const frameTimeLabel = selectedFrame?.isoTime
@@ -109,7 +116,7 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
       className={cn('relative flex h-full min-h-0 w-full flex-col', isFullPage && 'bg-black')}
     >
       <div className={cn('relative min-h-0 flex-1 h-full', !isFullPage && 'min-h-[280px]')}>
-        <div ref={mapRef} className={cn('h-full w-full', isFullPage ? 'bg-black' : 'rounded-lg bg-[#e8e4dc]')} />
+        <div ref={mapRef} tabIndex={isFullPage ? 0 : undefined} aria-label="Radar map" className={cn('h-full w-full', isFullPage ? 'bg-black' : 'rounded-lg bg-[#e8e4dc]')} />
 
         {isFullPage && locationName && onLocationSearch && shareConfig ? (
           <RadarTopBar
@@ -123,6 +130,12 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
             shareConfig={shareConfig}
           />
         ) : null}
+
+        {warningMessage && (
+          <p role="status" className="absolute inset-x-3 top-24 z-[1900] mx-auto w-fit rounded bg-black/90 px-3 py-1 text-sm text-amber-200">
+            {warningMessage}
+          </p>
+        )}
 
         {isWidget && metadata && frames.length > 0 ? (
           <RadarWidgetBadge updatedLabel={updatedLabel} />
@@ -164,6 +177,11 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
           <RadarLayerSheet
             open={layerSheetOpen}
             geography={geography}
+            national={props.national}
+            onNavigate={suspendUrlSync}
+            measure={measure}
+            observations={observations}
+            rainfallLink={rainfallLink}
             onShowArea={(area) => { showRadarArea(area); setLayerSheetOpen(false) }}
             mobileControls={(
               <>
@@ -198,6 +216,20 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
 
         {isFullPage ? (
           <div data-radar-dock className="pointer-events-none absolute inset-x-0 bottom-0 z-[2500] flex flex-col">
+            {observations?.some(item => item.enabled) && (
+              <div role="status" className="mx-auto mb-1 flex flex-wrap justify-center gap-x-3 rounded bg-black/85 px-3 py-1 text-xs text-white">
+                {observations.filter(item => item.enabled).map(item => <span key={item.kind}>
+                  {item.kind === 'satellite' ? 'GOES IR' : 'Lightning · 15 min'} · {item.message}
+                </span>)}
+              </div>
+            )}
+            {measure && (measure.picking || measure.distance || measure.spacing > 0) && (
+              <div className="pointer-events-auto mx-auto mb-2 flex flex-wrap items-center justify-center gap-3 rounded-lg bg-black/90 px-3 text-sm text-white">
+                <span role="status">{measure.prompt ?? measure.distance ?? 'Range rings'}</span>
+                {measure.picking && <button className="min-h-11 underline" onClick={measure.pickCenter}>Use map center</button>}
+                <button className="min-h-11 underline" onClick={measure.clear}>{measure.picking ? 'Cancel' : 'Clear'}</button>
+              </div>
+            )}
             {inspector ? (
               <RadarInspector
                 title={inspector.title}

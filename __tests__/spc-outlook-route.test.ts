@@ -64,7 +64,7 @@ describe('SPC Outlook API Route', () => {
 
 describe('filterEmptyGeometries', () => {
   it('should strip features with empty GeometryCollection and capture noRiskLabel', async () => {
-    const { filterEmptyGeometries } = await import('@/app/api/weather/spc-outlook/route');
+    const { filterEmptyGeometries } = await import('@/app/api/weather/spc-outlook/filter-empty-geometries');
     const input = {
       type: 'FeatureCollection' as const,
       features: [
