@@ -370,6 +370,7 @@ describe('useRadarMapEngine selected-location marker', () => {
     }
     const warningFeature: MockFeature = {
       properties: {
+        id: 'okc-warning',
         event: 'Severe Thunderstorm Warning',
         headline: 'Severe Thunderstorm Warning in effect',
         areaDesc: 'Oklahoma County',
@@ -394,7 +395,7 @@ describe('useRadarMapEngine selected-location marker', () => {
       mapState.clickHandlers[0]({ pixel: [100, 100] })
     })
     expect(latest.current?.inspector).toEqual({
-      warning: true,
+      warningId: 'okc-warning',
       title: 'Severe Thunderstorm Warning',
       body: 'Severe Thunderstorm Warning in effect\n\nOklahoma County',
       link: null,

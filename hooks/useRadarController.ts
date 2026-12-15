@@ -22,6 +22,7 @@ import { warningFrameMessage } from '@/lib/radar/warning-window'
 import { formatLocationTime } from '@/lib/format-location-time'
 import type { RadarTileHealth } from '@/lib/radar/radar-tile-recovery'
 import { useRadarMapEngine, type RadarCoordinates } from '@/hooks/useRadarMapEngine'
+import { useRadarObservation } from '@/hooks/useRadarObservation'
 import { useRadarMeasure } from '@/hooks/useRadarMeasure'
 import { useRadarGeography } from '@/hooks/useRadarGeography'
 import { useRadarNowcast } from '@/hooks/useRadarNowcast'
@@ -51,9 +52,10 @@ export interface UseRadarControllerProps {
 
 export type UseRadarControllerResult = {
   mapRef: RefObject<HTMLDivElement | null>
-  showRadarArea: (area: 'local' | 'regional') => void
+  showRadarArea: (area: 'local' | 'regional' | 'national') => void
   isFullPage: boolean
   isWidget: boolean
+  observations?: ReturnType<typeof useRadarObservation>[]
   measure?: ReturnType<typeof useRadarMeasure>
   geography: ReturnType<typeof useRadarGeography>
   tilePreferences: RadarTilePreferences
@@ -198,9 +200,15 @@ export function useRadarController({
       if (layer.get('name') === 'selectedWarning') layer.setVisible(!warningMessage)
     }
   }, [mapInstanceRef, warningMessage, selectedWarning])
+  const inspectedId = map.inspector?.warningId
   useEffect(() => {
-    setInspector(previous => previous?.warning ? null : previous)
-  }, [warningMessage, overlay.alertsGeoJson, setInspector])
+    if (!inspectedId) return
+    if (selectedWarning?.id === inspectedId && selectedWarning.geometry && !warningMessage) return
+    if (overlay.activeLayers.alerts && overlay.alertsGeoJson?.features.some(
+      feature => feature.geometry && feature.properties?.id === inspectedId,
+    )) return
+    setInspector(previous => previous?.warningId === inspectedId ? null : previous)
+  }, [inspectedId, selectedWarning, warningMessage, overlay.activeLayers.alerts, overlay.alertsGeoJson, setInspector])
 
   let latestObservedFrame: RadarFrame | undefined
   let latestObservedIndex = Math.max(0, frames.length - 1)
@@ -213,6 +221,8 @@ export function useRadarController({
     }
   }
   const isForecastFrame = isRadarForecastFrame(currentFrame)
+  const satellite = useRadarObservation('satellite', mapInstanceRef, map.camera, currentFrame?.timestamp ?? null, isForecastFrame)
+  const lightning = useRadarObservation('lightning', mapInstanceRef, map.camera, currentFrame?.timestamp ?? null, isForecastFrame)
   const isLiveFrame = latestObservedFrame
     ? currentFrame === latestObservedFrame
     : (currentFrame?.isLive ?? false)
@@ -229,6 +239,7 @@ export function useRadarController({
     isWidget,
     geography,
     measure,
+    observations: [satellite, lightning],
     tilePreferences: overlay.tilePreferences,
     locationName,
     onLocationSearch,

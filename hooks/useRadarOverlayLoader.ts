@@ -332,8 +332,9 @@ export function useRadarOverlayLoader({
 
         if (controller.signal.aborted) return
 
-        setAlertFailure(!Array.isArray(snapshot.alerts?.features))
-        setAlertsGeoJson(Array.isArray(snapshot.alerts?.features) ? snapshot.alerts! : null)
+        const alerts = snapshot.alerts && Array.isArray(snapshot.alerts.features) ? snapshot.alerts : null
+        setAlertFailure(!alerts)
+        setAlertsGeoJson(alerts)
         if (snapshot.spc !== undefined) setSpcGeoJson(snapshot.spc)
         if (snapshot.stormReports !== undefined) setStormReports(snapshot.stormReports)
       } catch (error) {

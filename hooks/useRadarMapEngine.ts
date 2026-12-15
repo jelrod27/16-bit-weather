@@ -24,13 +24,17 @@ import type { NWSAlertDetail } from '@/lib/services/nws-alerts-service'
 
 export const SELECTED_LOCATION_LAYER_NAME = 'selectedLocation'
 
+function fitNational(map: Map): void {
+  map.getView().fit([...fromLonLat([-125, 24]), ...fromLonLat([-66, 50])], { padding: [12, 10, 12, 10], maxZoom: 6 })
+}
+
 export interface RadarCoordinates {
   latitude: number
   longitude: number
 }
 
 export interface RadarInspectorState {
-  warning?: boolean
+  warningId?: string
   title: string
   body: string
   link?: string | null
@@ -51,7 +55,7 @@ export interface UseRadarMapEngineProps {
 export interface UseRadarMapEngineResult {
   mapRef: RefObject<HTMLDivElement | null>
   camera: RadarCamera | null
-  showRadarArea: (area: 'local' | 'regional') => void
+  showRadarArea: (area: 'local' | 'regional' | 'national') => void
   mapInstanceRef: RefObject<Map | null>
   radarLayerRef: RefObject<TileLayer<XYZ> | null>
   coverageLayerRef: RefObject<TileLayer<XYZ> | null>
@@ -192,9 +196,7 @@ export function useRadarMapEngine({
     mapInstanceRef.current = map
     if (national && !restored && initialView.current.zoom == null) {
       const fit = () => {
-        const southwest = fromLonLat([-125, 24])
-        const northeast = fromLonLat([-66, 50])
-        map.getView().fit([...southwest, ...northeast], { padding: [12, 10, 12, 10], maxZoom: 6 })
+        fitNational(map)
         refitWarning.current = fit
       }
       fit()
@@ -227,7 +229,7 @@ export function useRadarMapEngine({
       }
       const props = feature.getProperties() as Record<string, unknown>
       setInspector({
-        warning: Boolean(props.event),
+        warningId: props.event && typeof props.id === 'string' ? props.id : undefined,
         title: String(props.event ?? props.LABEL2 ?? props.category ?? 'Weather feature'),
         body: [
           props.headline,
@@ -272,10 +274,14 @@ export function useRadarMapEngine({
     }
   }, [isFullPage, national])
 
-  function showRadarArea(area: 'local' | 'regional'): void {
+  function showRadarArea(area: 'local' | 'regional' | 'national'): void {
     const map = mapInstanceRef.current
     if (!map || latitude == null || longitude == null) return
     refitWarning.current = null
+    if (area === 'national') {
+      fitNational(map)
+      return
+    }
     const width = mapRef.current?.clientWidth || 390
     map.getView().setCenter(fromLonLat([longitude, latitude]))
     map.getView().setZoom(area === 'local' ? localRadarZoom(latitude, width) : DEFAULT_RADAR_ZOOM)

@@ -74,6 +74,7 @@ export default function WarningsAlertMap({
   const alertsLayerRef = useRef<VectorLayer<VectorSource> | null>(null)
   const pointsLayerRef = useRef<VectorLayer<VectorSource> | null>(null)
   const [popup, setPopup] = useState<{
+    warningId?: string
     x: number
     y: number
     title: string
@@ -114,6 +115,7 @@ export default function WarningsAlertMap({
         const desc = String(props.description ?? '').slice(0, 600)
         const body = [headline, area, inst || desc].filter(Boolean).join('\n\n')
         setPopup({
+          warningId: !props.kind && typeof props.id === 'string' ? props.id : undefined,
           x: evt.pixel[0],
           y: evt.pixel[1],
           title: event,
@@ -159,10 +161,13 @@ export default function WarningsAlertMap({
     const map = mapInstanceRef.current
     if (!map) return
 
-    setPopup(null)
     const features = new GeoJSON().readFeatures({
       type: 'FeatureCollection', features: fc?.features.filter(f => f.geometry != null) ?? [],
     }, { featureProjection: 'EPSG:3857' })
+    setPopup(current => {
+      if (!current?.warningId) return current
+      return features.some(feature => feature.get('id') === current.warningId) ? current : null
+    })
     if (!alertsLayerRef.current) {
       alertsLayerRef.current = new VectorLayer({ source: new VectorSource(), zIndex: 20 })
       map.addLayer(alertsLayerRef.current)

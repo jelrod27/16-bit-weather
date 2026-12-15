@@ -50,6 +50,7 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
     showRadarArea,
     geography,
     measure,
+    observations,
     isFullPage,
     isWidget,
     tilePreferences,
@@ -98,6 +99,9 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
     handleFrameChange,
     handleLiveTap,
   } = useRadarController(props)
+  const rainfallLink = props.markerLocation
+    ? '/severe?' + new URLSearchParams({ lat: String(props.markerLocation.latitude), lon: String(props.markerLocation.longitude), label: locationName ?? '' }) + '#rainfall'
+    : '/severe#rainfall'
   const selectedFrame = frames[frameIndex]
   const resolvedTimeZone = props.timeZone ?? effectiveTimeZone ?? nowcast?.timezone ?? undefined
   const frameTimeLabel = selectedFrame?.isoTime
@@ -176,6 +180,8 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
             national={props.national}
             onNavigate={suspendUrlSync}
             measure={measure}
+            observations={observations}
+            rainfallLink={rainfallLink}
             onShowArea={(area) => { showRadarArea(area); setLayerSheetOpen(false) }}
             mobileControls={(
               <>
@@ -210,6 +216,13 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
 
         {isFullPage ? (
           <div data-radar-dock className="pointer-events-none absolute inset-x-0 bottom-0 z-[2500] flex flex-col">
+            {observations?.some(item => item.enabled) && (
+              <div role="status" className="mx-auto mb-1 flex flex-wrap justify-center gap-x-3 rounded bg-black/85 px-3 py-1 text-xs text-white">
+                {observations.filter(item => item.enabled).map(item => <span key={item.kind}>
+                  {item.kind === 'satellite' ? 'GOES IR' : 'Lightning · 15 min'} · {item.message}
+                </span>)}
+              </div>
+            )}
             {measure && (measure.picking || measure.distance || measure.spacing > 0) && (
               <div className="pointer-events-auto mx-auto mb-2 flex flex-wrap items-center justify-center gap-3 rounded-lg bg-black/90 px-3 text-sm text-white">
                 <span role="status">{measure.prompt ?? measure.distance ?? 'Range rings'}</span>

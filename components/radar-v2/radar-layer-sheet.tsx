@@ -1,21 +1,24 @@
 'use client'
 
 import Link from 'next/link'
+import type { useRadarObservation } from '@/hooks/useRadarObservation'
 import type { useRadarMeasure } from '@/hooks/useRadarMeasure'
 import { useRef } from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { Dialog, DialogPortal, DialogOverlay, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { RAINVIEWER_LEGEND } from '@/components/radar-v2/radar-constants'
 import type { ReactNode } from 'react'
-import type { RadarShareLayerState, RadarTilePreferences } from '@/lib/radar/radar-url-state'
+import { serializeRadarUrlParams, type RadarShareLayerState, type RadarTilePreferences } from '@/lib/radar/radar-url-state'
 
 interface RadarLayerSheetProps {
   open: boolean
+  rainfallLink?: string
+  observations?: ReturnType<typeof useRadarObservation>[]
   national?: boolean
   onNavigate?: () => void
   measure?: ReturnType<typeof useRadarMeasure>
   geography?: { fallback: boolean; countyError: boolean; backgroundError?: boolean }
-  onShowArea?: (area: 'local' | 'regional') => void
+  onShowArea?: (area: 'local' | 'regional' | 'national') => void
   mobileControls?: ReactNode
   layers: RadarShareLayerState
   tilePreferences: RadarTilePreferences
@@ -35,6 +38,8 @@ export function RadarLayerSheet({
   open,
   geography,
   national,
+  observations,
+  rainfallLink,
   onNavigate,
   measure,
   onShowArea,
@@ -54,6 +59,10 @@ export function RadarLayerSheet({
 }: RadarLayerSheetProps): React.JSX.Element {
   const unavailable = geography?.fallback || tilePreferences.detail === false || process.env.NEXT_PUBLIC_RADAR_VECTOR_MAP === '0'
   const openerRef = useRef<HTMLElement | null>(null)
+  const overviewParams = serializeRadarUrlParams({
+    layers, tilePreferences, preserveLayers: true, frameIndex: 0, frameCount: 0, zoom: null,
+  })
+  overviewParams.set('overview', 'us')
 
   return (
     <Dialog open={open} onOpenChange={(isOpen) => { if (!isOpen) onClose() }}>
@@ -93,10 +102,38 @@ export function RadarLayerSheet({
                 <button type="button" className="min-h-11 rounded-lg border border-[var(--border-subtle)] text-sm" onClick={() => onShowArea('regional')}>Regional view</button>
               </section>
             )}
+            {observations && (
+              <section className="space-y-2 text-sm">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">Observed weather · contiguous US pilot</h3>
+                {observations.map(item => {
+                  const lightning = item.kind === 'lightning'
+                  const title = lightning ? 'Lightning density' : 'GOES infrared'
+                  return <div key={item.kind} className="rounded-lg bg-[var(--bg)] px-3">
+                    <label className="flex min-h-11 items-center justify-between gap-3">
+                      {title}
+                      <input type="checkbox" className="h-5 w-5 accent-primary" checked={item.enabled} onChange={event => item.setEnabled(event.target.checked)} />
+                    </label>
+                    {item.enabled && <div className="space-y-1 pb-3 text-xs">
+                      <p>NOAA nowCOAST · {item.message}</p>
+                      <p>{lightning
+                        ? 'Vaisala NLDN/GLD360 · Each cell covers 8 km and totals activity over the 15 minutes ending at the time shown. Blank areas may lack coverage.'
+                        : 'Day and night cloud temperatures. Scans up to 10 minutes before the radar frame.'}</p>
+                      <label className="flex items-center gap-3">Opacity {Math.round(item.opacity * 100)}%
+                        <input aria-label={title + ' opacity'} type="range" className="h-8 flex-1 accent-primary" min={0.1} max={1} step={0.05}
+                          value={item.opacity} onChange={event => item.setOpacity(Number(event.target.value))} />
+                      </label>
+                      {item.legend && <a href={item.legend} target="_blank" rel="noreferrer" className="underline">NOAA color legend</a>}
+                    </div>}
+                  </div>
+                })}
+                {rainfallLink && <Link href={rainfallLink} onNavigate={onNavigate} className="inline-flex min-h-10 items-center underline">Five-day excessive rainfall outlook</Link>}
+              </section>
+            )}
             {measure && (
               <section className="space-y-2 text-sm" aria-label="Distance tools">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Link href="/radar?overview=us" onNavigate={onNavigate} className="underline">US overview</Link>
+                  {national ? <button type="button" className="underline" onClick={() => { onShowArea?.('national'); onClose() }}>Reset US view</button>
+                    : <Link href={'/radar?' + overviewParams} onNavigate={onNavigate} className="underline">US overview</Link>}
                   <button type="button" className="min-h-11 rounded border px-3" onClick={() => { measure.start(); onClose() }}>Measure distance</button>
                   <label>Range rings
                     <select className="ml-2 min-h-10 rounded bg-[var(--bg)] px-2" value={measure.spacing}
@@ -161,7 +198,7 @@ export function RadarLayerSheet({
                 {geography.backgroundError && <p role="status" className="text-sm">Background unavailable. Showing the light map.</p>}
                 {geography.fallback && <p role="status" className="mt-2 text-sm">Detailed map unavailable. Showing the standard map.</p>}
                 {geography.countyError && <p role="status" className="mt-2 text-sm">Some county boundaries are unavailable.</p>}
-                <p className="mt-2 text-xs text-[var(--text-muted)]">Zoom in for county detail. Closer zoom enlarges weather pixels without adding radar measurements. Boundaries are geographic references. Alerts apply to your selected location.</p>
+                <p className="mt-2 text-xs text-[var(--text-muted)]">Zoom in for county detail. Closer zoom enlarges weather pixels without adding radar measurements. Boundaries are geographic references.</p>
               </section>
             )}
             <section>
@@ -229,7 +266,7 @@ export function RadarLayerSheet({
               <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">Severe overlays</h3>
               <div className="space-y-2">
                 <label className="flex min-h-11 items-center justify-between gap-3 rounded-lg bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)]">
-                  <span>NWS Alerts at location ({alertCount})</span>
+                  <span>{national ? 'US NWS Alerts' : 'NWS Alerts at location'} ({alertCount})</span>
                   <input
                     type="checkbox"
                     className="h-5 w-5 shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"

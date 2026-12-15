@@ -38,8 +38,8 @@ import { NextRequest } from 'next/server'
 import {
   parseProfileInsertPayload,
   verifyWebhookSecret,
-  POST,
-} from '@/app/api/webhooks/new-user/route'
+} from '@/app/api/webhooks/new-user/profile-insert'
+import { POST } from '@/app/api/webhooks/new-user/route'
 import { notifyNewRegistration } from '@/lib/services/admin-notify-service'
 
 const mockNotify = notifyNewRegistration as jest.MockedFunction<typeof notifyNewRegistration>

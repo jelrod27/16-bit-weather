@@ -62,6 +62,18 @@ test('keeps a separate vector label canvas above opaque precipitation', async ({
   await expect(page.locator('.radar-labels canvas')).toBeVisible()
   await expect(page.locator('.radar-states')).toHaveCount(0)
   await expect(page).toHaveURL(/basemap=dark/)
+  await page.getByRole('button', { name: 'Layers', exact: true }).click()
+  const overview = page.getByRole('link', { name: 'US overview' })
+  const params = new URL(await overview.getAttribute('href') ?? '', page.url()).searchParams
+  expect(Object.fromEntries(params)).toEqual({
+    overview: 'us', layers: 'precip', states: '0', basemap: 'dark', size: '1',
+  })
+  await overview.click()
+  await expect(page.getByText('US overview', { exact: true }).first()).toBeVisible()
+  await page.getByRole('button', { name: 'Layers', exact: true }).click()
+  await expect(page.getByLabel('Background')).toHaveValue('dark')
+  await expect(page.getByLabel('State borders')).not.toBeChecked()
+  await expect(page.getByLabel('Label size')).toHaveValue('1')
 })
 
 test('national radar supports measurement without inventing a local pin', async ({ page }) => {

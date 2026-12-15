@@ -163,6 +163,28 @@ test('setting a pin ranks covering warnings on you and close cells nearby', asyn
   await expect(main.getByTestId('warning-lane-elsewhere-in-the-us').getByText('Flash Flood Warning')).toBeVisible()
 })
 
+test('keeps a polygon popup open when selecting its warning and clears it on an empty click', async ({ page }) => {
+  await page.route('**/api/weather/alerts?geojson=1', route => route.fulfill({
+    json: { type: 'FeatureCollection', features: [{
+      type: 'Feature',
+      properties: { id: elsewhereCell.id, event: elsewhereCell.event, headline: 'Map popup test' },
+      geometry: { type: 'Polygon', coordinates: [[[-102, 37], [-95, 37], [-95, 42], [-102, 42], [-102, 37]]] },
+    }] },
+  }))
+  await page.reload()
+  const map = page.getByRole('application', { name: 'NWS alerts map' })
+  await expect.poll(async () => {
+    await map.hover({ position: { x: 60, y: 20 } })
+    await map.hover()
+    return map.evaluate(element => element.style.cursor)
+  }).toBe('pointer')
+  await map.click()
+  await expect(page.getByRole('link', { name: 'Open radar for this polygon' })).toBeVisible()
+  await expect(page.getByText('Map popup test')).toBeVisible()
+  await map.click({ position: { x: 60, y: 20 } })
+  await expect(page.getByText('Map popup test')).toHaveCount(0)
+})
+
 test('selected warning opens radar with its geometry and preserves the desk return', async ({ page }) => {
   await page.goto('/warnings?state=NY&event=Tornado+Warning&alert=cover-nyc', { waitUntil: 'domcontentloaded' });
   const main = page.getByRole('main');
