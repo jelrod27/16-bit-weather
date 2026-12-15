@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback } from 'react';
+import { isInConus } from '@/lib/geo/point-in-polygon';
+import type { PointSpcRisk } from '@/lib/geo/spc-point-risk';
 import { useRemoteData } from '@/hooks/useRemoteData';
 import {
   OUTLOOK_TYPE_LABELS,
@@ -9,7 +11,7 @@ import {
   type SPCOutlookGeoJSON,
 } from '@/lib/services/spc-outlook-service';
 
-type OutlookApi = SPCOutlookGeoJSON & { noRiskLabel?: string | null };
+type OutlookApi = SPCOutlookGeoJSON & { noRiskLabel?: string | null; pointRisk?: PointSpcRisk | null; issued?: string; expires?: string };
 
 export interface SPCDay1Summary {
   label: string | null;
@@ -36,22 +38,29 @@ const UNAVAILABLE: Day1Risk = {
 
 const POLL_MS = 10 * 60 * 1000;
 
-/**
- * Highest categorical risk in the SPC Day 1 outlook.
- *
- * The fetch, its 10-minute poll and the cancellation it previously lacked come
- * from useRemoteData; this hook is now just the transform from outlook features
- * to the badge fields.
- */
-export function useSPCDay1Summary(): SPCDay1Summary {
-  const { data, error, isLoading, refresh } = useRemoteData<Day1Risk>({
-    key: 'spc-day1-cat',
+export function summarizeOutlook(data: OutlookApi, local: boolean, now = Date.now()): Day1Risk {
+  const issued = data.issued || data.features?.[0]?.properties.ISSUE_ISO || null;
+  const expires = data.expires || data.features?.[0]?.properties.EXPIRE_ISO;
+  const end = expires && Date.parse(expires.replace(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})$/, '$1-$2-$3T$4:$5Z'));
+  if (!end || !Array.isArray(data.features) || (!data.features.length && !data.noRiskLabel)) return UNAVAILABLE;
+  if (end <= now) return { ...UNAVAILABLE, label: 'SPC outlook expired', issue: issued };
+  if (!local) return { ...toDay1Risk(data), issue: issued };
+  if (data.pointRisk === undefined) return UNAVAILABLE;
+  return data.pointRisk ? { ...data.pointRisk, issue: issued }
+    : { ...UNAVAILABLE, label: 'Outside outlined risk areas', issue: issued };
+}
+
+export function useSPCDay1Summary(pin?: { lat: number; lon: number } | null): SPCDay1Summary {
+  const outside = pin && !isInConus(pin.lat, pin.lon);
+  const url = '/api/weather/spc-outlook?day=1&type=cat' + (pin ? '&point=' + encodeURIComponent(pin.lat + ',' + pin.lon) : '');
+  const { data, error, isLoading, refresh } = useRemoteData<Day1Risk & { url: string }>({
+    key: outside ? null : url,
     refreshMs: POLL_MS,
-    keepPreviousData: true,
+    keepPreviousData: false,
     fetcher: async (signal) => {
-      const res = await fetch('/api/weather/spc-outlook?day=1&type=cat', { signal });
+      const res = await fetch(url, { signal });
       if (!res.ok) throw new Error('outlook');
-      return toDay1Risk((await res.json()) as OutlookApi);
+      return { ...summarizeOutlook(await res.json(), Boolean(pin)), url };
     },
   });
 
@@ -59,14 +68,15 @@ export function useSPCDay1Summary(): SPCDay1Summary {
     refresh();
   }, [refresh]);
 
-  const summary = error ? UNAVAILABLE : data;
+  const summary = outside ? { ...UNAVAILABLE, label: 'Outside SPC coverage' }
+    : error ? UNAVAILABLE : data?.url === url ? data : null;
 
   return {
     label: summary?.label ?? null,
     fill: summary?.fill ?? '#64748b',
     issue: summary?.issue ?? null,
     riskCode: summary?.riskCode ?? null,
-    loading: isLoading,
+    loading: !outside && isLoading,
     refresh: asyncRefresh,
   };
 }

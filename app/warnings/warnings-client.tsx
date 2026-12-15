@@ -201,7 +201,7 @@ export default function WarningsClient() {
       )}
       </div>
 
-      <SPCDay1RiskStrip />
+      <SPCDay1RiskStrip pin={pin} />
 
       {tickerAlerts.length > 0 && (
         <div className="rounded-lg border border-amber-500/40 bg-amber-500/5 overflow-hidden">

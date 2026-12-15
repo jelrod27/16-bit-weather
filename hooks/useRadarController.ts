@@ -18,6 +18,7 @@ import {
   isRadarForecastFrame,
   isRadarFrameDelayed,
 } from '@/lib/radar'
+import { warningFrameMessage } from '@/lib/radar/warning-window'
 import { formatLocationTime } from '@/lib/format-location-time'
 import type { RadarTileHealth } from '@/lib/radar/radar-tile-recovery'
 import { useRadarMapEngine, type RadarCoordinates } from '@/hooks/useRadarMapEngine'
@@ -75,6 +76,7 @@ export type UseRadarControllerResult = {
   opacity: number
   setOpacity: (opacity: number) => void
   setTilePreferences: (preferences: RadarTilePreferences) => void
+  warningMessage: string | null
   alertsGeoJson: RadarFeatureCollection | null
   spcGeoJson: RadarFeatureCollection | null
   stormReports: RadarStormReport[]
@@ -139,6 +141,7 @@ export function useRadarController({
   })
 
   const overlay = useRadarOverlayLoader({
+    now,
     latitude,
     longitude,
     isFullPage,
@@ -178,6 +181,20 @@ export function useRadarController({
 
   const frames = overlay.frames ?? []
   const currentFrame = frames[overlay.frameIndex]
+  const warningMessage = selectedWarning
+    ? warningFrameMessage(selectedWarning, currentFrame?.timestamp ?? now, now)
+    : null
+  const { mapInstanceRef, setInspector } = map
+  useEffect(() => {
+    if (!selectedWarning) return
+    for (const layer of mapInstanceRef.current?.getLayers().getArray() ?? []) {
+      if (layer.get('name') === 'selectedWarning') layer.setVisible(!warningMessage)
+    }
+  }, [mapInstanceRef, warningMessage, selectedWarning])
+  useEffect(() => {
+    setInspector(previous => previous?.warning ? null : previous)
+  }, [warningMessage, overlay.alertsGeoJson, setInspector])
+
   let latestObservedFrame: RadarFrame | undefined
   let latestObservedIndex = Math.max(0, frames.length - 1)
   let observedFrameCount = 0
@@ -223,6 +240,7 @@ export function useRadarController({
     opacity: overlay.opacity,
     setOpacity: overlay.setOpacity,
     setTilePreferences: overlay.setTilePreferences,
+    warningMessage: warningMessage ?? (overlay.activeLayers.alerts ? overlay.alertNotice : null),
     alertsGeoJson: overlay.alertsGeoJson,
     spcGeoJson: overlay.spcGeoJson,
     stormReports: overlay.stormReports,

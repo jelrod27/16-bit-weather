@@ -387,6 +387,7 @@ describe('useRadarMapEngine selected-location marker', () => {
       mapState.clickHandlers[0]({ pixel: [100, 100] })
     })
     expect(latest.current?.inspector).toEqual({
+      warning: true,
       title: 'Severe Thunderstorm Warning',
       body: 'Severe Thunderstorm Warning in effect\n\nOklahoma County',
       link: null,

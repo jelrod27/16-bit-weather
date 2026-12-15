@@ -69,6 +69,7 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
     opacity,
     setOpacity,
     setTilePreferences,
+    warningMessage,
     alertsGeoJson,
     spcGeoJson,
     stormReports,
@@ -123,6 +124,12 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
             shareConfig={shareConfig}
           />
         ) : null}
+
+        {warningMessage && (
+          <p role="status" className="absolute inset-x-3 top-24 z-[1900] mx-auto w-fit rounded bg-black/90 px-3 py-1 text-sm text-amber-200">
+            {warningMessage}
+          </p>
+        )}
 
         {isWidget && metadata && frames.length > 0 ? (
           <RadarWidgetBadge updatedLabel={updatedLabel} />

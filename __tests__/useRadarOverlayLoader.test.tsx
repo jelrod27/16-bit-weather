@@ -189,7 +189,7 @@ describe('useRadarOverlayLoader refresh behavior', () => {
       if (url.includes('/api/weather/alerts')) {
         return jsonResponse({
           type: 'FeatureCollection',
-          features: [{ type: 'Feature', geometry: null, properties: { event: 'Warning' } }],
+          features: [{ type: 'Feature', geometry: null, properties: { event: 'Warning', effective: '2000-01-01T00:00Z', expires: '2099-01-01T00:00Z' } }],
         })
       }
       if (url.includes('/api/weather/spc-outlook')) {
@@ -251,7 +251,8 @@ describe('useRadarOverlayLoader refresh behavior', () => {
 
     expect(result.current.metadata).toEqual(metadata)
     expect(result.current.metadataError).toBe('Radar is temporarily unavailable. Try again shortly.')
-    expect(result.current.alertsGeoJson?.features).toHaveLength(1)
+    expect(result.current.alertsGeoJson).toBeNull()
+    expect(result.current.alertNotice).toMatch(/unavailable/)
     expect(result.current.spcGeoJson?.features).toHaveLength(1)
     expect(result.current.stormReports).toHaveLength(1)
 

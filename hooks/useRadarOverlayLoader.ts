@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useReducer, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type RefObject } from 'react'
 import type {
   ParsedRadarUrlState,
   RadarFeatureCollection,
@@ -36,6 +36,7 @@ import {
   MANIFEST_REFRESH_MS,
   RADAR_OVERLAY_REFRESH_MS,
 } from '@/components/radar-v2/radar-constants'
+import { warningFrameMessage } from '@/lib/radar/warning-window'
 import { alertStyle, spcStyle, stormReportStyle } from '@/components/radar-v2/radar-styles'
 import { useRadarTileHealth } from '@/hooks/useRadarTileHealth'
 import type { RadarTileHealth } from '@/lib/radar/radar-tile-recovery'
@@ -51,6 +52,7 @@ import GeoJSON from 'ol/format/GeoJSON'
 import { fromLonLat } from 'ol/proj'
 
 export interface UseRadarOverlayLoaderProps {
+  now?: number
   latitude?: number
   longitude?: number
   isFullPage: boolean
@@ -75,6 +77,7 @@ export interface UseRadarOverlayLoaderResult {
   setOpacity: (opacity: number) => void
   tilePreferences: RadarTilePreferences
   setTilePreferences: (preferences: RadarTilePreferences) => void
+  alertNotice: string | null
   alertsGeoJson: RadarFeatureCollection | null
   spcGeoJson: RadarFeatureCollection | null
   stormReports: RadarStormReport[]
@@ -99,6 +102,7 @@ function getRadarTileFetchKey(preferences: RadarTilePreferences, tileSize: numbe
 }
 
 export function useRadarOverlayLoader({
+  now = Date.now(),
   latitude,
   longitude,
   isFullPage,
@@ -120,6 +124,7 @@ export function useRadarOverlayLoader({
   const [layerSheetOpen, setLayerSheetOpen] = useState(false)
   const [isPlaying, setIsPlaying] = useState(false)
   const [frameIndex, setFrameIndex] = useState(0)
+  const [alertFailure, setAlertFailure] = useState(false)
   const [alertsGeoJson, setAlertsGeoJson] = useState<RadarFeatureCollection | null>(null)
   const [spcGeoJson, setSpcGeoJson] = useState<RadarFeatureCollection | null>(null)
   const [stormReports, setStormReports] = useState<RadarStormReport[]>([])
@@ -325,7 +330,8 @@ export function useRadarOverlayLoader({
 
         if (controller.signal.aborted) return
 
-        if (snapshot.alerts !== undefined) setAlertsGeoJson(snapshot.alerts)
+        setAlertFailure(!Array.isArray(snapshot.alerts?.features))
+        setAlertsGeoJson(Array.isArray(snapshot.alerts?.features) ? snapshot.alerts! : null)
         if (snapshot.spc !== undefined) setSpcGeoJson(snapshot.spc)
         if (snapshot.stormReports !== undefined) setStormReports(snapshot.stormReports)
       } catch (error) {
@@ -477,23 +483,6 @@ export function useRadarOverlayLoader({
       if (existing) map.removeLayer(existing)
     }
 
-    removeNamedLayer('alerts')
-    removeNamedLayer('alertFill')
-    if (activeLayers.alerts && alertsGeoJson?.features?.length) {
-      const source = new VectorSource({
-        features: new GeoJSON().readFeatures(
-          { ...alertsGeoJson, features: alertsGeoJson.features.filter((feature) => feature.geometry != null) },
-          { featureProjection: 'EPSG:3857', dataProjection: 'EPSG:4326' },
-        ),
-      })
-      const fill = new VectorLayer({ source, style: (feature) => alertStyle(feature, 'fill'), zIndex: 550 })
-      fill.set('name', 'alertFill')
-      map.addLayer(fill)
-      const layer = new VectorLayer({ source, style: (feature) => alertStyle(feature, 'outline'), zIndex: 700 })
-      layer.set('name', 'alerts')
-      map.addLayer(layer)
-    }
-
     removeNamedLayer('spc')
     removeNamedLayer('spcFill')
     if (activeLayers.spc && spcGeoJson?.features?.length) {
@@ -528,7 +517,72 @@ export function useRadarOverlayLoader({
       layer.set('name', 'stormReports')
       map.addLayer(layer)
     }
-  }, [activeLayers, alertsGeoJson, spcGeoJson, stormReports, mapInstanceRef])
+  }, [activeLayers, spcGeoJson, stormReports, mapInstanceRef])
+
+  // Keep a single source for drawing and hit detection. Only change its membership
+  // when the frame crosses a validity boundary or the authoritative feed changes.
+  const alertSource = useRef<VectorSource | null>(null)
+  const [expiredAt, setExpiredAt] = useState(0)
+  const liveMs = Math.max(now, expiredAt)
+  useEffect(() => {
+    if (!activeLayers.alerts || !alertsGeoJson) return
+    let next = Infinity
+    for (const { properties } of alertsGeoJson.features) {
+      for (const value of [properties?.ends, properties?.expires]) {
+        const expires = Date.parse(String(value))
+        if (expires > liveMs) next = Math.min(next, expires)
+      }
+    }
+    if (!Number.isFinite(next)) return
+    const timer = setTimeout(() => setExpiredAt(Date.now()), Math.min(next - Date.now(), 2_147_483_647))
+    return () => clearTimeout(timer)
+  }, [alertsGeoJson, activeLayers.alerts, liveMs])
+  const frameMs = currentFrame?.timestamp ?? liveMs
+  const visibleAlerts = useMemo(() => alertsGeoJson && ({
+    ...alertsGeoJson,
+    features: alertsGeoJson.features.filter(({ properties }) =>
+      !warningFrameMessage(properties ?? {}, frameMs, liveMs)),
+  }), [alertsGeoJson, frameMs, liveMs])
+  const missingTiming = alertsGeoJson?.features.some(({ properties }) =>
+    warningFrameMessage(properties ?? {}, frameMs, liveMs) === 'Warning timing unavailable.')
+  useEffect(() => {
+    const map = mapInstanceRef.current
+    if (!map || !activeLayers.alerts || !alertsGeoJson?.features.some(item => item.geometry)) return
+    const source = new VectorSource()
+    alertSource.current = source
+    const fill = new VectorLayer({ source, style: (feature) => alertStyle(feature, 'fill'), zIndex: 550 })
+    fill.set('name', 'alertFill')
+    const layer = new VectorLayer({ source, style: (feature) => alertStyle(feature, 'outline'), zIndex: 700 })
+    layer.set('name', 'alerts')
+    map.addLayer(fill)
+    map.addLayer(layer)
+    return () => {
+      alertSource.current = null
+      map.removeLayer(fill)
+      map.removeLayer(layer)
+    }
+  }, [activeLayers.alerts, alertsGeoJson, mapInstanceRef])
+
+  const alertFeatures = useMemo(() => {
+    const features = new globalThis.Map<RadarFeatureCollection['features'][number], Feature>()
+    if (activeLayers.alerts) {
+      const format = new GeoJSON()
+      for (const item of alertsGeoJson?.features ?? []) {
+        if (item.geometry) features.set(item, format.readFeatures(item, { featureProjection: 'EPSG:3857' })[0])
+      }
+    }
+    return features
+  }, [activeLayers.alerts, alertsGeoJson])
+  useEffect(() => {
+    const source = alertSource.current
+    if (!source) return
+    const visible = new Set(visibleAlerts?.features)
+    for (const [item, feature] of alertFeatures) {
+      if (!feature) continue
+      if (visible.has(item) && !source.hasFeature(feature)) source.addFeature(feature)
+      if (!visible.has(item) && source.hasFeature(feature)) source.removeFeature(feature)
+    }
+  }, [alertFeatures, visibleAlerts])
 
   useEffect(() => {
     frameIndexRef.current = frameIndex
@@ -565,7 +619,8 @@ export function useRadarOverlayLoader({
     setOpacity,
     tilePreferences,
     setTilePreferences,
-    alertsGeoJson,
+    alertsGeoJson: visibleAlerts,
+    alertNotice: alertFailure ? 'Warning overlay unavailable.' : missingTiming ? 'Some warning times are unavailable.' : null,
     spcGeoJson,
     stormReports,
     activePreset,

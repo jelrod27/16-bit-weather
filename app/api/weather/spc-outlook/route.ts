@@ -75,7 +75,11 @@ export async function GET(request: NextRequest) {
     const { geojson, noRiskLabel } = filterEmptyGeometries(rawGeojson);
     const pointRisk = point ? getHighestSpcRiskAtPoint(geojson, point.lat, point.lon) : null;
 
-    return NextResponse.json({ ...geojson, noRiskLabel, pointRisk }, {
+    const period = rawGeojson.features[0]?.properties;
+    return NextResponse.json({ ...geojson, noRiskLabel, pointRisk,
+      issued: period?.ISSUE_ISO || period?.ISSUE,
+      expires: period?.EXPIRE_ISO || period?.EXPIRE,
+    }, {
       headers: {
         'Cache-Control': 'public, s-maxage=900, stale-while-revalidate=300',
         ...rateLimitHeaders,

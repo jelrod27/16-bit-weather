@@ -31,6 +31,7 @@ export interface RadarCoordinates {
 }
 
 export interface RadarInspectorState {
+  warning?: boolean
   title: string
   body: string
   link?: string | null
@@ -55,7 +56,7 @@ export interface UseRadarMapEngineResult {
   radarLayerRef: RefObject<TileLayer<XYZ> | null>
   coverageLayerRef: RefObject<TileLayer<XYZ> | null>
   inspector: RadarInspectorState | null
-  setInspector: (inspector: RadarInspectorState | null) => void
+  setInspector: React.Dispatch<React.SetStateAction<RadarInspectorState | null>>
 }
 
 function isValidCoordinates(latitude?: number, longitude?: number): boolean {
@@ -215,6 +216,7 @@ export function useRadarMapEngine({
       }
       const props = feature.getProperties() as Record<string, unknown>
       setInspector({
+        warning: Boolean(props.event),
         title: String(props.event ?? props.LABEL2 ?? props.category ?? 'Weather feature'),
         body: [
           props.headline,
