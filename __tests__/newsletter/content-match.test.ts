@@ -66,6 +66,7 @@ describe('embedImagesInDraft', () => {
   it.each([
     ['greenland-ice-sheet', 'Eric Gaba'],
     ['antarctic-ice-shelf', 'Robert A. Rohde'],
+    ['tambora-caldera', 'Jialiang Gao'],
   ])('includes the creator and license when embedding %s', (id, creator) => {
     const image = IMAGES.find(entry => entry.id === id)!;
     const out = embedImagesInDraft('## Ice sheets\n\nThe ice sheet is changing.', [{ image, insertAfter: 'ice sheet is changing' }]);

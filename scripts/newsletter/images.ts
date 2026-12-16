@@ -396,9 +396,9 @@ export const IMAGES: ImageEntry[] = [
     caption: 'Mount Tambora caldera — site of the 1815 eruption that triggered the Year Without a Summer.',
     kind: 'archival',
     archival_year: 1815,
-    credit: 'NASA',
+    credit: '© Jialiang Gao / [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Caldera_Mt_Tambora_Sumbawa_Indonesia.jpg), [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Resized for display.',
     topic_tags: ['historical_events', 'volcanoes', 'paleoclimate'],
-    license: 'PD-USGov',
+    license: 'CC-BY-SA-3.0',
   },
 
   // ============================================================
