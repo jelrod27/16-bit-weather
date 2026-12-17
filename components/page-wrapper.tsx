@@ -62,14 +62,14 @@ export default function PageWrapper({ children, weatherLocation, weatherTemperat
             <div>
               <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground mb-3">Weather</h3>
               <nav aria-label="Weather tools" className="flex flex-col gap-1.5">
-                <Link href="/radar" className="text-muted-foreground hover:text-foreground transition-colors">Radar</Link>
-                <Link href="/severe" className="text-muted-foreground hover:text-foreground transition-colors">Severe Weather</Link>
-                <Link href="/aviation" className="text-muted-foreground hover:text-foreground transition-colors">Aviation</Link>
-                <Link href="/space-weather" className="text-muted-foreground hover:text-foreground transition-colors">Space Weather</Link>
-                <Link href="/stargazer" className="text-muted-foreground hover:text-foreground transition-colors">Stargazer</Link>
-                <Link href="/tropical" className="text-muted-foreground hover:text-foreground transition-colors">Tropical</Link>
-                <Link href="/winter" className="text-muted-foreground hover:text-foreground transition-colors">Winter</Link>
-                <Link href="/earth-sciences" className="text-muted-foreground hover:text-foreground transition-colors">Earth Sciences</Link>
+                <Link href="/radar" prefetch={false} className="text-muted-foreground hover:text-foreground transition-colors">Radar</Link>
+                <Link href="/severe" prefetch={false} className="text-muted-foreground hover:text-foreground transition-colors">Severe Weather</Link>
+                <Link href="/aviation" prefetch={false} className="text-muted-foreground hover:text-foreground transition-colors">Aviation</Link>
+                <Link href="/space-weather" prefetch={false} className="text-muted-foreground hover:text-foreground transition-colors">Space Weather</Link>
+                <Link href="/stargazer" prefetch={false} className="text-muted-foreground hover:text-foreground transition-colors">Stargazer</Link>
+                <Link href="/tropical" prefetch={false} className="text-muted-foreground hover:text-foreground transition-colors">Tropical</Link>
+                <Link href="/winter" prefetch={false} className="text-muted-foreground hover:text-foreground transition-colors">Winter</Link>
+                <Link href="/earth-sciences" prefetch={false} className="text-muted-foreground hover:text-foreground transition-colors">Earth Sciences</Link>
               </nav>
             </div>
             <div>
@@ -90,30 +90,30 @@ export default function PageWrapper({ children, weatherLocation, weatherTemperat
             <div>
               <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground mb-3">Tools</h3>
               <nav aria-label="Planning tools" className="flex flex-col gap-1.5">
-                <Link href="/warnings" className="text-muted-foreground hover:text-foreground transition-colors">Warnings</Link>
-                <Link href="/alerts" className="text-muted-foreground hover:text-foreground transition-colors">Weather Alerts</Link>
-                <Link href="/weather" className="text-muted-foreground hover:text-foreground transition-colors">City Climate Guides</Link>
+                <Link href="/warnings" prefetch={false} className="text-muted-foreground hover:text-foreground transition-colors">Warnings</Link>
+                <Link href="/alerts" prefetch={false} className="text-muted-foreground hover:text-foreground transition-colors">Weather Alerts</Link>
+                <Link href="/weather" prefetch={false} className="text-muted-foreground hover:text-foreground transition-colors">City Climate Guides</Link>
                 {/* /hourly is a noindex, location-specific view; keep it usable without pooling link equity there. */}
-                <Link href="/hourly" rel="nofollow" className="text-muted-foreground hover:text-foreground transition-colors">Hourly</Link>
-                <Link href="/travel" className="text-muted-foreground hover:text-foreground transition-colors">Travel</Link>
+                <Link href="/hourly" prefetch={false} rel="nofollow" className="text-muted-foreground hover:text-foreground transition-colors">Hourly</Link>
+                <Link href="/travel" prefetch={false} className="text-muted-foreground hover:text-foreground transition-colors">Travel</Link>
               </nav>
             </div>
             <div>
               <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground mb-3">Learn</h3>
               <nav aria-label="Weather education" className="flex flex-col gap-1.5">
-                <Link href="/education" className="text-muted-foreground hover:text-foreground transition-colors">Education</Link>
-                <Link href="/education/glossary" className="text-muted-foreground hover:text-foreground transition-colors">Weather Glossary</Link>
-                <Link href="/blog" className="text-muted-foreground hover:text-foreground transition-colors">Blog</Link>
-                <Link href="/news" className="text-muted-foreground hover:text-foreground transition-colors">News</Link>
-                <Link href="/cloud-types" className="text-muted-foreground hover:text-foreground transition-colors">Cloud Types</Link>
-                <Link href="/fun-facts" className="text-muted-foreground hover:text-foreground transition-colors">Fun Facts</Link>
+                <Link href="/education" prefetch={false} className="text-muted-foreground hover:text-foreground transition-colors">Education</Link>
+                <Link href="/education/glossary" prefetch={false} className="text-muted-foreground hover:text-foreground transition-colors">Weather Glossary</Link>
+                <Link href="/blog" prefetch={false} className="text-muted-foreground hover:text-foreground transition-colors">Blog</Link>
+                <Link href="/news" prefetch={false} className="text-muted-foreground hover:text-foreground transition-colors">News</Link>
+                <Link href="/cloud-types" prefetch={false} className="text-muted-foreground hover:text-foreground transition-colors">Cloud Types</Link>
+                <Link href="/fun-facts" prefetch={false} className="text-muted-foreground hover:text-foreground transition-colors">Fun Facts</Link>
               </nav>
             </div>
             <div>
               <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground mb-3">Site</h3>
               <nav aria-label="About this site" className="flex flex-col gap-1.5">
-                <Link href="/about" className="text-muted-foreground hover:text-foreground transition-colors">About</Link>
-                <Link href="/weather-systems" className="text-muted-foreground hover:text-foreground transition-colors">Weather Systems</Link>
+                <Link href="/about" prefetch={false} className="text-muted-foreground hover:text-foreground transition-colors">About</Link>
+                <Link href="/weather-systems" prefetch={false} className="text-muted-foreground hover:text-foreground transition-colors">Weather Systems</Link>
               </nav>
             </div>
           </div>
