@@ -6,6 +6,7 @@ export const FLASH_BANDS = [
 ]
 
 export type Bounds = [west: number, south: number, east: number, north: number]
+export const FLASH_PILOT: Bounds = [-125, 24, -66, 50]
 export type Flash = [time: number, longitude: number, latitude: number]
 export interface FlashReport {
   status: 'complete' | 'partial' | 'missing' | 'delayed' | 'stale'
@@ -18,8 +19,23 @@ export interface FlashReport {
 export function flashBounds(extent: number[]): Bounds | null {
   if (extent.length !== 4 || !extent.every(Number.isFinite)) return null
   const [w, s, e, n] = extent
-  const bounds: Bounds = [Math.max(-125, w), Math.max(24, s), Math.min(-66, e), Math.min(50, n)]
+  const [west, south, east, north] = FLASH_PILOT
+  const bounds: Bounds = [Math.max(west, w), Math.max(south, s), Math.min(east, e), Math.min(north, n)]
   return bounds[0] < bounds[2] && bounds[1] < bounds[3] ? bounds : null
+}
+
+// OpenLayers can center a repeated copy of the world. A wide view can
+// include two disjoint parts of the pilot on opposite sides of the screen.
+export function flashViewport(extent: number[]): Bounds[] {
+  if (extent.length !== 4 || !extent.every(Number.isFinite)) return []
+  const [w, s, e, n] = extent
+  const width = e - w
+  if (width <= 0) return []
+  const west = w - Math.floor((w + 180) / 360) * 360
+  const east = west + width
+  const parts = width >= 360 ? [[-180, s, 180, n]]
+    : east <= 180 ? [[west, s, east, n]] : [[west, s, 180, n], [-180, s, east - 360, n]]
+  return parts.map(flashBounds).filter((part): part is Bounds => part !== null)
 }
 
 export function flashBand(time: number, frame: number): number | null {

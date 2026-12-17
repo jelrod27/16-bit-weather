@@ -45,6 +45,8 @@ export interface RemoteDataOptions<T> {
   cacheTtlMs?: number
   /** Keep the previous value visible while a new key loads. Default false. */
   keepPreviousData?: boolean
+  /** Discard a retained value on failure so a later retry cannot show stale data. */
+  clearDataOnError?: boolean
 }
 
 /** Caches are per-scope so unrelated surfaces cannot collide on a key. */
@@ -68,6 +70,7 @@ export function useRemoteData<T>(options: RemoteDataOptions<T>): RemoteDataState
     retryDelayMs = 500,
     cacheTtlMs,
     keepPreviousData = false,
+    clearDataOnError = false,
   } = options
 
   const [data, setData] = useState<T | null>(null)
@@ -139,6 +142,7 @@ export function useRemoteData<T>(options: RemoteDataOptions<T>): RemoteDataState
           if (isAbort(err) || !isCurrent()) return
 
           if (attempt === retry) {
+            if (clearDataOnError) setData(null)
             setError(err instanceof Error ? err : new Error(String(err)))
             setIsLoading(false)
             return
@@ -153,7 +157,7 @@ export function useRemoteData<T>(options: RemoteDataOptions<T>): RemoteDataState
     void run()
 
     return () => controller.abort()
-  }, [key, reloadToken, retry, retryDelayMs, cacheTtlMs, keepPreviousData])
+  }, [key, reloadToken, retry, retryDelayMs, cacheTtlMs, keepPreviousData, clearDataOnError])
 
   // Polling. Paused while hidden so a backgrounded tab stops burning requests,
   // and refreshed immediately when it becomes visible again.

@@ -1,8 +1,24 @@
 import { test, expect } from './fixtures'
 import { setupStableApp, stubRadarApis } from '../fixtures/utils'
+import { nontransparentPixels } from '../../scripts/mrms-samples'
 
 const frame = 1718841600000
 const observed = frame - 5 * 60_000
+
+test('counts opaque and translucent radar pixels without carrying over the previous tile', async ({ page }) => {
+  const [painted, blank] = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 512
+    const ctx = canvas.getContext('2d')!
+    const empty = canvas.toDataURL().split(',')[1]
+    ctx.fillRect(0, 0, 10, 12)
+    ctx.globalAlpha = 0.5
+    ctx.fillRect(511, 511, 1, 1)
+    return [canvas.toDataURL().split(',')[1], empty]
+  })
+  expect(await page.evaluate(nontransparentPixels, painted)).toBe(121)
+  expect(await page.evaluate(nontransparentPixels, blank)).toBe(0)
+})
 
 test('skips GLM outside the pilot region', async ({ page }) => {
   await setupStableApp(page)

@@ -12,6 +12,22 @@ interface Poll {
   latest: number
 }
 
+// Runs inside Chromium on an isolated canvas, outside the timed draws.
+export async function nontransparentPixels(png: string): Promise<number> {
+  const image = new Image()
+  image.src = 'data:image/png;base64,' + png
+  await image.decode()
+  if (image.naturalWidth !== 512 || image.naturalHeight !== 512) throw new Error('Expected a 512px tile')
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 512
+  const ctx = canvas.getContext('2d')!
+  ctx.drawImage(image, 0, 0)
+  const { data } = ctx.getImageData(0, 0, 512, 512)
+  let count = 0
+  for (let i = 3; i < data.length; i += 4) if (data[i] > 0) count++
+  return count
+}
+
 export function matchFrames(frames: { time: number; path: string }[], times: number[]): {
   time: number; path: string; mrms: number | null; offsetSeconds: number | null
 }[] {

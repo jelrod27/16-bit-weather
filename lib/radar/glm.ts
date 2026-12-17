@@ -1,10 +1,13 @@
 import { XMLParser } from 'fast-xml-parser'
 import { File } from 'jsfive'
 import { createTtlCache } from '@/lib/cache/ttl-cache'
-import { FLASH_WINDOW, visibleFlashes, type Flash, type FlashReport } from './flashes'
+import { FLASH_PILOT, FLASH_WINDOW, visibleFlashes, type Flash, type FlashReport } from './flashes'
 
 const ROOT = 'https://noaa-goes19.s3.amazonaws.com/'
 const STEP = 20000
+// The last-event offsets accepted by decodeGlm extend 5 s before a file
+// and up to 1 ms past it. Both adjacent files can contribute to (start, end].
+const firstScan = (end: number) => end - FLASH_WINDOW - STEP
 // null records a scan with only degraded flashes. An empty array is valid data.
 const scans = createTtlCache<Flash[] | null>({ ttlMs: 3 * 3600000, maxEntries: 540 })
 const listings = createTtlCache<string[]>({ ttlMs: 20000, maxEntries: 4 })
@@ -27,17 +30,18 @@ export function glmInterval(end: number, keys: string[]): {
 } {
   const slots = []
   let through: number | null = null
-  for (let time = end - FLASH_WINDOW; time < end; time += STEP) {
+  for (let time = firstScan(end); time <= end; time += STEP) {
     const expected = prefix(time) + 'OR_GLM-L2-LCFA_G19_s' + stamp(time) + '_e' + stamp(time + STEP) + '_c'
     // A reprocessed scan may appear twice. Use only its latest creation.
     const key = keys.filter(k => k.startsWith(expected) && /^\d{14}\.nc$/.test(k.slice(expected.length))).sort().at(-1)
     if (key) {
-      through = time + STEP
+      through = Math.min(time + STEP, end)
       slots.push({ time, key })
     }
   }
+  const expectedCount = (end - firstScan(end)) / STEP + 1
   const status = through == null ? 'missing' : end - through >= 120000 ? 'stale'
-    : through < end ? 'delayed' : slots.length < FLASH_WINDOW / STEP ? 'missing' : 'complete'
+    : slots.at(-1)?.time !== end ? 'delayed' : slots.length < expectedCount ? 'missing' : 'complete'
   return { slots, through, status } as const
 }
 
@@ -94,8 +98,8 @@ async function catalog(folder: string) {
 }
 
 export async function glmReport(end: number, signal: AbortSignal): Promise<FlashReport> {
-  // Five-minute boundaries always use one UTC hour, even across midnight.
-  const keys = await catalog(prefix(end - STEP))
+  const folders = new Set([prefix(firstScan(end)), prefix(end)])
+  const keys = (await Promise.all(Array.from(folders, catalog))).flat()
   const { status, through, slots } = glmInterval(end, keys)
   if (status !== 'complete') return { status, through, flashes: [] }
   const flashes: Flash[] = []
@@ -103,13 +107,10 @@ export async function glmReport(end: number, signal: AbortSignal): Promise<Flash
   for (let i = 0; i < slots.length; i += 3) {
     signal.throwIfAborted()
     const group = await Promise.all(slots.slice(i, i + 3).map(({ time, key }) =>
-      scans.load(key, async () => {
-        const all = decodeGlm(await read(key, 4_000_000), time)
-        return all === null ? null : visibleFlashes(all, end, [-125, 24, -66, 50])
-      })))
+      scans.load(key, async () => decodeGlm(await read(key, 4_000_000), time))))
     for (const batch of group) {
       if (batch === null) partial = true
-      else flashes.push(...batch)
+      else flashes.push(...visibleFlashes(batch, end, FLASH_PILOT))
     }
   }
   return { status: partial ? 'partial' : status, through, flashes }

@@ -5,7 +5,8 @@
  */
 import { observationCatalog } from '../lib/radar/nowcoast'
 import { SERVICES } from '../lib/radar/observation-time'
-import { cadenceSeconds, distribution, matchFrames, publicationBounds } from './mrms-samples'
+import { buildRainViewerCoverageTileTemplate } from '../lib/radar/rainviewer/tile-url'
+import { cadenceSeconds, distribution, matchFrames, nontransparentPixels, publicationBounds } from './mrms-samples'
 
 interface Sample {
   provider: 'rainviewer' | 'mrms'
@@ -14,7 +15,45 @@ interface Sample {
   valid: string
   bytes: number
   elapsed: number
+  nontransparentPixels?: number
   error?: string
+}
+
+async function readTile(url: string): Promise<Buffer> {
+  const res = await fetch(url, { signal: AbortSignal.timeout(10000), redirect: 'error' })
+  const body = Buffer.from(await res.arrayBuffer())
+  if (!res.ok || body.length < 24 || body.toString('ascii', 1, 4) !== 'PNG' ||
+    body.readUInt32BE(16) !== 512 || body.readUInt32BE(20) !== 512) throw new Error('Missing 512px PNG, HTTP ' + res.status)
+  return body
+}
+
+async function measurePixels(
+  tiles: { sample: Sample; png: string }[],
+  views: { site: string; x: number; y: number }[],
+) {
+  const { chromium } = await import('@playwright/test')
+  const browser = await chromium.launch()
+  try {
+    const page = await browser.newPage()
+    for (const { sample, png } of tiles) {
+      sample.nontransparentPixels = await page.evaluate(nontransparentPixels, png)
+    }
+    const template = buildRainViewerCoverageTileTemplate('https://tilecache.rainviewer.com', { size: 512 }, false)
+    const coverage = []
+    for (const { site, x, y } of views) {
+      const url = template.replace('{z}', '7').replace('{x}', String(x)).replace('{y}', String(y))
+      try {
+        const png = await readTile(url)
+        const outsidePixels = await page.evaluate(nontransparentPixels, png.toString('base64'))
+        coverage.push({ site, url, outsidePixels })
+      } catch (failure) {
+        coverage.push({ site, url, error: String(failure) })
+      }
+    }
+    return coverage
+  } finally {
+    await browser.close()
+  }
 }
 
 function coordinates(site: string, defaults: number[]): number[] {
@@ -73,7 +112,7 @@ async function collect(): Promise<void> {
   const samples: Sample[] = []
   const sites = { storm: [28, -81], dry: [36, -97], edge: [37.8, -69] }
   const pairs = matchFrames(manifest.radar.past.slice(-3), product.times)
-  const images: Record<string, string[]> = { rainviewer: [], mrms: [] }
+  const tiles: { sample: Sample; png: string }[] = []
   const views = []
   for (const [site, defaults] of Object.entries(sites)) {
     const [lat, lon] = coordinates(site, defaults)
@@ -100,19 +139,16 @@ async function collect(): Promise<void> {
         for (const provider of ['rainviewer', 'mrms'] as const) {
           const valid = new Date(provider === 'mrms' ? mrms : time).toISOString()
           const start = performance.now()
-          let bytes = 0
-          let error: string | undefined
+          const sample: Sample = { provider, pass, site, valid, bytes: 0, elapsed: 0 }
           try {
-            const res = await fetch(urls[provider], { signal: AbortSignal.timeout(10000), redirect: 'error' })
-            const body = Buffer.from(await res.arrayBuffer())
-            if (!res.ok || body.length < 24 || body.toString('ascii', 1, 4) !== 'PNG' ||
-              body.readUInt32BE(16) !== 512 || body.readUInt32BE(20) !== 512) throw new Error('Missing 512px PNG, HTTP ' + res.status)
-            bytes = body.length
-            if (pass === 'first') images[provider].push(body.toString('base64'))
+            const body = await readTile(urls[provider])
+            sample.bytes = body.length
+            if (pass === 'first') tiles.push({ sample, png: body.toString('base64') })
           } catch (failure) {
-            error = String(failure)
+            sample.error = String(failure)
           }
-          samples.push({ provider, pass, site, valid, bytes, elapsed: Math.round(performance.now() - start), error })
+          sample.elapsed = Math.round(performance.now() - start)
+          samples.push(sample)
           await new Promise(resolve => setTimeout(resolve, 350))
         }
       }
@@ -133,8 +169,10 @@ async function collect(): Promise<void> {
   const times = product.times
   const rv = manifest.radar.past.map(f => f.time * 1000)
   const cadence = { mrms: cadenceSeconds(times), rainviewer: cadenceSeconds(rv) }
+  const images = (provider: Sample['provider']) => tiles.filter(t => t.sample.provider === provider).map(t => t.png)
   const playbackMs = process.argv.includes('--playback')
-    ? { rainviewer: await playback(images.rainviewer), mrms: await playback(images.mrms) } : undefined
+    ? { rainviewer: await playback(images('rainviewer')), mrms: await playback(images('mrms')) } : undefined
+  const coverage = process.argv.includes('--pixels') ? await measurePixels(tiles, views) : undefined
   const publication = []
   if (process.argv.includes('--watch')) {
     let last = { started, completed: captured, mrms: times.at(-1)!, rainviewer: rv.at(-1)! }
@@ -153,7 +191,7 @@ async function collect(): Promise<void> {
     }
   }
   const unmatchedFrames = pairs.filter(pair => pair.mrms == null).length
-  console.log(JSON.stringify({ started, captured, times, rv, cadence, views, pairs, unmatchedFrames, samples, summary, playbackMs, publication }, null, 2))
+  console.log(JSON.stringify({ started, captured, times, rv, cadence, views, pairs, unmatchedFrames, samples, summary, playbackMs, coverage, publication }, null, 2))
 }
 
 void collect().catch(error => { console.error(error); process.exitCode = 1 })
