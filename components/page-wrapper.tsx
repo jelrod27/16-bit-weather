@@ -78,6 +78,7 @@ export default function PageWrapper({ children, weatherLocation, weatherTemperat
                 {featuredCities.map((city) => (
                   <Link
                     key={city.slug}
+                    prefetch={false}
                     href={`/weather/${city.slug}`}
                     className="text-muted-foreground hover:text-foreground transition-colors"
                   >
