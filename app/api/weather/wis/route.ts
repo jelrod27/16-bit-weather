@@ -11,23 +11,30 @@ import { getWISScore } from '@/lib/services/nws-alerts-service'
 import { logRouteError } from '@/lib/error-utils'
 import { withApiRoute } from '@/lib/api/with-api-route'
 
-export async function GET(request: NextRequest) {
-  return withApiRoute(request, async ({ rateLimitHeaders }) => {
-  try {
-    const wis = await getWISScore()
+// Only share overlapping national reads within this instance. The CDN owns freshness.
+let pendingScore: ReturnType<typeof getWISScore> | undefined
 
-    return NextResponse.json(wis, {
-      headers: {
-        'Cache-Control': 'private, no-store',
-        ...rateLimitHeaders,
-      },
-    })
-  } catch (error) {
-    logRouteError('WIS API', error)
-    return NextResponse.json(
-      { error: 'Failed to fetch WIS score' },
-      { status: 500 }
-    )
-  }
+export async function GET(request: NextRequest) {
+  return withApiRoute(request, async () => {
+    try {
+      pendingScore ??= getWISScore().finally(() => {
+        pendingScore = undefined
+      })
+      const wis = await pendingScore
+
+      // Never put caller-specific rate limit headers on a shared response.
+      return NextResponse.json(wis, {
+        headers: {
+          'Cache-Control': 'public, max-age=0, must-revalidate',
+          'Vercel-CDN-Cache-Control': 'public, s-maxage=60, stale-while-revalidate=30',
+        },
+      })
+    } catch (error) {
+      logRouteError('WIS API', error)
+      return NextResponse.json(
+        { error: 'Failed to fetch WIS score' },
+        { status: 500, headers: { 'Cache-Control': 'no-store' } }
+      )
+    }
   }, { context: 'WIS API' })
 }
