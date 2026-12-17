@@ -63,6 +63,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       { url: `${baseUrl}/tropical`, lastModified: daily, changeFrequency: 'daily', priority: 0.8 },
       { url: `${baseUrl}/aviation`, lastModified: monthly, changeFrequency: 'monthly', priority: 0.8 },
       { url: `${baseUrl}/travel`, lastModified: monthly, changeFrequency: 'monthly', priority: 0.8 },
+      { url: `${baseUrl}/travel/turbulence`, lastModified: monthly, changeFrequency: 'monthly', priority: 0.8 },
       { url: `${baseUrl}/winter`, lastModified: monthly, changeFrequency: 'monthly', priority: 0.7 },
       { url: `${baseUrl}/earth-sciences`, lastModified: monthly, changeFrequency: 'monthly', priority: 0.8 },
 

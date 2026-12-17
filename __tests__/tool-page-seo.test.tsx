@@ -16,6 +16,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import AlertsSeoContent from '@/components/alerts/alerts-seo-content'
 import AviationSeoContent from '@/components/aviation/aviation-seo-content'
 import EarthSciencesSeoContent from '@/components/earth-sciences/earth-sciences-seo-content'
+import FeaturedCityLinks from '@/components/featured-city-links'
 import HomeSeoContent from '@/components/home/home-seo-content'
 import NewsSeoContent from '@/components/news/news-seo-content'
 import SevereSeoContent from '@/components/severe/severe-seo-content'
@@ -78,6 +79,10 @@ const SECTIONS: Array<{ name: string; element: ReactElement; minWords: number }>
 ]
 
 describe('tool page SEO sections', () => {
+  it('links directly to the turbulence map from the aviation explainer', () => {
+    expect(renderToStaticMarkup(<AviationSeoContent />)).toContain('href="/travel/turbulence"')
+  })
+
   it.each(SECTIONS)('$name renders at least $minWords crawlable words', ({ element, minWords }) => {
     const words = visibleText(renderToStaticMarkup(element)).split(' ').filter(Boolean)
     expect(words.length).toBeGreaterThanOrEqual(minWords)
@@ -102,6 +107,14 @@ describe('tool page SEO sections', () => {
 })
 
 describe('homepage SEO section', () => {
+  it('links to the city directory and featured guides without JavaScript', () => {
+    const html = renderToStaticMarkup(<FeaturedCityLinks />)
+    expect(html).toContain('href="/weather"')
+    for (const slug of ['dallas-tx', 'cleveland-oh', 'sacramento-ca', 'indianapolis-in', 'virginia-beach-va', 'honolulu-hi']) {
+      expect(html).toContain(`href="/weather/${slug}"`)
+    }
+  })
+
   it('renders 200+ words of intro copy without a second h1', () => {
     const markup = renderToStaticMarkup(<HomeSeoContent />)
     const words = visibleText(markup).split(' ').filter(Boolean)

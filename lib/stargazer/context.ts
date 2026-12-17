@@ -69,12 +69,17 @@ export function getStargazerHref(
   if (context.at !== null && Number.isFinite(context.at) && Number.isFinite(new Date(context.at).getTime())) {
     params.set('at', new Date(context.at).toISOString());
   }
-  params.set('equipment', context.equipment);
-  params.set('from', context.from);
   const path = destination.objectId ? `/stargazer/objects/${encodeURIComponent(destination.objectId)}`
     : destination.catalog ? '/stargazer/objects' : '/stargazer';
   const tab = destination.tab && ['start', 'conditions', 'sky', 'targets', 'events', 'launches'].includes(destination.tab)
     ? `#${destination.tab}` : '';
+  // Match the catalog's static links after hydration when no observing plan is set.
+  if ((destination.objectId || destination.catalog) && !params.size &&
+      context.equipment === 'eyes' && context.from === 'start') {
+    return path + tab;
+  }
+  params.set('equipment', context.equipment);
+  params.set('from', context.from);
   return `${path}?${params}${tab}`;
 }
 
