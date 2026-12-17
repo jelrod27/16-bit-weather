@@ -142,7 +142,10 @@ export function useRemoteData<T>(options: RemoteDataOptions<T>): RemoteDataState
           if (isAbort(err) || !isCurrent()) return
 
           if (attempt === retry) {
-            if (clearDataOnError) setData(null)
+            if (clearDataOnError) {
+              cache?.delete(key)
+              setData(null)
+            }
             setError(err instanceof Error ? err : new Error(String(err)))
             setIsLoading(false)
             return

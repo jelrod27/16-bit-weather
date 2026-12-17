@@ -189,6 +189,28 @@ describe('useRemoteData', () => {
     expect(result.current.data).toBe('first')
   })
 
+  it.each([true, undefined])('handles a failed refresh before cache expiry with clearDataOnError=%s', async clearDataOnError => {
+    const key = 'early-refresh-' + String(clearDataOnError)
+    const fetcher = jest.fn<Promise<string>, [AbortSignal]>()
+      .mockResolvedValueOnce('initial')
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce('fresh')
+    const { result, rerender } = renderHook(
+      (enabled: boolean) => useRemoteData({
+        key: enabled ? key : null, fetcher, cacheTtlMs: 20000, keepPreviousData: true, clearDataOnError,
+      }),
+      { initialProps: true },
+    )
+    await waitFor(() => expect(result.current.data).toBe('initial'))
+    act(() => result.current.refresh())
+    await waitFor(() => expect(result.current.error?.message).toBe('offline'))
+    expect(result.current.data).toBe(clearDataOnError ? null : 'initial')
+    rerender(false)
+    rerender(true)
+    await waitFor(() => expect(result.current.data).toBe(clearDataOnError ? 'fresh' : 'initial'))
+    expect(fetcher).toHaveBeenCalledTimes(clearDataOnError ? 3 : 2)
+  })
+
   it('serves a cached value for the same key without calling the fetcher again', async () => {
     const fetcher = jest.fn(async () => 'cached-value')
     const ttl = 60_000

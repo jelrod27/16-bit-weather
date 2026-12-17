@@ -16,6 +16,7 @@ interface Sample {
   bytes: number
   elapsed: number
   nontransparentPixels?: number
+  pixelError?: string
   error?: string
 }
 
@@ -36,7 +37,11 @@ async function measurePixels(
   try {
     const page = await browser.newPage()
     for (const { sample, png } of tiles) {
-      sample.nontransparentPixels = await page.evaluate(nontransparentPixels, png)
+      try {
+        sample.nontransparentPixels = await page.evaluate(nontransparentPixels, png)
+      } catch (failure) {
+        sample.pixelError = String(failure)
+      }
     }
     const template = buildRainViewerCoverageTileTemplate('https://tilecache.rainviewer.com', { size: 512 }, false)
     const coverage = []
@@ -88,15 +93,19 @@ async function playback(images: string[]) {
       document.body.appendChild(canvas)
       const ctx = canvas.getContext('2d')!
       const times = []
-      const tick = () => new Promise(resolve => requestAnimationFrame(resolve))
       for (const png of data) {
-        await tick()
+        await new Promise(resolve => requestAnimationFrame(resolve))
         const start = performance.now()
         const image = new Image()
         image.src = 'data:image/png;base64,' + png
-        await image.decode()
+        try {
+          await image.decode()
+        } catch {
+          times.push(null)
+          continue
+        }
         ctx.drawImage(image, 0, 0)
-        await tick()
+        await new Promise(resolve => requestAnimationFrame(resolve))
         times.push(Math.round(performance.now() - start))
         await new Promise(resolve => setTimeout(resolve, Math.max(0, 500 - (performance.now() - start))))
       }
