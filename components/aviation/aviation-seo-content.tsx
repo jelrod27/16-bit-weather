@@ -68,8 +68,11 @@ export default function AviationSeoContent() {
         Underneath sits the meteorology a flight actually runs into. The hub board scores major
         airports from their current METAR observations and in-flight advisories, and the detail
         console opens SIGMETs, AIRMETs, turbulence built from pilot reports, and raw METARs along a
-        route you enter. It is a good way to see why a delay is happening long before an airline
-        explains it.
+        route you enter. For a broader view, use the{' '}
+        <Link href="/travel/turbulence" className="text-primary underline underline-offset-2">
+          US turbulence advisory map
+        </Link>{' '}
+        to compare altitude layers and advisory times.
       </p>
       <p className="mb-6 text-foreground">
         Everything here is educational, not operational. For weather on the ground instead of in the

@@ -55,7 +55,7 @@ describe('Sitemap SEO', () => {
     }
   })
 
-  it('sitemap should include /education/glossary and /education/weather-skills', async () => {
+  it('includes the public education, alert and travel tools', async () => {
     const { default: sitemap } = await import('../app/sitemap')
     const entries = await sitemap()
     const sitemapPaths = entries.map((e: { url: string }) => {
@@ -65,6 +65,8 @@ describe('Sitemap SEO', () => {
     expect(sitemapPaths).toContain('/education/glossary')
     expect(sitemapPaths).toContain('/education/weather-skills')
     expect(sitemapPaths).toContain('/alerts')
+    expect(sitemapPaths).toContain('/travel')
+    expect(sitemapPaths.filter(path => path === '/travel/turbulence')).toHaveLength(1)
     expect(sitemapPaths).not.toContain('/llms.txt')
   })
 
