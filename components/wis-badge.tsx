@@ -7,7 +7,7 @@
  * Polls /api/weather/wis every 5 minutes.
  */
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
 
@@ -34,26 +34,55 @@ const dotColors: Record<string, string> = {
   red: 'bg-red-500',
 }
 
-export default function WISBadge() {
+// Both responsive layouts stay mounted. Poll once in their common parent.
+export function useWISScore() {
   const [wis, setWis] = useState<WISData | null>(null)
 
-  const fetchWIS = useCallback(async () => {
-    try {
-      const response = await fetch('/api/weather/wis')
-      if (!response.ok) { setWis(null); return }
-      const data = await response.json()
-      setWis(data)
-    } catch {
-      setWis(null)
+  useEffect(() => {
+    const controller = new AbortController()
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let nextRefresh = 0
+    let loading = false
+
+    async function refresh() {
+      clearTimeout(timer)
+      if (document.hidden || loading || controller.signal.aborted) return
+
+      const remaining = nextRefresh - Date.now()
+      if (remaining > 0) {
+        timer = setTimeout(refresh, remaining)
+        return
+      }
+
+      loading = true
+      try {
+        const response = await fetch('/api/weather/wis', { signal: controller.signal })
+        const data = response.ok ? await response.json() : null
+        if (!controller.signal.aborted) setWis(data)
+      } catch {
+        if (!controller.signal.aborted) setWis(null)
+      } finally {
+        loading = false
+        nextRefresh = Date.now() + POLL_INTERVAL
+        if (!controller.signal.aborted && !document.hidden) {
+          timer = setTimeout(refresh, POLL_INTERVAL)
+        }
+      }
+    }
+
+    void refresh()
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      document.removeEventListener('visibilitychange', refresh)
+      clearTimeout(timer)
+      controller.abort()
     }
   }, [])
 
-  useEffect(() => {
-    fetchWIS()
-    const interval = setInterval(fetchWIS, POLL_INTERVAL)
-    return () => clearInterval(interval)
-  }, [fetchWIS])
+  return wis
+}
 
+export default function WISBadge({ wis }: { wis: WISData | null }) {
   if (!wis) return null
 
   return (
