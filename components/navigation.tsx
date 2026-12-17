@@ -23,7 +23,7 @@ import { formatHeaderLocation } from "@/lib/format-header-location"
 import AuthButton from "@/components/auth/auth-button"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import WISBadge from "@/components/wis-badge"
+import WISBadge, { useWISScore } from "@/components/wis-badge"
 import AlertBell from "@/components/alerts/alert-bell"
 
 interface NavigationProps {
@@ -39,6 +39,7 @@ interface NavigationProps {
  * and three-theme support (Dark/Miami/Tron) for the expanded education platform
  */
 export default function Navigation({ weatherLocation, weatherTemperature, weatherUnit }: NavigationProps) {
+  const wis = useWISScore()
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [weatherMenuOpen, setWeatherMenuOpen] = useState(false)
   const toggleWeatherMenu = () => setWeatherMenuOpen(prev => !prev)
@@ -173,7 +174,7 @@ export default function Navigation({ weatherLocation, weatherTemperature, weathe
 
           {/* Auth Button + WIS Badge - TOP RIGHT */}
           <div className="flex items-center space-x-3">
-            <WISBadge />
+            <WISBadge wis={wis} />
             <AlertBell />
             <AuthButton />
           </div>
@@ -194,7 +195,7 @@ export default function Navigation({ weatherLocation, weatherTemperature, weathe
           </div>
 
           <div className="flex items-center gap-2">
-            <WISBadge />
+            <WISBadge wis={wis} />
             <AlertBell />
           </div>
           <Button

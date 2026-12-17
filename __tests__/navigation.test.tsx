@@ -10,7 +10,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 let mockPathname = '/';
 jest.mock('next/navigation', () => ({ usePathname: () => mockPathname }));
 jest.mock('@/components/auth/auth-button', () => ({ __esModule: true, default: () => null }));
-jest.mock('@/components/wis-badge', () => ({ __esModule: true, default: () => null }));
+jest.mock('@/components/wis-badge', () => ({ useWISScore: () => null, __esModule: true, default: () => null }));
 jest.mock('@/components/alerts/alert-bell', () => ({ __esModule: true, default: () => null }));
 
 import Navigation from '@/components/navigation';

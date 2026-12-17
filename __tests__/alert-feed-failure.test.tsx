@@ -1,6 +1,10 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import SevereAlerts from '@/app/severe/severe-alerts'
-import WISBadge from '@/components/wis-badge'
+import WISBadge, { useWISScore } from '@/components/wis-badge'
+
+function LiveBadge() {
+  return <WISBadge wis={useWISScore()} />
+}
 
 const realFetch = global.fetch
 beforeEach(() => jest.useFakeTimers())
@@ -29,7 +33,7 @@ it('shows unavailable instead of all clear after a failed severe feed', async ()
 })
 it('removes a previously displayed intensity score when its refresh fails', async () => {
   global.fetch = jest.fn().mockResolvedValueOnce({ ok: true, json: async () => ({ score: 25, level: 'yellow', label: 'MODERATE', totalAlerts: 30 }) }).mockResolvedValue({ ok: false })
-  await act(async () => { render(<WISBadge />) })
+  await act(async () => { render(<LiveBadge />) })
   expect(screen.getByText('25')).toBeInTheDocument()
   await act(async () => { jest.advanceTimersByTime(300000) })
   expect(screen.queryByText('25')).not.toBeInTheDocument()

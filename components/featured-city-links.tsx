@@ -20,6 +20,7 @@ export default function FeaturedCityLinks({
         {items.map((city) => (
           <Link
             key={city.slug}
+            prefetch={false}
             href={`/weather/${city.slug}`}
             className="text-muted-foreground hover:text-foreground transition-colors"
           >
@@ -56,6 +57,7 @@ export default function FeaturedCityLinks({
           {items.map((city) => (
             <Link
               key={city.slug}
+              prefetch={false}
               href={`/weather/${city.slug}`}
               className="block px-3 py-2 text-xs sm:text-sm font-mono text-center rounded border border-border/50 text-muted-foreground hover:text-foreground hover:border-primary/50 hover:bg-primary/5 transition-colors"
             >
