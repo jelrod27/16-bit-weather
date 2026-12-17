@@ -98,8 +98,11 @@ describe('shared travel controls', () => {
 
   it('keeps Fly on live conditions and restores the saved mode across reloads', async () => {
     const { unmount } = render(<TravelPage />);
+    const turbulenceLink = () => screen.getByRole('link', { name: /US turbulence advisory map/i });
+    expect(turbulenceLink()).toHaveAttribute('href', '/travel/turbulence');
     fireEvent.click(screen.getByRole('button', { name: 'Day 3' }));
     fireEvent.click(screen.getByRole('button', { name: 'Fly' }));
+    expect(turbulenceLink()).toHaveAttribute('href', '/travel/turbulence');
     expect(screen.getByRole('button', { name: 'Today' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Tomorrow' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Day 3' })).toBeDisabled();

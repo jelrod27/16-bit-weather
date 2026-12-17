@@ -70,6 +70,8 @@
     "__tests__/pollen-fetch.test.ts",
     "__tests__/production-smoke-workflow.test.ts",
     "__tests__/weather-city-page-metadata.test.ts",
+    "__tests__/sitemap-seo.test.ts",
+    "__tests__/tool-page-seo.test.tsx",
     "lib/cron/**/*.ts",
     "lib/api/**/*.ts",
     "lib/aviation/**/*.ts",
