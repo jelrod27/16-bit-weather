@@ -554,6 +554,10 @@ export interface Database {
       [_ in never]: never
     }
     Functions: {
+      claim_api_rate_limit: {
+        Args: { p_key_hash: string; p_hourly: number; p_burst: number; p_burst_ms: number }
+        Returns: Json
+      }
       claim_guest_alert_email_slot: {
         Args: { p_recipient_hash: string }
         Returns: boolean

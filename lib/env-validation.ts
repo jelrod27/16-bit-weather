@@ -23,7 +23,7 @@ const envConfig: EnvConfig = {
   optional: {
     NEXT_PUBLIC_SUPABASE_URL: {
       name: 'NEXT_PUBLIC_SUPABASE_URL',
-      description: 'Supabase project URL (optional - for authentication)',
+      description: 'Supabase project URL (required for production quotas and authentication)',
     },
     NEXT_PUBLIC_SUPABASE_ANON_KEY: {
       name: 'NEXT_PUBLIC_SUPABASE_ANON_KEY',
@@ -84,7 +84,7 @@ const envConfig: EnvConfig = {
     },
     SUPABASE_SERVICE_ROLE_KEY: {
       name: 'SUPABASE_SERVICE_ROLE_KEY',
-      description: 'Supabase service role key for server tasks such as welcome email idempotency (optional).',
+      description: 'Supabase service role key (required for shared production quotas and privileged server tasks).',
     },
     SLACK_WEBHOOK_URL: {
       name: 'SLACK_WEBHOOK_URL',
@@ -112,11 +112,11 @@ const envConfig: EnvConfig = {
     },
     NEXT_PUBLIC_TURNSTILE_SITE_KEY: {
       name: 'NEXT_PUBLIC_TURNSTILE_SITE_KEY',
-      description: 'Cloudflare Turnstile site key (optional - guest Bitwatch signup and auth CAPTCHA).',
+      description: 'Cloudflare Turnstile site key (required for production guest Bitwatch signup and auth CAPTCHA).',
     },
     TURNSTILE_SECRET_KEY: {
       name: 'TURNSTILE_SECRET_KEY',
-      description: 'Cloudflare Turnstile secret for siteverify (optional - required to enforce CAPTCHA on guest subscribe).',
+      description: 'Cloudflare Turnstile secret for siteverify (required for production guest Bitwatch signup).',
     },
     BITWATCH_MANAGE_SECRET: {
       name: 'BITWATCH_MANAGE_SECRET',

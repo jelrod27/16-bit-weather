@@ -1,20 +1,8 @@
-jest.mock('next/server', () => ({
-  NextRequest: class MockNextRequest {
-    url: string
-    nextUrl: { searchParams: URLSearchParams }
+/** @jest-environment node */
 
-    constructor(url: string) {
-      this.url = url
-      this.nextUrl = { searchParams: new URL(url).searchParams }
-    }
-  },
-  NextResponse: {
-    json: jest.fn((body: unknown, init?: { status?: number; headers?: Record<string, string> }) => ({
-      status: init?.status || 200,
-      headers: init?.headers || {},
-      json: async () => body,
-    })),
-  },
+jest.mock('@/lib/radar/hrrr', () => ({
+  ...jest.requireActual('@/lib/radar/hrrr'),
+  fetchHrrrRunMetadataSafe: jest.fn().mockResolvedValue(null),
 }))
 
 const sampleManifest = {
@@ -66,10 +54,7 @@ describe('GET /api/radar/metadata', () => {
     expect(body.frames.length).toBe(3)
     expect(body.coverageRegion).toBe('us')
     expect(body.rainviewer.host).toContain('tilecache.rainviewer.com')
-    const cacheControl = typeof res.headers.get === 'function'
-      ? res.headers.get('Cache-Control')
-      : (res.headers as Record<string, string>)['Cache-Control']
-    expect(cacheControl).toContain('s-maxage=120')
+    expect(res.headers.get('Cache-Control')).toContain('s-maxage=120')
   })
 
   it('returns RainViewer metadata for international locations', async () => {

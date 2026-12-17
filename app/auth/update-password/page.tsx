@@ -1,5 +1,6 @@
 'use client'
 
+import { authErrorMessage } from '@/lib/auth/auth-errors'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -30,8 +31,7 @@ export default function UpdatePasswordPage() {
         if (!cancelled) {
           setHasSession(!!session)
         }
-      } catch (err) {
-        console.error('[update-password]', err)
+      } catch {
         if (!cancelled) {
           setHasSession(false)
         }
@@ -65,7 +65,7 @@ export default function UpdatePasswordPage() {
     try {
       const { error } = await updatePassword(password)
       if (error) {
-        setError(error.message)
+        setError(authErrorMessage(error.code))
       } else {
         setMessage('Password updated. Redirecting to your dashboard...')
         setTimeout(() => {
@@ -73,9 +73,8 @@ export default function UpdatePasswordPage() {
           router.refresh()
         }, 1500)
       }
-    } catch (err) {
-      console.error('[update-password]', err)
-      setError(err instanceof Error ? err.message : 'An error occurred')
+    } catch {
+      setError(authErrorMessage())
     } finally {
       setLoading(false)
     }

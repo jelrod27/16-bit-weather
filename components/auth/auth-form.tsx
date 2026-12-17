@@ -1,5 +1,6 @@
 'use client'
 
+import { authErrorMessage } from '@/lib/auth/auth-errors'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -69,12 +70,12 @@ export default function AuthForm({ mode: initialMode, initialError, next }: Auth
         captchaToken: submittedCaptchaToken,
       })
       if (error) {
-        setError(error.message)
+        setError(authErrorMessage(error.code))
       } else {
         setSuccess('Check your email for a sign-in link. It signs you in on this device and creates your account if you are new.')
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'An error occurred')
+    } catch {
+      setError(authErrorMessage())
     } finally {
       setLoading(false)
     }
@@ -92,7 +93,7 @@ export default function AuthForm({ mode: initialMode, initialError, next }: Auth
       if (mode === 'signin') {
         const { user, error } = await signIn({ email, password, captchaToken: submittedCaptchaToken })
         if (error) {
-          setError(error.message)
+          setError(authErrorMessage(error.code))
         } else if (user) {
           // Return the user to where they were (?next=), falling back to the
           // dashboard — consistent with the OAuth callback flow.
@@ -106,13 +107,13 @@ export default function AuthForm({ mode: initialMode, initialError, next }: Auth
           captchaToken: submittedCaptchaToken,
         })
         if (error) {
-          setError(error.message)
+          setError(authErrorMessage(error.code))
         } else {
           setSuccess('Check your email for a confirmation link to finish signing up.')
         }
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'An error occurred')
+    } catch {
+      setError(authErrorMessage())
     } finally {
       setLoading(false)
     }
@@ -128,10 +129,10 @@ export default function AuthForm({ mode: initialMode, initialError, next }: Auth
         validatedNext ? { redirectTo: validatedNext } : undefined
       )
       if (error) {
-        setError(error.message)
+        setError(authErrorMessage(error.code))
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'OAuth error occurred')
+    } catch {
+      setError(authErrorMessage())
     } finally {
       setLoading(false)
     }

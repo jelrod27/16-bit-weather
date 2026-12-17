@@ -6,7 +6,7 @@ import type { Database } from '@/lib/supabase/types'
 import { validateRedirectPath } from '@/lib/utils/redirect-validation'
 import { maybeSendWelcomeEmail } from '@/lib/services/welcome-email-service'
 import { resolvePostAuthRedirect } from '@/lib/auth/post-auth-redirect'
-import { sanitizeLogValue } from '@/lib/sanitize-log'
+import { authErrorCode } from '@/lib/auth/auth-errors'
 import { supabaseTimedFetch } from '@/lib/supabase/timed-fetch'
 
 async function handleAuthCallbackWelcome(user: {
@@ -28,15 +28,9 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get('code')
   const next = validateRedirectPath(searchParams.get('next'))
   const error = searchParams.get('error')
-  const errorDescription = searchParams.get('error_description')
 
   if (error) {
-    const safeError = sanitizeLogValue(error)
-    const safeErrorDescription = sanitizeLogValue(errorDescription)
-    console.error('[Auth Callback] OAuth error:', safeError, safeErrorDescription)
-    return NextResponse.redirect(
-      `${origin}/auth?error=${encodeURIComponent(errorDescription || error)}`,
-    )
+    return NextResponse.redirect(`${origin}/auth?error=${authErrorCode(error)}`)
   }
 
   if (!code) {
@@ -71,11 +65,7 @@ export async function GET(request: NextRequest) {
   const { data, error: exchangeError } = await supabase.auth.exchangeCodeForSession(code)
 
   if (exchangeError) {
-    const safeExchangeErrorMessage = sanitizeLogValue(exchangeError.message)
-    console.error('[Auth Callback] Exchange error:', safeExchangeErrorMessage)
-    return NextResponse.redirect(
-      `${origin}/auth?error=${encodeURIComponent(exchangeError.message)}`,
-    )
+    return NextResponse.redirect(`${origin}/auth?error=${authErrorCode(exchangeError.code)}`)
   }
 
   const user = data.user

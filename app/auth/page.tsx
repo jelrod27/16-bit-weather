@@ -1,3 +1,4 @@
+import { authErrorMessage } from '@/lib/auth/auth-errors'
 import AuthForm from '@/components/auth/auth-form'
 import { validateRedirectPath } from '@/lib/utils/redirect-validation'
 import type { Metadata } from 'next'
@@ -15,7 +16,7 @@ export default async function AuthPage({ searchParams }: AuthPageProps) {
   const params = searchParams ? await searchParams : {}
   const rawError = params.error
   const initialError =
-    typeof rawError === 'string' && rawError.length > 0 ? rawError : undefined
+    typeof rawError === 'string' && rawError.length > 0 ? authErrorMessage(rawError) : undefined
   const next =
     typeof params.next === 'string' && params.next.length > 0
       ? validateRedirectPath(params.next)

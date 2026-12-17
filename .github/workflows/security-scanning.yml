@@ -56,9 +56,12 @@ jobs:
 
           FOUND_SECRETS=0
           for pattern in "${PATTERNS[@]}"; do
-            if git grep -nE "$pattern" -- ':!*.example' ':!.gitignore' 2>/dev/null; then
-              echo "::error::Found potential secret matching pattern: $pattern"
+            if git grep -qE "$pattern" -- ':!*.example' ':!.gitignore' 2>/dev/null; then
+              echo "::error::Potential secret detected in tracked files."
               FOUND_SECRETS=1
+            elif [ "$?" -ne 1 ]; then
+              echo "::error::Could not complete the secret scan."
+              exit 1
             fi
           done
 

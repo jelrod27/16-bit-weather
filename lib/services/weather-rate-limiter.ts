@@ -12,8 +12,11 @@
  * - WEATHER_RATE_LIMIT_BURST_WINDOW_MS
  */
 
-import type { NextRequest} from 'next/server';
+import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { createServiceRoleSupabaseClient } from '@/lib/supabase/service-role-client';
+import type { Database } from '@/lib/supabase/types';
 import { getServerUser } from '@/lib/supabase/server';
 import { createTtlCache } from '@/lib/cache/ttl-cache';
 
@@ -28,14 +31,14 @@ type BucketLimits = {
 function parseEnvInt(value: string | undefined, defaultValue: number): number {
   if (!value) return defaultValue;
   const parsed = parseInt(value, 10);
-  return isNaN(parsed) || parsed <= 0 ? defaultValue : parsed;
+  return isNaN(parsed) || parsed <= 0 || parsed > 2147483647 ? defaultValue : parsed;
 }
 
 const HOURLY_WINDOW_MS = 60 * 60 * 1000;
-const DEFAULT_BURST_WINDOW_MS = parseEnvInt(
+const DEFAULT_BURST_WINDOW_MS = Math.min(HOURLY_WINDOW_MS, parseEnvInt(
   process.env.WEATHER_RATE_LIMIT_BURST_WINDOW_MS,
   300000,
-);
+));
 
 const BUCKET_LIMITS: Record<RateLimitBucket, BucketLimits> = {
   weather: {
@@ -54,7 +57,7 @@ function limitsFor(bucket: RateLimitBucket = 'weather'): BucketLimits {
   return BUCKET_LIMITS[bucket] ?? BUCKET_LIMITS.weather;
 }
 
-// In-memory rate limit stores
+// Local development and tests only.
 interface RateLimitEntry {
   count: number;
   resetTime: number;
@@ -62,16 +65,7 @@ interface RateLimitEntry {
   burstResetTime: number;
 }
 
-/**
- * An entry's lifetime IS the hourly window, so the cache's expiry replaces the
- * old `now > entry.resetTime` check and expired entries are swept on write —
- * no import-time `setInterval`, which started a real timer in every test that
- * imported this module.
- *
- * Deliberately unbounded: evicting under a size cap would let a flood of
- * distinct identifiers push out an active limit and reset someone's quota.
- */
-const rateLimitStore = createTtlCache<RateLimitEntry>({ ttlMs: HOURLY_WINDOW_MS });
+const rateLimitStore = createTtlCache<RateLimitEntry>({ ttlMs: HOURLY_WINDOW_MS, maxEntries: 4096 });
 
 export interface RateLimitResult {
   allowed: boolean;
@@ -85,7 +79,7 @@ export interface RateLimitResult {
 
 /**
  * Extract client identifier from request
- * Priority: Supabase user ID > x-forwarded-for IP > x-real-ip > 'anonymous'
+ * Priority: Supabase user ID, trusted ingress IP, then a shared anonymous quota.
  */
 export async function getClientIdentifier(request: NextRequest): Promise<string> {
   // Try to get authenticated user first
@@ -98,7 +92,12 @@ export async function getClientIdentifier(request: NextRequest): Promise<string>
     // Supabase not configured or error - fall through to IP
   }
 
-  // Fall back to IP address
+  // Use the platform-controlled header on Vercel. Other deployments must
+  // overwrite forwarding headers at their trusted ingress.
+  if (process.env.VERCEL === '1') {
+    return `ip:${request.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim() || 'anonymous'}`;
+  }
+
   const forwardedFor = request.headers.get('x-forwarded-for');
   const realIp = request.headers.get('x-real-ip');
   const ip = forwardedFor?.split(',')[0]?.trim() || realIp || 'anonymous';
@@ -188,7 +187,7 @@ export function checkRateLimit(
 export function createRateLimitResponse(result: RateLimitResult): NextResponse {
   const retryAfter = Math.ceil((result.burstResetTime - Date.now()) / 1000);
   const hourlyRetryAfter = Math.ceil((result.resetTime - Date.now()) / 1000);
-  const effectiveRetryAfter = result.burstRemaining === 0 ? retryAfter : hourlyRetryAfter;
+  const effectiveRetryAfter = Math.max(1, result.remaining === 0 ? hourlyRetryAfter : retryAfter);
 
   return NextResponse.json(
     {
@@ -217,6 +216,34 @@ export function createRateLimitResponse(result: RateLimitResult): NextResponse {
   );
 }
 
+const quotaSchema = z.object({
+  allowed: z.boolean(),
+  remaining: z.number().int().nonnegative(),
+  burstRemaining: z.number().int().nonnegative(),
+  resetTime: z.number().int().positive(),
+  burstResetTime: z.number().int().positive(),
+});
+
+async function claimSharedQuota(identifier: string, bucket: RateLimitBucket): Promise<RateLimitResult> {
+  const service = createServiceRoleSupabaseClient({ timeoutMs: 1500 });
+  if (!service) throw new Error('Missing rate limit store');
+
+  // Keep raw addresses and account IDs out of the table. Web Crypto also
+  // works in the Edge runtime used by image handlers.
+  const namespace = process.env.VERCEL_ENV || 'production';
+  const bytes = new TextEncoder().encode(`${namespace}:${bucket}:${identifier}`);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  const key = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+  const { hourly, burst, burstWindowMs } = limitsFor(bucket);
+  const args = {
+    p_key_hash: key, p_hourly: hourly, p_burst: burst, p_burst_ms: burstWindowMs,
+  } satisfies Database['public']['Functions']['claim_api_rate_limit']['Args'];
+  const { data, error } = await service.rpc('claim_api_rate_limit', args as never);
+  if (error) throw new Error('Rate limit claim failed');
+  const quota = quotaSchema.parse(data);
+  return { ...quota, limit: hourly, burstLimit: burst };
+}
+
 /**
  * Main rate limiting wrapper for weather API routes
  * Usage: Call this at the start of your route handler
@@ -230,7 +257,9 @@ export async function rateLimitRequest(
 > {
   try {
     const identifier = await getClientIdentifier(request);
-    const result = checkRateLimit(identifier, bucket);
+    const result = process.env.NODE_ENV === 'production'
+      ? await claimSharedQuota(identifier, bucket)
+      : checkRateLimit(identifier, bucket);
 
     if (!result.allowed) {
       return { allowed: false, response: createRateLimitResponse(result) };
@@ -248,22 +277,14 @@ export async function rateLimitRequest(
         'X-RateLimit-Burst-Reset': String(Math.ceil(result.burstResetTime / 1000)),
       },
     };
-  } catch (error) {
-    console.error('[weather-rate-limiter] Limiter failure, failing open:', error);
-    const now = Date.now();
-    const { hourly: hourlyLimit, burst: burstLimit, burstWindowMs } = limitsFor(bucket);
+  } catch {
+    console.error('[weather-rate-limiter] Could not verify request quota');
     return {
-      allowed: true,
-      result: {
-        allowed: true,
-        remaining: hourlyLimit,
-        resetTime: now + HOURLY_WINDOW_MS,
-        burstRemaining: burstLimit,
-        burstResetTime: now + burstWindowMs,
-        limit: hourlyLimit,
-        burstLimit,
-      },
-      headers: {},
+      allowed: false,
+      response: NextResponse.json(
+        { error: 'Service temporarily unavailable' },
+        { status: 503, headers: { 'Cache-Control': 'no-store', 'Retry-After': '5' } },
+      ),
     };
   }
 }

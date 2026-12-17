@@ -1,5 +1,17 @@
 import { withSentryConfig } from "@sentry/nextjs/config";
 
+// Fail the production deployment before serving a build with missing security settings.
+// Local builds and CI rendering checks use placeholders and never get a runtime bypass.
+if (process.env.VERCEL_ENV === 'production') {
+  const missing = [
+    'NEXT_PUBLIC_TURNSTILE_SITE_KEY',
+    'TURNSTILE_SECRET_KEY',
+    'NEXT_PUBLIC_SUPABASE_URL',
+    'SUPABASE_SERVICE_ROLE_KEY',
+  ].filter(name => !process.env[name]?.trim());
+  if (missing.length) throw new Error(`Missing production settings: ${missing.join(', ')}`);
+}
+
 // Bundle analyzer (only enabled when ANALYZE=true)
 // Use dynamic import to avoid ES module issues
 let withBundleAnalyzer = (config) => config;

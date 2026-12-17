@@ -9,11 +9,15 @@
 
 import { ImageResponse } from 'next/og'
 import type { NextRequest } from 'next/server'
+import { rateLimitRequest } from '@/lib/services/weather-rate-limiter'
 import { clampOgText } from '@/lib/og/clamp-text'
 
 export const runtime = 'edge'
 
 export async function GET(request: NextRequest) {
+  const quota = await rateLimitRequest(request, 'content')
+  if (!quota.allowed) return quota.response
+
   const { searchParams } = new URL(request.url)
   
   // Get parameters with defaults (clamped to bound layout & SVG work)
