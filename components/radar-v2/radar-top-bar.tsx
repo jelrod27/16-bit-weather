@@ -34,6 +34,7 @@ export function RadarTopBar({ onNavigate, locationName, onSearch, searchError, s
 
   return (
     <div
+      data-radar-header
       data-testid="radar-top-bar"
       className="pointer-events-none absolute inset-x-0 top-0 z-[2600] px-3 pt-[max(0.75rem,env(safe-area-inset-top))]"
     >

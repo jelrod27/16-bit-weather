@@ -64,6 +64,24 @@ test.describe('first-visit home', () => {
     await expect(page.getByRole('main').getByTestId('location-search-input')).toBeEnabled();
     await expect(page.getByRole('contentinfo')).toHaveCount(0);
     await expect(page.getByTestId('home-discovery').filter({ visible: true })).toHaveCount(0);
+
+    await page.getByText('Explore weather tools and city forecasts', { exact: true }).click();
+    const guides = page.getByRole('navigation', { name: 'Featured city weather pages' });
+    await expect(guides.locator('a[href="/weather/dallas-tx"]')).toBeVisible();
+    await expect(guides.locator('a[href="/weather/cleveland-oh"]')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'browse all US city climate guides' })).toHaveAttribute('href', '/weather');
+  });
+
+  test('city guides can be opened without JavaScript or a location', async ({ browser }) => {
+    const page = await browser.newPage({ javaScriptEnabled: false });
+    try {
+      await page.goto('/');
+      await page.getByText('Explore weather tools and city forecasts', { exact: true }).click();
+      const guides = page.getByRole('navigation', { name: 'Featured city weather pages' });
+      await expect(guides.locator('a[href="/weather/sacramento-ca"]')).toBeVisible();
+    } finally {
+      await page.close();
+    }
   });
 
   test('initial HTML has concise search guidance without a large intro', async ({ request }) => {

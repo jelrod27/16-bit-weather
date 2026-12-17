@@ -36,6 +36,56 @@ test.describe('Radar precipitation rendering and recovery', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
   })
 
+  test('keeps radar and independent county controls when the detailed basemap fails', async ({ page }) => {
+    await page.route('https://tiles.openfreemap.org/planet', route => route.abort())
+    await page.goto('/radar?lat=37.779&lon=-121.978&label=San+Ramon&layers=precip&zoom=11')
+    await waitForRadarToLoad(page)
+    await expect(page.locator('.radar-basemap-layer canvas')).toBeVisible()
+    await expect(page.locator('.radar-counties canvas')).toBeVisible()
+    await page.getByRole('button', { name: /layers/i }).click()
+    await expect(page.getByText(/Detailed map unavailable/)).toBeVisible()
+    await page.getByRole('checkbox', { name: /US county lines/ }).uncheck()
+    await expect(page.locator('.radar-counties')).toHaveCount(0)
+    await expect.poll(() => new URL(page.url()).searchParams.get('counties')).toBe('0')
+    await page.getByRole('button', { name: 'Regional view' }).click()
+    await expect.poll(() => new URL(page.url()).searchParams.get('zoom')).toBe('7')
+    await expect(page.locator('.radar-precip-layer canvas')).toBeVisible()
+  })
+
+  test('shares a panned view without moving the selected place or losing a paused rain-only frame', async ({ page }) => {
+    await page.goto('/radar?lat=37.779&lon=-121.978&label=San+Ramon&layers=precip&frame=4')
+    await waitForRadarToLoad(page)
+    const params = () => new URL(page.url()).searchParams
+    await expect.poll(() => Number(params().get('zoom'))).toBeGreaterThan(9)
+    const localZoom = Number(params().get('zoom'))
+    await page.locator('.ol-zoom-out').click()
+    await expect.poll(() => Number(params().get('zoom'))).toBeCloseTo(localZoom - 1, 3)
+    const start = params().get('center')
+    await page.mouse.move(420, 285)
+    await page.mouse.down()
+    await page.mouse.move(540, 300, { steps: 10 })
+    await page.mouse.up()
+    await expect.poll(() => params().get('center')).not.toBe(start)
+    const center = params().get('center')
+    expect(center).toBeTruthy()
+    const zoom = params().get('zoom')
+    await page.reload()
+    await waitForRadarToLoad(page)
+    await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible()
+    expect(params().get('lat')).toBe('37.779')
+    expect(params().get('center')).toBe(center)
+    expect(params().get('zoom')).toBe(zoom)
+    expect(params().get('layers')).toBe('precip')
+    expect(params().get('frame')).toBe('4')
+
+    // Force a fresh moveend from the restored OpenLayers view. Zooming preserves its center.
+    await page.locator('.ol-zoom-in').click()
+    await expect.poll(() => {
+      const current = params()
+      return { center: current.get('center'), zoom: Number(current.get('zoom')) }
+    }).toEqual({ center, zoom: localZoom })
+  })
+
   for (const mobile of [false, true]) {
     test(`draws precipitation pixels on ${mobile ? 'phone' : 'desktop'}`, async ({ page }) => {
       if (mobile) await page.setViewportSize({ width: 390, height: 844 })
@@ -87,7 +137,8 @@ test.describe('Radar precipitation rendering and recovery', () => {
         ? { status: 502, contentType: 'application/json', body: '{"error":"Failed to fetch radar tile"}' }
         : { contentType: 'image/png', body })
     })
-    await page.goto('/radar?lat=40.7&lon=-74&layers=precip')
+    // At local zoom one native tile can cover the entire viewport. Force a mixed tile set.
+    await page.goto('/radar?lat=40.7&lon=-74&layers=precip&zoom=7')
     await waitForRadarToLoad(page)
 
     await expect(page.getByTestId('radar-tile-status')).toContainText(/reload to try again/i)

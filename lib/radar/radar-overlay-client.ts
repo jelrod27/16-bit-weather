@@ -45,15 +45,15 @@ async function fetchOptionalJson<T>(
 }
 
 export async function fetchRadarOverlaySnapshot(
-  latitude: number,
-  longitude: number,
+  latitude: number | null,
+  longitude: number | null,
   signal: AbortSignal,
   fetchImpl: typeof fetch = fetch,
 ): Promise<RadarOverlaySnapshot> {
   const point = encodeURIComponent(`${latitude},${longitude}`)
   const [alerts, spc, reportsPayload] = await Promise.all([
     fetchOptionalJson<RadarFeatureCollection>(
-      `/api/weather/alerts?geojson=1&point=${point}`,
+      latitude == null || longitude == null ? '/api/weather/alerts?geojson=1' : `/api/weather/alerts?geojson=1&point=${point}`,
       signal,
       fetchImpl,
     ),

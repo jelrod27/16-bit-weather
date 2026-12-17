@@ -3,14 +3,16 @@
   "entry": [
     "app/**/*.{ts,tsx}",
     "sentry.*.config.ts",
-    "lighthouserc.js"
+    "lighthouserc.js",
+    "scripts/build-radar-counties.mjs"
   ],
   "project": [
     "app/**/*.{ts,tsx}",
     "components/**/*.{ts,tsx}",
     "hooks/**/*.{ts,tsx}",
     "lib/**/*.{ts,tsx}",
-    "__tests__/**/*.{ts,tsx}"
+    "__tests__/**/*.{ts,tsx}",
+    "scripts/build-radar-counties.mjs"
   ],
   "ignoreDependencies": [
     "ts-jest",

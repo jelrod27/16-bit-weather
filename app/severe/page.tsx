@@ -5,6 +5,8 @@
  * thunderstorm, tornado, wind, hail, and flood warnings. Server component
  * with a client leaf (SevereAlerts) for live alert polling.
  */
+import { Suspense } from 'react';
+import RainfallPanel from '@/components/severe/rainfall-outlook';
 import Link from 'next/link';
 import PageWrapper from '@/components/page-wrapper';
 import SPCOutlookTabs from '@/components/severe/SPCOutlookTabs';
@@ -48,6 +50,9 @@ export default function SeverePage() {
 
         {/* Alerts panel — polls every 5 min */}
         <SevereAlerts />
+        <Suspense fallback={<div id="rainfall">Loading rainfall outlook…</div>}>
+          <RainfallPanel />
+        </Suspense>
       </div>
 
       {/* Evergreen crawlable copy — the maps and alert list above are client-only */}

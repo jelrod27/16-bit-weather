@@ -14,6 +14,12 @@ export const FEATURED_CITY_SLUGS = [
   'philadelphia-pa',
   'seattle-wa',
   'miami-fl',
+  'dallas-tx',
+  'cleveland-oh',
+  'sacramento-ca',
+  'indianapolis-in',
+  'virginia-beach-va',
+  'honolulu-hi',
 ] as const
 
 export function getFeaturedCities() {

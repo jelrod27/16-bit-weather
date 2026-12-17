@@ -9,7 +9,7 @@ import { resolvePostAuthRedirect } from '@/lib/auth/post-auth-redirect'
 import { sanitizeLogValue } from '@/lib/sanitize-log'
 import { supabaseTimedFetch } from '@/lib/supabase/timed-fetch'
 
-export async function handleAuthCallbackWelcome(user: {
+async function handleAuthCallbackWelcome(user: {
   id: string
   email?: string
   email_confirmed_at?: string | null

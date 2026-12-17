@@ -51,6 +51,15 @@ const DANGLING_WORDS = new Set([
   'who', 'whose', 'why', 'with', 'within', 'without', 'would', 'your',
 ]);
 
+// These verbs can leave a clipped headline waiting for its object.
+const DANGLING_TITLE_WORDS = new Set([
+  ...DANGLING_WORDS,
+  'contain', 'contained', 'containing', 'contains',
+  'include', 'included', 'includes', 'including',
+  'reach', 'reached', 'reaches', 'reaching',
+  'require', 'required', 'requires', 'requiring',
+]);
+
 /**
  * Trailing tokens whose period ends an abbreviation, not a sentence. Anything
  * matching a dotted initialism ("U.S", "N.O.A.A") is caught separately.
@@ -120,8 +129,12 @@ export function leadSentences(paragraph: string, min: number, max: number): stri
   return lead.length > max ? trimToWords(lead, max) : lead;
 }
 
-/** Cut to `max` characters on a word boundary, with no trailing function word. */
-export function trimToWords(text: string, max: number): string {
+/** Cut to `max` characters on a word boundary and remove dangling words. */
+export function trimToWords(
+  text: string,
+  max: number,
+  danglingWords: ReadonlySet<string> = DANGLING_WORDS,
+): string {
   const clean = collapse(text);
   // Nothing was cut, so nothing dangles — a complete sentence keeps its period.
   if (clean.length <= max) return clean;
@@ -139,7 +152,7 @@ export function trimToWords(text: string, max: number): string {
     cut = cut.replace(/[\s,;:.!?/\-–—([{"'“‘]+$/, '');
     const words = cut.split(' ');
     const last = words[words.length - 1]?.toLowerCase().replace(/[^a-z']/g, '');
-    if (words.length > 1 && last && DANGLING_WORDS.has(last)) {
+    if (words.length > 1 && last && danglingWords.has(last)) {
       cut = words.slice(0, -1).join(' ');
     }
   }
@@ -160,7 +173,7 @@ export function buildPostTitle(
   const room = max - topic.length - 2;
   if (room < MIN_TITLE_PHRASE_LENGTH) return topic;
 
-  const phrase = trimToWords(theme, room);
+  const phrase = trimToWords(theme, room, DANGLING_TITLE_WORDS);
   if (phrase.length < MIN_TITLE_PHRASE_LENGTH) return topic;
   return `${topic}: ${phrase}`;
 }

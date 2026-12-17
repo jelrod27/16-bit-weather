@@ -43,7 +43,11 @@ export default function FeaturedCityLinks({
           {title}
         </h2>
         <p className="text-center text-xs font-mono text-muted-foreground mb-6 max-w-2xl mx-auto">
-          Live forecasts, climate guides, and monthly averages for major US cities.
+          Choose a city for a live forecast or{' '}
+          <Link href="/weather" className="text-primary underline underline-offset-2">
+            browse all US city climate guides
+          </Link>{' '}
+          to compare monthly averages.
         </p>
         <nav
           aria-label="Featured city weather pages"

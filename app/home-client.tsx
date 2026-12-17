@@ -101,6 +101,8 @@ function WeatherApp({ children }: WeatherAppProps): React.ReactElement {
     router.push(`/weather/${locationInputToSlug(trimmed)}`)
   }
 
+  const discovery = <div data-testid="home-discovery">{children}</div>
+
   return (
     <>
     <PageWrapper
@@ -165,7 +167,14 @@ function WeatherApp({ children }: WeatherAppProps): React.ReactElement {
         <SupportLink>Support 16-Bit Weather</SupportLink>
       </p>
     </PageWrapper>
-    <div hidden={!weather} data-testid="home-discovery">{children}</div>
+    {weather ? discovery : (
+      <details>
+        <summary className="cursor-pointer px-4 py-3 text-center text-sm text-primary underline underline-offset-2">
+          Explore weather tools and city forecasts
+        </summary>
+        {discovery}
+      </details>
+    )}
     </>
   )
 }

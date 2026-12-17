@@ -18,15 +18,21 @@ import {
   isRadarForecastFrame,
   isRadarFrameDelayed,
 } from '@/lib/radar'
+import { warningFrameMessage } from '@/lib/radar/warning-window'
 import { formatLocationTime } from '@/lib/format-location-time'
 import type { RadarTileHealth } from '@/lib/radar/radar-tile-recovery'
 import { useRadarMapEngine, type RadarCoordinates } from '@/hooks/useRadarMapEngine'
+import { useRadarObservation } from '@/hooks/useRadarObservation'
+import { useRadarFlashes } from '@/hooks/useRadarFlashes'
+import { useRadarMeasure } from '@/hooks/useRadarMeasure'
+import { useRadarGeography } from '@/hooks/useRadarGeography'
 import { useRadarNowcast } from '@/hooks/useRadarNowcast'
 import { useRadarOverlayLoader } from '@/hooks/useRadarOverlayLoader'
 import { useRadarUrlSnapshot, useRadarUrlState } from '@/hooks/useRadarUrlState'
 import type { RadarNowcastSnapshot } from '@/lib/radar/radar-nowcast'
 
 export interface UseRadarControllerProps {
+  national?: boolean
   selectedWarning?: NWSAlertDetail | null
   latitude?: number
   longitude?: number
@@ -47,8 +53,12 @@ export interface UseRadarControllerProps {
 
 export type UseRadarControllerResult = {
   mapRef: RefObject<HTMLDivElement | null>
+  showRadarArea: (area: 'local' | 'regional' | 'national') => void
   isFullPage: boolean
   isWidget: boolean
+  observations?: ReturnType<typeof useRadarObservation | typeof useRadarFlashes>[]
+  measure?: ReturnType<typeof useRadarMeasure>
+  geography: ReturnType<typeof useRadarGeography>
   tilePreferences: RadarTilePreferences
   locationName?: string
   onLocationSearch?: (location: string) => void
@@ -72,6 +82,7 @@ export type UseRadarControllerResult = {
   opacity: number
   setOpacity: (opacity: number) => void
   setTilePreferences: (preferences: RadarTilePreferences) => void
+  warningMessage: string | null
   alertsGeoJson: RadarFeatureCollection | null
   spcGeoJson: RadarFeatureCollection | null
   stormReports: RadarStormReport[]
@@ -100,6 +111,7 @@ export type UseRadarControllerResult = {
 }
 
 export function useRadarController({
+  national,
   selectedWarning,
   latitude,
   longitude,
@@ -126,14 +138,19 @@ export function useRadarController({
   const parsedUrlStateRef = useRadarUrlSnapshot()
 
   const map = useRadarMapEngine({
+    national,
     selectedWarning,
     latitude,
     longitude,
     markerLocation,
+    locationName,
+    isFullPage,
     parsedUrlStateRef,
   })
 
   const overlay = useRadarOverlayLoader({
+    national,
+    now,
     latitude,
     longitude,
     isFullPage,
@@ -144,10 +161,15 @@ export function useRadarController({
     coverageLayerRef: map.coverageLayerRef,
   })
 
+  const measure = useRadarMeasure(map.mapInstanceRef, markerLocation)
+  const geography = useRadarGeography(
+    map.mapInstanceRef, isFullPage, overlay.tilePreferences, selectedWarning ? null : markerLocation, locationName,
+  )
+
   const nowcast = useRadarNowcast({
     latitude,
     longitude,
-    enabled: isFullPage && !isWidget,
+    enabled: isFullPage && !isWidget && !national && !selectedWarning,
   })
   const effectiveTimeZone = timeZone || nowcast?.timezone || undefined
 
@@ -157,7 +179,8 @@ export function useRadarController({
     frames: overlay.frames,
     activeLayers: overlay.activeLayers,
     tilePreferences: overlay.tilePreferences,
-    mapInstanceRef: map.mapInstanceRef,
+    camera: map.camera,
+    shareUrl: shareConfig?.url,
     frameIndex: overlay.frameIndex,
     setFrameIndex: overlay.setFrameIndex,
     isPlaying: overlay.isPlaying,
@@ -168,6 +191,26 @@ export function useRadarController({
 
   const frames = overlay.frames ?? []
   const currentFrame = frames[overlay.frameIndex]
+  const warningMessage = selectedWarning
+    ? warningFrameMessage(selectedWarning, currentFrame?.timestamp ?? now, now)
+    : null
+  const { mapInstanceRef, setInspector } = map
+  useEffect(() => {
+    if (!selectedWarning) return
+    for (const layer of mapInstanceRef.current?.getLayers().getArray() ?? []) {
+      if (layer.get('name') === 'selectedWarning') layer.setVisible(!warningMessage)
+    }
+  }, [mapInstanceRef, warningMessage, selectedWarning])
+  const inspectedId = map.inspector?.warningId
+  useEffect(() => {
+    if (!inspectedId) return
+    if (selectedWarning?.id === inspectedId && selectedWarning.geometry && !warningMessage) return
+    if (overlay.activeLayers.alerts && overlay.alertsGeoJson?.features.some(
+      feature => feature.geometry && feature.properties?.id === inspectedId,
+    )) return
+    setInspector(previous => previous?.warningId === inspectedId ? null : previous)
+  }, [inspectedId, selectedWarning, warningMessage, overlay.activeLayers.alerts, overlay.alertsGeoJson, setInspector])
+
   let latestObservedFrame: RadarFrame | undefined
   let latestObservedIndex = Math.max(0, frames.length - 1)
   let observedFrameCount = 0
@@ -179,6 +222,9 @@ export function useRadarController({
     }
   }
   const isForecastFrame = isRadarForecastFrame(currentFrame)
+  const satellite = useRadarObservation('satellite', mapInstanceRef, map.camera, currentFrame?.timestamp ?? null, isForecastFrame)
+  const lightning = useRadarObservation('lightning', mapInstanceRef, map.camera, currentFrame?.timestamp ?? null, isForecastFrame)
+  const flashes = useRadarFlashes(mapInstanceRef, currentFrame?.timestamp ?? null, isForecastFrame)
   const isLiveFrame = latestObservedFrame
     ? currentFrame === latestObservedFrame
     : (currentFrame?.isLive ?? false)
@@ -190,13 +236,17 @@ export function useRadarController({
 
   return {
     mapRef: map.mapRef,
+    showRadarArea: map.showRadarArea,
     isFullPage,
     isWidget,
+    geography,
+    measure,
+    observations: [satellite, lightning, flashes],
     tilePreferences: overlay.tilePreferences,
     locationName,
     onLocationSearch,
     searchError,
-    shareConfig,
+    shareConfig: shareConfig && url.shareUrl ? { ...shareConfig, url: url.shareUrl } : shareConfig,
     metadata: overlay.metadata,
     nowcast,
     effectiveTimeZone,
@@ -211,6 +261,7 @@ export function useRadarController({
     opacity: overlay.opacity,
     setOpacity: overlay.setOpacity,
     setTilePreferences: overlay.setTilePreferences,
+    warningMessage: warningMessage ?? (overlay.activeLayers.alerts ? overlay.alertNotice : null),
     alertsGeoJson: overlay.alertsGeoJson,
     spcGeoJson: overlay.spcGeoJson,
     stormReports: overlay.stormReports,

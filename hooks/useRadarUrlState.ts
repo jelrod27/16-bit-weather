@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
 import type { ParsedRadarUrlState, RadarFrame, RadarMetadata, RadarShareLayerState, RadarTilePreferences } from '@/lib/radar'
 import { isRadarForecastFrame, mergeRadarUrlParams, parseRadarUrlState, serializeRadarUrlParams } from '@/lib/radar'
 import {
@@ -11,7 +11,7 @@ import {
   URL_SYNC_DEBOUNCE_MS,
 } from '@/components/radar-v2/radar-constants'
 
-import type Map from 'ol/Map'
+import type { RadarCamera } from '@/lib/radar/radar-camera'
 
 const FRAME_LOAD_POLL_MS = 150
 
@@ -27,7 +27,8 @@ export interface UseRadarUrlStateProps {
   frames: RadarFrame[]
   activeLayers: RadarShareLayerState
   tilePreferences: RadarTilePreferences
-  mapInstanceRef: RefObject<Map | null>
+  camera: RadarCamera | null
+  shareUrl?: string
   frameIndex: number
   setFrameIndex: (index: number) => void
   isPlaying: boolean
@@ -37,6 +38,7 @@ export interface UseRadarUrlStateProps {
 }
 
 export interface UseRadarUrlStateResult {
+  shareUrl?: string
   suspendUrlSync: () => void
   speed: 0.5 | 1 | 2
   setSpeed: (speed: 0.5 | 1 | 2) => void
@@ -53,7 +55,8 @@ export function useRadarUrlState({
   frames,
   activeLayers,
   tilePreferences,
-  mapInstanceRef,
+  camera,
+  shareUrl,
   frameIndex,
   setFrameIndex,
   isPlaying,
@@ -61,7 +64,6 @@ export function useRadarUrlState({
   frameIndexRef,
   isFrameLoadingRef,
 }: UseRadarUrlStateProps): UseRadarUrlStateResult {
-  const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
 
@@ -123,31 +125,40 @@ export function useRadarUrlState({
   }
   const syncedFrameIndex = isPlaying ? latestObservedIndex : frameIndex
 
+  // Share buttons reflect a move immediately, even during the URL debounce.
+  const radarParams = serializeRadarUrlParams({
+    layers: activeLayers,
+    preserveLayers: metadata?.coverageRegion === 'us',
+    frameIndex: syncedFrameIndex,
+    paused: !isPlaying,
+    zoom: camera?.zoom ?? null,
+    center: camera,
+    frameCount: frames.length,
+    defaultFrameIndex: latestObservedIndex,
+    tilePreferences,
+  })
+  const shared = shareUrl ? new URL(shareUrl, 'https://www.16bitweather.co') : null
+  if (shared && camera) shared.search = mergeRadarUrlParams(shared.searchParams, radarParams).toString()
+  const next = mergeRadarUrlParams(new URLSearchParams(searchParams.toString()), radarParams).toString()
+
   useEffect(() => {
-    if (!isFullPage || !metadata || frames.length === 0) return
+    // Keep the shared center and zoom intact until OpenLayers reports its first view.
+    if (!isFullPage || !camera || !metadata || frames.length === 0) return
     if (urlSyncTimerRef.current != null) window.clearTimeout(urlSyncTimerRef.current)
     urlSyncTimerRef.current = window.setTimeout(() => {
       if (urlSyncSuspendedRef.current) return
-      const radarParams = serializeRadarUrlParams({
-        layers: activeLayers,
-        frameIndex: syncedFrameIndex,
-        zoom: mapInstanceRef.current?.getView().getZoom() ?? null,
-        frameCount: frames.length,
-        defaultFrameIndex: latestObservedIndex,
-        tilePreferences,
-      })
-      const merged = mergeRadarUrlParams(new URLSearchParams(searchParams.toString()), radarParams)
-      const next = merged.toString()
       const current = searchParams.toString()
       if (next !== current) {
-        router.replace(next ? `${pathname}?${next}` : pathname, { scroll: false })
+        // Camera and display preferences are entirely client-side. Navigating to
+        // the route here can unmount the open control sheet during rapid edits.
+        window.history.replaceState(null, '', next ? `${pathname}?${next}` : pathname)
       }
     }, URL_SYNC_DEBOUNCE_MS)
 
     return () => {
       if (urlSyncTimerRef.current != null) window.clearTimeout(urlSyncTimerRef.current)
     }
-  }, [activeLayers, frames.length, isFullPage, latestObservedIndex, metadata, pathname, router, searchParams, syncedFrameIndex, tilePreferences, mapInstanceRef])
+  }, [camera, frames.length, isFullPage, metadata, next, pathname, searchParams])
 
   const handlePlayPause = useCallback(() => {
     const nextPlaying = !isPlaying
@@ -192,6 +203,7 @@ export function useRadarUrlState({
   }, [frameIndexRef, frames, setIsPlaying, setFrameIndex])
 
   return {
+    shareUrl: shared?.href,
     suspendUrlSync,
     speed,
     setSpeed,

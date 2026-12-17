@@ -368,9 +368,22 @@ test.describe('Radar Map', () => {
     // Forecast frame -> Forecast · +20m
     currentAge = 10;
     includeForecast = true;
+    const flashRequests: string[] = [];
+    await page.route('**/api/radar/flashes**', route => {
+      const end = new URL(route.request().url()).searchParams.get('end')!;
+      flashRequests.push(end);
+      return route.fulfill({ json: { through: Number(end), status: 'complete', flashes: [[Number(end), -74, 40.71]] } });
+    });
     await page.reload({ waitUntil: 'domcontentloaded' });
     await waitForRadarToLoad(page);
+    await page.getByRole('button', { name: 'Layers', exact: true }).click();
+    await page.getByRole('checkbox', { name: 'Lightning flashes' }).check();
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(page.locator('.radar-flashes canvas')).toBeVisible();
     await page.getByRole('slider', { name: 'Radar timeline' }).fill('4');
     await expect(page.getByTestId('radar-frame-status')).toHaveText('Forecast · +20m');
+    await expect(page.locator('.radar-flashes')).toHaveCount(0);
+    await expect(page.getByText(/Observations hidden during forecast/)).toBeVisible();
+    expect(flashRequests).toEqual([String(fixedNowMs - 10 * 60000)]);
   });
 });

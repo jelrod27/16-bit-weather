@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import { Plane, Car } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { TRIP_DAY_LABELS } from './trip-types';
@@ -39,7 +40,11 @@ export default function TravelHub({
         <p className="font-mono text-xs font-bold uppercase tracking-wide text-primary">Weather for your journey</p>
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Travel Hub</h1>
         <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-          Check your route, then explore the bigger picture across U.S. roads and airports.
+          Check road and airport conditions or explore the{' '}
+          <Link href="/travel/turbulence" className="text-primary underline underline-offset-2">
+            US turbulence advisory map
+          </Link>{' '}
+          by time and altitude.
         </p>
       </header>
 

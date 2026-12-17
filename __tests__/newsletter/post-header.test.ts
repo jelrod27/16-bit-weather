@@ -85,6 +85,14 @@ describe('buildPostTitle', () => {
     expect(title.endsWith(' ')).toBe(false)
   })
 
+  it('drops a trailing verb when cutting the theme removes its object', () => {
+    const title = buildPostTitle(
+      'Paleoclimate',
+      'Antarctica’s EPICA Dome C ice core reaches roughly 800,000 years into the past, preserving ancient air.',
+    )
+    expect(title).toBe('Paleoclimate: Antarctica’s EPICA Dome C ice core')
+  })
+
   it('falls back to the topic title when the model returns nothing usable', () => {
     expect(buildPostTitle('Volcanoes & Atmospheric Impact', '')).toBe(
       'Volcanoes & Atmospheric Impact',

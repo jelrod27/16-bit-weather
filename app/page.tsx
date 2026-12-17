@@ -5,12 +5,11 @@
  * Licensed under Fair Source License, Version 0.9
  *
  * Server Component wrapper for SEO optimization
- * PERFORMANCE: Uses streaming SSR with Suspense for faster LCP
+ * Keep the search and city guides in the initial HTML.
  */
 
 import type { Metadata } from 'next'
-import { Suspense } from 'react'
-import dynamic from 'next/dynamic'
+import HomeClient from './home-client'
 import { safeJsonLd } from '@/lib/utils'
 import FeaturedCityLinks from '@/components/featured-city-links'
 import HomeSeoContent from '@/components/home/home-seo-content'
@@ -21,12 +20,6 @@ import {
   HOMEPAGE_TITLE,
 } from '@/lib/seo/homepage'
 import type { ReactElement } from 'react'
-
-// PERFORMANCE: Use next/dynamic for proper SSR streaming with fallback
-// This enables the server-rendered shell to display immediately as LCP
-const HomeClient = dynamic(() => import('./home-client'), {
-  ssr: true, // Enable SSR but lazy-load the component
-})
 
 export const metadata: Metadata = {
   title: HOMEPAGE_TITLE,
@@ -121,20 +114,6 @@ const jsonLd = {
   ],
 }
 
-/**
- * Compact server-rendered guidance while the interactive search loads.
- */
-function HomePageShell() {
-  return (
-    <div className="min-h-screen bg-background px-4 py-6">
-      <div className="mx-auto max-w-2xl">
-        <p className="mb-3 text-center text-sm text-muted-foreground">Allow location access, or search for a location.</p>
-        <div className="h-12 rounded-md border border-border bg-muted animate-pulse" aria-hidden="true" />
-      </div>
-    </div>
-  )
-}
-
 export default function HomePage(): ReactElement {
   return (
     <>
@@ -144,13 +123,10 @@ export default function HomePage(): ReactElement {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
-      {/* PERFORMANCE: Suspense boundary for streaming - shell renders server-side */}
-      <Suspense fallback={<HomePageShell />}>
-        <HomeClient>
-          <HomeSeoContent />
-          <FeaturedCityLinks title="Weather by city" />
-        </HomeClient>
-      </Suspense>
+      <HomeClient>
+        <HomeSeoContent />
+        <FeaturedCityLinks title="Weather by city" />
+      </HomeClient>
     </>
   )
 }

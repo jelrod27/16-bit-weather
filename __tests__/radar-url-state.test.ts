@@ -7,12 +7,42 @@ import {
   serializeRadarUrlParams,
 } from '@/lib/radar/radar-url-state'
 
+import { localRadarZoom } from '@/lib/radar/radar-camera'
+
 describe('radar-url-state', () => {
+  it('fits the same distance on different screen sizes and respects the renderer limit', () => {
+    const phone = localRadarZoom(37.779, 390)
+    const desktop = localRadarZoom(37.779, 1440)
+    expect(phone).toBeCloseTo(9.54, 1)
+    expect(desktop - phone).toBeCloseTo(Math.log2(1440 / 390))
+    expect(localRadarZoom(0, 3840)).toBe(12)
+    expect(parseRadarUrlState(new URLSearchParams('zoom=18')).zoom).toBe(16)
+  })
+
+  it('round-trips a paused latest observation and an independent camera for a US rain-only view', () => {
+    const params = serializeRadarUrlParams({
+      layers: DEFAULT_RADAR_LAYERS, preserveLayers: true, paused: true, frameIndex: 12,
+      defaultFrameIndex: 12, frameCount: 25, zoom: 9.542, center: { latitude: 0, longitude: -121.87345 },
+    })
+    const merged = mergeRadarUrlParams(new URLSearchParams('lat=37&lon=-122&center=1,2&warning=abc'), params)
+    expect(merged.get('lat')).toBe('37')
+    expect(merged.get('warning')).toBe('abc')
+    expect(parseRadarUrlState(merged)).toMatchObject({
+      center: { latitude: 0, longitude: -121.87345 }, zoom: 9.542, frameIndex: 12,
+      explicitLayers: true, layers: DEFAULT_RADAR_LAYERS,
+    })
+  })
+
+  it.each(['0,', '1,2,3', '86,0', 'NaN,1', '0,181'])('ignores malformed center %s', center => {
+    expect(parseRadarUrlState(new URLSearchParams({ center })).center).toBeNull()
+  })
+
   it('returns defaults when radar params are absent', () => {
     expect(parseRadarUrlState(new URLSearchParams('location=Chicago'))).toEqual({
       layers: DEFAULT_RADAR_LAYERS,
       frameIndex: null,
       zoom: null,
+      center: null,
       tilePreferences: DEFAULT_RADAR_TILE_PREFERENCES,
       explicitLayers: false,
     })
@@ -40,7 +70,7 @@ describe('radar-url-state', () => {
     })
   })
 
-  it('omits default radar params when serializing', () => {
+  it('keeps a regional zoom even when other params are defaults', () => {
     const params = serializeRadarUrlParams({
       layers: DEFAULT_RADAR_LAYERS,
       frameIndex: 48,
@@ -49,7 +79,7 @@ describe('radar-url-state', () => {
     })
 
     expect(params.get('layers')).toBeNull()
-    expect(params.get('zoom')).toBeNull()
+    expect(params.get('zoom')).toBe('7')
     expect(params.get('frame')).toBeNull()
   })
 

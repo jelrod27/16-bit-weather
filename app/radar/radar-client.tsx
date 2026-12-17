@@ -102,7 +102,9 @@ export default function RadarClient() {
     },
     [searchParams, urlLocation],
   )
-  const targetLocation = coordinateTarget ? null : urlLocation || (warningId ? null : currentLocation)
+  const overview = searchParams.get('overview') === 'us'
+  const targetLocation = coordinateTarget ? null : urlLocation || (warningId || overview ? null : currentLocation)
+  const national = !targetLocation && !coordinateTarget && !warningId
 
   useEffect(() => {
     let cancelled = false
@@ -173,19 +175,21 @@ export default function RadarClient() {
       }
     }
 
-    return coordinateTarget
-  }, [coordinateTarget, weatherData, warning])
+    // Used for choosing the regional manifest only. Never persist it as a place.
+    return national ? { latitude: 39.8283, longitude: -98.5795, label: 'US overview' } : coordinateTarget
+  }, [coordinateTarget, weatherData, warning, national])
 
   const forecastReturn = getWeatherJourneyLinks({
     location: activeTarget?.label || targetLocation || 'Weather',
     coordinates: activeTarget ? { lat: activeTarget.latitude, lon: activeTarget.longitude } : undefined,
   }).forecast
   const returnHref = warningId ? radarWarningReturnHref(warningId, searchParams.get('returnTo'))
-    : getWeatherReturnHref(searchParams.get('returnTo')) || (activeTarget || targetLocation ? forecastReturn : '/')
+    : national ? '/' : getWeatherReturnHref(searchParams.get('returnTo')) || (activeTarget || targetLocation ? forecastReturn : '/')
   const returnLabel = warningId ? 'Back to warning' : returnHref.startsWith('/hourly') ? 'Back to hourly' : 'Back to forecast'
   const learnHref = getWeatherLessonHref('radar', `/radar?${searchParams}`)
 
   const shareUrl = useMemo(() => {
+    if (national) return 'https://www.16bitweather.co/radar?overview=us'
     if (!activeTarget) return 'https://www.16bitweather.co/radar'
 
     const params = new URLSearchParams(searchParams.toString())
@@ -197,7 +201,7 @@ export default function RadarClient() {
     params.set('lat', String(activeTarget.latitude))
     params.set('lon', String(activeTarget.longitude))
     return `https://www.16bitweather.co/radar?${params.toString()}`
-  }, [activeTarget, weatherData, searchParams])
+  }, [activeTarget, weatherData, searchParams, national])
 
   const handleRadarSearch = (location: string) => {
     const trimmed = location.trim()
@@ -248,13 +252,15 @@ export default function RadarClient() {
   return (
     <div className="fixed inset-0 z-40 flex flex-col overflow-hidden bg-black">
       <RadarShell
+        key={JSON.stringify([national, warningId, activeTarget.latitude, activeTarget.longitude])}
+        national={national}
         selectedWarning={warning}
         returnHref={returnHref}
         returnLabel={returnLabel}
         learnHref={learnHref}
         latitude={activeTarget.latitude}
         longitude={activeTarget.longitude}
-        markerLocation={selectedPlace}
+        markerLocation={national ? null : selectedPlace}
         locationName={activeTarget.label}
         timeZone={weatherData?.timezone || searchParams.get('tz') || undefined}
         theme={theme || 'nord'}

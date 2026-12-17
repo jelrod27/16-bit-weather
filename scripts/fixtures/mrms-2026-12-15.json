@@ -1,0 +1,131 @@
+{
+  "captured": 1797349564493,
+  "times": [ 1797325212000, 1797325454000, 1797325681000, 1797325926000, 1797326147000, 1797326409000, 1797326646000, 1797326889000, 1797327123000, 1797327357000, 1797327596000, 1797327847000, 1797328071000, 1797328302000, 1797328560000, 1797328813000, 1797329060000, 1797329290000, 1797329514000, 1797329777000, 1797330013000, 1797330258000, 1797330476000, 1797330733000, 1797330948000, 1797331209000, 1797331435000, 1797331679000, 1797331913000, 1797332169000, 1797332420000, 1797332639000, 1797332874000, 1797333128000, 1797333352000, 1797333598000, 1797333840000, 1797334090000, 1797334320000, 1797334552000, 1797334803000, 1797335048000, 1797335295000, 1797335535000, 1797335778000, 1797335992000, 1797336250000, 1797336497000, 1797336727000, 1797336976000, 1797337216000, 1797337433000, 1797337671000, 1797337920000, 1797338175000, 1797338399000, 1797338650000, 1797338891000, 1797339130000, 1797339367000, 1797339590000, 1797339838000, 1797340083000, 1797340327000, 1797340544000, 1797340805000, 1797341037000, 1797341274000, 1797341528000, 1797341757000, 1797341998000, 1797342250000, 1797342488000, 1797342718000, 1797342968000, 1797343196000, 1797343447000, 1797343695000, 1797343910000, 1797344160000, 1797344399000, 1797344636000, 1797344875000, 1797345110000, 1797345365000, 1797345607000, 1797345850000, 1797346082000, 1797346316000, 1797346567000, 1797346806000, 1797347047000, 1797347274000, 1797347533000, 1797347758000, 1797347994000, 1797348231000, 1797348491000, 1797348728000, 1797348946000, 1797349194000 ],
+  "rv": [ 1797342000000, 1797342600000, 1797343200000, 1797343800000, 1797344400000, 1797345000000, 1797345600000, 1797346200000, 1797346800000, 1797347400000, 1797348000000, 1797348600000, 1797349200000 ],
+  "pairs": [
+    {
+      "time": 1797348000000,
+      "path": "/v2/radar/b28c89459a87",
+      "mrms": 1797347994000,
+      "offsetSeconds": 6
+    },
+    {
+      "time": 1797348600000,
+      "path": "/v2/radar/7ef04473df40",
+      "mrms": 1797348491000,
+      "offsetSeconds": 109
+    },
+    {
+      "time": 1797349200000,
+      "path": "/v2/radar/ab10d274a170",
+      "mrms": 1797349194000,
+      "offsetSeconds": 6
+    }
+  ],
+  "views": [
+    {
+      "site": "storm",
+      "lat": 28,
+      "lon": -81,
+      "x": 35,
+      "y": 53,
+      "bbox": [
+        -9079495.967826376,
+        3130860.6785608195,
+        -8766409.899970295,
+        3443946.746416902
+      ],
+      "metersPerPixel": 539.9191210374887
+    },
+    {
+      "site": "dry",
+      "lat": 36,
+      "lon": -97,
+      "x": 29,
+      "y": 50,
+      "bbox": [
+        -10958012.374962868,
+        4070118.8821290657,
+        -10644926.307106785,
+        4383204.9499851465
+      ],
+      "metersPerPixel": 494.7108390578091
+    },
+    {
+      "site": "edge",
+      "lat": 37.8,
+      "lon": -69,
+      "x": 39,
+      "y": 49,
+      "bbox": [
+        -7827151.696402049,
+        4383204.9499851465,
+        -7514065.628545966,
+        4696291.017841229
+      ],
+      "metersPerPixel": 483.1768082450755
+    }
+  ],
+  "playbackMs": {
+    "rainviewer": [
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      6,
+      5,
+      6
+    ],
+    "mrms": [
+      12,
+      13,
+      12,
+      12,
+      12,
+      13,
+      12,
+      13,
+      12
+    ]
+  },
+  "samples": [
+    { "provider": "rainviewer", "pass": "first", "site": "storm", "valid": "2026-12-15T15:20:00.000Z", "bytes": 115701, "elapsed": 516 },
+    { "provider": "mrms", "pass": "first", "site": "storm", "valid": "2026-12-15T15:19:54.000Z", "bytes": 80027, "elapsed": 11 },
+    { "provider": "rainviewer", "pass": "repeat", "site": "storm", "valid": "2026-12-15T15:20:00.000Z", "bytes": 115701, "elapsed": 187 },
+    { "provider": "mrms", "pass": "repeat", "site": "storm", "valid": "2026-12-15T15:19:54.000Z", "bytes": 80027, "elapsed": 11 },
+    { "provider": "rainviewer", "pass": "first", "site": "storm", "valid": "2026-12-15T15:30:00.000Z", "bytes": 115531, "elapsed": 180 },
+    { "provider": "mrms", "pass": "first", "site": "storm", "valid": "2026-12-15T15:28:11.000Z", "bytes": 80671, "elapsed": 24 },
+    { "provider": "rainviewer", "pass": "repeat", "site": "storm", "valid": "2026-12-15T15:30:00.000Z", "bytes": 115531, "elapsed": 172 },
+    { "provider": "mrms", "pass": "repeat", "site": "storm", "valid": "2026-12-15T15:28:11.000Z", "bytes": 80671, "elapsed": 55 },
+    { "provider": "rainviewer", "pass": "first", "site": "storm", "valid": "2026-12-15T15:40:00.000Z", "bytes": 118735, "elapsed": 171 },
+    { "provider": "mrms", "pass": "first", "site": "storm", "valid": "2026-12-15T15:39:54.000Z", "bytes": 82884, "elapsed": 89 },
+    { "provider": "rainviewer", "pass": "repeat", "site": "storm", "valid": "2026-12-15T15:40:00.000Z", "bytes": 118735, "elapsed": 170 },
+    { "provider": "mrms", "pass": "repeat", "site": "storm", "valid": "2026-12-15T15:39:54.000Z", "bytes": 82884, "elapsed": 14 },
+    { "provider": "rainviewer", "pass": "first", "site": "dry", "valid": "2026-12-15T15:20:00.000Z", "bytes": 1096, "elapsed": 131 },
+    { "provider": "mrms", "pass": "first", "site": "dry", "valid": "2026-12-15T15:19:54.000Z", "bytes": 2659, "elapsed": 9 },
+    { "provider": "rainviewer", "pass": "repeat", "site": "dry", "valid": "2026-12-15T15:20:00.000Z", "bytes": 1096, "elapsed": 113 },
+    { "provider": "mrms", "pass": "repeat", "site": "dry", "valid": "2026-12-15T15:19:54.000Z", "bytes": 2659, "elapsed": 10 },
+    { "provider": "rainviewer", "pass": "first", "site": "dry", "valid": "2026-12-15T15:30:00.000Z", "bytes": 1121, "elapsed": 114 },
+    { "provider": "mrms", "pass": "first", "site": "dry", "valid": "2026-12-15T15:28:11.000Z", "bytes": 2659, "elapsed": 9 },
+    { "provider": "rainviewer", "pass": "repeat", "site": "dry", "valid": "2026-12-15T15:30:00.000Z", "bytes": 1121, "elapsed": 113 },
+    { "provider": "mrms", "pass": "repeat", "site": "dry", "valid": "2026-12-15T15:28:11.000Z", "bytes": 2659, "elapsed": 10 },
+    { "provider": "rainviewer", "pass": "first", "site": "dry", "valid": "2026-12-15T15:40:00.000Z", "bytes": 1151, "elapsed": 113 },
+    { "provider": "mrms", "pass": "first", "site": "dry", "valid": "2026-12-15T15:39:54.000Z", "bytes": 2659, "elapsed": 55 },
+    { "provider": "rainviewer", "pass": "repeat", "site": "dry", "valid": "2026-12-15T15:40:00.000Z", "bytes": 1151, "elapsed": 113 },
+    { "provider": "mrms", "pass": "repeat", "site": "dry", "valid": "2026-12-15T15:39:54.000Z", "bytes": 2659, "elapsed": 12 },
+    { "provider": "rainviewer", "pass": "first", "site": "edge", "valid": "2026-12-15T15:20:00.000Z", "bytes": 7698, "elapsed": 115 },
+    { "provider": "mrms", "pass": "first", "site": "edge", "valid": "2026-12-15T15:19:54.000Z", "bytes": 7565, "elapsed": 45 },
+    { "provider": "rainviewer", "pass": "repeat", "site": "edge", "valid": "2026-12-15T15:20:00.000Z", "bytes": 7698, "elapsed": 115 },
+    { "provider": "mrms", "pass": "repeat", "site": "edge", "valid": "2026-12-15T15:19:54.000Z", "bytes": 7565, "elapsed": 11 },
+    { "provider": "rainviewer", "pass": "first", "site": "edge", "valid": "2026-12-15T15:30:00.000Z", "bytes": 8163, "elapsed": 116 },
+    { "provider": "mrms", "pass": "first", "site": "edge", "valid": "2026-12-15T15:28:11.000Z", "bytes": 7759, "elapsed": 61 },
+    { "provider": "rainviewer", "pass": "repeat", "site": "edge", "valid": "2026-12-15T15:30:00.000Z", "bytes": 8163, "elapsed": 116 },
+    { "provider": "mrms", "pass": "repeat", "site": "edge", "valid": "2026-12-15T15:28:11.000Z", "bytes": 7759, "elapsed": 12 },
+    { "provider": "rainviewer", "pass": "first", "site": "edge", "valid": "2026-12-15T15:40:00.000Z", "bytes": 8549, "elapsed": 116 },
+    { "provider": "mrms", "pass": "first", "site": "edge", "valid": "2026-12-15T15:39:54.000Z", "bytes": 8680, "elapsed": 63 },
+    { "provider": "rainviewer", "pass": "repeat", "site": "edge", "valid": "2026-12-15T15:40:00.000Z", "bytes": 8549, "elapsed": 116 },
+    { "provider": "mrms", "pass": "repeat", "site": "edge", "valid": "2026-12-15T15:39:54.000Z", "bytes": 8680, "elapsed": 11 }
+  ]
+}
