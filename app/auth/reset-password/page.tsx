@@ -105,6 +105,7 @@ export default function ResetPasswordPage() {
         {/* Back to Login */}
         <div className="mt-6 text-center">
           <Link
+            prefetch={false}
             href="/auth"
             className={`inline-flex items-center space-x-2 text-sm font-mono hover:underline ${themeClasses.accentText}`}
           >

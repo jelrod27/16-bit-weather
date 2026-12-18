@@ -168,6 +168,7 @@ export default function AuthGateModal({
 
           <p className="text-center text-xs text-muted-foreground">
             <Link
+              prefetch={false}
               href={`/auth${validatedNext ? `?next=${encodeURIComponent(validatedNext)}` : ''}`}
               className="hover:underline"
             >
