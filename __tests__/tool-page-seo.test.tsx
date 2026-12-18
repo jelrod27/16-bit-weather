@@ -183,6 +183,7 @@ describe('tool pages render their SEO sections', () => {
     ['earth-sciences', 'EarthSciencesSeoContent'],
     ['alerts', 'AlertsSeoContent'],
   ])('%s page renders %s', (route, component) => {
-    expect(readPage('app', route, 'page.tsx')).toContain(`<${component} />`)
+    const file = route === 'news' ? 'news-view.tsx' : 'page.tsx'
+    expect(readPage('app', route, file)).toContain(`<${component} />`)
   })
 })

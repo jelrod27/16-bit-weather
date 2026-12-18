@@ -71,3 +71,20 @@ test('weekly blog renders topic-aligned imagery without generated placeholders',
   await expect(article.getByAltText(/500 hPa geopotential height analysis/i)).toHaveCount(0);
   await expect(article.getByAltText(/surface analysis chart for June 19/i)).toHaveCount(0);
 });
+
+test('preserves archive SEO across default, paginated and filtered requests', async ({ request }) => {
+  for (const [path, canonical, robots] of [
+    ['/blog?utm_source=test', '/blog', 'index, follow'],
+    ['/blog?page=2', '/blog?page=2', 'index, follow'],
+    ['/blog?q=storm', '/blog', 'noindex, follow'],
+    ['/news', '/news', 'index, follow'],
+  ]) {
+    const response = await request.get(path, { headers: { 'User-Agent': 'Googlebot' } });
+    expect(response.status()).toBe(200);
+    const html = await response.text();
+    expect(html).toContain(`rel="canonical" href="https://www.16bitweather.co${canonical}"`);
+    expect(html).toContain(`name="robots" content="${robots}"`);
+    if (path.startsWith('/blog')) expect(html).toContain('application/rss+xml');
+    if (robots === 'index, follow') expect(html).toContain('application/ld+json');
+  }
+});

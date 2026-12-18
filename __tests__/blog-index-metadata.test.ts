@@ -14,12 +14,17 @@ jest.mock('next/navigation', () => ({
 
 const RSS = { 'application/rss+xml': 'https://www.16bitweather.co/blog/rss.xml' }
 
-async function metadataFor(searchParams: Record<string, string>) {
-  const { generateMetadata } = await import('@/app/blog/page')
+async function metadataFor(searchParams: Record<string, string | undefined>) {
+  const { generateMetadata } = await import('@/app/blog/view/query/page')
   return generateMetadata({ searchParams: Promise.resolve(searchParams) })
 }
 
 describe('/blog metadata', () => {
+  it('keeps the static index metadata identical to the unfiltered archive', async () => {
+    const index = await import('@/app/blog/page')
+    expect(index.metadata).toEqual(await metadataFor({}))
+  })
+
   it('uses a short bare title so the root template adds the brand once', async () => {
     const metadata = await metadataFor({})
     expect(metadata.title).toBe('Weather Blog')
@@ -67,7 +72,7 @@ describe('/blog pagination bounds', () => {
   })
 
   it('404s a page number past the end of the archive', async () => {
-    const { default: BlogPage } = await import('@/app/blog/page')
+    const { default: BlogPage } = await import('@/app/blog/view/query/page')
     await expect(
       BlogPage({ searchParams: Promise.resolve({ page: '999' }) }),
     ).rejects.toThrow('NEXT_NOT_FOUND')
@@ -75,14 +80,14 @@ describe('/blog pagination bounds', () => {
   })
 
   it('404s a page number that is not a positive integer', async () => {
-    const { default: BlogPage } = await import('@/app/blog/page')
+    const { default: BlogPage } = await import('@/app/blog/view/query/page')
     await expect(
       BlogPage({ searchParams: Promise.resolve({ page: 'two' }) }),
     ).rejects.toThrow('NEXT_NOT_FOUND')
   })
 
   it('serves page 1 without calling notFound', async () => {
-    const { default: BlogPage } = await import('@/app/blog/page')
+    const { default: BlogPage } = await import('@/app/blog/view/query/page')
     await BlogPage({ searchParams: Promise.resolve({}) })
     expect(notFound).not.toHaveBeenCalled()
   })

@@ -122,9 +122,31 @@ const nextConfig = {
     ]
   },
 
+  // Keep tracking parameters on the static indexes. Only view state needs SSR.
+  async rewrites() {
+    const views = {
+      blog: ['category', 'tag', 'cadence', 'q', 'page'],
+      news: ['category', 'q', 'section', 'offset'],
+    }
+    return {
+      beforeFiles: Object.entries(views).flatMap(([name, keys]) =>
+        keys.map(key => ({
+          source: `/${name}`,
+          has: [{ type: 'query', key, value: '.*' }],
+          destination: `/${name}/view/query`,
+        }))
+      ),
+    }
+  },
+
   // Redirects for old routes (do NOT redirect /sitemap.xml — Next.js serves it from app/sitemap.ts)
   async redirects() {
     return [
+      {
+        source: '/:name(blog|news)/view/query',
+        destination: '/:name',
+        permanent: true,
+      },
       {
         source: '/learn/glossary',
         destination: '/education/glossary',

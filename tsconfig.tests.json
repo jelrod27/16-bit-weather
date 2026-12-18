@@ -9,6 +9,7 @@
     ]
   },
   "include": [
+    "__tests__/blog-index-metadata.test.ts",
     "__tests__/blog-date-hydration.test.tsx",
     "tests/e2e/blog.spec.ts",
     "__tests__/space-weather/accuracy-routes.test.ts",
