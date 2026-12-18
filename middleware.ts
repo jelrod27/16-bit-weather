@@ -11,6 +11,11 @@ import { cityData } from '@/lib/cities'
 import { resolveCitySlugAlias } from '@/lib/seo/city-page-seo'
 import type { User } from '@supabase/supabase-js'
 
+const viewKeys = {
+  '/blog': ['category', 'tag', 'cadence', 'q', 'page'],
+  '/news': ['category', 'q', 'section', 'offset'],
+} as const
+
 async function getVerifiedUserOrNull(
   supabase: ReturnType<typeof createServerClient>,
 ): Promise<User | null> {
@@ -31,6 +36,15 @@ async function getVerifiedUserOrNull(
 
 export async function middleware(request: NextRequest) {
   const requestHeaders = new Headers(request.headers)
+  // Next's query matcher skips empty values. Select the view by key presence
+  // and overwrite any client-supplied routing hint before the beforeFiles rewrite.
+  const { pathname, searchParams } = request.nextUrl
+  if (pathname === '/blog' || pathname === '/news') {
+    const hasViewState = viewKeys[pathname].some(key => searchParams.has(key))
+    requestHeaders.set('x-archive-view', hasViewState ? 'query' : 'index')
+    return NextResponse.next({ request: { headers: requestHeaders } })
+  }
+
   const response = NextResponse.next({ request: { headers: requestHeaders } })
   if (/^\/alerts\/(?:manage|verify)\/?$/.test(request.nextUrl.pathname)) {
     response.headers.set('Referrer-Policy', 'no-referrer')
@@ -128,6 +142,8 @@ export async function middleware(request: NextRequest) {
 export const config = {
   // Static literals are required for Next's build-time matcher analysis.
   matcher: [
+    '/blog',
+    '/news',
     '/weather/:slug',
     '/settings/:path*',
     '/alerts/manage',

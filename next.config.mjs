@@ -124,20 +124,17 @@ const nextConfig = {
     ]
   },
 
-  // Keep tracking parameters on the static indexes. Only view state needs SSR.
+  // Middleware checks key presence. A relative rewrite preserves the original
+  // query without sending a second request through the public URL redirects.
   async rewrites() {
-    const views = {
-      blog: ['category', 'tag', 'cadence', 'q', 'page'],
-      news: ['category', 'q', 'section', 'offset'],
-    }
     return {
-      beforeFiles: Object.entries(views).flatMap(([name, keys]) =>
-        keys.map(key => ({
-          source: `/${name}`,
-          has: [{ type: 'query', key, value: '.*' }],
-          destination: `/${name}/view/query`,
-        }))
-      ),
+      beforeFiles: [
+        {
+          source: '/:name(blog|news)',
+          has: [{ type: 'header', key: 'x-archive-view', value: 'query' }],
+          destination: '/:name/view/query',
+        },
+      ],
     }
   },
 

@@ -77,7 +77,9 @@ test('preserves archive SEO across default, paginated and filtered requests', as
     ['/blog?utm_source=test', '/blog', 'index, follow'],
     ['/blog?page=2', '/blog?page=2', 'index, follow'],
     ['/blog?q=storm', '/blog', 'noindex, follow'],
+    ['/blog?q=storm%0Awarning', '/blog', 'noindex, follow'],
     ['/news', '/news', 'index, follow'],
+    ['/news?category=severe', '/news', 'index, follow'],
   ]) {
     const response = await request.get(path, { headers: { 'User-Agent': 'Googlebot' } });
     expect(response.status()).toBe(200);
@@ -85,7 +87,22 @@ test('preserves archive SEO across default, paginated and filtered requests', as
     expect(html).toContain(`rel="canonical" href="https://www.16bitweather.co${canonical}"`);
     expect(html).toContain(`name="robots" content="${robots}"`);
     if (path.startsWith('/blog')) expect(html).toContain('application/rss+xml');
+    if (path.startsWith('/news')) expect(html).toContain('data-testid="news-seo-content"');
     if (robots === 'index, follow') expect(html).toContain('application/ld+json');
+  }
+});
+
+test('rejects an empty archive page instead of serving page one', async ({ request }) => {
+  const response = await request.get('/blog?page=', { headers: { 'User-Agent': 'Googlebot' } });
+  expect(response.status()).toBe(404);
+});
+
+test('redirects direct visits to internal views back to their public URLs', async ({ request }) => {
+  for (const path of ['/blog', '/news']) {
+    const response = await request.get(`${path}/view/query?q=storm`, { maxRedirects: 0 });
+    expect(response.status()).toBe(308);
+    const destination = new URL(response.headers().location, response.url());
+    expect(destination.pathname + destination.search).toBe(`${path}?q=storm`);
   }
 });
 
