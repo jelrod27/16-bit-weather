@@ -69,7 +69,7 @@ OpenLayers (`ol`) draws every map except one: radar (`components/radar-v2/`, `ho
 
 ### Middleware and CSP
 
-`middleware.ts` handles Supabase session refresh, auth-route redirects, and builds the Content-Security-Policy (`buildCspHeader`). **Any new external host a client calls must be added to `connect-src` there** or it fails silently in production — this has bitten the location fallback and map basemaps before. CSP lives only in middleware; do not duplicate it in `next.config.mjs`. `'unsafe-inline'` in `script-src` is intentional: most pages are SSG, so per-request nonces cannot be injected.
+`middleware.ts` routes blog and news filters and handles Supabase session refresh and auth redirects on selected routes. `buildCspHeader` in `lib/security/csp.cjs` defines Content-Security-Policy, which `next.config.mjs` applies globally through `headers()`. **Add any new external host a client calls to `connect-src` in `lib/security/csp.cjs`** to avoid blocking requests in production. Keep `'unsafe-inline'` in `script-src` because static pages cannot receive per-request nonces.
 
 ### Newsletter / blog automation
 
