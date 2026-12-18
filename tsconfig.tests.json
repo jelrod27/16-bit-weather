@@ -57,6 +57,7 @@
     "__tests__/auth-form.test.tsx",
     "__tests__/shared-rate-limit.test.ts",
     "__tests__/auth-callback-errors.test.ts",
+    "__tests__/update-password.test.tsx",
     "__tests__/turnstile.test.ts",
     "__tests__/og-routes.test.ts",
     "tests/e2e/auth.spec.ts",

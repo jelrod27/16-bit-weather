@@ -32,6 +32,7 @@ export default function UpdatePasswordPage() {
           setHasSession(!!session)
         }
       } catch {
+        console.error('[update-password] Session check failed')
         if (!cancelled) {
           setHasSession(false)
         }
@@ -74,6 +75,7 @@ export default function UpdatePasswordPage() {
         }, 1500)
       }
     } catch {
+      console.error('[update-password] Password update failed')
       setError(authErrorMessage())
     } finally {
       setLoading(false)

@@ -30,7 +30,9 @@ export async function GET(request: NextRequest) {
   const error = searchParams.get('error')
 
   if (error) {
-    return NextResponse.redirect(`${origin}/auth?error=${authErrorCode(error)}`)
+    const category = authErrorCode(error)
+    console.error('[Auth Callback] Provider error', category)
+    return NextResponse.redirect(`${origin}/auth?error=${category}`)
   }
 
   if (!code) {
@@ -65,7 +67,9 @@ export async function GET(request: NextRequest) {
   const { data, error: exchangeError } = await supabase.auth.exchangeCodeForSession(code)
 
   if (exchangeError) {
-    return NextResponse.redirect(`${origin}/auth?error=${authErrorCode(exchangeError.code)}`)
+    const category = authErrorCode(exchangeError.code)
+    console.error('[Auth Callback] Code exchange failed', category)
+    return NextResponse.redirect(`${origin}/auth?error=${category}`)
   }
 
   const user = data.user

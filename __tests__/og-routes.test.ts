@@ -29,6 +29,7 @@ import { GET as getBlogOg } from '@/app/api/og/blog/route';
 describe('OG image routes', () => {
   beforeEach(() => {
     imageResponseMock.mockClear();
+    jest.mocked(rateLimitRequest).mockClear();
   });
 
   it.each([getOg, getBlogOg])('checks the content budget before rendering an image', async (handler) => {
@@ -36,6 +37,7 @@ describe('OG image routes', () => {
     const response = NextResponse.json({ error: 'Too Many Requests' }, { status: 429 });
     jest.mocked(rateLimitRequest).mockResolvedValueOnce({ allowed: false, response });
     expect(await handler(request)).toBe(response);
+    expect(rateLimitRequest).toHaveBeenCalledTimes(1);
     expect(rateLimitRequest).toHaveBeenCalledWith(request, 'content');
     expect(imageResponseMock).not.toHaveBeenCalled();
   });
