@@ -69,6 +69,7 @@
     "__tests__/sentry-capability-privacy.test.ts",
     "__tests__/sentry-data-collection.test.ts",
     "__tests__/posthog.test.ts",
+    "__tests__/middleware-match.test.ts",
     "__tests__/posthog-csp.test.ts",
     "tests/e2e/posthog.spec.ts",
     "__tests__/pollen-rate-limit-boundary.test.ts",

@@ -88,3 +88,12 @@ test('preserves archive SEO across default, paginated and filtered requests', as
     if (robots === 'index, follow') expect(html).toContain('application/ld+json');
   }
 });
+
+test('keeps CSP on public indexes and guest links', async ({ request }) => {
+  for (const path of ['/blog', '/news', '/alerts/manage']) {
+    const response = await request.get(path);
+    const headers = response.headers();
+    expect(headers['content-security-policy']).toContain("default-src 'self'");
+    if (path === '/alerts/manage') expect(headers['referrer-policy']).toBe('no-referrer');
+  }
+});
