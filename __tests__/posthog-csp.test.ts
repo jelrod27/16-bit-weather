@@ -1,11 +1,9 @@
 /** @jest-environment node */
-import { NextRequest } from 'next/server'
-import { middleware } from '@/middleware'
+import buildCspHeader from '@/lib/security/csp.cjs'
 
 describe('PostHog content security policy', () => {
-  it('allows regional ingestion while retaining the existing script restrictions', async () => {
-    const response = await middleware(new NextRequest('https://weather.example/'))
-    const directives = response.headers.get('Content-Security-Policy')!.split('; ')
+  it('allows regional ingestion while retaining the existing script restrictions', () => {
+    const directives = buildCspHeader(true).split('; ')
     const connections = directives.find(directive => directive.startsWith('connect-src '))!
     expect(connections).toContain('https://us.i.posthog.com')
     expect(connections).toContain('https://eu.i.posthog.com')

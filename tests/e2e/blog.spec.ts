@@ -71,3 +71,69 @@ test('weekly blog renders topic-aligned imagery without generated placeholders',
   await expect(article.getByAltText(/500 hPa geopotential height analysis/i)).toHaveCount(0);
   await expect(article.getByAltText(/surface analysis chart for June 19/i)).toHaveCount(0);
 });
+
+for (const width of [390, 1440]) {
+  test(`archive links update posts and metadata at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/blog', { waitUntil: 'domcontentloaded' });
+    const pagination = page.getByRole('navigation', { name: 'Blog pagination' });
+    const firstPost = page.locator('main a[href^="/blog/"]').first();
+    const originalHref = await firstPost.getAttribute('href');
+    if (!originalHref) throw new Error('Missing first archive post on page one');
+
+    await pagination.getByRole('link', { name: '2', exact: true }).click();
+    await expect(page).toHaveURL(/\/blog\?page=2$/);
+    await expect(pagination.locator('[aria-current="page"]')).toHaveText('2');
+    await expect(firstPost).toHaveAttribute('href', /^\/blog\//);
+    await expect(firstPost).not.toHaveAttribute('href', originalHref);
+    await expect(page).toHaveTitle(/Weather Blog — Page 2/);
+
+    await page.getByRole('link', { name: 'SUNDAY DISPATCHES', exact: true }).click();
+    await expect(page).toHaveURL(/\/blog\?cadence=sunday$/);
+    await expect(page).toHaveTitle(/Sunday Dispatches — Weather Blog/);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, follow');
+  });
+}
+
+test('preserves archive SEO across default, paginated and filtered requests', async ({ request }) => {
+  for (const [path, canonical, robots] of [
+    ['/blog?utm_source=test', '/blog', 'index, follow'],
+    ['/blog?page=2', '/blog?page=2', 'index, follow'],
+    ['/blog?q=storm', '/blog', 'noindex, follow'],
+    ['/blog?q=storm%0Awarning', '/blog', 'noindex, follow'],
+    ['/news', '/news', 'index, follow'],
+    ['/news?category=severe', '/news', 'index, follow'],
+  ]) {
+    const response = await request.get(path, { headers: { 'User-Agent': 'Googlebot' } });
+    expect(response.status()).toBe(200);
+    const html = await response.text();
+    expect(html).toContain(`rel="canonical" href="https://www.16bitweather.co${canonical}"`);
+    expect(html).toContain(`name="robots" content="${robots}"`);
+    if (path.startsWith('/blog')) expect(html).toContain('application/rss+xml');
+    if (path.startsWith('/news')) expect(html).toContain('data-testid="news-seo-content"');
+    if (robots === 'index, follow') expect(html).toContain('application/ld+json');
+  }
+});
+
+test('rejects an empty archive page instead of serving page one', async ({ request }) => {
+  const response = await request.get('/blog?page=', { headers: { 'User-Agent': 'Googlebot' } });
+  expect(response.status()).toBe(404);
+});
+
+test('redirects direct visits to internal views back to their public URLs', async ({ request }) => {
+  for (const path of ['/blog', '/news']) {
+    const response = await request.get(`${path}/view/query?q=storm`, { maxRedirects: 0 });
+    expect(response.status()).toBe(308);
+    const destination = new URL(response.headers().location, response.url());
+    expect(destination.pathname + destination.search).toBe(`${path}?q=storm`);
+  }
+});
+
+test('keeps CSP on public indexes and guest links', async ({ request }) => {
+  for (const path of ['/blog', '/news', '/alerts/manage']) {
+    const response = await request.get(path);
+    const headers = response.headers();
+    expect(headers['content-security-policy']).toContain("default-src 'self'");
+    if (path === '/alerts/manage') expect(headers['referrer-policy']).toBe('no-referrer');
+  }
+});

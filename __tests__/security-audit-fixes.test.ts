@@ -4,6 +4,7 @@
 
 import { readFileSync } from 'fs';
 import { join } from 'path';
+import buildCspHeader from '@/lib/security/csp.cjs';
 
 describe('Fix 1: XSS — blog article rendering', () => {
   const src = readFileSync(join(__dirname, '..', 'app', 'blog', '[slug]', 'blog-article.tsx'), 'utf-8');
@@ -17,30 +18,15 @@ describe('Fix 1: XSS — blog article rendering', () => {
 // All three were removed alongside the games feature itself.
 
 describe('Fix 5: CSP unsafe-eval removed from production', () => {
-  // CSP is owned by middleware.ts (buildCspHeader). next.config.mjs must not
-  // duplicate it — grepping next.config would be a false green.
-  const src = readFileSync(join(__dirname, '..', 'middleware.ts'), 'utf-8');
-
-  it('builds CSP in middleware', () => {
-    expect(src).toContain('function buildCspHeader');
-  });
-
-  it('production script-src omits unsafe-eval', () => {
-    const prodBranch = src.match(/isProd\s*\?\s*`([^`]+)`/);
-    expect(prodBranch).not.toBeNull();
-    expect(prodBranch![1]).not.toContain("'unsafe-eval'");
-    expect(prodBranch![1]).toContain("script-src 'self' 'unsafe-inline'");
-  });
-
-  it('non-production script-src allows unsafe-eval for tooling', () => {
-    const nonProdBranch = src.match(/isProd\s*\?\s*`[^`]+`\s*:\s*`([^`]+)`/);
-    expect(nonProdBranch).not.toBeNull();
-    expect(nonProdBranch![1]).toContain("'unsafe-eval'");
+  it('allows eval only in development', () => {
+    expect(buildCspHeader(true)).toContain("script-src 'self' 'unsafe-inline'");
+    expect(buildCspHeader(true)).not.toContain("'unsafe-eval'");
+    expect(buildCspHeader(false)).toContain("'unsafe-eval'");
   });
 });
 
 describe('CSP connect-src allows aviation MapLibre basemap hosts', () => {
-  const src = readFileSync(join(__dirname, '..', 'middleware.ts'), 'utf-8');
+  const src = buildCspHeader(true);
   it('allowlists Carto Voyager tiles (radar-matching basemap)', () => {
     expect(src).toContain('https://*.basemaps.cartocdn.com');
   });

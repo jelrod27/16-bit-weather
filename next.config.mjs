@@ -1,3 +1,4 @@
+import buildCspHeader from './lib/security/csp.cjs'
 import { withSentryConfig } from "@sentry/nextjs/config";
 
 // Fail the production deployment before serving a build with missing security settings.
@@ -55,15 +56,16 @@ const nextConfig = {
   productionBrowserSourceMaps: false,
 
   // Add headers for better caching and security.
-  // NOTE: Content-Security-Policy is set per-request in middleware.ts
-  // (buildCspHeader) so production and development can differ. Do NOT add a
-  // CSP here: two CSP headers are enforced as their intersection, so a static
-  // one would silently tighten the middleware policy.
+  // CSP varies only by environment, so public requests can skip middleware.
   async headers() {
     return [
       {
         source: '/:path*',
         headers: [
+          {
+            key: 'Content-Security-Policy',
+            value: buildCspHeader(process.env.NODE_ENV === 'production'),
+          },
           {
             key: 'X-DNS-Prefetch-Control',
             value: 'on'
@@ -134,9 +136,28 @@ const nextConfig = {
     ]
   },
 
+  // Middleware checks key presence. A relative rewrite preserves the original
+  // query without sending a second request through the public URL redirects.
+  async rewrites() {
+    return {
+      beforeFiles: [
+        {
+          source: '/:name(blog|news)',
+          has: [{ type: 'header', key: 'x-archive-view', value: 'query' }],
+          destination: '/:name/view/query',
+        },
+      ],
+    }
+  },
+
   // Redirects for old routes (do NOT redirect /sitemap.xml — Next.js serves it from app/sitemap.ts)
   async redirects() {
     return [
+      {
+        source: '/:name(blog|news)/view/query',
+        destination: '/:name',
+        permanent: true,
+      },
       {
         source: '/learn/glossary',
         destination: '/education/glossary',

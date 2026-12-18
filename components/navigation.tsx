@@ -32,6 +32,13 @@ interface NavigationProps {
   weatherUnit?: string;
 }
 
+interface NavigationItem {
+  href: string
+  label: string
+  icon: typeof Home
+  prefetch?: boolean
+}
+
 /**
  * 16-Bit Weather Education Platform Navigation
  * 
@@ -62,15 +69,16 @@ export default function Navigation({ weatherLocation, weatherTemperature, weathe
     { href: "/earth-sciences", label: "EARTH SCI", icon: Activity },
   ]
 
-  const rightNavItems = [
+  const rightNavItems: NavigationItem[] = [
     { href: "/education", label: "EDUCATION", icon: GraduationCap },
-    { href: "/blog", label: "BLOG", icon: FileText },
-    { href: "/news", label: "NEWS", icon: Newspaper },
+    // Avoid triggering index routing middleware on every page load.
+    { href: "/blog", label: "BLOG", icon: FileText, prefetch: false },
+    { href: "/news", label: "NEWS", icon: Newspaper, prefetch: false },
     { href: "/about", label: "ABOUT", icon: Info },
   ]
 
   // All items flat for mobile menu
-  const allNavItems = [
+  const allNavItems: NavigationItem[] = [
     ...topNavItems,
     ...weatherItems,
     ...rightNavItems,
@@ -164,7 +172,7 @@ export default function Navigation({ weatherLocation, weatherTemperature, weathe
               return (
                 <Button key={item.href} variant={isActive ? "secondary" : "ghost"} size="sm" asChild
                   className={cn("font-semibold transition-all duration-200", isActive && "font-bold shadow-sm")}>
-                  <Link href={item.href} className="flex items-center gap-2">
+                  <Link href={item.href} prefetch={item.prefetch} className="flex items-center gap-2">
                     <Icon className="w-4 h-4" /><span>{item.label}</span>
                   </Link>
                 </Button>
@@ -238,7 +246,7 @@ export default function Navigation({ weatherLocation, weatherTemperature, weathe
                     className="w-full justify-start"
                     onClick={() => setIsMobileMenuOpen(false)}
                   >
-                    <Link href={item.href}>
+                    <Link href={item.href} prefetch={item.prefetch}>
                       <Icon className="w-5 h-5 mr-3" />
                       {item.label}
                     </Link>

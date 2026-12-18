@@ -9,6 +9,11 @@ import { render, screen, fireEvent } from '@testing-library/react';
 // All mocks must be declared before the component import.
 let mockPathname = '/';
 jest.mock('next/navigation', () => ({ usePathname: () => mockPathname }));
+jest.mock('next/link', () => function TestLink({
+  prefetch, ...props
+}: React.ComponentProps<'a'> & { prefetch?: boolean }) {
+  return <a {...props} data-prefetch={String(prefetch)} />;
+});
 jest.mock('@/components/auth/auth-button', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/components/wis-badge', () => ({ useWISScore: () => null, __esModule: true, default: () => null }));
 jest.mock('@/components/alerts/alert-bell', () => ({ __esModule: true, default: () => null }));
@@ -18,6 +23,17 @@ import Navigation from '@/components/navigation';
 afterEach(() => { mockPathname = '/'; });
 
 describe('Navigation', () => {
+  it.each(['blog', 'news'])('links to /%s without prefetching on desktop or mobile', route => {
+    render(<Navigation />);
+    fireEvent.click(screen.getByLabelText('Toggle navigation menu'));
+    const links = screen.getAllByRole('link', { name: route.toUpperCase() });
+    expect(links).toHaveLength(2);
+    for (const link of links) {
+      expect(link).toHaveAttribute('href', `/${route}`);
+      expect(link).toHaveAttribute('data-prefetch', 'false');
+    }
+  });
+
   it('shows formatted location and rounded temperature in the header', () => {
     render(
       <Navigation

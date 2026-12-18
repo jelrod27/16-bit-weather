@@ -11,43 +11,10 @@ import { cityData } from '@/lib/cities'
 import { resolveCitySlugAlias } from '@/lib/seo/city-page-seo'
 import type { User } from '@supabase/supabase-js'
 
-/**
- * Build a Content-Security-Policy for this request.
- *
- * `'unsafe-inline'` is required in `script-src` because most pages are
- * statically rendered (SSG) for SEO/perf — Next.js can't inject per-request
- * nonces into pre-baked HTML, so a nonce-only policy blocks every inline
- * hydration script and the app never boots. Non-prod additionally allows
- * `'unsafe-eval'` for dev tooling.
- */
-function buildCspHeader(isProd: boolean): string {
-  const scriptSrc = isProd
-    ? `script-src 'self' 'unsafe-inline' https://vercel.live https://vercel.com https://va.vercel-scripts.com https://challenges.cloudflare.com`
-    : `script-src 'self' 'unsafe-inline' 'unsafe-eval' https://vercel.live https://vercel.com https://va.vercel-scripts.com https://challenges.cloudflare.com`
-
-  return [
-    "default-src 'self'",
-    scriptSrc,
-    "style-src 'self' 'unsafe-inline'",
-    "font-src 'self' data:",
-    "img-src 'self' data: https: blob:",
-    // IP-based geolocation fallback (lib/location-service.ts) calls these
-    // directly from the client when the user blocks or denies navigator
-    // geolocation. Without the allowlist the weather widget's loading
-    // skeleton never resolves.
-    // Aviation LiveAircraftMap: Carto Voyager basemap tiles + OpenFreeMap glyphs.
-    // Radar OpenLayers also uses basemaps.cartocdn.com (img-src already allows https:).
-    // PostHog uses bundled code only; remote extensions and flags are disabled.
-    "connect-src 'self' https://pollen.googleapis.com https://www.google.com https://*.supabase.co https://*.sentry.io https://vitals.vercel-insights.com https://us.i.posthog.com https://eu.i.posthog.com https://mesonet.agron.iastate.edu https://tile.openstreetmap.org https://*.basemaps.cartocdn.com https://tiles.openfreemap.org https://vercel.live https://vercel.com https://ipapi.co https://ipinfo.io",
-    "worker-src 'self' blob:",
-    "frame-src 'self' https://vercel.live https://challenges.cloudflare.com",
-    "object-src 'none'",
-    "base-uri 'self'",
-    "form-action 'self'",
-    "frame-ancestors 'self'",
-    ...(isProd ? ['upgrade-insecure-requests'] : []),
-  ].join('; ')
-}
+const viewKeys = {
+  '/blog': ['category', 'tag', 'cadence', 'q', 'page'],
+  '/news': ['category', 'q', 'section', 'offset'],
+} as const
 
 async function getVerifiedUserOrNull(
   supabase: ReturnType<typeof createServerClient>,
@@ -69,16 +36,16 @@ async function getVerifiedUserOrNull(
 
 export async function middleware(request: NextRequest) {
   const requestHeaders = new Headers(request.headers)
+  // Next's query matcher skips empty values. Select the view by key presence
+  // and overwrite any client-supplied routing hint before the beforeFiles rewrite.
+  const { pathname, searchParams } = request.nextUrl
+  if (pathname === '/blog' || pathname === '/news') {
+    const hasViewState = viewKeys[pathname].some(key => searchParams.has(key))
+    requestHeaders.set('x-archive-view', hasViewState ? 'query' : 'index')
+    return NextResponse.next({ request: { headers: requestHeaders } })
+  }
 
-  const isProd = process.env.NODE_ENV === 'production'
-  const csp = buildCspHeader(isProd)
-
-  const response = NextResponse.next({
-    request: {
-      headers: requestHeaders,
-    },
-  })
-  response.headers.set('Content-Security-Policy', csp)
+  const response = NextResponse.next({ request: { headers: requestHeaders } })
   if (/^\/alerts\/(?:manage|verify)\/?$/.test(request.nextUrl.pathname)) {
     response.headers.set('Referrer-Policy', 'no-referrer')
   }
@@ -103,20 +70,13 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL('/dashboard', request.url))
   }
 
-  // API routes authenticate themselves (cookie session or Bearer token) and
-  // are never session-gated here. Skip the per-request `getUser()` round-trip.
-  // Session cookie refresh still runs on /profile, /saved-locations, and /auth.
-  if (request.nextUrl.pathname.startsWith('/api/')) {
-    return response
-  }
-
   // TEST MODE: Skip auth checks during E2E (same rules as API routes — see lib/playwright-test-mode.ts)
 
   if (isPlaywrightTestModeRequest(request)) {
     return response
   }
 
-  // Public pages (home, radar, blog, …) only need CSP. A failing/retrying
+  // City aliases and guest capability links need no session. A failing/retrying
   // supabase.auth.getUser() on every navigation 504'd production: Vercel
   // kills Edge middleware that does not respond within 25s.
   if (!needsAuthSessionLookup(request.nextUrl.pathname)) {
@@ -180,7 +140,18 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
+  // Static literals are required for Next's build-time matcher analysis.
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico).*)',
+    '/blog',
+    '/news',
+    '/weather/:slug',
+    '/settings/:path*',
+    '/alerts/manage',
+    '/alerts/verify',
+    '/profile/:path*',
+    '/saved-locations/:path*',
+    '/auth',
+    '/auth/login/:path*',
+    '/auth/signup/:path*',
   ],
 }

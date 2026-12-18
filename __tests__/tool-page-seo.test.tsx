@@ -10,9 +10,11 @@
 
 import fs from 'fs'
 import path from 'path'
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
+import NewsIndexPage from '@/app/news/page'
+import NewsQueryPage from '@/app/news/view/query/page'
 import AlertsSeoContent from '@/components/alerts/alerts-seo-content'
 import AviationSeoContent from '@/components/aviation/aviation-seo-content'
 import EarthSciencesSeoContent from '@/components/earth-sciences/earth-sciences-seo-content'
@@ -23,6 +25,9 @@ import SevereSeoContent from '@/components/severe/severe-seo-content'
 import StargazerSeoContent from '@/components/stargazer/stargazer-seo-content'
 import WarningsSeoContent from '@/components/warnings/warnings-seo-content'
 import WinterSeoContent from '@/components/winter/winter-seo-content'
+
+jest.mock('@/lib/blog', () => ({ getAllPosts: () => [] }))
+jest.mock('@/components/news/NewsPageClient', () => ({ children }: { children: ReactNode }) => children)
 
 type FaqJsonLd = {
   '@type': string
@@ -173,12 +178,20 @@ describe('server-rendered page H1s (T18)', () => {
 })
 
 describe('tool pages render their SEO sections', () => {
+  it('includes news SEO content on the static index', () => {
+    expect(renderToStaticMarkup(<NewsIndexPage />)).toContain('data-testid="news-seo-content"')
+  })
+
+  it('includes news SEO content on filtered results', async () => {
+    const page = await NewsQueryPage({ searchParams: Promise.resolve({ category: 'severe' }) })
+    expect(renderToStaticMarkup(page)).toContain('data-testid="news-seo-content"')
+  })
+
   it.each([
     ['warnings', 'WarningsSeoContent'],
     ['severe', 'SevereSeoContent'],
     ['aviation', 'AviationSeoContent'],
     ['winter', 'WinterSeoContent'],
-    ['news', 'NewsSeoContent'],
     ['stargazer', 'StargazerSeoContent'],
     ['earth-sciences', 'EarthSciencesSeoContent'],
     ['alerts', 'AlertsSeoContent'],

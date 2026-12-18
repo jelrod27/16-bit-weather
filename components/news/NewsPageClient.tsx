@@ -46,6 +46,16 @@ function assembledAge(raw: string, now: number): string {
   return minutes < 1 ? 'just now' : minutes < 60 ? `${minutes}m ago` : `${Math.floor(minutes / 60)}h ago`;
 }
 
+// Suspend only the URL observer so crawlers still get the headline and dispatch.
+function NewsUrlObserver({ onChange }: { onChange: (view: NewsViewState) => void }) {
+  const searchParams = useSearchParams();
+  const searchKey = searchParams?.toString() ?? '';
+  useEffect(() => {
+    onChange(parseNewsUrlSearchParams(new URLSearchParams(searchKey)));
+  }, [searchKey, onChange]);
+  return null;
+}
+
 export default function NewsPageClient({
   initialView,
   latestDispatch,
@@ -53,10 +63,15 @@ export default function NewsPageClient({
 }: NewsPageClientProps): React.JSX.Element {
   const [view, setView] = useState<NewsViewState>(initialView);
   const viewRef = useRef<NewsViewState>(initialView);
-  const searchParams = useSearchParams();
-  const searchKey = searchParams?.toString() ?? '';
-  const { currentLocation } = useLocationContext();
   const focusAfterLoad = useRef<NewsSectionId | 'overview' | null>(null);
+  const syncView = React.useCallback((parsed: NewsViewState) => {
+    if (buildNewsHref(viewRef.current) !== buildNewsHref(parsed)) {
+      focusAfterLoad.current = null;
+      viewRef.current = parsed;
+      setView(parsed);
+    }
+  }, []);
+  const { currentLocation } = useLocationContext();
   const preservePosition = useNewsReadingPosition();
   const feed = useNewsFeed(view, preservePosition);
   const data = feed.displayed;
@@ -84,15 +99,6 @@ export default function NewsPageClient({
   };
 
   useEffect(() => {
-    const parsed = parseNewsUrlSearchParams(new URLSearchParams(searchKey));
-    if (buildNewsHref(viewRef.current) !== buildNewsHref(parsed)) {
-      focusAfterLoad.current = null;
-      viewRef.current = parsed;
-      setView(parsed);
-    }
-  }, [searchKey]);
-
-  useEffect(() => {
     const onPopState = () => {
       const parsed = parseNewsUrlSearchParams(new URLSearchParams(window.location.search));
       focusAfterLoad.current = null;
@@ -115,6 +121,9 @@ export default function NewsPageClient({
 
   return (
     <PageWrapper>
+      <React.Suspense fallback={null}>
+        <NewsUrlObserver onChange={syncView} />
+      </React.Suspense>
       <div className="container mx-auto px-4 py-6">
         <header className="mb-6 border-b-2 border-primary/30 pb-6">
           <h1 id="news-overview-title" tabIndex={-1} className="mb-2 font-mono text-3xl font-extrabold text-primary sm:text-4xl md:text-5xl">
