@@ -45,6 +45,7 @@ export default function AuthButton() {
   if (!user) {
     return (
       <Link
+        prefetch={false}
         href="/auth"
         className={cn(
           buttonVariants({ variant: "default", size: "default" }),

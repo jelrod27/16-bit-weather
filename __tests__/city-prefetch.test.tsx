@@ -31,3 +31,13 @@ it('retains crawlable city anchors and disables prefetch on secondary links', ()
     expect(link.textContent?.trim()).toBeTruthy()
   }
 })
+
+jest.mock('@/lib/auth', () => ({
+  useAuth: () => ({ isInitialized: true, user: null }),
+}))
+
+it('keeps the signed-out navigation link clickable without prefetching auth', async () => {
+  const { default: AuthButton } = await import('@/components/auth/auth-button')
+  const doc = new DOMParser().parseFromString(renderToStaticMarkup(<AuthButton />), 'text/html')
+  expect(doc.querySelector('a[href="/auth"]')?.getAttribute('data-prefetch')).toBe('false')
+})

@@ -88,6 +88,7 @@ export default function DashboardPreview() {
           </Button>
           <div className="flex flex-wrap items-center justify-center gap-4">
             <Link
+              prefetch={false}
               href="/auth?next=%2Fdashboard"
               className={`text-xs font-mono hover:underline ${themeClasses.mutedText}`}
             >
