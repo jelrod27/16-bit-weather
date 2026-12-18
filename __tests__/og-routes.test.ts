@@ -17,13 +17,29 @@ jest.mock('next/og', () => ({
   },
 }));
 
-import { NextRequest } from 'next/server';
+jest.mock('@/lib/services/weather-rate-limiter', () => ({
+  rateLimitRequest: jest.fn().mockResolvedValue({ allowed: true }),
+}));
+
+import { rateLimitRequest } from '@/lib/services/weather-rate-limiter';
+import { NextRequest, NextResponse } from 'next/server';
 import { GET as getOg } from '@/app/api/og/route';
 import { GET as getBlogOg } from '@/app/api/og/blog/route';
 
 describe('OG image routes', () => {
   beforeEach(() => {
     imageResponseMock.mockClear();
+    jest.mocked(rateLimitRequest).mockClear();
+  });
+
+  it.each([getOg, getBlogOg])('checks the content budget before rendering an image', async (handler) => {
+    const request = new NextRequest('https://example.invalid/api/og');
+    const response = NextResponse.json({ error: 'Too Many Requests' }, { status: 429 });
+    jest.mocked(rateLimitRequest).mockResolvedValueOnce({ allowed: false, response });
+    expect(await handler(request)).toBe(response);
+    expect(rateLimitRequest).toHaveBeenCalledTimes(1);
+    expect(rateLimitRequest).toHaveBeenCalledWith(request, 'content');
+    expect(imageResponseMock).not.toHaveBeenCalled();
   });
 
   it('sets immutable-friendly CDN Cache-Control, clamps inputs, and avoids textShadow on /api/og', async () => {

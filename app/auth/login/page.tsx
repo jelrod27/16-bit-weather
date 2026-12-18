@@ -1,3 +1,4 @@
+import { authErrorCode } from '@/lib/auth/auth-errors'
 import { redirect } from 'next/navigation'
 import { validateRedirectPath } from '@/lib/utils/redirect-validation'
 
@@ -15,7 +16,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const query = new URLSearchParams()
 
   if (typeof params.error === 'string' && params.error.length > 0) {
-    query.set('error', params.error)
+    query.set('error', authErrorCode(params.error))
   }
   if (typeof params.next === 'string' && params.next.length > 0) {
     query.set('next', validateRedirectPath(params.next))

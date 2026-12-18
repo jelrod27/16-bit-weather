@@ -1,5 +1,6 @@
 'use client'
 
+import { authErrorCode, authErrorMessage } from '@/lib/auth/auth-errors'
 import { useEffect, useState, Suspense } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import Image from 'next/image'
@@ -12,8 +13,8 @@ function AuthResultContent() {
     const themeClasses = themeTokens.auth
     const [countdown, setCountdown] = useState(3)
 
-    const success = searchParams.get('success') === 'true'
-    const error = searchParams.get('error')
+    const success = searchParams.get('success') === 'true' && !searchParams.has('error')
+    const error = success ? null : authErrorCode(searchParams.get('error'))
     const next = validateRedirectPath(searchParams.get('next'))
 
     useEffect(() => {
@@ -34,7 +35,7 @@ function AuthResultContent() {
         } else if (error) {
             // Redirect to login after showing error
             const timer = setTimeout(() => {
-                router.push(`/auth?error=${encodeURIComponent(error)}`)
+                router.push(`/auth?error=${error}`)
             }, 3000)
 
             return () => clearTimeout(timer)
@@ -73,7 +74,7 @@ function AuthResultContent() {
 
                 {error && (
                     <div className={`text-xs font-mono text-red-400 mb-4 p-3 border-2 border-red-500 ${themeClasses.background}`}>
-                        <strong>Error:</strong> {decodeURIComponent(error)}
+                        <strong>Error:</strong> {authErrorMessage(error)}
                     </div>
                 )}
 

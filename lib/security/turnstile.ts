@@ -1,8 +1,4 @@
-/**
- * Cloudflare Turnstile siteverify. When neither site key nor secret is set,
- * local/dev skips verification. If the public site key is set without a
- * secret, verification fails closed.
- */
+/** Only local development and tests may omit both Turnstile keys. */
 import { fetchWithTimeout } from '@/lib/fetch-with-timeout'
 
 const SITEVERIFY_TIMEOUT_MS = 4_000
@@ -11,10 +7,13 @@ export async function verifyTurnstileToken(
   token: string | undefined | null,
   remoteIp?: string | null,
 ): Promise<boolean> {
-  const secret = process.env.TURNSTILE_SECRET_KEY
-  const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
-  if (!secret) return !siteKey
-  if (!token || token.trim().length < 10) return false
+  const secret = process.env.TURNSTILE_SECRET_KEY?.trim()
+  const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim()
+  if (!secret || !siteKey) {
+    const local = process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test'
+    return local && !secret && !siteKey
+  }
+  if (!token || token.trim().length < 10 || token.length > 2048) return false
 
   const body = new URLSearchParams({
     secret,

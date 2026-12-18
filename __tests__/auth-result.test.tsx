@@ -18,6 +18,14 @@ describe('authentication result navigation', () => {
 
   afterEach(() => jest.useRealTimers())
 
+  it.each(['private detail%', 'constructor', '__proto__'])('discards unknown error %s', (error) => {
+    mockSearchParams = new URLSearchParams({ error, success: 'true' })
+    render(<AuthResultPage />)
+    expect(screen.queryByText(error, { exact: false })).not.toBeInTheDocument()
+    act(() => jest.advanceTimersByTime(3000))
+    expect(mockPush).toHaveBeenCalledWith('/auth?error=auth_failed')
+  })
+
   it.each([
     ['https://example.invalid/landing', '/dashboard'],
     ['//example.invalid/landing', '/dashboard'],

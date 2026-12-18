@@ -18,7 +18,7 @@ const bodySchema = z.object({
   lat: z.number().gte(-90).lte(90),
   lon: z.number().gte(-180).lte(180),
   locationLabel: z.string().trim().min(1).max(200),
-  turnstileToken: z.string().trim().max(4096).optional(),
+  turnstileToken: z.string().trim().max(2048).optional(),
   notifyTornado: z.boolean().optional(),
   notifySevereThunderstorm: z.boolean().optional(),
   notifyFlashFlood: z.boolean().optional(),

@@ -71,6 +71,12 @@ CI runs lint, both TypeScript checks, unit and database security tests, Knip, pr
 
 ## Deployment & Privacy
 
+Before deploying the shared API limiter, apply [the rate limit migration](supabase/migrations/20261217_api_rate_limits.sql) to the target Supabase database following the [migration notes](supabase/migrations/README.md). Set `NEXT_PUBLIC_SUPABASE_URL` and server-only `SUPABASE_SERVICE_ROLE_KEY` for production and trusted preview builds. Use a separate database for previews. Keep production credentials away from untrusted builds.
+
+Production builds use one Supabase quota claim per protected request, including uncached tile and Open Graph requests. Monitor database load, latency and 503s during rollout. A denied claim returns 429. If the database or configuration is unavailable, protected requests return 503. Local development and Jest use in-memory counters. Vercel supplies the client IP. Other hosts must overwrite forwarding headers at a trusted proxy.
+
+Set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` before building and keep `TURNSTILE_SECRET_KEY` server-side. Configure the corresponding CAPTCHA secret in Supabase Auth. Production guest signup requires both keys. Only local development and tests can omit both.
+
 16-Bit Weather deploys on Vercel with Vercel Analytics, Speed Insights, and privacy-first PostHog pageviews (production-only, Do Not Track respected, no Supabase user identification, no query strings or session replay). See [`CODING.md`](CODING.md#analytics-verification) for verification details.
 
 ## License

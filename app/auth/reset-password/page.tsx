@@ -1,5 +1,6 @@
 'use client'
 
+import { authErrorMessage } from '@/lib/auth/auth-errors'
 import { useState } from 'react'
 import Link from 'next/link'
 import { Mail, ArrowLeft } from 'lucide-react'
@@ -32,12 +33,12 @@ export default function ResetPasswordPage() {
     try {
       const { error } = await resetPassword(email, submittedCaptchaToken)
       if (error) {
-        setError(error.message)
+        setError(authErrorMessage(error.code))
       } else {
         setMessage('Check your email for password reset instructions')
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'An error occurred')
+    } catch {
+      setError(authErrorMessage())
     } finally {
       setLoading(false)
     }

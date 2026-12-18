@@ -89,7 +89,7 @@ describe('AuthForm', () => {
   it('shows a destructive alert for sign-in errors', async () => {
     mockSignIn.mockResolvedValue({
       user: null,
-      error: { message: 'Invalid login credentials' },
+      error: { code: 'invalid_credentials', message: 'provider diagnostics' },
     })
 
     render(<AuthForm mode="signin" initialError="OAuth failed" />)

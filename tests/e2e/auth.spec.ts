@@ -26,10 +26,20 @@ test.describe('Auth flow', () => {
     await expect(page.getByRole('button', { name: /continue with github/i })).toBeVisible();
   });
 
-  test('auth page displays OAuth callback errors from query string', async ({ page }) => {
+  test('auth page shows approved copy for known errors', async ({ page }) => {
     await page.goto('/auth/login?error=access_denied', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('auth-error-alert')).toBeVisible({ timeout: 15000 });
-    await expect(page.getByTestId('auth-error-alert')).toContainText(/access_denied/i);
+    await expect(page.getByTestId('auth-error-alert')).toContainText(/cancelled or denied/i);
+  });
+
+  test('legacy login and callback discard diagnostic text', async ({ page }) => {
+    for (const path of ['/auth/login?error=private-detail', '/auth/callback?error=unknown&error_description=private-detail']) {
+      await page.goto(path, { waitUntil: 'domcontentloaded' });
+      await expect(page).toHaveURL(/\/auth\?error=auth_failed$/);
+      await expect(page.getByTestId('auth-error-alert')).toHaveText(/authentication failed/i);
+    }
+    await page.goto('/auth?error=private-detail');
+    await expect(page.getByTestId('auth-error-alert')).toHaveText(/authentication failed/i);
   });
 
   test('logged-in user visiting login redirects to dashboard', async ({ page }) => {
