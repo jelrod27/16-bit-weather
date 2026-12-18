@@ -132,7 +132,9 @@ export function BlogIndex({
           />
         </div>
 
-        {/* Archive search */}
+        {/* Filters and pagination use native links so each query reaches the
+            server. The client router can reuse the static /blog result even
+            when a query selects a different server-rendered view. */}
         <form
           method="GET"
           action="/blog"
@@ -156,25 +158,25 @@ export function BlogIndex({
             SEARCH
           </button>
           {activeQuery && (
-            <Link
+            <a
               href={blogIndexHref({ category: activeCategory, cadence: activeCadence, tag: activeTag })}
               className={cn(CHIP_BASE, CHIP_OFF)}
             >
               CLEAR SEARCH
-            </Link>
+            </a>
           )}
         </form>
 
         {/* Cadence switcher */}
         <div className="flex flex-wrap gap-2 justify-center" aria-label="Editorial series">
           {CADENCE_OPTIONS.map(option => (
-            <Link
+            <a
               key={option.label}
               href={cadenceHref(option.id)}
               className={cn(CHIP_BASE, activeCadence === option.id ? CHIP_ON : CHIP_OFF)}
             >
               {option.label}
-            </Link>
+            </a>
           ))}
         </div>
 
@@ -182,20 +184,20 @@ export function BlogIndex({
             crawlable URL and the server can page within the filter. */}
         {categories.length > 0 && (
           <div className="flex flex-wrap gap-2 justify-center">
-            <Link
+            <a
               href={filterHref(null)}
               className={cn(CHIP_BASE, !activeCategory ? CHIP_ON : CHIP_OFF)}
             >
               ALL
-            </Link>
+            </a>
             {categories.map(category => (
-              <Link
+              <a
                 key={category.id}
                 href={filterHref(category.id)}
                 className={cn(CHIP_BASE, activeCategory === category.id ? CHIP_ON : CHIP_OFF)}
               >
                 {category.label}
-              </Link>
+              </a>
             ))}
           </div>
         )}
@@ -207,12 +209,12 @@ export function BlogIndex({
               TAG:
             </span>
             <span className={cn(CHIP_BASE, CHIP_ON)}>{activeTagLabel ?? activeTag}</span>
-            <Link
+            <a
               href={blogIndexHref({ category: activeCategory, cadence: activeCadence, q: activeQuery })}
               className={cn(CHIP_BASE, CHIP_OFF)}
             >
               CLEAR
-            </Link>
+            </a>
           </div>
         )}
 
@@ -355,13 +357,13 @@ export function BlogIndex({
             className="flex flex-wrap justify-center items-center gap-2 pt-4"
           >
             {page > 1 ? (
-              <Link
+              <a
                 href={blogIndexHref({ category: activeCategory, cadence: activeCadence, tag: activeTag, q: activeQuery, page: page - 1 })}
                 rel="prev"
                 className={cn(CHIP_BASE, CHIP_OFF)}
               >
                 NEWER
-              </Link>
+              </a>
             ) : (
               <span className={cn(CHIP_BASE, 'border-[hsl(var(--border))] opacity-30')}>NEWER</span>
             )}
@@ -376,24 +378,24 @@ export function BlogIndex({
                     {target}
                   </span>
                 ) : (
-                  <Link
+                  <a
                     href={blogIndexHref({ category: activeCategory, cadence: activeCadence, tag: activeTag, q: activeQuery, page: target })}
                     className={cn(CHIP_BASE, CHIP_OFF)}
                   >
                     {target}
-                  </Link>
+                  </a>
                 )}
               </span>
             ))}
 
             {page < totalPages ? (
-              <Link
+              <a
                 href={blogIndexHref({ category: activeCategory, cadence: activeCadence, tag: activeTag, q: activeQuery, page: page + 1 })}
                 rel="next"
                 className={cn(CHIP_BASE, CHIP_OFF)}
               >
                 OLDER
-              </Link>
+              </a>
             ) : (
               <span className={cn(CHIP_BASE, 'border-[hsl(var(--border))] opacity-30')}>OLDER</span>
             )}

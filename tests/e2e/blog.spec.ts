@@ -72,6 +72,29 @@ test('weekly blog renders topic-aligned imagery without generated placeholders',
   await expect(article.getByAltText(/surface analysis chart for June 19/i)).toHaveCount(0);
 });
 
+for (const width of [390, 1440]) {
+  test(`archive links update posts and metadata at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/blog', { waitUntil: 'domcontentloaded' });
+    const pagination = page.getByRole('navigation', { name: 'Blog pagination' });
+    const firstPost = page.locator('main a[href^="/blog/"]').first();
+    const originalHref = await firstPost.getAttribute('href');
+    if (!originalHref) throw new Error('Missing first archive post on page one');
+
+    await pagination.getByRole('link', { name: '2', exact: true }).click();
+    await expect(page).toHaveURL(/\/blog\?page=2$/);
+    await expect(pagination.locator('[aria-current="page"]')).toHaveText('2');
+    await expect(firstPost).toHaveAttribute('href', /^\/blog\//);
+    await expect(firstPost).not.toHaveAttribute('href', originalHref);
+    await expect(page).toHaveTitle(/Weather Blog — Page 2/);
+
+    await page.getByRole('link', { name: 'SUNDAY DISPATCHES', exact: true }).click();
+    await expect(page).toHaveURL(/\/blog\?cadence=sunday$/);
+    await expect(page).toHaveTitle(/Sunday Dispatches — Weather Blog/);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, follow');
+  });
+}
+
 test('preserves archive SEO across default, paginated and filtered requests', async ({ request }) => {
   for (const [path, canonical, robots] of [
     ['/blog?utm_source=test', '/blog', 'index, follow'],
