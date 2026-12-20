@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "postSha256": "a207d86f33508c575c3f419248af716888f7560403a0ee0cf8bf51df034f15fe",
+  "auditSha256": "699d28db5c483843c7d1b724e869d28d9a2f05ab74151fae788f698217291aab",
+  "decision": "disclosed-partial",
+  "reviewer": "Codex",
+  "acknowledged": true,
+  "reviewedAt": "2026-12-20T16:19:29.329Z",
+  "gapDispositions": {
+    "spc-2026-12-19": "Published with malformed coverage disclosed to readers: Response schema or values could not be validated",
+    "swpc-xray": "Published with partial coverage disclosed to readers: Missing 22 of 10080 expected intervals; peak is only for observed coverage"
+  }
+}
