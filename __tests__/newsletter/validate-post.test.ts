@@ -12,6 +12,15 @@ function writePost(markdown: string): string {
 }
 
 describe('validateGeneratedPost', () => {
+  it('requires the archive year on the caption line even with a parenthesized title', () => {
+    const raw = fs.readFileSync('content/blog/2026-12-20-this-week-in-weather-2026-12-20.md', 'utf8');
+    const titled = raw.replace(/^(!\[GOES-7[^\n]*?\]\()\s*(https:[^\r\n]+)\)$/m, '$1<$2> "Archive (historic)")');
+    expect(titled).toContain('"Archive (historic)")');
+    expect(validateGeneratedPost(writePost(titled), { temporal: true }).errors).toEqual([]);
+    const incorrect = titled.replace('Archive satellite image of the March 1993', 'Archive satellite image number 19930');
+    expect(validateGeneratedPost(writePost(incorrect), { temporal: true }).errors).toEqual([expect.stringMatching(/year 1993/)]);
+  });
+
   it('passes a Sunday post with matching severe, earthquake, and forecast imagery', () => {
     const filePath = writePost(`---
 slug: this-week-in-weather-2026-06-14

@@ -130,8 +130,8 @@ describe('embedImagesInDraft', () => {
     expect(out.indexOf(archivalImage.caption)).toBeLessThan(out.indexOf(liveImage.caption));
   });
 
-  it('shows the catalog year when the archive description omits it', () => {
-    const image = { ...archivalImage, caption: 'Wedge tornado near Binger, Oklahoma.' };
+  it.each(['', ' Photo 19810.'])('adds the year when the archive description lacks a standalone year%s', suffix => {
+    const image = { ...archivalImage, caption: 'Wedge tornado near Binger, Oklahoma.' + suffix };
     const out = embedImagesInDraft('A tornado.', [{ image, insertAfter: 'tornado' }]);
     expect(out.split(image.url)[1]).toContain('Archive image (1981). Wedge tornado');
   });

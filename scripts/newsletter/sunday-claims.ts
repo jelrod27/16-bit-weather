@@ -61,6 +61,8 @@ const timedExtreme = /\b(?:overnight|morning|afternoon|evening|night(?:time)?)\s
 function tsunamiAssessment(sentence: string): boolean {
   // An educational reference to the warning center is distinct from an event assessment.
   const text = sentence.replace(/\bTsunami Warning Cent(?:er|re)s?\b/gi, '');
+  if (text !== sentence && /\b(?:warnings?|watches|watch|alerts?|advisories|advisory|bulletins?)\b/i.test(text) &&
+      /\b(?:issued|posted|released|cancelled|canceled|lifted|withdrawn|extended|upgraded|downgraded|in effect)\b/i.test(text)) return true;
   return /\btsunami[- ](?:capable|generating|potential|threat|risk|warning|watch|alert|advisory|flag|signal|danger)/i.test(text) ||
     /\b(?:generated?|triggered?|produced?|caused?|generating|producing)\s+(?:a\s+)?tsunami\b/i.test(text) ||
     /\btsunami (?:was |was not |has been )?(?:generated|observed|reported|detected|expected|occurred|followed)\b/i.test(text);
@@ -79,7 +81,9 @@ function temperatureError(sentence: string, forecasts: Source[]): string | undef
   // Only compare a single, unambiguous high or low to an exact city and weekday.
   const points = sentence.match(cities);
   const dates = sentence.match(weekday);
-  const labels = sentence.match(/\b(?:high|low|maximum|minimum)\b/gi);
+  // An explicit label takes precedence in phrases like "the low reaches 40°F".
+  const labels = sentence.match(/\b(?:high|low|maximum|minimum)\b/gi) ??
+    sentence.match(/\b(?:reaches|peaks|tops out|bottoms out)\b/gi);
   if (values.length !== 1 || points?.length !== 1 || dates?.length !== 1) return;
   const city = points[0].replace(/^New York(?: City)?$/i, 'NYC');
   const source = forecasts.find(item => item.label.toLowerCase().includes(city.toLowerCase()));
@@ -88,11 +92,11 @@ function temperatureError(sentence: string, forecasts: Source[]): string | undef
   if (!daily) return;
   const day = daily.find(row => weekdays[new Date(row.date).getUTCDay()].toLowerCase() === dates[0].toLowerCase());
   if (!day) return 'Omit the ' + dates[0] + ' temperature for ' + city + '. No usable daily value was saved.';
-  if (!labels && !/\b(?:reaches|peaks|tops out|bottoms out)\b/i.test(sentence)) {
+  if (!labels) {
     return city + ' on ' + day.date + ' UTC needs a daily high or low label for ' + values[0] + '.';
   }
-  if (labels?.length !== 1) return;
-  const high = /high|maximum/i.test(labels[0]);
+  if (labels.length !== 1) return;
+  const high = !/low|minimum|bottoms out/i.test(labels[0]);
   const expected = high ? day.tMaxF : day.tMinF;
   const value = parseFloat(values[0].replace('−', '-'));
   if (Math.abs(value - expected) > 0.5) {

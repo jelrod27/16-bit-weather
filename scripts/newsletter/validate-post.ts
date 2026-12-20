@@ -13,7 +13,7 @@ import matter from 'gray-matter';
 import { allowedBlogUrl } from '@/lib/blog/allowed-hosts';
 import { publicationErrors, readPublicationBundle } from '@/lib/newsletter/publication';
 import { imageGateFor } from './image-selection';
-import { extractMarkdownImages } from './markdown-images';
+import { extractMarkdownImages, hasArchiveYear } from './markdown-images';
 import { IMAGES, type ImageEntry } from './images';
 import { sundayClaimErrors } from './sunday-claims';
 
@@ -143,7 +143,7 @@ export function validateGeneratedPost(filePath: string, opts: PostValidationOpti
         const caption = content.slice(image.endIndex).match(/^[ \t]*\r?\n([^\r\n]+)/)?.[1] ?? '';
         if (!catalogImage.archival_year) {
           errors.push('Add a year to the archive catalog entry for ' + catalogImage.id);
-        } else if (!/\barchiv(?:e|al)\b/i.test(caption) || !caption.includes(String(catalogImage.archival_year))) {
+        } else if (!/\barchiv(?:e|al)\b/i.test(caption) || !hasArchiveYear(caption, catalogImage.archival_year)) {
           errors.push('Show an archive label and the year ' + catalogImage.archival_year + ' below ' + catalogImage.id);
         }
       }

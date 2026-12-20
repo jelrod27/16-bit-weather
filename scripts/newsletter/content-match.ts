@@ -23,7 +23,7 @@
 import { callNewsletterModel } from './openai';
 import type { ImageEntry } from './images';
 import { imageGateFor, type ImagePlacement } from './image-selection';
-import { stripImageMarkdown } from './markdown-images';
+import { hasArchiveYear, stripImageMarkdown } from './markdown-images';
 import { parseModelJson } from './model-json';
 
 export type { ImagePlacement };
@@ -166,7 +166,7 @@ export function embedImagesInDraft(draft: string, placements: ImagePlacement[]):
 }
 
 function renderImageMarkdown(img: ImageEntry): string {
-  const year = img.archival_year && !img.caption.includes(String(img.archival_year)) ? ' (' + img.archival_year + ')' : '';
+  const year = img.archival_year && !hasArchiveYear(img.caption, img.archival_year) ? ' (' + img.archival_year + ')' : '';
   const archive = img.kind === 'archival' ? 'Archive image' + year + '. ' + img.caption + ' ' : '';
   return `![${img.caption}](${img.url})\n*${archive}${img.credit}*`;
 }
