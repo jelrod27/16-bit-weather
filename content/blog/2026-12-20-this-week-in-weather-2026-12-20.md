@@ -16,9 +16,9 @@ tags:
 heroImage: "/api/og/blog?title=This%20Week%20in%20Weather&type=severe"
 readTime: 6
 cadence: sunday_rearview
-opener_hash: 827a61df
+opener_hash: 92a5d8f3
 key_phrases:
-  - December 19 SPC file was malformed
+  - December 19 SPC file failed validation
   - four to six power poles along Hicks Street
   - "warning counts describe issued polygons, not confirmed tornadoes"
   - a western storm arriving Sunday and Monday
@@ -40,25 +40,25 @@ image_audit:
   - "id=tohoku-tsunami-otsuchi-2011; lane=earthquake; anchor=among available observations.; tags=earthquakes,marine,historical_events; caption=Aerial view of Otsuchi, Japan, devastated by the tsunami from the magnitude 9.0 Tōhoku earthquake, March 11, 2011."
 spotlight_active: null
 generation_retries: 0
-word_count: 1031
+word_count: 1080
 closer_used: the-takeaway
 ---
 
 ## Rearview
 
-A severe-weather episode on Sunday, December 13, produced 69 preliminary SPC reports across Texas, Louisiana, Florida, Alabama, South Carolina, and Virginia: 51 wind, 16 hail, and two tornado reports among the validated observations. The report log covers six days of activity; the December 19 SPC file was malformed and is excluded from event-specific interpretation.
+The Storm Prediction Center (SPC) logged **69 preliminary storm reports** across six reporting days, December 13–18. Each reporting day runs from noon UTC to noon UTC the next day. The daily totals were 25 for December 13, 42 for December 14 and two for December 15. The next three reporting days had none. The total includes 51 wind reports, 16 hail reports and two tornado reports. The December 19 SPC file failed validation and is excluded from the count.
 
-The most concentrated damage reports came from the Houston area. Near Tomball, Texas, winds were estimated at 65 mph and knocked down four to six power poles along Hicks Street. Trees were reported down near Willis, while hail reached 1.75 inches near Katy and Waller County. The same event produced quarter-size hail near the Louisiana–Texas border and several 1.00- to 1.50-inch reports across southeast Texas.
+Charleston County, South Carolina, accounted for 30 wind reports across those six days. In the Houston area, estimated 65 mph winds knocked down four to six power poles along Hicks Street near Tomball, Texas. Observers reported downed trees near Willis, and hail reached 1.75 inches northwest of Katy in Waller County. Other reports included quarter-size hail near the Louisiana–Texas border and hail measuring 1 to 1.5 inches across southeast Texas.
 
 ![Anvil-shaped cumulonimbus thunderstorm.](https://commons.wikimedia.org/wiki/Special:FilePath/Anvil_shaped_cumulus_panorama_edit_crop.jpg?width=1280)
 *Wikimedia Commons*
 
-Florida and the Southeast then accounted for a notable share of the warning activity. The validated warning archive contains 156 polygon warnings: 83 marine, 40 severe thunderstorm, 20 tornado, and 13 flash flood. On December 15, tornado warnings were issued for parts of south Florida, including Miami-Dade, Broward, Palm Beach, and Hendry counties, as well as Jackson County, Alabama, and Marion County, Tennessee. Warning counts describe issued polygons, not confirmed tornadoes.
+Florida and the Southeast then accounted for a notable share of the warning activity. The validated warning archive contains 156 polygon warnings: 83 marine, 40 severe thunderstorm, 20 tornado, and 13 flash flood. On December 15 (UTC), tornado warnings were issued for parts of south Florida, including Miami-Dade, Broward, Palm Beach, and Hendry counties, as well as Jackson County, Alabama, and Marion County, Tennessee. Warning counts describe issued polygons, not confirmed tornadoes.
 
-The strongest earthquake in the available catalog was a magnitude 7.1 east of Hokkaido, Japan, at 12:54 UTC on Friday, December 18, at a depth of about 80 kilometers. USGS marked the event as tsunami-capable. Two other significant earthquakes met the catalog threshold: magnitude 5.4 in China on December 13 and magnitude 5.8 near Erciş, Turkey, on December 19. The catalog also contains 115 magnitude-4.5-or-greater events among available observations.
+The largest earthquake in the USGS catalog for the week was a [magnitude 7.1 event east of Hokkaido, Japan](https://earthquake.usgs.gov/earthquakes/eventpage/us7000u727). It struck at 12:54 UTC on Friday, December 18, at a depth of about 80 kilometers. A magnitude 5.4 earthquake in China on December 13 and a magnitude 5.8 near Erciş, Turkey, on December 19 also met the USGS significance threshold. When the data was collected, the catalog listed 115 earthquakes of magnitude 4.5 or greater.
 
 ![Aerial view of Otsuchi, Japan, devastated by the tsunami from the magnitude 9.0 Tōhoku earthquake, March 11, 2011.](https://commons.wikimedia.org/wiki/Special:FilePath/US_Navy_110315-N-5503T-307_An_aerial_view_of_damage_to_Otsuchi,_Japan,_after_a_9.0_magnitude_earthquake_and_subsequent_tsunami_devastated_the_area_in_northern_Japan.jpg?width=1280)
-*U.S. Navy / MC3 Alexander Tidd*
+*Archive photo of Ōtsuchi, Japan, after the March 2011 Tōhoku tsunami. U.S. Navy / MC3 Alexander Tidd.*
 
 Space-weather conditions were modest. Planetary Kp reached 3.67, while the observed GOES 0.1–0.8 nanometer X-ray data reached the C5.3 class. The X-ray series is missing 22 one-minute intervals, so that peak applies only to the observed samples.
 
@@ -68,16 +68,16 @@ For the Lower 48, the immediate pattern is a western storm arriving Sunday and M
 
 [NOAA’s short-range outlook](https://www.wpc.ncep.noaa.gov/discussions/pmdspdbody.txt), issued at 7:53 UTC on Sunday, December 20, is valid from 12Z Sunday through 12Z Tuesday, December 22. It calls for heavy snow in the Cascades, northern Intermountain West, and northern Rockies, with rain and higher-elevation snow spreading inland from the Pacific Northwest. A clipper should bring generally light snow through the Great Lakes and Northeast Sunday into Monday. Southern Texas rain is expected to move toward the central Gulf Coast, with Florida rain developing by Monday evening.
 
-The point forecasts reflect that west-to-east sequence. Denver is forecast to reach 66°F Sunday and 64°F Monday before falling to 51°F Tuesday and 31°F Wednesday, with a 45% precipitation probability and a small snow signal on Wednesday. San Francisco is forecast to receive 0.27 inches Monday, then remain relatively drier Tuesday and Wednesday before another wet period begins Thursday and continues through Saturday. These are city forecasts, not regional precipitation totals.
+The city forecasts were collected at 12:20 UTC on December 20. Daily highs, lows and precipitation totals follow the UTC calendar. Denver is forecast to reach 66°F Sunday and 64°F Monday before falling to 51°F Tuesday and 31°F Wednesday, with a 45% precipitation probability and a small snow signal on Wednesday. San Francisco is forecast to receive 0.27 inches Monday, then remain relatively drier Tuesday and Wednesday before another wet period begins Thursday and continues through Saturday. These are city forecasts, not regional precipitation totals.
 
 The larger concern arrives Wednesday and Thursday. [NOAA’s extended forecast discussion](https://www.wpc.ncep.noaa.gov/discussions/pmdepdbody.txt), issued at 06:28 UTC Sunday, is valid from 12Z Wednesday, December 23, through 12Z Sunday, December 27. WPC describes a powerful low tracking from the central United States through the Midwest and Great Lakes, with heavy rain and possible severe thunderstorms ahead of it, heavy snow on the western side, and a strong wind field across the north-central states and Northeast. Forecast details remain uncertain, particularly the cold-front timing and the placement of the heaviest rain and snow.
 
 ![GOES-7 view of the March 1993 Storm of the Century over the eastern US — one of the most intense winter cyclones on record.](https://commons.wikimedia.org/wiki/Special:FilePath/Storm%20of%20the%20Century%201993-03-13%201431Z.jpg?width=1280)
-*NOAA (GOES-7) / NASA*
+*Archive satellite image of the March 1993 Storm of the Century over the eastern U.S. NOAA (GOES-7) / NASA.*
 
-Chicago’s point forecast puts the timing into practical terms: rain chances rise to 79% Wednesday, with 0.65 inches projected, followed by additional precipitation Thursday and a high near 38°F Friday after a Thursday night low near 27°F. In Atlanta, rain probabilities reach 98% Wednesday and 91% Thursday, with projected precipitation near 1.69 and 1.73 inches respectively. The forecast high is 64°F Thursday, followed by a drop to 51°F Friday.
+Chicago’s forecast calls for a 79% chance of precipitation Wednesday, with 0.65 inches expected. More precipitation is likely Thursday, when the forecast low is 27°F. Friday’s high is near 38°F. In Atlanta, rain chances reach 98% Wednesday and 91% Thursday, with projected totals of 1.69 and 1.73 inches, respectively. The forecast high drops from 64°F Thursday to 51°F Friday.
 
-New York City is forecast to warm from 43°F Tuesday night to a 61°F high Thursday, with a 98% precipitation probability and about 1.68 inches projected. The forecast then turns cooler Friday and Saturday. Dallas has a different temperature profile: highs remain near 66°F Tuesday and Wednesday, with lower precipitation amounts, before falling to 54°F Thursday night and recovering to about 61°F Friday and Saturday.
+New York City’s forecast high reaches 61°F Thursday, with a 98% chance of precipitation and about 1.68 inches expected. Friday and Saturday turn cooler. Dallas is forecast to reach 66°F Tuesday and Wednesday. The high drops to 54°F Thursday before rebounding to about 61°F Friday and Saturday.
 
 The West stays active later in the period. San Francisco’s forecast calls for 0.58 inches Thursday, 1.88 inches Friday, and another 0.50 inches Saturday. The WPC discussion also supports renewed Pacific Northwest rain and mountain snow Thursday, with another potentially wetter system approaching the Northwest Saturday. No Alaska or Hawaii forecast pattern is available from the supplied WPC discussions.
 
