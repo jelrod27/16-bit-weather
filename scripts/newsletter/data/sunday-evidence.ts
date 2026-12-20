@@ -7,6 +7,7 @@ import { fetchSpaceWeatherSummary } from './space-weather';
 import { fetchPastWeekReports } from './spc-reports';
 import { sanitizeForPrompt } from '../util/sanitize';
 import { temporalReference } from '../temporal-claims';
+import type { SpcReport, SpcWeekSummary } from './spc-reports';
 import type { CoverageAudit } from '@/lib/newsletter/coverage';
 
 export interface SundayEvidence {
@@ -32,6 +33,33 @@ export async function collectSundayEvidence(now = new Date()): Promise<SundayEvi
   return { warnings: warnings.data, spcSummary: spc.data, spaceSummary: space.data, quakeSummary: quakes.data, forecast: forecast.data, national: national.data, coverage };
 }
 
+function summarizeStormReports(summary: SpcWeekSummary, coverage: CoverageAudit) {
+  const reportDays = coverage.sources.filter(source => /^spc-\d{4}-\d{2}-\d{2}$/.test(source.id))
+    .map(source => ({ date: source.id.slice(4), status: source.status, validatedReports: source.usable ? source.records : null }));
+  const counties = new Map<string, { county: string; state: string; reports: number }>();
+  const byDay = new Map<string, SpcReport[]>();
+  for (const report of summary.reports) {
+    const { county, state, date } = report;
+    const key = state + '/' + county.trim().toUpperCase();
+    const entry = counties.get(key) ?? { county, state, reports: 0 };
+    entry.reports++;
+    counties.set(key, entry);
+    const day = byDay.get(date) ?? [];
+    day.push(report);
+    byDay.set(date, day);
+  }
+  const topCounties = [...counties.values()].sort((a, b) => b.reports - a.reports).slice(0, 5);
+  // Round-robin by SPC file date. A busy first day must not consume the entire example budget.
+  const reports: SpcReport[] = [];
+  for (let index = 0; reports.length < Math.min(20, summary.reports.length); index++) {
+    for (const day of byDay.values()) {
+      if (day[index]) reports.push(day[index]);
+      if (reports.length === 20) break;
+    }
+  }
+  return { ...summary, reportDays, topCounties, reports };
+}
+
 export function formatSundayEvidence(evidence: SundayEvidence): string {
   const { coverage, ...data } = evidence;
   // Totals describe validated observations only. The prompt receives source coverage
@@ -40,7 +68,7 @@ export function formatSundayEvidence(evidence: SundayEvidence): string {
     ...data,
     temporalReference: temporalReference(coverage, data.forecast
       ? [...data.forecast.conusQuadrants, ...data.forecast.international].flatMap(point => point.daily.map(day => day.date)) : []),
-    spcSummary: data.spcSummary ? { ...data.spcSummary, reports: data.spcSummary.reports.slice(0, 20) } : null,
+    spcSummary: data.spcSummary ? summarizeStormReports(data.spcSummary, coverage) : null,
     national: data.national ? {
       shortRange: data.national.shortRange && {
         url: data.national.shortRange.url,

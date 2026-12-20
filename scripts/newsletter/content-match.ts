@@ -166,7 +166,9 @@ export function embedImagesInDraft(draft: string, placements: ImagePlacement[]):
 }
 
 function renderImageMarkdown(img: ImageEntry): string {
-  return `![${img.caption}](${img.url})\n*${img.credit}*`;
+  const year = img.archival_year && !img.caption.includes(String(img.archival_year)) ? ' (' + img.archival_year + ')' : '';
+  const archive = img.kind === 'archival' ? 'Archive image' + year + '. ' + img.caption + ' ' : '';
+  return `![${img.caption}](${img.url})\n*${archive}${img.credit}*`;
 }
 
 /**

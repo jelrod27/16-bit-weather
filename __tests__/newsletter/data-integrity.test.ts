@@ -61,6 +61,7 @@ describe('recorded provider fixtures (see provenance.json for retrievals and exc
     fetchMock.mockImplementation(async input => json(String(input).includes('minsig') ? fixture('usgs-significant.json') : { type: 'FeatureCollection', features: [] }));
     const result = await fetchPastWeekQuakes(WINDOW);
     expect(result.data?.significantCount).toBe(6);
+    expect(result.data?.significant[0]).not.toHaveProperty('tsunami');
     expect(result.sources[0].status).toBe('complete');
   });
 

@@ -28,6 +28,7 @@
     "__tests__/swpc-kp.test.ts",
     "__tests__/swpc-solar-wind.test.ts",
     "__tests__/newsletter/temporal-claims.test.ts",
+    "__tests__/newsletter/sunday-claims.test.ts",
     "__tests__/newsletter/temporal-gate.test.ts",
     "__tests__/newsletter/temporal-evidence.test.ts",
     "__tests__/newsletter/forecast-recovery.test.ts",

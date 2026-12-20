@@ -9,7 +9,6 @@ export interface QuakeRecord {
   place: string;
   time: string;
   url: string;
-  tsunami: boolean;
   depth_km: number | null;
 }
 export interface QuakeWeekSummary {
@@ -60,7 +59,8 @@ async function collectQuakes(id: string, filter: Record<string, string>, window:
         if ((id === 'm45' && mag < 4.5) || (id === 'significant' && (finiteNumber(p.sig) === null || Number(p.sig) <= 600))) { rejected++; continue; }
         const geometry = item.geometry ? objectRecord(item.geometry) : null;
         const depth = Array.isArray(geometry?.coordinates) ? finiteNumber(geometry.coordinates[2]) : null;
-        rows.set(item.id, { mag, place: p.place, time: new Date(time).toISOString(), url: p.url, tsunami: p.tsunami === 1, depth_km: depth });
+        // ComCat's tsunami flag links to NOAA. It supplies no hazard assessment.
+        rows.set(item.id, { mag, place: p.place, time: new Date(time).toISOString(), url: p.url, depth_km: depth });
       } catch { rejected++; }
     }
     const reasons = rejected ? [`${rejected} unvalidated events; counts and largest event cover validated observations only`] : [];

@@ -82,6 +82,8 @@ async function fetchRegion(region: Pick<RegionForecast, 'region' | 'lat' | 'lon'
     }
     return {
       data: daily.length ? { ...region, daily } : null, records: daily.length,
+      // Preserve the actual forecast used by the writer. Live API results change between reviews.
+      snapshot: JSON.stringify({ kind: 'forecast-daily-v1', daily }),
       times: daily.map(day => `${day.date}T00:00:00.000Z`), covered,
       expectedUnits: 7, observedUnits: daily.length,
       status: daily.length === 7 ? 'complete' : daily.length ? 'partial' : 'malformed',
@@ -104,6 +106,7 @@ async function fetchRegion(region: Pick<RegionForecast, 'region' | 'lat' | 'lon'
   const best = fallback.audit.records > primary.audit.records ? fallback : primary;
   return { ...best, audit: { ...best.audit, snapshot: JSON.stringify({
     kind: 'forecast-recovery-v1',
+    daily: best.data?.daily ?? [],
     attempts: [primary.audit, fallback.audit].map(audit => ({ url: audit.url, retrievedAt: audit.retrievedAt, status: audit.status, reasons: audit.reasons })),
   }) } };
 }

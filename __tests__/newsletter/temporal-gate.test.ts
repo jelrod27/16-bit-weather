@@ -66,6 +66,29 @@ it('feeds a concrete calendar correction into the next generation attempt', asyn
   expect(callNewsletterModel).toHaveBeenNthCalledWith(2, expect.objectContaining({ prompt: expect.stringMatching(/expected Thursday–Friday/) }));
 });
 
+it('retries a source error with specific feedback and accepts the corrected Sunday draft', async () => {
+  const wrong = valid.replace('A compact set of storm reports was recorded.', 'USGS marked the event as tsunami-capable.');
+  jest.mocked(callNewsletterModel).mockResolvedValueOnce(wrong).mockResolvedValue(valid);
+  const result = await runSunday();
+  expect(result.retries).toBe(1);
+  expect(result.draft).not.toContain('tsunami-capable');
+  expect(jest.mocked(callNewsletterModel).mock.calls[1][0].prompt).toMatch(/CORRECTIONS FROM PRIOR ATTEMPT:[\s\S]*USGS/i);
+});
+
+it('holds repeated local-night estimates before picking images', async () => {
+  jest.mocked(callNewsletterModel).mockResolvedValue(valid + ' Chicago has a Thursday night low near 27°F.');
+  await expect(runSunday()).rejects.toThrow(/UTC/);
+  expect(callNewsletterModel).toHaveBeenCalledTimes(3);
+  expect(pickImagesForContent).not.toHaveBeenCalled();
+});
+
+it('checks source claims again after rewriting for similarity', async () => {
+  jest.mocked(callNewsletterModel).mockResolvedValueOnce(valid).mockResolvedValue(valid + ' Dallas drops to 54°F Thursday night.');
+  jest.mocked(judgeSimilarity).mockResolvedValueOnce({ max: 0.9, worstMatch: null, triggerPhrases: [] });
+  await expect(runSunday()).rejects.toThrow(/UTC/);
+  expect(pickImagesForContent).not.toHaveBeenCalled();
+});
+
 it('recovers the November 15 edition when the writer repeats Tuesday, November 11', async () => {
   const coverage = {
     ...evidenceWithoutForecasts.coverage,
@@ -119,5 +142,19 @@ it('rejects a contradictory edited post even with a freshly valid publication re
       retries: 0, wordCount: 30, closerUsed: 'test',
     }, { coverage: evidence.coverage, root });
     expect(validateGeneratedPost(result.filePath, { publication: true, root }).errors.join(' ')).toMatch(/expected Thursday–Friday/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+it('validates source claims on saved posts independently of the receipt and model', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'newsletter-source-gate-'));
+  try {
+    const result = await publishPost({
+      cadence: 'sunday_rearview', body: valid + ' USGS marked the event as tsunami-capable.',
+      openerHash: 'test', keyPhrases: [], similarityMax: 0, similarityJudge: 'test', modelUsed: 'test',
+      images: [], spotlight: null, retries: 0, wordCount: 30, closerUsed: 'test',
+    }, { coverage: evidence.coverage, root });
+    const validation = validateGeneratedPost(result.filePath, { publication: true, root });
+    expect(validation.errors).toEqual([expect.stringMatching(/tsunami/i)]);
+    expect(callNewsletterModel).not.toHaveBeenCalled();
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });

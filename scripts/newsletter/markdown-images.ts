@@ -15,6 +15,7 @@
 export interface MarkdownImage {
   alt: string;
   url: string;
+  endIndex: number;
 }
 
 export interface LinkDestination {
@@ -71,7 +72,7 @@ export function extractMarkdownImages(content: string): MarkdownImage[] {
   while ((match = startRx.exec(content)) !== null) {
     const dest = readLinkDestination(content, match.index + match[0].length);
     if (dest === null) continue;
-    images.push({ alt: match[1], url: dest.url.trim() });
+    images.push({ alt: match[1], url: dest.url.trim(), endIndex: dest.endIndex });
     startRx.lastIndex = dest.endIndex;
   }
   return images;
