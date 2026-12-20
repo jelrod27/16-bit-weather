@@ -15,6 +15,11 @@
 export interface MarkdownImage {
   alt: string;
   url: string;
+  endIndex: number;
+}
+
+export function hasArchiveYear(caption: string, year: number): boolean {
+  return caption.match(/\b\d{4}\b/g)?.includes(String(year)) ?? false;
 }
 
 export interface LinkDestination {
@@ -34,19 +39,31 @@ export interface LinkDestination {
  * text it was supposed to consume.
  */
 export function readLinkDestination(content: string, start: number): LinkDestination | null {
+  let url: string | undefined;
   if (content[start] === '<') {
     const close = content.indexOf('>', start + 1);
     if (close === -1) return null;
-    const paren = content.indexOf(')', close + 1);
-    if (paren === -1) return null;
-    return { url: content.slice(start + 1, close), endIndex: paren + 1 };
+    url = content.slice(start + 1, close);
+    start = close + 1;
   }
 
   let depth = 0;
+  let quote: string | undefined;
   for (let i = start; i < content.length; i++) {
     const ch = content[i];
+    if (depth === 0 && (ch === '\n' || ch === '\r')) return null;
     if (ch === '\\' && i + 1 < content.length) {
       i += 1;
+      continue;
+    }
+    // Parentheses inside a quoted image title do not close the destination.
+    if (quote) {
+      if (ch === quote) quote = undefined;
+      continue;
+    }
+    if (depth === 0 && (ch === '"' || ch === "'") && /[ \t]/.test(content[i - 1])) {
+      url ??= content.slice(start, i).trimEnd();
+      quote = ch;
       continue;
     }
     if (ch === '(') {
@@ -54,11 +71,10 @@ export function readLinkDestination(content: string, start: number): LinkDestina
       continue;
     }
     if (ch === ')') {
-      if (depth === 0) return { url: content.slice(start, i), endIndex: i + 1 };
+      if (depth === 0) return { url: url ?? content.slice(start, i), endIndex: i + 1 };
       depth -= 1;
       continue;
     }
-    if (depth === 0 && (ch === '\n' || ch === '\r')) return null;
   }
   return null;
 }
@@ -71,7 +87,7 @@ export function extractMarkdownImages(content: string): MarkdownImage[] {
   while ((match = startRx.exec(content)) !== null) {
     const dest = readLinkDestination(content, match.index + match[0].length);
     if (dest === null) continue;
-    images.push({ alt: match[1], url: dest.url.trim() });
+    images.push({ alt: match[1], url: dest.url.trim(), endIndex: dest.endIndex });
     startRx.lastIndex = dest.endIndex;
   }
   return images;

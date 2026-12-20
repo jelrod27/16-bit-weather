@@ -23,10 +23,37 @@ it('records clock evidence for every validated report, including reports outside
   const prompt = formatSundayEvidence(evidence);
   const context = JSON.parse(prompt.slice(prompt.lastIndexOf('\n\n') + 2));
   expect(context.spcSummary.reports).toHaveLength(20);
+  expect(context.spcSummary.reportDays).toEqual([
+    { date: '2026-11-03', status: 'complete', validatedReports: 21 },
+  ]);
+  expect(context.spcSummary.topCounties).toEqual([
+    { county: 'County', state: 'MO', reports: 20 },
+    { county: 'County', state: 'LA', reports: 1 },
+  ]);
   expect(context.temporalReference.spcReportClocks[0].clocks.localHours).toEqual([10, 13]);
   expect(context.temporalReference.forecastDays).toEqual([{ date: '2026-11-12', weekday: 'Thursday' }]);
   expect(context.temporalReference.reportingDays).toEqual([
     { date: '2026-11-03', weekday: 'Tuesday' },
     { date: '2026-11-04', weekday: 'Wednesday' },
   ]);
+});
+
+it('samples multiple days and distinguishes missing, partial and observed zero SPC days', async () => {
+  const header = 'Time,F_Scale,Location,County,State,Lat,Lon,Comments\nTime,Speed,Location,County,State,Lat,Lon,Comments\nTime,Size,Location,County,State,Lat,Lon,Comments\n';
+  const row = '1910,100,Town,County,SC,33,-80,Hail\n';
+  jest.spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(new Response(header + row.repeat(25)))
+    .mockResolvedValueOnce(new Response(header + row.replace('SC', 'TX') + 'bad row\n'))
+    .mockResolvedValueOnce(new Response(header))
+    .mockResolvedValueOnce(new Response('', { status: 404 }));
+  const now = new Date('2026-11-08T12:05:00Z');
+  const result = await fetchPastWeekReports(4, now);
+  const coverage = { version: 1 as const, cadence: 'sunday_rearview' as const, generatedAt: now.toISOString(),
+    window: { start: result.sources[0].requested.start, end: result.sources[3].requested.end }, sources: result.sources };
+  const prompt = formatSundayEvidence({ coverage, spcSummary: result.data, warnings: null, quakeSummary: null, spaceSummary: null, forecast: null, national: null });
+  const { spcSummary } = JSON.parse(prompt.slice(prompt.lastIndexOf('\n\n') + 2));
+  expect(spcSummary.reportDays.map((day: { validatedReports: number | null }) => day.validatedReports)).toEqual([25, 1, 0, null]);
+  expect(spcSummary.reportDays[1].status).toBe('partial');
+  expect(spcSummary.reports).toHaveLength(20);
+  expect(spcSummary.reports).toContainEqual(expect.objectContaining({ state: 'TX' }));
 });

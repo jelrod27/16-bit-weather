@@ -32,7 +32,8 @@ import {
 } from './state';
 import { buildVoiceCorrectionInstruction, sweepVoice, VOICE_SYSTEM_PROMPT } from './voice';
 import { collectSundayEvidence, formatSundayEvidence } from './data/sunday-evidence';
-import { normalizeCalendarWeekdays, temporalClaimErrors } from './temporal-claims';
+import { normalizeCalendarWeekdays } from './temporal-claims';
+import { sundayClaimErrors } from './sunday-claims';
 import { sundaySourceErrors } from './source-quality';
 import type { TopicSlug } from './topics';
 import type { SundayEvidence } from './data/sunday-evidence';
@@ -115,15 +116,15 @@ export async function runSunday(onAudit: (audit: CoverageAudit) => void = () => 
     const collides = checkOpenerCollision(openerHash, recentOpenerHashes);
     const tooShort = outcome === 'complete' && wordCount(draft) < 900;
     const missingHeaders = !/##\s*Rearview/i.test(draft) || !/##\s*Roadmap/i.test(draft);
-    const temporalErrors = temporalClaimErrors(draft, coverage);
-    if (!collides && voiceViolations.length === 0 && !tooShort && !missingHeaders && temporalErrors.length === 0) break;
+    const claimErrors = sundayClaimErrors(draft, coverage);
+    if (!collides && voiceViolations.length === 0 && !tooShort && !missingHeaders && claimErrors.length === 0) break;
 
     const corrections: string[] = [];
     if (collides) corrections.push(`Your opening collides with a prior Sunday post. Rewrite with a distinct framing and concrete specifics from this week's data.`);
     if (voiceViolations.length > 0) corrections.push(buildVoiceCorrectionInstruction(voiceViolations));
     if (tooShort) corrections.push(`Draft was ${wordCount(draft)} words. Use the supported WPC national outlook and city detail to make Rearview (~300-400 words) and Roadmap (~500-700 words) substantive, without padding or unsupported claims.`);
     if (missingHeaders) corrections.push(`Use the exact section headers "## Rearview" and "## Roadmap" — not paraphrased versions.`);
-    if (temporalErrors.length) corrections.push(`Correct these explicit temporal contradictions using the supplied dated evidence:\n${temporalErrors.join('\n')}`);
+    if (claimErrors.length) corrections.push('Correct these claims using the supplied evidence:\n' + claimErrors.join('\n'));
 
     retries += 1;
     console.log(`[sunday] retry ${retries} — ${corrections.length} correction(s)`);
@@ -144,8 +145,8 @@ export async function runSunday(onAudit: (audit: CoverageAudit) => void = () => 
     voiceViolations = sweepVoice(draft);
   }
 
-  const generationTemporalErrors = temporalClaimErrors(draft, coverage);
-  if (generationTemporalErrors.length) throw new Error(`Newsletter temporal validation failed after ${retries} retries: ${generationTemporalErrors.join('; ')}`);
+  const generationErrors = sundayClaimErrors(draft, coverage);
+  if (generationErrors.length) throw new Error('Sunday source or temporal validation failed after ' + retries + ' retries: ' + generationErrors.join('; '));
 
   let similarity: SimilarityVerdict = { max: 0, worstMatch: null, triggerPhrases: [] };
   try {
@@ -179,8 +180,8 @@ export async function runSunday(onAudit: (audit: CoverageAudit) => void = () => 
     }
   }
 
-  const finalTemporalErrors = temporalClaimErrors(draft, coverage);
-  if (finalTemporalErrors.length) throw new Error(`Newsletter temporal validation failed after rewrite: ${finalTemporalErrors.join('; ')}`);
+  const finalErrors = sundayClaimErrors(draft, coverage);
+  if (finalErrors.length) throw new Error('Sunday source or temporal validation failed after rewrite: ' + finalErrors.join('; '));
 
   const imagePlan = await buildSundayImagePlan({
     draft,
@@ -583,10 +584,14 @@ async function generate(opts: GenerateOpts): Promise<string> {
 - ## Roadmap: explain the useful Lower 48 pattern from the WPC discussions in plain language, then give concrete temperatures, rain/snow chances and timing for selected city samples from the supplied forecasts. Describe reader-relevant dates; keep technical issue timestamps and source-validity bookkeeping in the appended source coverage section. Use descriptive citation labels such as [NOAA's short-range outlook](source URL), never raw URLs as labels. Stay inside the supported valid dates. Do not invent synoptic mechanisms or extrapolate from city points. Do NOT include any images or image markdown.
 - ${closer.instruction}
 
-TIME PRECISION:
+SOURCE AND TIME PRECISION:
+- SPC total, byState, byCategory and topCounties cover ALL validated rows across the reporting window. Use reportDays for individual noon-to-noon UTC files. Give the dates and number of covered days with any combined count. Partial counts are lower bounds. Missing days are unknown. Never assign the combined count to one event or day.
+- The SPC examples (up to 20) illustrate individual events. Use topCounties for county counts, including the state. Avoid claims about the hardest-hit area or where damage was most concentrated.
+- The USGS catalog supports magnitude, place, time and depth. Omit tsunami assessments, including claims that no tsunami occurred. There is no tsunami bulletin in this evidence.
+- Introduce city forecasts as UTC calendar days. Use tMaxF for the daily high and tMinF for the daily low. Label each explicitly. Never infer a local night, morning or other time of day from a daily value.
 - Use the supplied temporalReference reportingDays and forecastDays weekday/date pairs for past events and UTC forecast days. Never invent a weekday from memory. Explicit weekday/date contradictions block publication.
 - For an entire SPC report-day log, prefer exact UTC report-time bounds. A saved local-clock summary covers only unambiguous statewide time zones; unknown or split-zone states require UTC. Do not call a whole log "all morning" or "all afternoon" unless its complete clock evidence supports that assertion. Report timestamps do not establish bulletin publication times.
-- The data block uses UTC timestamps. When you describe an event in prose, convert to the affected region's local time-of-day before choosing words like "morning", "afternoon", "evening", or "overnight". A 19:57Z warning in Pennsylvania is afternoon EDT, not evening. A 02:00Z warning in Mississippi is late evening CDT, not morning.
+- Only convert individual, timestamped observations and warnings to a local time of day when the time zone is known. Keep daily aggregates on their original UTC basis.
 - Do not group temporally-distinct or geographically-distinct convective rounds into a single "later that evening" narrative unless they actually occurred together.`);
 
   if (correction) {

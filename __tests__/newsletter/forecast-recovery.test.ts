@@ -32,6 +32,7 @@ it('recovers every city through the site forecast API when direct connections ti
   expect(result.sources.every(source => source.status === 'complete' && source.records === 7)).toBe(true);
   expect(result.sources.every(source => source.url.startsWith('https://www.16bitweather.co/api/open-meteo/forecast?'))).toBe(true);
   expect(JSON.parse(result.sources[0].snapshot!).attempts[0].reasons).toEqual(['Connection timed out']);
+  expect(JSON.parse(result.sources[0].snapshot!).daily).toEqual(result.data?.conusQuadrants[0].daily);
   expect(requests).toHaveBeenCalled();
 });
 
@@ -53,6 +54,7 @@ it('retries a transient primary failure before falling back', async () => {
   });
   const result = await fetchForecastOutlook(NOW);
   expect(result.sources.every(source => source.status === 'complete')).toBe(true);
+  expect(JSON.parse(result.sources[0].snapshot!).daily).toEqual(result.data?.conusQuadrants[0].daily);
   expect([...attempts.values()]).toEqual(Array(9).fill(2));
   expect([...attempts.keys()].every(url => url.startsWith('https://api.open-meteo.com/'))).toBe(true);
 });

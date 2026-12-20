@@ -124,9 +124,16 @@ describe('embedImagesInDraft', () => {
     ]);
     expect(out.match(/!\[/g)?.length).toBe(2);
     expect(out).toContain(archivalImage.caption);
+    expect(out.split(archivalImage.url)[1].split('\n')[1]).toMatch(/archive.*1981.*NOAA NSSL/i);
     expect(out).toContain(liveImage.caption);
     // Order preserved: archival image appears before the live one.
     expect(out.indexOf(archivalImage.caption)).toBeLessThan(out.indexOf(liveImage.caption));
+  });
+
+  it.each(['', ' Photo 19810.'])('adds the year when the archive description lacks a standalone year%s', suffix => {
+    const image = { ...archivalImage, caption: 'Wedge tornado near Binger, Oklahoma.' + suffix };
+    const out = embedImagesInDraft('A tornado.', [{ image, insertAfter: 'tornado' }]);
+    expect(out.split(image.url)[1]).toContain('Archive image (1981). Wedge tornado');
   });
 
   it('returns the original draft when no placements are supplied', () => {

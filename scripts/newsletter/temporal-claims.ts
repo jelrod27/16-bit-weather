@@ -57,7 +57,7 @@ function readClocks(snapshot: string | undefined): ReportClockSummary | null {
   } catch { return null; }
 }
 
-function proseOnly(markdown: string, audit: CoverageAudit): string {
+export function proseOnly(markdown: string, audit: CoverageAudit): string {
   let fence: string | null = null;
   // Only the exact audit-bound trailing disclosure is reference material.
   // A model-written heading must never hide the rest of its article.

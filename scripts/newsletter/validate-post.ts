@@ -13,9 +13,9 @@ import matter from 'gray-matter';
 import { allowedBlogUrl } from '@/lib/blog/allowed-hosts';
 import { publicationErrors, readPublicationBundle } from '@/lib/newsletter/publication';
 import { imageGateFor } from './image-selection';
-import { extractMarkdownImages } from './markdown-images';
+import { extractMarkdownImages, hasArchiveYear } from './markdown-images';
 import { IMAGES, type ImageEntry } from './images';
-import { temporalClaimErrors } from './temporal-claims';
+import { sundayClaimErrors } from './sunday-claims';
 
 interface ParsedAuditEntry {
   id: string;
@@ -45,9 +45,10 @@ export function validateGeneratedPost(filePath: string, opts: PostValidationOpti
     }
     errors.push(...publicationErrors(raw, filePath, { root, requireAudit: true, allowDraft: opts.draft }));
   }
-  if ((opts.temporal ?? opts.publication) && data.cadence === 'sunday_rearview') {
+  const checkSunday = (opts.temporal ?? opts.publication) && data.cadence === 'sunday_rearview';
+  if (checkSunday) {
     try {
-      errors.push(...temporalClaimErrors(content, readPublicationBundle(raw, opts.root).audit));
+      errors.push(...sundayClaimErrors(content, readPublicationBundle(raw, opts.root).audit));
     } catch {
       errors.push('Temporal validation requires the dated source audit');
     }
@@ -138,6 +139,14 @@ export function validateGeneratedPost(filePath: string, opts: PostValidationOpti
     const catalogImage = imagesByUrl.get(image.url);
     if (catalogImage) {
       errors.push(...gate.errorsFor(catalogImage));
+      if (checkSunday && catalogImage.kind === 'archival') {
+        const caption = content.slice(image.endIndex).match(/^[ \t]*\r?\n([^\r\n]+)/)?.[1] ?? '';
+        if (!catalogImage.archival_year) {
+          errors.push('Add a year to the archive catalog entry for ' + catalogImage.id);
+        } else if (!/\barchiv(?:e|al)\b/i.test(caption) || !hasArchiveYear(caption, catalogImage.archival_year)) {
+          errors.push('Show an archive label and the year ' + catalogImage.archival_year + ' below ' + catalogImage.id);
+        }
+      }
     }
   }
 

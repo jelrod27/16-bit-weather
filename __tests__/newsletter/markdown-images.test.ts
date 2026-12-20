@@ -28,6 +28,15 @@ describe('extractMarkdownImages', () => {
     expect(images[0].url).toBe('https://example.com/a b.png');
   });
 
+  it.each(['"Archive (historic)"', "'Archive (historic)'", '"Archive"', String.raw`"Archive \")\" image"`])('consumes the whole title %s', title => {
+    const caption = '\n*Archive image from 1981.*';
+    const content = '![Photo](<https://example.com/a.jpg> ' + title + ')' + caption;
+    const [image] = extractMarkdownImages(content);
+    expect(image.url).toBe('https://example.com/a.jpg');
+    expect(content.slice(image.endIndex)).toBe(caption);
+    expect(stripImageMarkdown(content)).toBe(caption);
+  });
+
   it('resumes scanning past an angle-bracketed destination', () => {
     // The returned url excludes `<` and `>`, so deriving the next scan position
     // from its length alone lands two characters short of the closing `)`.
