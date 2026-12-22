@@ -13,6 +13,24 @@ direction can be agreed before you spend time on it.
 - Install `gitleaks`: the pre-commit and pre-push hooks scan for secrets and
   hard-fail without it.
 
+### Typecheck fails after pulling or switching branches
+
+If TypeScript reports missing packages already listed in `package.json`, your
+installed dependencies may be behind the lockfile. Errors in
+`.next/types/validator.ts` that reference pages or API routes no longer in
+`app/` indicate stale generated route types. Don't edit the validator or
+recreate those routes.
+
+Stop the dev server, then run this from the repository root:
+
+```sh
+npm ci && rm -rf .next && npx next typegen && npm run typecheck
+```
+
+This installs the locked dependencies and replaces the generated Next.js
+output, not your source files. If a step fails, resolve its first error before
+continuing.
+
 ## Before opening a pull request
 
 Run the gates CI runs:
