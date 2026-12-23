@@ -68,38 +68,30 @@ const G_DESCRIPTIONS: Record<number, string> = {
   5: 'Extreme: Possible grid collapse, aurora visible at ~40° latitude',
 };
 
+// Validate the values as well as the time before accepting a cached response.
+// A missing scale cannot establish a quiet zero.
+function hasCurrentScales(payload: NOAAScalesResponse): boolean {
+  const current = payload?.['0'];
+  return !!current &&
+    isCurrentObservation(`${current.DateStamp}T${current.TimeStamp}Z`, CURRENT_MAX_AGE_MS.scales) &&
+    [current.R, current.S, current.G].every(entry =>
+      typeof entry?.Scale === 'string' && /^[0-5]$/.test(entry.Scale));
+}
+
 export async function GET(request: NextRequest) {
   return withApiRoute(request, async ({ rateLimitHeaders }) => {
   try {
     const data = await fetchSwpcJson<NOAAScalesResponse>('https://services.swpc.noaa.gov/products/noaa-scales.json', {
       headers: { Accept: 'application/json' },
       next: { revalidate: 300 }, // Cache for 5 minutes
-    }, payload => {
-      const current = payload?.['0'];
-      return !!current && isCurrentObservation(`${current.DateStamp}T${current.TimeStamp}Z`, CURRENT_MAX_AGE_MS.scales);
-    });
+    }, hasCurrentScales);
 
     // Parse current scales (index '0' is current)
+    if (!hasCurrentScales(data)) throw new Error('Invalid NOAA scale observation');
     const current = data['0'];
-
-    if (!current) {
-      throw new Error('No current scale data available');
-    }
-
-    if (!isCurrentObservation(`${current.DateStamp}T${current.TimeStamp}Z`, CURRENT_MAX_AGE_MS.scales)) {
-      throw new Error('No fresh NOAA scales observation');
-    }
-
-    // Missing or malformed observations cannot establish a quiet zero.
-    const parseScale = (value: unknown): number => {
-      if (typeof value !== 'string' || !/^[0-5]$/.test(value)) {
-        throw new Error('Invalid NOAA scale observation');
-      }
-      return Number(value);
-    };
-    const rScale = parseScale(current.R?.Scale);
-    const sScale = parseScale(current.S?.Scale);
-    const gScale = parseScale(current.G?.Scale);
+    const rScale = Number(current.R.Scale);
+    const sScale = Number(current.S.Scale);
+    const gScale = Number(current.G.Scale);
 
     const scales: SpaceWeatherScales = {
       timestamp: new Date().toISOString(),
