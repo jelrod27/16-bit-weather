@@ -16,7 +16,9 @@ export default function GlobalError({
     // An unavailable reporting chunk must not break the recovery screen.
     void import("@sentry/nextjs")
       .then(({ captureException }) => captureException(error))
-      .catch(() => console.warn("Unable to report the application error."));
+      .catch((reportingError: unknown) => {
+        console.warn("Unable to report the application error.", { error, reportingError });
+      });
   }, [error]);
 
   return (

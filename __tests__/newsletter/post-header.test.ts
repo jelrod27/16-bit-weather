@@ -35,6 +35,11 @@ describe('splitSentences', () => {
     ])
   })
 
+  it.each(['Oct. 7', 'Sept. 21', 'Jan. 1, 2027', 'Dec. 3rd'])('keeps %s together before a sentence break', date => {
+    const observation = `Rain fell on ${date}.`
+    expect(splitSentences(`${observation} Skies cleared.`)).toEqual([observation, 'Skies cleared.'])
+  })
+
   it('handles other common abbreviations', () => {
     expect(splitSentences('Mt. Tambora erupted in 1815. Crops failed.')).toHaveLength(2)
     expect(splitSentences('It hit at 3 p.m. local time and lasted an hour.')).toHaveLength(1)
@@ -167,6 +172,16 @@ describe('buildPostSummary', () => {
     const body = long + ' ' + next;
     expect(buildPostSummary(deriveTheme(body, '', 'Waves'), 'Waves', body)).toBe(next);
     expect(buildPostSummary(long, 'Waves')).toBe('Waves');
+  })
+
+  it.each(['on Oct. 7.', 'ended. 7.', 'ended. October 7.'])('skips date fragments after a long lead ending %s', ending => {
+    const next = 'The next storm brought heavy rain to the coast.'
+    const body = 'The observations from the coast '.repeat(5) + ending + ' ' + next
+    expect(buildPostSummary(deriveTheme(body, '', 'Storms'), 'Storms', body)).toBe(next)
+  })
+
+  it('falls back to the topic when the theme contains only a date', () => {
+    expect(buildPostSummary('Oct. 7, 2026.', 'Coastal storms')).toBe('Coastal storms')
   })
 
   it('falls back to the topic title when there is no theme', () => {
