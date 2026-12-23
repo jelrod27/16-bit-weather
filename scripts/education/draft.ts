@@ -14,7 +14,7 @@ import path from 'node:path';
 import { parseModelJsonObject } from '../newsletter/model-json';
 import type { AnthropicCacheBlock } from './anthropic';
 import { entryFacts, kindLabel } from './brief';
-import { MAX_WORDS, MIN_SOURCES, MIN_WORDS, type DiagramPlacement } from './gates';
+import { MAX_SUMMARY_CHARS, MAX_WORDS, MIN_SOURCES, MIN_SUMMARY_CHARS, MIN_WORDS, type DiagramPlacement } from './gates';
 import type { GroundedSource } from './grounding';
 import { callEducationModel } from './model';
 import type { EligibleEntry } from './queue';
@@ -168,7 +168,7 @@ export async function finalizeGuide(options: FinalizeOptions): Promise<FinalizeR
   "diagrams": [{"id": "...", "insertAfter": "..."}]
 }
 
-summary: one sentence, 80-200 characters, written to be read in a search result. Say what the reader will understand after reading, not that the page is about a topic.
+summary: one complete sentence, ${MIN_SUMMARY_CHARS}-${MAX_SUMMARY_CHARS} characters, written to be read in a search result. Say what the reader will understand after reading, not that the page is about a topic.
 sourceIds: at least ${MIN_SOURCES} ids from the list above — the ones the prose actually rests on.
 diagrams: zero or more placements. "insertAfter" must be a phrase of 3-8 words copied verbatim from the end of the paragraph the diagram should follow. Place a diagram only where it explains something the prose has just set up.`,
     correction ?? '',

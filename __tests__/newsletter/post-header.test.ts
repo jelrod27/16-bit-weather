@@ -161,6 +161,14 @@ describe('buildPostSummary', () => {
     expect(summary.length).toBeLessThanOrEqual(158)
   })
 
+  it('uses a complete sentence when a long lead would split a measurement', () => {
+    const long = 'The observations from the coast '.repeat(5) + 'averaged 2.54 meters.';
+    const next = 'Larger waves can still occur on the same day.';
+    const body = long + ' ' + next;
+    expect(buildPostSummary(deriveTheme(body, '', 'Waves'), 'Waves', body)).toBe(next);
+    expect(buildPostSummary(long, 'Waves')).toBe('Waves');
+  })
+
   it('falls back to the topic title when there is no theme', () => {
     expect(buildPostSummary('', 'Volcanoes & Atmospheric Impact')).toBe(
       'Volcanoes & Atmospheric Impact',

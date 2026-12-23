@@ -137,6 +137,18 @@ export default function TravelPage(): React.JSX.Element {
           flyContent={<FlyContent />}
           driveContent={<DriveContent day={inputs.day} />}
         />
+        <section aria-labelledby="destination-climate" className="mt-6 space-y-2 rounded-lg border border-border bg-card p-4 text-sm">
+          <h2 id="destination-climate" className="font-mono font-bold">Choosing when to travel?</h2>
+          <p className="leading-relaxed">
+            Compare summer heat in{' '}
+            <Link href="/weather/phoenix-az" prefetch={false} className="text-primary underline">Phoenix</Link> and{' '}
+            <Link href="/weather/los-angeles-ca" prefetch={false} className="text-primary underline">Los Angeles</Link>,
+            or check typical winter temperatures in{' '}
+            <Link href="/weather/houston-tx" prefetch={false} className="text-primary underline">Houston</Link> and{' '}
+            <Link href="/weather/philadelphia-pa" prefetch={false} className="text-primary underline">Philadelphia</Link>.
+          </p>
+          <Link href="/weather" prefetch={false} className="inline-block text-primary underline">Browse all city climate guides</Link>
+        </section>
         <ShareButtons
           config={{
             title: 'Travel Hub',

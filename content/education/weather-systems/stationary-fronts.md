@@ -2,7 +2,7 @@
 entryKind: weather-system
 entrySlug: stationary-fronts
 title: Stationary Fronts
-summary: Learn why a stationary front stalls, how convergence and training storms turn it into a flash-flood threat, and what signs show the boundary is finally moving again.
+summary: "Learn why stationary fronts stall, how repeated storms can bring flash flooding and which signs show the boundary is moving again."
 generated: "2026-09-05"
 model_used: claude-opus-5
 generation_retries: 1

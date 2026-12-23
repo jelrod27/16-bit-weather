@@ -18,8 +18,6 @@
  * exercise it without running the CLI entrypoint.
  */
 
-import { clampDescription } from '@/lib/seo/clamp-description';
-
 /** Google truncates titles past roughly this width. */
 export const MAX_TITLE_LENGTH = 60;
 
@@ -176,10 +174,22 @@ export function buildPostTitle(
   return topic;
 }
 
-/** Meta-description-shaped summary, falling back to the topic title. */
-export function buildPostSummary(theme: string, topicTitle: string): string {
-  const summary = clampDescription(theme, MAX_SUMMARY_LENGTH);
-  return summary || collapse(topicTitle);
+/** A long lead can end in the middle of a comparison, date or quantity. */
+export function buildPostSummary(theme: string, topicTitle: string, body = ''): string {
+  const clean = collapse(theme);
+  if (!clean || clean.length <= MAX_SUMMARY_LENGTH) return clean || collapse(topicTitle);
+
+  // Use an intact sentence from the introduction, including one that may
+  // have fallen outside deriveTheme's shorter excerpt.
+  const introduction = body.split(/\r?\n/).map(line => line.trim())
+    .find(line => line && !line.startsWith('#') && !line.startsWith('!'));
+  const sentences = splitSentences(introduction || clean);
+  const complete = sentences.find(sentence =>
+    sentence.length <= MAX_SUMMARY_LENGTH &&
+    /[.!?]["'”’)]?$/.test(sentence) &&
+    !/https?:\/\/|[\[\]*_`<>]/i.test(sentence)
+  );
+  return complete || collapse(topicTitle);
 }
 
 /**

@@ -2,7 +2,7 @@
 entryKind: weather-system
 entrySlug: atmospheric-rivers
 title: Atmospheric Rivers
-summary: Learn how atmospheric rivers concentrate most extratropical water vapour into narrow corridors, why orographic lifting turns landfall into rain or snowpack, and when the same storm floods.
+summary: "See how atmospheric rivers carry water vapor across oceans and why mountains can turn the same flow into heavy rain or deep snow."
 generated: "2026-09-06"
 model_used: claude-opus-5
 generation_retries: 0

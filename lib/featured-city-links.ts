@@ -1,4 +1,4 @@
-import { cityData } from '@/lib/cities'
+import { slugToDisplayName } from '@/lib/city-slug'
 
 /** Stable slugs for crawlable internal links — aligned with GSC query demand. */
 export const FEATURED_CITY_SLUGS = [
@@ -22,14 +22,15 @@ export const FEATURED_CITY_SLUGS = [
   'honolulu-hi',
 ] as const
 
-export function getFeaturedCities() {
-  return FEATURED_CITY_SLUGS.map((slug) => {
-    const city = cityData[slug]
-    return {
-      slug,
-      name: city?.name ?? slug,
-      state: city?.state ?? '',
-      label: city ? `${city.name}, ${city.state}` : slug,
-    }
-  })
+// PageWrapper is a client component. Keep the full climate catalog out of
+// its bundle and verify the labels against the catalog in the unit test.
+const featuredCities = FEATURED_CITY_SLUGS.map(slug => {
+  const separator = slug.lastIndexOf('-')
+  const name = slugToDisplayName(slug.slice(0, separator))
+  const state = slug.slice(separator + 1).toUpperCase()
+  return { slug, name, state, label: name + ', ' + state }
+})
+
+export function getFeaturedCities(): typeof featuredCities {
+  return featuredCities
 }

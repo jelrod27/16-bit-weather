@@ -10,7 +10,8 @@ async function load(page: Page, data = beginnerStargazerFixture(), href = url): 
   await page.goto(href);
   await expect(page.getByText(`Observing place: ${data.location.displayName}`)).toBeVisible();
 }
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page, javaScriptEnabled }) => {
+  if (javaScriptEnabled === false) return;
   await page.clock.setFixedTime(now);
   await load(page);
 });
@@ -59,7 +60,7 @@ test('loads the observing hour first and fetches ISS passes and launches in thei
   }
 });
 for (const [theme, width] of [['daybreak', 390], ['daybreak', 1280], ['nord', 390]] as const) {
-  test(`keeps the beginner controls readable at ${width}px in ${theme}`, async ({ page }) => {
+  test(`keeps the beginner controls readable at ${width}px in ${theme}`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
     await page.addInitScript(value => localStorage.setItem('weather-edu-theme', value), theme);
     await page.reload();
@@ -69,7 +70,7 @@ for (const [theme, width] of [['daybreak', 390], ['daybreak', 1280], ['nord', 39
     await expect(page.getByRole('radio', { name: 'Binoculars', exact: true })).toBeChecked();
     await expect(page).toHaveURL(/equipment=binoculars/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await page.screenshot({ path: `/tmp/weather-pr6-${theme}-${width}.png`, fullPage: true });
+    await page.screenshot({ path: testInfo.outputPath(`weather-pr6-${theme}-${width}.png`), fullPage: true });
   });
 }
 
@@ -150,6 +151,19 @@ test('explains polar daylight without inventing dark-sky targets', async ({ page
   await expect(page.getByText(/No astronomical darkness this night/)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'No complete future hour available' })).toBeVisible();
 });
+test.describe('prerendered observing guide links', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('exposes a catalog and adjacent targets before hydration', async ({ page }) => {
+    await page.goto('/stargazer/objects/M31');
+    await expect(page.getByRole('link', { name: 'Deep-sky catalog' })).toHaveAttribute('href', '/stargazer/objects');
+    const companion = page.getByRole('link', { name: /^M32 / });
+    await expect(companion).toHaveAttribute('href', '/stargazer/objects/M32');
+    await companion.click();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('M32');
+  });
+});
+
 test('lets direct object-guide visitors find the object from a city they choose', async ({ page }) => {
   await page.route('**/api/weather/geocoding?**', async route => {
     const query = new URL(route.request().url()).searchParams.get('q');

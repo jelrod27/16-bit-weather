@@ -6,8 +6,10 @@ import AlertsLanding from './alerts-landing'
 
 const BASE_URL = 'https://www.16bitweather.co'
 
+const OG_IMAGE = '/api/og?title=Bitwatch&subtitle=Free+NWS+Email+and+Browser+Alerts'
+
 export const metadata: Metadata = {
-  title: 'Bitwatch — Free NWS warning email and browser alerts | 16 Bit Weather',
+  title: 'Bitwatch — Free NWS Email & Browser Alerts',
   description:
     'Get US NWS Tornado, Severe Thunderstorm, and Flash Flood warnings by email or browser push. No account. Polygon match on your pin. Supplemental heads-up only.',
   openGraph: {
@@ -16,8 +18,15 @@ export const metadata: Metadata = {
       'Free guest email and browser alerts for US NWS warnings that cover your pin. No account required.',
     url: `${BASE_URL}/alerts`,
     siteName: '16 Bit Weather',
+    images: [{ url: OG_IMAGE, width: 1200, height: 630, alt: 'Bitwatch NWS warning alerts' }],
     locale: 'en_US',
     type: 'website',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Bitwatch | 16 Bit Weather',
+    description: 'Get NWS warnings for your location by email or browser push. No account required.',
+    images: [OG_IMAGE],
   },
   alternates: { canonical: `${BASE_URL}/alerts` },
 }

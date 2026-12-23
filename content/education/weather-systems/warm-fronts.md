@@ -2,7 +2,7 @@
 entryKind: weather-system
 entrySlug: warm-fronts
 title: Warm Fronts
-summary: Understand why a warm front's gentle slope produces cirrus-to-nimbostratus in a fixed order, how the halo and shadow tests date its arrival, and why fog and occlusion follow.
+summary: "Follow a warm front from high cirrus to steady rain. Learn what a halo, fading shadows and low clouds can tell you about its arrival."
 generated: "2026-09-04"
 model_used: claude-opus-5
 generation_retries: 1

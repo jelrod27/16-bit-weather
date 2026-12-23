@@ -121,6 +121,7 @@ describe('checkFinalize', () => {
   });
 
   it('rejects a summary outside the search-description band', () => {
+    expect(checkFinalize({ ...base, summary: 'a'.repeat(159) }).join(' ')).toMatch(/characters/);
     expect(checkFinalize({ ...base, summary: 'Too short.' }).join(' ')).toMatch(/characters/);
   });
 });

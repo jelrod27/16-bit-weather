@@ -167,7 +167,7 @@ function buildHeader(input: PublishInput, datePrefix: string): { title: string; 
     // Keyword-led slug: topic + date (not first-sentence theme prose).
     const slug = slugify(`${input.topicSlug}-${datePrefix}`);
     const title = buildPostTitle(input.topicTitle, input.theme, MAX_TITLE_LENGTH, input.body);
-    const summary = buildPostSummary(input.theme, input.topicTitle);
+    const summary = buildPostSummary(input.theme, input.topicTitle, input.body);
     return { title, summary, slug };
   }
   const dateLabel = formatDateLabel(datePrefix);

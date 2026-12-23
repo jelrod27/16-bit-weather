@@ -15,6 +15,7 @@
 
 import { buildGuideSegments } from '@/lib/education/guide-layout';
 import { getDiagram } from '@/lib/education/diagrams';
+import { MAX_DESCRIPTION_LENGTH } from '@/lib/seo/clamp-description';
 import type { DiagramContext } from '@/lib/education/diagram-types';
 import { sweepVoice } from '../newsletter/voice';
 
@@ -25,7 +26,7 @@ export const MIN_SECTIONS = 3;
 export const MAX_SECTIONS = 7;
 export const MIN_SOURCES = 3;
 export const MIN_SUMMARY_CHARS = 80;
-export const MAX_SUMMARY_CHARS = 200;
+export const MAX_SUMMARY_CHARS = MAX_DESCRIPTION_LENGTH;
 
 export function wordCount(text: string): number {
   return text.trim().split(/\s+/).filter(Boolean).length;

@@ -2,7 +2,7 @@
 entryKind: weather-system
 entrySlug: blocking-highs
 title: Blocking Highs
-summary: Learn how a stalled Rossby wave locks weather in place, how omega and Rex blocks differ, why subsiding air under the high builds heat waves, and how to spot a block on 500 mb loops.
+summary: "Compare omega and Rex blocks on a weather map and see how a stalled high can keep a heat wave in place for days."
 generated: "2026-09-04"
 reviewed: "2026-09-04"
 model_used: claude-opus-5

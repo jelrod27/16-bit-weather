@@ -1,6 +1,5 @@
 'use client'
 
-import * as Sentry from "@sentry/nextjs";
 import { useEffect } from "react";
 import Link from "next/link";
 
@@ -14,7 +13,10 @@ export default function GlobalError({
   reset: () => void
 }) {
   useEffect(() => {
-    Sentry.captureException(error);
+    // An unavailable reporting chunk must not break the recovery screen.
+    void import("@sentry/nextjs")
+      .then(({ captureException }) => captureException(error))
+      .catch(() => console.warn("Unable to report the application error."));
   }, [error]);
 
   return (
