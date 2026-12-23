@@ -75,7 +75,7 @@ export function parseFeedDocument(text: string, source: FeedSource, now = Date.n
     // Fix only that separator, then run the same strict validation as every other source.
     if (source.id === 'nasa-earth') {
       text = text.replace(
-        /(<rss\b[^>]*\sxmlns:apod="https:\/\/science\.nasa\.gov\/apod\/")xmlns:media=/,
+        /(<rss\b[^<>]*\sxmlns:apod="https:\/\/science\.nasa\.gov\/apod\/")xmlns:media=/,
         '$1 xmlns:media=',
       );
     }
