@@ -88,6 +88,18 @@ describe('NOAA minute-updated Kp estimate', () => {
     expect(logRouteError).not.toHaveBeenCalled()
   })
 
+  it('refreshes a stale cached estimate when the published index is delayed', async () => {
+    global.fetch = jest.fn(async (url, options) => {
+      if (!String(url).endsWith('planetary_k_index_1m.json')) return Response.json([])
+      const stale = [{ time_tag: '2026-10-10T11:00:00', estimated_kp: 8 }]
+      return Response.json(options?.cache === 'no-store' ? estimateRows : stale)
+    })
+
+    await expect(loadCurrentKp('test')).resolves.toMatchObject({ kp: 0, isEstimate: true })
+    expect(global.fetch).toHaveBeenCalledTimes(4)
+    expect(logRouteError).not.toHaveBeenCalled()
+  })
+
   it('retains only valid published history when the uncached refresh is empty', async () => {
     global.fetch = jest.fn(async (url, options) => {
       if (String(url).endsWith('planetary_k_index_1m.json')) return Response.json(estimateRows)
@@ -162,6 +174,26 @@ describe.each(consumers)('$name observation recovery', ({ rows, read, expected }
 })
 
 describe('scales API unusable payload recovery', () => {
+  it.each(['R', 'S', 'G'] as const)('refreshes a current but invalid %s scale once', async key => {
+    const bad = scalesRows('2026-10-10T12:00:00Z')
+    bad['0'][key].Scale = ''
+    const good = scalesRows('2026-10-10T12:01:00Z')
+    good['0'][key].Scale = '3'
+    global.fetch = jest.fn().mockResolvedValueOnce(Response.json(bad)).mockResolvedValueOnce(Response.json(good))
+
+    const response = await scales(new NextRequest('http://localhost/api/space-weather/scales'))
+    expect((await response.json()).scales?.[key].scale).toBe(3)
+    expect(global.fetch).toHaveBeenNthCalledWith(2, expect.any(String), expect.objectContaining({ cache: 'no-store' }))
+    expect(logRouteError).not.toHaveBeenCalled()
+  })
+
+  it('never turns missing scale values into quiet observations', async () => {
+    global.fetch = jest.fn(async () => Response.json({ '0': { ...scalesRows(now.toISOString())['0'], G: {} } }))
+    const response = await scales(new NextRequest('http://localhost/api/space-weather/scales'))
+    expect((await response.json()).scales).toBeNull()
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+  })
+
   it.each([null, {}, { '0': {} }])('refreshes an undated cached payload %j', async payload => {
     global.fetch = jest.fn()
       .mockResolvedValueOnce(Response.json(payload))

@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 import * as Sentry from '@sentry/nextjs'
 import { createTtlCache } from '@/lib/cache/ttl-cache'
 import { logRouteError } from '@/lib/error-utils'
+import { withHrrrTransportRetry } from '@/lib/radar/hrrr/transport'
 import { withApiRoute } from '@/lib/api/with-api-route'
 
 const RAINVIEWER_TILE_HOST = 'https://tilecache.rainviewer.com'
@@ -65,9 +66,9 @@ function tileResponse(
   })
 }
 
-async function fetchUpstreamTile(upstream: string): Promise<CachedTile> {
+async function fetchTileOnce(upstream: string, timeoutMs: number): Promise<CachedTile> {
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), TILE_FETCH_TIMEOUT_MS)
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
 
   try {
     const response = await fetch(upstream, {
@@ -95,6 +96,13 @@ async function fetchUpstreamTile(upstream: string): Promise<CachedTile> {
   }
 }
 
+function fetchUpstreamTile(upstream: string, key: string): Promise<CachedTile> {
+  if (!upstream.startsWith(IEM_TILE_BASE) || tileCache.getStale(key)) {
+    return fetchTileOnce(upstream, TILE_FETCH_TIMEOUT_MS)
+  }
+  return withHrrrTransportRetry(TILE_FETCH_TIMEOUT_MS, ms => fetchTileOnce(upstream, ms))
+}
+
 export async function GET(
   request: NextRequest,
   context: { params: Promise<{ path: string[] }> },
@@ -113,7 +121,7 @@ export async function GET(
       // Serves a fresh tile, or coalesces concurrent misses into one upstream
       // fetch and stores the result.
       const { body, contentType } = await tileCache.load(joined, () =>
-        fetchUpstreamTile(upstream),
+        fetchUpstreamTile(upstream, joined),
       )
       return tileResponse(
         body,

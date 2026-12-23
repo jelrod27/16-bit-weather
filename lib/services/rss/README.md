@@ -6,11 +6,11 @@ Issue [#675, phase 3](https://github.com/jelrod27/16-bit-weather/issues/675) rep
 
 ## Freshness and bounds
 
-These are application budgets, not provider delivery guarantees. The source's successful retrieval time never advances on a cache hit, assembly, or failed attempt. USGS generation time and upstream HTTP Age can shorten freshness. NWS page checks share a 20-second deadline; partial traversal never verifies active status.
+The source's successful retrieval time never advances on a cache hit, assembly, or failed attempt. USGS generation time and upstream HTTP Age can shorten freshness. NWS page checks share an 11-second deadline. Each attempt gets at most five seconds so a stalled connection can retry. Partial traversal never verifies active status.
 
 | Source | Poll on demand | Freshness budget | Delayed retention from successful retrieval | Collection bound |
 |---|---|---|---|---|
-| NWS actual national alerts | 2 minutes | 5 minutes | 1 hour | 8 pages, 500 records per page |
+| NWS actual national alerts | 2 minutes | 5 minutes | 1 hour | 8 pages, 4,000 records in total |
 | USGS earthquake GeoJSON | 5 minutes | 15 minutes | 24 hours | 500 records per feed |
 | SPC and NHC | Configured `refreshInterval` | Twice the poll interval | 6 hours | 30 feed items |
 | Volcano and editorial feeds | Configured `refreshInterval` | Twice the poll interval | 48 hours | 30 feed items |

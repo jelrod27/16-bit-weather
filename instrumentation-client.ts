@@ -41,7 +41,7 @@ async function initSentryLazy() {
       replaysSessionSampleRate: 0,
       replaysOnErrorSampleRate: 0,
       debug: false,
-      environment: process.env.NODE_ENV || 'development',
+      environment: process.env.NEXT_PUBLIC_VERCEL_ENV || process.env.NODE_ENV || 'development',
     });
 
     // Only expose module reference after successful initialization

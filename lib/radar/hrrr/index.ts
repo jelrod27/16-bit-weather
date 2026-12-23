@@ -1,4 +1,5 @@
 import { createTtlCache } from '@/lib/cache/ttl-cache'
+import { withHrrrTransportRetry } from './transport'
 import type { RadarFrame } from '@/lib/radar/radar-timestamps'
 
 export const IEM_HRRR_METADATA_URL = 'https://mesonet.agron.iastate.edu/data/gis/images/4326/hrrr/refp_0000.json'
@@ -25,7 +26,8 @@ interface RawIemHrrrMetadata {
 
 const hrrrRunCache = createTtlCache<HrrrRunMetadata>({
   ttlMs: HRRR_CACHE_TTL_MS,
-  staleMs: 0,
+  // Allow two missed refreshes without moving the run's original initialization time.
+  staleMs: 2 * HRRR_CACHE_TTL_MS,
   maxEntries: 1,
   now: () => Date.now(),
 })
@@ -116,9 +118,9 @@ export function buildHrrrForecastFrames(
   return frames
 }
 
-async function requestHrrrRunMetadata(fetchImpl: typeof fetch): Promise<HrrrRunMetadata | null> {
+async function requestHrrrRunMetadata(fetchImpl: typeof fetch, timeoutMs: number): Promise<HrrrRunMetadata | null> {
   const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), HRRR_TIMEOUT_MS)
+  const timeout = setTimeout(() => controller.abort(), timeoutMs)
 
   try {
     const response = await fetchImpl(IEM_HRRR_METADATA_URL, {
@@ -129,8 +131,6 @@ async function requestHrrrRunMetadata(fetchImpl: typeof fetch): Promise<HrrrRunM
     if (!response.ok) return null
     const payload = await response.json()
     return normalizeHrrrRunMetadata(payload)
-  } catch {
-    return null
   } finally {
     clearTimeout(timeout)
   }
@@ -139,18 +139,19 @@ async function requestHrrrRunMetadata(fetchImpl: typeof fetch): Promise<HrrrRunM
 export async function fetchHrrrRunMetadataSafe(
   fetchImpl?: typeof fetch,
 ): Promise<HrrrRunMetadata | null> {
-  if (fetchImpl) {
-    return requestHrrrRunMetadata(fetchImpl)
+  const request = (ms: number) => requestHrrrRunMetadata(fetchImpl ?? globalThis.fetch, ms)
+  if (fetchImpl) return withHrrrTransportRetry(HRRR_TIMEOUT_MS, request).catch(() => null)
+
+  try {
+    return await hrrrRunCache.load(HRRR_CACHE_KEY, async () => {
+      const run = hrrrRunCache.getStale(HRRR_CACHE_KEY)
+        ? await request(HRRR_TIMEOUT_MS)
+        : await withHrrrTransportRetry(HRRR_TIMEOUT_MS, request)
+      if (!run) throw new Error('HRRR model run unavailable')
+      return run
+    })
+  } catch {
+    // Returning outside load() prevents a failed refresh from extending the TTL.
+    return hrrrRunCache.getStale(HRRR_CACHE_KEY) ?? null
   }
-
-  const cached = hrrrRunCache.get(HRRR_CACHE_KEY)
-  if (cached) return cached
-
-  if (typeof globalThis.fetch !== 'function') return null
-
-  const loaded = await requestHrrrRunMetadata(globalThis.fetch)
-  if (loaded) {
-    hrrrRunCache.set(HRRR_CACHE_KEY, loaded)
-  }
-  return loaded
 }

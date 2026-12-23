@@ -42,7 +42,7 @@ export async function fetchKpObservations(): Promise<KpObservations> {
   } catch (primaryError) {
     const payload = await fetchSwpcJson(KP_ESTIMATE_URL, {
       next: { revalidate: 60 }, timeoutMs: 2_000, maxRetries: 0,
-    }).catch(() => null)
+    }, data => parseLatestKpEstimate(data) !== null).catch(() => null)
     const current = parseLatestKpEstimate(payload)
     if (!current) throw primaryError
     return {

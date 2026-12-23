@@ -5,6 +5,7 @@ import { withApiRoute } from '@/lib/api/with-api-route'
 import { rateLimitRequest } from '@/lib/services/weather-rate-limiter'
 import { createServiceRoleSupabaseClient } from '@/lib/supabase/service-role-client'
 import { getServerUser } from '@/lib/supabase/server'
+import type * as ServiceRoleModule from '@/lib/supabase/service-role-client'
 
 jest.mock('@/lib/supabase/server', () => ({ getServerUser: jest.fn() }))
 jest.mock('@/lib/supabase/service-role-client', () => ({ createServiceRoleSupabaseClient: jest.fn() }))
@@ -33,6 +34,39 @@ function quota(allowed: boolean) {
     resetTime: Date.now() + 3600000, burstResetTime: Date.now() + 60000,
   }
 }
+
+it.each([
+  { delay: 1_700, status: 200 },
+  { delay: 3_000, status: 503 },
+])('waits for a bounded quota claim without double counting ($delay ms)', async ({ delay, status }) => {
+  const actual = jest.requireActual<typeof ServiceRoleModule>('@/lib/supabase/service-role-client')
+  jest.mocked(createServiceRoleSupabaseClient).mockImplementationOnce(actual.createServiceRoleSupabaseClient)
+  process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://example.invalid'
+  process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-only-key'
+  jest.spyOn(console, 'error').mockImplementation(() => undefined)
+  jest.useFakeTimers()
+  try {
+    jest.spyOn(AbortSignal, 'timeout').mockImplementation(ms => {
+      const controller = new AbortController()
+      setTimeout(() => controller.abort(new DOMException('Timed out', 'TimeoutError')), ms)
+      return controller.signal
+    })
+    const started = Promise.withResolvers<void>()
+    const fetcher = jest.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => new Promise((resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(init.signal?.reason), { once: true })
+      setTimeout(() => resolve(Response.json(quota(true))), delay)
+      started.resolve()
+    }))
+    const pending = withApiRoute(request, async () => NextResponse.json({ ok: true }), { rateLimitBucket: 'tiles' })
+    // Wait for the real Web Crypto digest before advancing the simulated network clock.
+    await started.promise
+    await jest.advanceTimersByTimeAsync(3_100)
+    expect((await pending).status).toBe(status)
+    expect(fetcher).toHaveBeenCalledTimes(1)
+  } finally {
+    jest.useRealTimers()
+  }
+})
 
 it('uses a stable hashed key for each platform IP, environment and bucket across requests', async () => {
   rpc.mockResolvedValue({ data: quota(true), error: null })

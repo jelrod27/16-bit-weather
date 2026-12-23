@@ -225,7 +225,9 @@ const quotaSchema = z.object({
 });
 
 async function claimSharedQuota(identifier: string, bucket: RateLimitBucket): Promise<RateLimitResult> {
-  const service = createServiceRoleSupabaseClient({ timeoutMs: 1500 });
+  // Use the shared 2.5s deadline so bursts of tile requests can finish their
+  // serialized quota updates. Retrying a claim could count the request twice.
+  const service = createServiceRoleSupabaseClient();
   if (!service) throw new Error('Missing rate limit store');
 
   // Keep raw addresses and account IDs out of the table. Web Crypto also
