@@ -2,7 +2,8 @@ import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
 import * as Sentry from '@sentry/nextjs'
 import { createTtlCache } from '@/lib/cache/ttl-cache'
-import { isAbortError, logRouteError } from '@/lib/error-utils'
+import { logRouteError } from '@/lib/error-utils'
+import { withHrrrTransportRetry } from '@/lib/radar/hrrr/transport'
 import { withApiRoute } from '@/lib/api/with-api-route'
 
 const RAINVIEWER_TILE_HOST = 'https://tilecache.rainviewer.com'
@@ -95,22 +96,11 @@ async function fetchTileOnce(upstream: string, timeoutMs: number): Promise<Cache
   }
 }
 
-async function fetchUpstreamTile(upstream: string, key: string): Promise<CachedTile> {
-  // Let slow tiles finish. Only an early transport failure on a cold HRRR
-  // load can retry, using the time left on the original deadline.
-  const deadline = Date.now() + TILE_FETCH_TIMEOUT_MS
-  try {
-    return await fetchTileOnce(upstream, TILE_FETCH_TIMEOUT_MS)
-  } catch (error) {
-    const remaining = deadline - Date.now()
-    if (remaining <= 0 || !upstream.startsWith(IEM_TILE_BASE) || tileCache.getStale(key)) throw error
-    const transportFailure = isAbortError(error) || (
-      typeof error === 'object' && error !== null && 'name' in error &&
-      (error.name === 'TypeError' || error.name === 'TimeoutError')
-    )
-    if (!transportFailure) throw error
-    return fetchTileOnce(upstream, remaining)
+function fetchUpstreamTile(upstream: string, key: string): Promise<CachedTile> {
+  if (!upstream.startsWith(IEM_TILE_BASE) || tileCache.getStale(key)) {
+    return fetchTileOnce(upstream, TILE_FETCH_TIMEOUT_MS)
   }
+  return withHrrrTransportRetry(TILE_FETCH_TIMEOUT_MS, ms => fetchTileOnce(upstream, ms))
 }
 
 export async function GET(

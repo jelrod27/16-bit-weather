@@ -75,11 +75,22 @@ describe('NOAA HRRR future radar via IEM', () => {
       expect(await fetchHrrrRunMetadataSafe()).toEqual(expected)
       jest.setSystemTime(start + 15 * 60_000 + 1)
       expect(await fetchHrrrRunMetadataSafe()).toBeNull()
-      expect(globalThis.fetch).toHaveBeenCalledTimes(3)
+      expect(globalThis.fetch).toHaveBeenCalledTimes(4)
     } finally {
       globalThis.fetch = originalFetch
       jest.useRealTimers()
     }
+  })
+
+  it('recovers a dropped cold metadata connection without retrying an HTTP rejection', async () => {
+    const run = { model_init_utc: '2026-12-08T20:00:00Z' }
+    const fetcher = jest.fn()
+      .mockRejectedValueOnce(new TypeError('fetch failed'))
+      .mockResolvedValueOnce({ ok: true, json: async () => run })
+      .mockResolvedValueOnce({ ok: false, status: 429 })
+    expect(await fetchHrrrRunMetadataSafe(fetcher)).toEqual(normalizeHrrrRunMetadata(run))
+    expect(await fetchHrrrRunMetadataSafe(fetcher)).toBeNull()
+    expect(fetcher).toHaveBeenCalledTimes(3)
   })
 
   it('switches HRRR tile product between precip-type (REFP) and reflectivity (REFD)', () => {
