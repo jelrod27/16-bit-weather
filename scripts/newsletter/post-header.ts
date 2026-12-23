@@ -51,14 +51,8 @@ const DANGLING_WORDS = new Set([
   'who', 'whose', 'why', 'with', 'within', 'without', 'would', 'your',
 ]);
 
-// These verbs can leave a clipped headline waiting for its object.
-const DANGLING_TITLE_WORDS = new Set([
-  ...DANGLING_WORDS,
-  'contain', 'contained', 'containing', 'contains',
-  'include', 'included', 'includes', 'including',
-  'reach', 'reached', 'reaches', 'reaching',
-  'require', 'required', 'requires', 'requiring',
-]);
+// A long lead can supply a short subject before a verb, never an arbitrary word cut.
+const TITLE_PREDICATE = /\s+(?:is|are|was|were|contains?|includes?|reaches|requires?)\b/i;
 
 /**
  * Trailing tokens whose period ends an abbreviation, not a sentence. Anything
@@ -159,23 +153,27 @@ export function trimToWords(
   return cut;
 }
 
-/**
- * `<topic>: <opening phrase>`, at most `max` characters, cut on a word
- * boundary. Falls back to the topic title alone when there is no room for a
- * phrase worth reading.
- */
+/** Use whole phrases only. Cutting before "warmer than" turns a difference into a temperature. */
 export function buildPostTitle(
   topicTitle: string,
   theme: string,
   max = MAX_TITLE_LENGTH,
+  body = '',
 ): string {
   const topic = trimToWords(topicTitle, max);
   const room = max - topic.length - 2;
   if (room < MIN_TITLE_PHRASE_LENGTH) return topic;
 
-  const phrase = trimToWords(theme, room, DANGLING_TITLE_WORDS);
-  if (phrase.length < MIN_TITLE_PHRASE_LENGTH) return topic;
-  return `${topic}: ${phrase}`;
+  const lead = (splitSentences(theme)[0] ?? '').replace(/\.$/, '');
+  const heading = body.match(/^##[ \t]+([^\r\n]+)/m)?.[1].trim() ?? '';
+  const subject = lead.split(TITLE_PREDICATE, 1)[0];
+  for (const phrase of [lead, heading, subject]) {
+    if (phrase.length < MIN_TITLE_PHRASE_LENGTH || phrase.length > max) continue;
+    if (/[[\]*_<>#`]|https?:\/\//i.test(phrase) || /^current-event coverage/i.test(phrase)) continue;
+    if (phrase.length <= room) return `${topic}: ${phrase}`;
+    if (phrase === heading) return heading;
+  }
+  return topic;
 }
 
 /** Meta-description-shaped summary, falling back to the topic title. */

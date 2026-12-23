@@ -60,6 +60,14 @@ export function narrativeFitErrorsForBody(body: string, image: ImageEntry): stri
     errors.push(`Image "${image.id}" is solar/space imagery, but the post lead is severe or seismic.`);
   }
 
+  if (image.id === 'contrails-over-land' && !/\b(?:contrails?|condensation trails?)\b/.test(body)) {
+    errors.push(`Image "${image.id}" needs a discussion of contrails.`);
+  }
+
+  if (image.id === 'earthquake-wave-paths' && !/\b(?:earthquakes?|seismic|aftershocks?|quakes?)\b/.test(body)) {
+    errors.push(`Image "${image.id}" needs a discussion of earthquakes or seismic waves.`);
+  }
+
   if (!/drought|soil moisture|agricultur|crop|dryness/.test(body) && /drought|cracked soil|agricultur/.test(imageText)) {
     errors.push(`Image "${image.id}" is drought/agriculture imagery without a matching drought story.`);
   }

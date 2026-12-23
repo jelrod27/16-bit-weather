@@ -81,6 +81,12 @@ export function allowedBlogUrl(href: string | undefined | null): string | null {
   return ALLOWED_BLOG_LINK_HOSTS.has(parsed.hostname.toLowerCase()) ? href : null;
 }
 
+// Exact public references for article citations only. Keep image hosts unchanged.
+const ARTICLE_CITATIONS = new Set([
+  'https://www.epa.gov/heatislands/what-are-heat-islands',
+  'https://globalfutures.asu.edu/azclimate/urban-heat-island/',
+])
+
 /**
  * Resolves an allowlisted blog markdown link for navigation: first-party
  * 16bitweather.co URLs become relative same-tab routes while external authorities
@@ -89,7 +95,7 @@ export function allowedBlogUrl(href: string | undefined | null): string | null {
 export function resolveArticleMarkdownLink(
   href: string | undefined | null,
 ): { href: string; external: boolean } | null {
-  const safe = allowedBlogUrl(href);
+  const safe = href && ARTICLE_CITATIONS.has(href) ? href : allowedBlogUrl(href);
   if (!safe) return null;
   try {
     const parsed = new URL(safe);

@@ -26,7 +26,7 @@ jest.mock('@/components/share-buttons', () => ({
 }))
 
 import { BlogArticle } from '@/app/blog/[slug]/blog-article'
-import { resolveArticleMarkdownLink } from '@/lib/blog/allowed-hosts'
+import { allowedBlogUrl, resolveArticleMarkdownLink } from '@/lib/blog/allowed-hosts'
 
 const basePost: BlogPost = {
   slug: 'sunday-outlook',
@@ -109,6 +109,17 @@ describe('BlogArticle live weather cross-links and hero priority', () => {
     expect(resolveArticleMarkdownLink('https://untrusted.example.com/phish')).toBeNull()
     expect(resolveArticleMarkdownLink('https://www.16bitweather.co//example.org/path')).toBeNull()
     expect(resolveArticleMarkdownLink('https://www.16bitweather.co/\\example.org/path')).toBeNull()
+  })
+
+  it.each([
+    'https://www.epa.gov/heatislands/what-are-heat-islands',
+    'https://globalfutures.asu.edu/azclimate/urban-heat-island/',
+  ])('allows only the reviewed citation as a link and never as an image: %s', href => {
+    expect(resolveArticleMarkdownLink(href)).toEqual({ href, external: true })
+    expect(allowedBlogUrl(href)).toBeNull()
+    expect(resolveArticleMarkdownLink(href.replace('https:', 'http:'))).toBeNull()
+    expect(resolveArticleMarkdownLink(href + '?redirect=other')).toBeNull()
+    expect(resolveArticleMarkdownLink(new URL('/other', href).href)).toBeNull()
   })
 
   it('sets fetchPriority="high" on the hero image', () => {

@@ -41,7 +41,19 @@ const faultImage: ImageEntry = {
 };
 
 describe('filterPlacementsByNarrativeFit', () => {
-  it('drops modeling hardware from an earthquake draft and backfills on-topic imagery', () => {
+  it('does not pad an urban heat story with seismic or contrail imagery', () => {
+    const draft = '## After dark\n\nWarm pavement keeps the air above it warm overnight.';
+    const [heat, quake, contrails] = ['urban-heat-island-thermal', 'earthquake-wave-paths', 'contrails-over-land']
+      .map(id => IMAGES.find(entry => entry.id === id)!);
+    const picks = [heat, quake, contrails].map(image => ({ image, insertAfter: 'Warm pavement keeps' }));
+    expect(filterPlacementsByNarrativeFit(draft, picks)).toEqual([picks[0]]);
+    expect(filterPlacementsByNarrativeFit(draft, [])).toEqual([]);
+    for (const insertAfter of ['##', 'No such paragraph']) {
+      expect(filterPlacementsByNarrativeFit(draft, [{ image: heat, insertAfter }])).toEqual([]);
+    }
+  });
+
+  it('keeps a matching image and its anchor when another pick is unrelated', () => {
     const draft = [
       '## The rupture',
       '',
@@ -52,13 +64,12 @@ describe('filterPlacementsByNarrativeFit', () => {
 
     const filtered = filterPlacementsByNarrativeFit(
       draft,
-      [{ image: supercomputerImage, insertAfter: 'Northridge, California' }],
-      [supercomputerImage, faultImage],
-      1,
+      [supercomputerImage, faultImage].map(image => ({ image, insertAfter: 'The seismic waves' })),
     );
 
     expect(filtered).toHaveLength(1);
     expect(filtered[0].image.id).toBe('fault-types-usgs');
+    expect(filtered[0].insertAfter).toBe('The seismic waves');
   });
 });
 

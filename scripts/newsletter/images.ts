@@ -420,9 +420,9 @@ export const IMAGES: ImageEntry[] = [
     id: 'urban-heat-island-thermal',
     url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Urban_heat_island_%28Celsius%29.png?width=1280',
     caption: 'Urban heat island temperature profile across rural-suburban-urban gradient.',
-    credit: 'EPA / Wikimedia',
+    credit: 'TheNewPhobia and Alexchris, adapted from NOAA / Wikimedia Commons',
     topic_tags: ['urban_climate'],
-    license: 'PD-USGov',
+    license: 'PD',
   },
 
   // ============================================================
