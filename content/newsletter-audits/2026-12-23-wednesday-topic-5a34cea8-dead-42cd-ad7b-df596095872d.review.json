@@ -1,12 +1,12 @@
 {
   "version": 1,
-  "postSha256": "60f543389f3f05e8cd33fc716bad96af41cc5e27290699b7d5e911996490d729",
+  "postSha256": "466d47050de3fc8e07cd79e37672547fde1d289df329f92559e4d4504d54c6e0",
   "auditSha256": "e97bb7cebafd28684d37b55d08d79b2086f7a1fba19b1270c5451bec47b8f585",
   "decision": "disclosed-partial",
   "reviewer": "newsletter-automation",
   "acknowledged": true,
-  "reviewedAt": "2026-12-23T12:27:48.220Z",
+  "reviewedAt": "2026-12-23T17:48:29.219Z",
   "gapDispositions": {
-    "news-headlines": "Published with unavailable coverage disclosed to readers: Connection timed out"
+    "news-headlines": "The headline feed timed out. This explainer uses background research, makes no current-event claims and retains the source disclosure."
   }
 }
