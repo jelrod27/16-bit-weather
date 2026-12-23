@@ -37,6 +37,27 @@ describe('NWS news evidence', () => {
     expect(fetcher.mock.calls[0][1]).toMatchObject({ cache: 'no-store', headers: { Accept: expect.stringContaining('geo+json') } });
   });
 
+  it('reserves time for a second connection after the first stalls', async () => {
+    jest.useFakeTimers({ now: NOW });
+    // Native AbortSignal.timeout runs outside Jest's fake clock.
+    jest.spyOn(AbortSignal, 'timeout').mockImplementation(ms => {
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(new DOMException('Timed out', 'TimeoutError')), ms);
+      return controller.signal;
+    });
+    const fetcher = jest.spyOn(globalThis, 'fetch')
+      .mockImplementationOnce((_input, options) => new Promise((_resolve, reject) => {
+        const signal = options!.signal!;
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+      }))
+      .mockResolvedValueOnce(page([alert('recovered')]));
+
+    const pending = fetchFeed(source);
+    await jest.advanceTimersByTimeAsync(11_000);
+    expect((await pending).health).toMatchObject({ state: 'fresh', accepted: 1, pages: 1 });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
   it('uses revisions past row 500 of a single national response', async () => {
     const cancel = alert('cancel', {
       sent: iso(-30_000), messageType: 'Cancel',

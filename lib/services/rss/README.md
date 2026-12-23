@@ -6,7 +6,7 @@ Issue [#675, phase 3](https://github.com/jelrod27/16-bit-weather/issues/675) rep
 
 ## Freshness and bounds
 
-The source's successful retrieval time never advances on a cache hit, assembly, or failed attempt. USGS generation time and upstream HTTP Age can shorten freshness. NWS page checks share an 8-second deadline. Partial traversal never verifies active status.
+The source's successful retrieval time never advances on a cache hit, assembly, or failed attempt. USGS generation time and upstream HTTP Age can shorten freshness. NWS page checks share an 11-second deadline. Each attempt gets at most five seconds so a stalled connection can retry. Partial traversal never verifies active status.
 
 | Source | Poll on demand | Freshness budget | Delayed retention from successful retrieval | Collection bound |
 |---|---|---|---|---|

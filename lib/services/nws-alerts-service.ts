@@ -25,7 +25,10 @@ const NWS_FETCH_TIMEOUT_MS = 25_000
 // /alerts/active can return the entire country in one unpaginated response.
 // Keep the original 8 x 500 work bound across the snapshot, regardless of page size.
 const NWS_SNAPSHOT_MAX_RECORDS = 4_000
-const NWS_SNAPSHOT_TIMEOUT_MS = 8_000
+// Two connection attempts plus the shared fetch helper's backoff. Every page
+// and response body still shares the same overall deadline.
+const NWS_SNAPSHOT_ATTEMPT_MS = 5_000
+const NWS_SNAPSHOT_TIMEOUT_MS = 2 * NWS_SNAPSHOT_ATTEMPT_MS + 1_000
 
 export function nwsContinuationUrl(raw: unknown): string | null {
   if (typeof raw !== 'string' || !raw.trim()) return null
@@ -266,7 +269,7 @@ async function fetchNwsFeatureCollection(url: string, timeoutMs = NWS_FETCH_TIME
   try {
     response = await fetchWithTimeout(url, {
       signal: controller.signal,
-      timeoutMs,
+      timeoutMs: noStore ? Math.min(timeoutMs, NWS_SNAPSHOT_ATTEMPT_MS) : timeoutMs,
       maxRetries: 1,
       headers: { 'User-Agent': NWS_USER_AGENT, Accept: NWS_ACCEPT },
       ...(noStore ? { cache: 'no-store' as const } : {}),
