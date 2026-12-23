@@ -71,6 +71,14 @@ export function parseFeedDocument(text: string, source: FeedSource, now = Date.n
     rawCount = data.length;
     items = parseJsonFeed(text, source);
   } else {
+    // NASA's feed joins these two namespace attributes on the opening RSS tag.
+    // Fix only that separator, then run the same strict validation as every other source.
+    if (source.id === 'nasa-earth') {
+      text = text.replace(
+        /(<rss\b[^>]*\sxmlns:apod="https:\/\/science\.nasa\.gov\/apod\/")xmlns:media=/,
+        '$1 xmlns:media=',
+      );
+    }
     if (XMLValidator.validate(text) !== true) throw new Error('Malformed XML feed');
     const parsed = record(new XMLParser({ ignoreAttributes: false }).parse(text));
     let raw: unknown;

@@ -22,6 +22,14 @@ describe('news source integrity', () => {
   beforeEach(() => { clearFeedSnapshots(); jest.useFakeTimers({ now: NOW, doNotFake: ['setTimeout', 'clearTimeout'] }); });
   afterEach(() => { jest.restoreAllMocks(); jest.useRealTimers(); });
 
+  it('repairs only the known NASA namespace separator, retaining XML validation', () => {
+    const nasa = FEED_SOURCES.find(source => source.id === 'nasa-earth')!;
+    const xml = rss().replace('<rss>', '<rss xmlns:apod="https://science.nasa.gov/apod/"xmlns:media="http://search.yahoo.com/mrss/">');
+    expect(parseFeedDocument(xml, nasa, NOW).items).toHaveLength(1);
+    expect(() => parseFeedDocument(xml, editorial, NOW)).toThrow('Malformed XML');
+    expect(() => parseFeedDocument(xml.replace('</channel>', ''), nasa, NOW)).toThrow('Malformed XML');
+  });
+
   it('keeps USGS occurrence time separate from a two-day-later update', () => {
     const data = JSON.parse(fixture('usgs-2026-10-11.json'));
     data.features = [data.features[0]]; data.metadata.count = 1;
