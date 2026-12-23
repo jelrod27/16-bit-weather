@@ -209,6 +209,45 @@ A supercell can organize rotation before a tornado warning is issued.
     expect(result.errors.join('\n')).toMatch(/missing image_audit/);
   });
 
+  it('rejects a clipped temperature comparison but accepts an absolute reading', () => {
+    const makePost = (tail: string) => writePost(`---
+cadence: wednesday_topic
+title: "Urban Climate: Pavement can reach 110°F"
+theme: "Pavement can reach 110°F${tail}"
+---
+
+Pavement stores heat.
+`);
+    expect(validateGeneratedPost(makePost(' higher than the baseline.')).errors)
+      .toContain('Wednesday title cuts off a temperature comparison.');
+    expect(validateGeneratedPost(makePost(' by noon.')).errors).toEqual([]);
+  });
+
+  it('checks the prose for a match even when the image caption mentions the subject', () => {
+    const post = writePost(`---
+cadence: wednesday_topic
+topic_slug: urban_climate
+images_used: [contrails-over-land, earthquake-wave-paths]
+image_audit:
+  - "id=contrails-over-land; anchor=The urban heat island"
+  - "id=earthquake-wave-paths; anchor=The urban heat island"
+---
+
+The urban heat island peaks overnight.
+
+![Contrails](https://commons.wikimedia.org/wiki/Special:FilePath/Contrails.jpg?width=1280)
+*NASA*
+
+![Seismic wave paths after earthquakes](https://commons.wikimedia.org/wiki/Special:FilePath/Earthquake_wave_paths.svg?width=1280)
+*USGS*
+`);
+    expect(validateGeneratedPost(post).errors).toEqual(expect.arrayContaining([
+      expect.stringContaining('contrails-over-land'), expect.stringContaining('earthquake-wave-paths'),
+    ]));
+    fs.appendFileSync(post, '\nAircraft contrails can persist for hours. Earthquakes produce seismic waves.\n');
+    expect(validateGeneratedPost(post).errors).toEqual([]);
+  });
+
   it('rejects pollen and marine filler images in an urban climate post', () => {
     const filePath = writePost(`---
 slug: urban-climate-mismatch

@@ -14,10 +14,8 @@
  *   3. embedImagesInDraft splices the picked images into the draft after
  *      the matching anchor paragraphs.
  *
- * Falls back gracefully: if the judge call fails or returns an unparseable
- * payload, the caller can fall back to the legacy data-signal picks so the
- * Sunday/Wednesday cron does not fail the whole post on a transient API
- * issue.
+ * If the judge finds no match, Wednesday omits inline imagery. Sunday
+ * has its own story-based fallback.
  */
 
 import { callNewsletterModel } from './openai';
@@ -42,8 +40,7 @@ export interface ContentMatchOptions {
  * the prose explicitly invokes the historical event the archival image
  * depicts.
  *
- * Returns [] when the judge call fails or returns no usable picks; callers
- * should treat that as "fall back to legacy selection."
+ * Returns [] when the judge call fails or returns no usable picks.
  */
 export async function pickImagesForContent(opts: ContentMatchOptions): Promise<ImagePlacement[]> {
   const { draft, pool, count } = opts;
@@ -55,9 +52,10 @@ export async function pickImagesForContent(opts: ContentMatchOptions): Promise<I
     return `${i + 1}. id=${img.id} kind=${kind}${yearTag} topics=${img.topic_tags.join(',')} caption="${img.caption}"`;
   }).join('\n');
 
-  const prompt = `Pick the ${count} images from the catalog below that best match the prose emphasis of this draft. The right image makes the surrounding paragraph stronger; the wrong image distracts a reader who just spent two paragraphs on a tornado outbreak.
+  const prompt = `Pick up to ${count} images from the catalog below that best match the prose emphasis of this draft. The right image makes the surrounding paragraph stronger; the wrong image distracts a reader who just spent two paragraphs on a tornado outbreak.
 
 Selection rules:
+- Return fewer picks, including an empty array, if matching images are unavailable.
 - Strongly prefer images whose subject the prose actually dwells on (multiple sentences, a named region, a specific event), not topics the prose only name-checks.
 - Prefer kind=live and kind=reference over kind=archival. Pick archival only if the prose invokes the historical event it depicts, OR if no live/reference image fits.
 - Do not pick two images on the same narrow subject (e.g., two solar images for a draft that mentions space weather once).
@@ -106,33 +104,14 @@ ${catalog}`;
   return placements;
 }
 
-/**
- * Drops judge picks the gate rejects, then backfills from the remaining pool
- * so the cron does not fail on a single mismatched image.
- */
+/** Wednesday only accepts relevant images with real anchors in the draft. */
 export function filterPlacementsByNarrativeFit(
   draft: string,
   placements: ImagePlacement[],
-  pool: ImageEntry[],
-  count: number,
 ): ImagePlacement[] {
-  const gate = imageGateFor(draft);
-  const accepted = gate.filterPlacements(placements);
-  const usedIds = new Set(accepted.map((p) => p.image.id));
-
-  for (const placement of placements) {
-    if (usedIds.has(placement.image.id)) continue;
-    console.warn(`[content-match] dropping ${placement.image.id}: narrative mismatch`);
-  }
-
-  for (const image of gate.filter(pool)) {
-    if (accepted.length >= count) break;
-    if (usedIds.has(image.id)) continue;
-    usedIds.add(image.id);
-    accepted.push({ image, insertAfter: '##' });
-  }
-
-  return accepted.slice(0, count);
+  return imageGateFor(draft).filterPlacements(placements).filter(({ insertAfter }) =>
+    insertAfter.trim().split(/\s+/).length >= 3 && locateAnchor(draft, insertAfter) !== -1
+  );
 }
 
 /**

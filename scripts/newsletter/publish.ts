@@ -10,7 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { blogHeroImage } from '@/lib/blog/hero';
 import { coverageAuditSchema, coverageDisclosure, coverageOutcome } from '@/lib/newsletter/coverage';
 import { buildReceipt } from '@/lib/newsletter/publication';
-import { buildPostSummary, buildPostTitle } from './post-header';
+import { buildPostSummary, buildPostTitle, MAX_TITLE_LENGTH } from './post-header';
 import type { CoverageAudit, CoverageOutcome } from '@/lib/newsletter/coverage';
 import type { ImageAuditEntry, ImageEntry } from './images';
 import type { TopicSlug } from './topics';
@@ -166,9 +166,7 @@ function buildHeader(input: PublishInput, datePrefix: string): { title: string; 
   if (input.cadence === 'wednesday_topic') {
     // Keyword-led slug: topic + date (not first-sentence theme prose).
     const slug = slugify(`${input.topicSlug}-${datePrefix}`);
-    // Title and summary are cut on word boundaries by ./post-header. Raw
-    // .slice() here is what shipped titles like "Two volcanoes on U.S".
-    const title = buildPostTitle(input.topicTitle, input.theme);
+    const title = buildPostTitle(input.topicTitle, input.theme, MAX_TITLE_LENGTH, input.body);
     const summary = buildPostSummary(input.theme, input.topicTitle);
     return { title, summary, slug };
   }
@@ -211,11 +209,8 @@ function formatDateLabel(datePrefix: string): string {
 
 function buildTags(input: PublishInput): string[] {
   if (input.cadence === 'wednesday_topic') {
-    const tags = new Set<string>([input.topicSlug.replace(/_/g, '-'), 'weather', 'science']);
-    for (const img of input.images) {
-      for (const t of img.topic_tags) tags.add(t.replace(/_/g, '-'));
-    }
-    return Array.from(tags).slice(0, 6);
+    // A catalog image may fit several topics that the article never discusses.
+    return [input.topicSlug.replace(/_/g, '-'), 'weather', 'science'];
   }
   return ['weekly-recap', 'forecast', 'severe-weather', 'space-weather', 'roadmap'];
 }

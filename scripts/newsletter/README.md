@@ -7,6 +7,8 @@ Generates the 16bitweather.co weekly blog posts on two cadences.
 
 See [`planning/prds/PRD-newsletter-redesign.md`](../../planning/prds/PRD-newsletter-redesign.md) for the design.
 
+Wednesday titles use a complete opening sentence or section heading when it fits. A short subject or the topic itself is the fallback. The image selector can return fewer than three matches. It keeps only on-topic images with anchors in the draft and uses the generated banner when no inline image fits. Article tags come from the topic.
+
 ## Layout
 
 ```

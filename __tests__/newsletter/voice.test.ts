@@ -156,8 +156,9 @@ describe('VOICE_SYSTEM_PROMPT', () => {
     expect(VOICE_SYSTEM_PROMPT).toMatch(/rotated out|do not default/i);
   });
 
-  it('mentions the 2-3 image requirement', () => {
-    expect(VOICE_SYSTEM_PROMPT).toMatch(/2-3\s+inline\s+images/);
+  it('leaves image selection to the catalog instead of imposing a quota on the writer', () => {
+    expect(VOICE_SYSTEM_PROMPT).toMatch(/without image markdown/i);
+    expect(VOICE_SYSTEM_PROMPT).not.toMatch(/include 2-3\s+inline\s+images/i);
   });
 });
 

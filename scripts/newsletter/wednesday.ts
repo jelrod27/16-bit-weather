@@ -17,6 +17,7 @@ import {
   type SimilarityVerdict,
 } from './repetition';
 import { callNewsletterModel } from './openai';
+import { MAX_TITLE_LENGTH } from './post-header';
 import {
   computeOpenerHash,
   getKeyPhraseDenyList,
@@ -87,34 +88,13 @@ export async function runWednesday(onAudit: (audit: CoverageAudit) => void = () 
   const recentImageIds = new Set(getRecentImages(history));
   const priorPosts = getRecentByCadence(history, 'wednesday_topic');
 
-  // Build a candidate pool larger than the final 3 picks; the
-  // content-aware judge selects the best fits after the draft is final.
-  // Pull from the topic plus its neighbors so the judge has range.
-  const candidatePool: ImageEntry[] = [];
-  const poolIds = new Set<string>(recentImageIds);
-  const topicPicks = selectImages({
+  // Keep the catalog's topic boundaries even when only one image is available.
+  const candidatePool = selectImages({
     topic: topic.slug,
     count: 6,
-    excludeIds: poolIds,
+    excludeIds: recentImageIds,
     allowPartial: true,
-  });
-  for (const p of topicPicks) {
-    poolIds.add(p.id);
-    candidatePool.push(p);
-  }
-  if (candidatePool.length < 6) {
-    const broad = selectImages({
-      topic: 'tech_and_models',
-      count: 4,
-      excludeIds: poolIds,
-      allowPartial: true,
-    });
-    for (const p of broad) {
-      poolIds.add(p.id);
-      candidatePool.push(p);
-    }
-  }
-  console.log(`[wednesday] candidate pool: ${candidatePool.length} images`);
+  }).filter(image => image.topic_tags.includes(topic.slug));
 
   let draft = await generate({
     topic,
@@ -180,34 +160,14 @@ export async function runWednesday(onAudit: (audit: CoverageAudit) => void = () 
     }
   }
 
-  // Content-aware image picks: judge ranks the candidate pool against
-  // the actual prose, then we splice the picks in. Falls back to the
-  // first three pool entries if the judge call fails or returns nothing.
+  // No acceptable picks means a generated banner and no inline images.
   const rawPlacements = await pickImagesForContent({ draft, pool: candidatePool, count: 3 });
-  const placements = filterPlacementsByNarrativeFit(draft, rawPlacements, candidatePool, 3);
-  let images: ImageEntry[];
-  let finalPlacements: ImagePlacement[];
-  let finalDraft: string;
-  if (placements.length > 0) {
-    finalPlacements = placements;
-    finalDraft = embedImagesInDraft(draft, finalPlacements);
-    images = finalPlacements.map((p) => p.image);
-    console.log(`[wednesday] content-match picked: ${images.map((i) => i.id).join(', ')}`);
-  } else {
-    console.warn('[wednesday] content-match returned no picks — falling back to first-from-pool');
-    images = candidatePool.slice(0, 3);
-    // Wednesday posts have variable section headings — embed function
-    // appends to nearest section if anchors don't match; supply the
-    // generic fallback anchors regardless.
-    finalPlacements = images.map((image, i) => ({
-      image,
-      insertAfter: i === 0 ? '## ' : i === 1 ? '##' : '##',
-    }));
-    finalDraft = embedImagesInDraft(draft, finalPlacements);
-  }
+  const placements = filterPlacementsByNarrativeFit(draft, rawPlacements);
+  const finalDraft = embedImagesInDraft(draft, placements);
+  const images = placements.map(p => p.image);
 
   const keyPhrases = await extractKeyPhrases(finalDraft).catch(() => [] as string[]);
-  const imageAudit = buildWednesdayImageAudit(finalPlacements, topic.slug);
+  const imageAudit = buildWednesdayImageAudit(placements, topic.slug);
 
   return {
     coverage,
@@ -273,7 +233,7 @@ async function generate(opts: GenerateOpts): Promise<string> {
 
   sections.push(`STRUCTURE:
 - Open with a concrete specific hook — a number, a place, a date, a measurement.
-- 2 or 3 ## section headers within the body. Use them to give the piece shape. Do NOT include any images or image markdown.
+- 2 or 3 ## section headers within the body. Make the first a complete, descriptive heading that also works as a headline. Keep it within ${MAX_TITLE_LENGTH - topic.title.length - 2} characters. Do NOT include any images or image markdown.
 - ${closer.instruction}
 - Word count target: 600-900.`);
 

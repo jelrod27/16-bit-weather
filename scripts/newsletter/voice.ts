@@ -30,7 +30,7 @@ Forbidden formatting:
 
 Required structure:
 - Close with whatever closing instruction the run-time prompt gives you. Do NOT default to "## Bottom Line" — that wording is a known AI tell and is rotated out per-run.
-- Include 2-3 inline images, separated by body text. Never at the very top, never at the very bottom.
+- Write prose without image markdown. A separate step selects any matching images.
 - Use ## section headers. Sub-sections only when they earn it. Skip ### unless the structure genuinely needs three levels.
 
 Tone-checks before you finish:

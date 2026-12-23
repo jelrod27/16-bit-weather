@@ -195,7 +195,7 @@ export const TOPICS: Record<TopicSlug, Topic> = {
     slug: 'urban_climate',
     title: 'Urban Climate',
     description:
-      'Cities create their own weather. The urban heat island effect can push downtown temperatures 5–10°F above surrounding rural areas at night, with public-health consequences during heatwaves. The urban canyon channels and accelerates wind between tall buildings, modifies precipitation patterns downwind of cities, and traps pollutants under temperature inversions. Modern urban planning increasingly treats microclimate as a design variable rather than a side effect.',
+      'Cities create their own weather. The U.S. EPA reports that urban areas are typically about 2–5°F warmer at night than outlying areas. The Arizona State Climate Office reports differences reaching 10–14°F between Phoenix Sky Harbor and specific outlying communities. Distinguish local extremes from typical differences and attribute figures to their sources. The urban canyon channels and accelerates wind between tall buildings, modifies precipitation patterns downwind of cities, and traps pollutants under temperature inversions. Modern urban planning increasingly treats microclimate as a design variable rather than a side effect.',
     keywords: [
       'urban heat island',
       'urban canyon',

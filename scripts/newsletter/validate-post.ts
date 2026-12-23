@@ -45,6 +45,15 @@ export function validateGeneratedPost(filePath: string, opts: PostValidationOpti
     }
     errors.push(...publicationErrors(raw, filePath, { root, requireAudit: true, allowDraft: opts.draft }));
   }
+  if (data.cadence === 'wednesday_topic' && typeof data.title === 'string' && typeof data.theme === 'string') {
+    const title = data.title.split(': ').pop()?.trim() ?? '';
+    // An absolute reading and a difference have different meanings. Only flag a
+    // comparison that is actually present in the original opening.
+    if (/\d\s*°[FC]$/i.test(title) && data.theme.startsWith(title) &&
+        /^\s+(?:warmer|cooler|hotter|colder|higher|lower)\b/i.test(data.theme.slice(title.length))) {
+      errors.push('Wednesday title cuts off a temperature comparison.');
+    }
+  }
   const checkSunday = (opts.temporal ?? opts.publication) && data.cadence === 'sunday_rearview';
   if (checkSunday) {
     try {

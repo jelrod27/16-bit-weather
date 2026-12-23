@@ -17,6 +17,20 @@ const baseWednesday: Omit<PublishWednesdayInput, 'theme' | 'topicSlug' | 'topicT
 }
 
 describe('newsletter publish slug/title SEO', () => {
+  it('uses a whole heading when the opening comparison would be cut off', () => {
+    const theme = 'A downtown block in Phoenix can remain 10°F warmer than nearby open desert after sunset.'
+    const header = buildPublishHeaderForTest({
+      ...baseWednesday,
+      topicSlug: 'urban_climate',
+      topicTitle: 'Urban Climate',
+      theme,
+      body: theme + '\n\n## Why Phoenix stays warm at night\n\nPavement releases stored heat.',
+    }, '2026-12-23')
+    expect(header.title).toBe('Urban Climate: Why Phoenix stays warm at night')
+    expect(header.summary).toBe(theme)
+    expect(header.slug).toBe('urban-climate-2026-12-23')
+  })
+
   it('uses topic-slug + date for Wednesday posts instead of first-sentence prose', () => {
     const input: PublishWednesdayInput = {
       ...baseWednesday,

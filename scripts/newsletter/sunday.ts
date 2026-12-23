@@ -238,10 +238,8 @@ export interface SundayImagePlanOpts {
  * STORIES lead, so a weak side topic can never outrank the lead. Within those
  * lead lanes, the content-aware judge — the same one that powers Wednesday —
  * reads the FINAL prose and picks the image that best matches the emphasis,
- * returning a real insertion anchor. `filterPlacementsByNarrativeFit` then drops
- * any mismatch and backfills the closest narrative-fit-safe image, and a
- * deterministic lane fallback fills any slot the judge couldn't, so we always
- * place imagery and never embed something validate-post.ts would reject.
+ * returning a real insertion anchor. The narrative gate rejects mismatches
+ * before the Sunday lane fallback fills available slots.
  */
 export async function buildSundayImagePlan(opts: SundayImagePlanOpts): Promise<SundayImagePlan> {
   const primaryLane = choosePrimaryLane(opts);

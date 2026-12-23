@@ -69,6 +69,18 @@ describe('trimToWords', () => {
 })
 
 describe('buildPostTitle', () => {
+  it('never presents a truncated temperature comparison as an absolute reading', () => {
+    const theme = 'A downtown block in Phoenix can remain 10°F warmer than nearby open desert after sunset.'
+    expect(buildPostTitle('Urban Climate', theme)).toBe('Urban Climate')
+    expect(buildPostTitle('Urban Climate', 'Phoenix stays 10°F warmer. The city cools slowly.'))
+      .toBe('Urban Climate: Phoenix stays 10°F warmer')
+  })
+
+  it('keeps a complete heading without the topic prefix when both would overflow', () => {
+    const heading = 'How Antarctic ice cores reveal ancient temperatures'
+    expect(buildPostTitle('Paleoclimate', VOLCANO_OPENER, MAX_TITLE_LENGTH, '## ' + heading)).toBe(heading)
+  })
+
   it('produces a readable title within the SERP width', () => {
     const title = buildPostTitle('Volcanoes & Atmospheric Impact', VOLCANO_OPENER)
     expect(title).toBe('Volcanoes & Atmospheric Impact: Two volcanoes on U.S. soil')
