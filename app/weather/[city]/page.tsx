@@ -105,7 +105,8 @@ export default async function CityWeatherPage({ params }: PageParams) {
       '@type': 'BreadcrumbList',
       itemListElement: [
         { '@type': 'ListItem', position: 1, name: 'Home', item: BASE_URL },
-        { '@type': 'ListItem', position: 2, name: fullLocation, item: `${BASE_URL}/weather/${citySlug}` },
+        { '@type': 'ListItem', position: 2, name: 'City climate guides', item: `${BASE_URL}/weather` },
+        { '@type': 'ListItem', position: 3, name: fullLocation, item: `${BASE_URL}/weather/${citySlug}` },
       ],
     },
   }

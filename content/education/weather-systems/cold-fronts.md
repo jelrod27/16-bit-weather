@@ -2,7 +2,7 @@
 entryKind: weather-system
 entrySlug: cold-fronts
 title: Cold Fronts
-summary: Understand why a cold front's steep slope produces its narrow storm band, wind veer, pressure kick and temperature drop — and how it finally occludes and kills the cyclone.
+summary: "Track a cold front by its band of storms, wind shift, pressure rise and falling temperature. See how an occlusion forms."
 generated: "2026-09-04"
 model_used: claude-opus-5
 generation_retries: 1

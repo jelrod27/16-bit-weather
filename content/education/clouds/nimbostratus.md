@@ -2,7 +2,7 @@
 entryKind: cloud
 entrySlug: nimbostratus
 title: Nimbostratus
-summary: Learn why nimbostratus straddles the low and mid cloud bands, how warm-front overrunning builds it, and how to read the cirrus–cirrostratus–altostratus sequence that precedes its steady rain.
+summary: "Recognize the cloud sequence ahead of a warm front and learn why nimbostratus can span several levels of the sky and bring steady rain."
 generated: "2026-09-02"
 reviewed: 2026-09-02
 model_used: claude-opus-5

@@ -1,14 +1,18 @@
 import { Suspense } from 'react';
+import Link from 'next/link';
 import StargazerContextLink from '@/components/stargazer/StargazerContextLink';
 import { formatType, formatBestMonths } from '@/lib/stargazer/catalog';
 import { getBeginnerTarget } from '@/lib/stargazer/beginner-targets';
 import { cn } from '@/lib/utils';
 import { themeTokens } from '@/lib/theme-tokens';
 import type { DeepSkyObject } from '@/lib/stargazer/types';
+import ObjectGuideLinks from './ObjectGuideLinks';
+import type { RelatedObject } from '@/lib/stargazer/object-guides';
 import TonightVisibility from '@/components/stargazer/TonightVisibility';
 
 interface ObjectDetailProps {
   object: DeepSkyObject;
+  related: RelatedObject[];
 }
 
 const difficultyColors: Record<string, string> = {
@@ -17,7 +21,7 @@ const difficultyColors: Record<string, string> = {
   advanced: 'text-foreground',
 };
 
-export default function ObjectDetail({ object: obj }: ObjectDetailProps) {
+export default function ObjectDetail({ object: obj, related }: ObjectDetailProps) {
   const styles = themeTokens.card;
   const reviewed = getBeginnerTarget(obj.id);
 
@@ -25,11 +29,17 @@ export default function ObjectDetail({ object: obj }: ObjectDetailProps) {
     <div className="mx-auto max-w-4xl space-y-4 p-4 font-mono">
       {/* Header */}
       <div className={cn('container-primary p-4', styles)}>
-        <Suspense fallback={<a href="/stargazer#targets">Back to Stargazer</a>}><StargazerContextLink
-          className="text-xs uppercase tracking-wider text-primary hover:underline"
-        >
-          {'\u25C0'} Back to Stargazer
-        </StargazerContextLink></Suspense>
+        <nav aria-label="Breadcrumb" className="flex flex-wrap gap-2 text-xs uppercase tracking-wider text-primary">
+          <Suspense fallback={<Link href="/stargazer" prefetch={false}>Back to Stargazer</Link>}>
+            <StargazerContextLink className="hover:underline">Back to Stargazer</StargazerContextLink>
+          </Suspense>
+          <span aria-hidden="true">/</span>
+          <Suspense fallback={<Link href="/stargazer/objects" prefetch={false}>Deep-sky catalog</Link>}>
+            <StargazerContextLink catalog className="hover:underline">Deep-sky catalog</StargazerContextLink>
+          </Suspense>
+          <span aria-hidden="true">/</span>
+          <span aria-current="page">{obj.id}</span>
+        </nav>
 
         <h1 className="mt-3 text-xl font-bold text-primary">
           {obj.id} - {obj.name.toUpperCase()}
@@ -142,6 +152,8 @@ export default function ObjectDetail({ object: obj }: ObjectDetailProps) {
           <p className="text-xs leading-relaxed">{obj.notableFeatures}</p>
         </div>
       )}
+
+      <ObjectGuideLinks id={obj.id} related={related} />
 
       {/* Wikipedia link */}
       {obj.wikipediaSlug && (

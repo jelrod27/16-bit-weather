@@ -1,6 +1,8 @@
 import { act, render, screen } from '@testing-library/react'
 import { AuthProvider, useAuth } from '@/lib/auth/auth-context'
 import { supabase } from '@/lib/supabase/client'
+import { getProfile } from '@/lib/supabase/database'
+import type { Session } from '@supabase/supabase-js'
 import { fetchUserPreferences } from '@/lib/services/preferences-service'
 import { userCacheService } from '@/lib/user-cache-service'
 
@@ -47,6 +49,19 @@ it('preserves guest choices through initial session lookup and auth notification
     units: 'metric', theme: 'synthwave84', auto_location: false,
   })
   expect(fetchUserPreferences).not.toHaveBeenCalled()
+  expect(getProfile).not.toHaveBeenCalled()
+})
+
+it('loads the profile after a guest signs in and skips a stale account', async () => {
+  render(<AuthProvider><AuthProbe /></AuthProvider>)
+  await screen.findByText('Guest ready')
+  const callback = jest.mocked(supabase.auth.onAuthStateChange).mock.calls[0][0]
+  await act(async () => {
+    void callback('SIGNED_IN', { user: { id: 'first' } } as Session)
+    await callback('SIGNED_IN', { user: { id: 'second' } } as Session)
+  })
+  expect(getProfile).toHaveBeenCalledTimes(1)
+  expect(getProfile).toHaveBeenCalledWith('second')
 })
 
 it('still resets mirrored account settings on a signed-out notification', async () => {

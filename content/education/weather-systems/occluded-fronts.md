@@ -2,7 +2,7 @@
 entryKind: weather-system
 entrySlug: occluded-fronts
 title: Occluded Fronts
-summary: Learn why an occluded front lifts warm air off the ground entirely, how cold and warm occlusions differ, what mixed precipitation to expect, and why occlusion signals a cyclone's decline.
+summary: "See how an occluded front lifts warm air above the ground, how cold and warm occlusions differ and where to expect mixed precipitation."
 generated: "2026-09-04"
 model_used: claude-opus-5
 generation_retries: 1

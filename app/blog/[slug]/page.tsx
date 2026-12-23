@@ -6,7 +6,7 @@ import {
   blogPostUrl,
   buildBlogPostJsonLd,
 } from '@/lib/blog/post-jsonld'
-import { clampDescription } from '@/lib/seo/clamp-description'
+import { postDescription } from '@/lib/blog/post-description'
 import { safeJsonLd } from '@/lib/utils'
 import { BlogArticle } from './blog-article'
 
@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!post) return { title: 'Post Not Found', robots: { index: false, follow: false } }
 
   const ogImage = blogPostOgImagePath(post)
-  const description = clampDescription(post.summary)
+  const description = postDescription(post)
 
   return {
     // A post headline is already 34-60 characters and reads as its own name.
@@ -76,7 +76,7 @@ export default async function BlogPostPage({ params }: PageProps) {
           <meta name=… content=…>, which no structured-data parser reads. */}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: safeJsonLd(buildBlogPostJsonLd(post)) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(buildBlogPostJsonLd({ ...post, summary: postDescription(post) })) }}
       />
       <BlogArticle post={post} relatedPosts={related} />
     </>

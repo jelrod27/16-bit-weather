@@ -28,6 +28,7 @@ import {
   MILKY_WAY_GALACTIC_PLANE,
   bvToStarColor,
 } from '@/data/bright-stars-constellations';
+import { angularSeparationDeg } from './angular-separation';
 import deepSkyCatalog from '@/data/deep-sky-catalog.json';
 import meteorShowers from '@/data/meteor-showers.json';
 import { matchesCatalogFilters } from '@/lib/stargazer/catalog';
@@ -250,23 +251,7 @@ export function projectAltAz(
   return { x, y, altitude: altitudeDeg, azimuth: ((azimuthDeg % 360) + 360) % 360 };
 }
 
-/**
- * Exact spherical angular separation (degrees) between two Alt/Az positions.
- */
-export function angularSeparationDeg(
-  alt1Deg: number,
-  az1Deg: number,
-  alt2Deg: number,
-  az2Deg: number,
-): number {
-  const a1 = alt1Deg * DEG_TO_RAD;
-  const a2 = alt2Deg * DEG_TO_RAD;
-  const dAz = (az1Deg - az2Deg) * DEG_TO_RAD;
-  const cosSep =
-    Math.sin(a1) * Math.sin(a2) +
-    Math.cos(a1) * Math.cos(a2) * Math.cos(dAz);
-  return Math.acos(Math.max(-1, Math.min(1, cosSep))) * RAD_TO_DEG;
-}
+export { angularSeparationDeg };
 
 /**
  * Format decimal RA (hours) as `HHh MMm` for display.

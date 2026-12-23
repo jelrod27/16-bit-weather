@@ -5,6 +5,9 @@
  */
 
 import { notFound } from 'next/navigation'
+import { getAllPosts } from '@/lib/blog'
+import { postDescription } from '@/lib/blog/post-description'
+import { MAX_DESCRIPTION_LENGTH } from '@/lib/seo/clamp-description'
 
 jest.mock('next/navigation', () => ({
   notFound: jest.fn(() => {
@@ -20,6 +23,22 @@ async function metadataFor(searchParams: Record<string, string | undefined>) {
 }
 
 describe('/blog metadata', () => {
+  it('keeps complete descriptions for the seven archived posts with clipped summaries', () => {
+    const slugs = new Set([
+      'cryosphere-2026-10-21', 'marine-2026-10-14', 'tropical-2026-10-07', 'severe-storms-2026-09-12',
+      '2026-04-19-this-week-in-weather-lyrids-severe-pattern-earth-day',
+      '2026-04-12-super-el-nino-severe-weather-week',
+      '2026-03-29-spring-storms-solar-flares-late-freeze',
+    ])
+    const posts = getAllPosts().filter(post => slugs.has(post.slug))
+    expect(posts).toHaveLength(slugs.size)
+    for (const post of posts) {
+      const description = postDescription(post)
+      expect(description.length).toBeLessThanOrEqual(MAX_DESCRIPTION_LENGTH)
+      expect(description).toMatch(/[.!?]$/)
+    }
+  })
+
   it('keeps the static index metadata identical to the unfiltered archive', async () => {
     const index = await import('@/app/blog/page')
     expect(index.metadata).toEqual(await metadataFor({}))

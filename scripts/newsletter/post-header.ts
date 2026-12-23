@@ -18,8 +18,6 @@
  * exercise it without running the CLI entrypoint.
  */
 
-import { clampDescription } from '@/lib/seo/clamp-description';
-
 /** Google truncates titles past roughly this width. */
 export const MAX_TITLE_LENGTH = 60;
 
@@ -64,6 +62,10 @@ const ABBREVIATIONS = new Set([
   'vs',
 ]);
 
+// A month abbreviation can also end a sentence. Join it only to a following day.
+const MONTH_ABBREVIATION = /\b(?:jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)\.\s*$/i;
+const DATE_FRAGMENT = /^(?:(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+)?\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?[.!?]?$/i;
+
 /** Collapse whitespace runs and trim. */
 function collapse(text: string): string {
   return text.replace(/\s+/g, ' ').trim();
@@ -98,6 +100,7 @@ export function splitSentences(paragraph: string): string[] {
     const end = match.index + match[0].length;
     const candidate = text.slice(start, end);
     if (endsWithAbbreviation(candidate)) continue;
+    if (MONTH_ABBREVIATION.test(candidate) && /^\d{1,2}(?:st|nd|rd|th)?\b/i.test(text.slice(end))) continue;
     sentences.push(candidate.trim());
     start = end;
   }
@@ -176,10 +179,24 @@ export function buildPostTitle(
   return topic;
 }
 
-/** Meta-description-shaped summary, falling back to the topic title. */
-export function buildPostSummary(theme: string, topicTitle: string): string {
-  const summary = clampDescription(theme, MAX_SUMMARY_LENGTH);
-  return summary || collapse(topicTitle);
+/** A long lead can end in the middle of a comparison, date or quantity. */
+export function buildPostSummary(theme: string, topicTitle: string, body = ''): string {
+  const clean = collapse(theme);
+  if (!clean || DATE_FRAGMENT.test(clean)) return collapse(topicTitle);
+  if (clean.length <= MAX_SUMMARY_LENGTH) return clean;
+
+  // Use an intact sentence from the introduction, including one that may
+  // have fallen outside deriveTheme's shorter excerpt.
+  const introduction = body.split(/\r?\n/).map(line => line.trim())
+    .find(line => line && !line.startsWith('#') && !line.startsWith('!'));
+  const sentences = splitSentences(introduction || clean);
+  const complete = sentences.find(sentence =>
+    sentence.length <= MAX_SUMMARY_LENGTH &&
+    !DATE_FRAGMENT.test(sentence) &&
+    /[.!?]["'”’)]?$/.test(sentence) &&
+    !/https?:\/\/|[\[\]*_`<>]/i.test(sentence)
+  );
+  return complete || collapse(topicTitle);
 }
 
 /**

@@ -63,6 +63,27 @@ describe('weather/[city]/page generateMetadata', () => {
     expect(container.querySelector('a[href="/radar"]')).not.toBeNull()
   })
 
+  it('links the visible city breadcrumb and structured trail to the same directory', async () => {
+    const page = await CityWeatherPage({ params: makeParams('atlanta-ga') })
+    const container = document.createElement('div')
+    container.innerHTML = renderToStaticMarkup(page)
+
+    const breadcrumb = container.querySelector('#city-climate-guide nav[aria-label="Breadcrumb"]')
+    expect(breadcrumb?.querySelector('a[href="/weather"]')).toHaveTextContent('City climate guides')
+    expect(breadcrumb?.querySelector('[aria-current="page"]')).toHaveTextContent('Atlanta, GA')
+    const webPage = Array.from(container.querySelectorAll('script[type="application/ld+json"]'))
+      .map(script => JSON.parse(script.textContent ?? '{}'))
+      .find(data => data['@type'] === 'WebPage')
+    expect(webPage.breadcrumb).toEqual({
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://www.16bitweather.co' },
+        { '@type': 'ListItem', position: 2, name: 'City climate guides', item: 'https://www.16bitweather.co/weather' },
+        { '@type': 'ListItem', position: 3, name: 'Atlanta, GA', item: 'https://www.16bitweather.co/weather/atlanta-ga' },
+      ],
+    })
+  })
+
   it.each([
     ['pittsburgh-pa', 'USW00094823.csv'],
     ['chicago-il', 'USW00094846.csv'],

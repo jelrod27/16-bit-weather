@@ -2,7 +2,7 @@
 entryKind: weather-system
 entrySlug: depressions
 title: Depressions
-summary: Understand why a depression, low and cyclone name the same object, how upper-level troughs deepen one, why tightening isobars mean stronger wind and rain, and how it occludes or cuts off.
+summary: "Learn how a low-pressure system deepens, why closely spaced isobars signal stronger winds and what happens as a depression occludes."
 generated: "2026-09-03"
 reviewed: 2026-09-03
 model_used: claude-opus-5

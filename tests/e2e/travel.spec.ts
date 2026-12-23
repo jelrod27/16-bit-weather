@@ -26,6 +26,14 @@ test('renders the Travel Hub shell', async ({ page }) => {
   ).toBeVisible({ timeout: 30000 });
 });
 
+test('links to city climate guides for travel planning', async ({ page }) => {
+  const region = page.getByRole('region', { name: 'Choosing when to travel?' });
+  for (const slug of ['phoenix-az', 'los-angeles-ca', 'houston-tx', 'philadelphia-pa']) {
+    await expect(region.locator(`a[href="/weather/${slug}"]`)).toBeVisible();
+  }
+  await expect(region.getByRole('link', { name: 'Browse all city climate guides' })).toHaveAttribute('href', '/weather');
+});
+
 test('exposes Fly and Drive mode controls', async ({ page }) => {
   const mode = page.getByRole('group', { name: /Travel mode/i });
   await expect(mode).toHaveCount(1);

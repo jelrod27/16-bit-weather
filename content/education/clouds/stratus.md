@@ -2,7 +2,7 @@
 entryKind: cloud
 entrySlug: stratus
 title: Stratus
-summary: Stratus is a structureless gray layer formed by cooling a whole air layer to saturation — the same object as fog — which is why it drizzles, hides no halo, and hurts visibility.
+summary: "Identify a low, gray layer of stratus. Learn how cooling forms the cloud, why it can drizzle and what it has in common with fog."
 generated: "2026-09-02"
 reviewed: 2026-09-02
 model_used: claude-opus-5

@@ -3,8 +3,12 @@ import type { Metadata } from 'next';
 import PageWrapper from '@/components/page-wrapper';
 import ObjectDetail from '@/components/stargazer/ObjectDetail';
 import catalog from '@/data/deep-sky-catalog.json';
-import { clampDescription } from '@/lib/seo/clamp-description';
+import { buildRelatedObjects, objectDescription } from '@/lib/stargazer/object-guides';
+import { safeJsonLd } from '@/lib/utils';
 import type { DeepSkyObject } from '@/lib/stargazer/types';
+
+const related = buildRelatedObjects(catalog as DeepSkyObject[]);
+const baseUrl = 'https://www.16bitweather.co/stargazer';
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -25,9 +29,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   // The root layout's title template appends the brand.
   const title = `${obj.id} ${obj.name}: Observing Guide`;
-  const description = clampDescription(obj.longDescription || obj.description);
+  const description = objectDescription(obj);
   const ogImage = `/api/og?title=${encodeURIComponent(obj.id)}&subtitle=${encodeURIComponent(obj.name)}`;
-  const pageUrl = `https://www.16bitweather.co/stargazer/objects/${obj.id}`;
+  const pageUrl = `${baseUrl}/objects/${obj.id}`;
 
   return {
     title,
@@ -64,11 +68,19 @@ export default async function DeepSkyObjectPage({ params }: PageProps) {
   const obj = getCatalogObject(id);
   if (!obj) notFound();
 
-  // PageWrapper gives the page the site nav and footer, so each object page
-  // links out to the rest of the site instead of only "Back to Stargazer".
+  const breadcrumb = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Stargazer', item: baseUrl },
+      { '@type': 'ListItem', position: 2, name: 'Deep-sky catalog', item: `${baseUrl}/objects` },
+      { '@type': 'ListItem', position: 3, name: obj.id, item: `${baseUrl}/objects/${obj.id}` },
+    ],
+  };
   return (
     <PageWrapper>
-      <ObjectDetail object={obj} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumb) }} />
+      <ObjectDetail object={obj} related={related.get(obj.id) ?? []} />
     </PageWrapper>
   );
 }

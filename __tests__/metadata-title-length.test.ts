@@ -53,6 +53,15 @@ function staticMetadataLayouts(): string[] {
 describe('static route metadata fits a search result', () => {
   const layouts = staticMetadataLayouts()
 
+  it.each(['alerts', 'warnings'])('%s sets one canonical, a bare title and a share image', async (route) => {
+    const { metadata } = await import(`@/app/${route}/page`) as { metadata: Metadata }
+    expect(typeof metadata.title).toBe('string')
+    expect(metadata.title).not.toContain('16 Bit Weather')
+    expect(String(metadata.title).length).toBeLessThanOrEqual(MAX_SEGMENT_TITLE)
+    expect(metadata.alternates?.canonical).toBe(`https://www.16bitweather.co/${route}`)
+    expect(metadata.openGraph?.images).toEqual([expect.objectContaining({ url: expect.stringMatching(/^\/api\/og\?/) })])
+  })
+
   it('finds the layouts to check', () => {
     // The root layout plus the hub layouts; a big drop means the walk broke.
     expect(layouts.length).toBeGreaterThan(15)

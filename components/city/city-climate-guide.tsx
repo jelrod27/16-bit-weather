@@ -56,6 +56,8 @@ export default function CityClimateGuide({
               </Link>
             </li>
             <li aria-hidden="true">/</li>
+            <li><Link href="/weather" prefetch={false} className="hover:text-weather-primary">City climate guides</Link></li>
+            <li aria-hidden="true">/</li>
             <li className="text-weather-primary" aria-current="page">
               {fullLocation}
             </li>

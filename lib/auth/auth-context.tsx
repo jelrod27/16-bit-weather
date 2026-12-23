@@ -4,7 +4,6 @@ import { createContext, useContext, useEffect, useState, useCallback, useRef } f
 import type { User, Session, AuthChangeEvent } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase/client'
 import type { Profile, UserPreferences } from '@/lib/supabase/types'
-import { getProfile } from '@/lib/supabase/database'
 import { fetchUserPreferences } from '@/lib/services/preferences-service'
 import { AuthUserDataLoadGate } from '@/lib/auth/auth-load-generation'
 import { userCacheService } from '@/lib/user-cache-service'
@@ -66,6 +65,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const fetchProfile = useCallback(async (userId: string) => {
     const gen = ++profileGenRef.current
     try {
+      // Public visits never need the profile queries or database error reporter.
+      const { getProfile } = await import('@/lib/supabase/database')
+      if (gen !== profileGenRef.current || authStateRef.current.user?.id !== userId) return
       const profileData = await getProfile(userId)
       if (gen !== profileGenRef.current || authStateRef.current.user?.id !== userId) {
         return

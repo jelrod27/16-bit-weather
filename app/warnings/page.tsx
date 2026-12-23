@@ -8,7 +8,7 @@ const BASE_URL = 'https://www.16bitweather.co'
 const OG_IMAGE = '/api/og?title=Warnings+Command+Center&subtitle=NWS+Alerts+%2B+SPC+Outlook'
 
 export const metadata: Metadata = {
-  title: 'Warnings Command Center — NWS Alerts, SPC Outlook, Storm Reports | 16 Bit Weather',
+  title: 'NWS Warnings, SPC Outlook & Storm Reports',
   description:
     'Live NOAA/NWS active warnings with full instructions, SPC Day 1 outlook context, alert polygons on a map, SPC storm reports, and moderated community observations.',
   openGraph: {
