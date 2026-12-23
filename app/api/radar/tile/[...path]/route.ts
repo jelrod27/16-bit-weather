@@ -96,19 +96,19 @@ async function fetchTileOnce(upstream: string, timeoutMs: number): Promise<Cache
 }
 
 async function fetchUpstreamTile(upstream: string, key: string): Promise<CachedTile> {
-  // Retry only cold HRRR transport failures, inside the shared cache load.
-  // HTTP errors (including missing frames and rate limits) go straight to GET.
-  if (!upstream.startsWith(IEM_TILE_BASE) || tileCache.getStale(key)) {
-    return fetchTileOnce(upstream, TILE_FETCH_TIMEOUT_MS)
-  }
+  // Let slow tiles finish. Only an early transport failure on a cold HRRR
+  // load can retry, using the time left on the original deadline.
   const deadline = Date.now() + TILE_FETCH_TIMEOUT_MS
   try {
-    return await fetchTileOnce(upstream, TILE_FETCH_TIMEOUT_MS / 2)
+    return await fetchTileOnce(upstream, TILE_FETCH_TIMEOUT_MS)
   } catch (error) {
     const remaining = deadline - Date.now()
-    const transportFailure = error instanceof TypeError || isAbortError(error) ||
-      (error instanceof Error && error.name === 'TimeoutError')
-    if (!transportFailure || remaining <= 0) throw error
+    if (remaining <= 0 || !upstream.startsWith(IEM_TILE_BASE) || tileCache.getStale(key)) throw error
+    const transportFailure = isAbortError(error) || (
+      typeof error === 'object' && error !== null && 'name' in error &&
+      (error.name === 'TypeError' || error.name === 'TimeoutError')
+    )
+    if (!transportFailure) throw error
     return fetchTileOnce(upstream, remaining)
   }
 }

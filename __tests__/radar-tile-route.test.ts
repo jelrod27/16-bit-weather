@@ -188,14 +188,32 @@ describe('radar tile proxy', () => {
     expect(sentry.captureException).not.toHaveBeenCalled()
   })
 
-  it('stops a stalled HRRR request within the original total deadline and reports it', async () => {
+  it('keeps a slow but successful HRRR request alive for the full budget', async () => {
+    fetchMock.mockImplementation((_url, options) => new Promise((resolve, reject) => {
+      options!.signal!.addEventListener('abort', () => reject(options!.signal!.reason))
+      setTimeout(() => resolve(new Response(PNG)), 5000)
+    }))
+    const pending = request(HRRR)
+    await jest.advanceTimersByTimeAsync(8000)
+    const response = await pending
+    expect(response.status).toBe(200)
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(PNG)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([false, true])('stops stalled HRRR loads at the original deadline (early failure: %s)', async earlyFailure => {
+    if (earlyFailure) {
+      fetchMock.mockImplementationOnce(() => new Promise((_resolve, reject) => {
+        setTimeout(() => reject(new TypeError('fetch failed')), 1200)
+      }))
+    }
     fetchMock.mockImplementation((_url, options) => new Promise((_resolve, reject) => {
       options!.signal!.addEventListener('abort', () => reject(options!.signal!.reason))
     }))
     const pending = request(HRRR)
     await jest.advanceTimersByTimeAsync(8000)
     expect((await pending).status).toBe(502)
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(fetchMock).toHaveBeenCalledTimes(earlyFailure ? 2 : 1)
     expect(sentry.addBreadcrumb).toHaveBeenCalledWith(expect.objectContaining({
       category: 'upstream-timeout', data: expect.objectContaining({ tile: HRRR, staleFallback: false }),
     }))
