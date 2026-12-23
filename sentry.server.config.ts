@@ -17,7 +17,7 @@ if (sentryDsn && isValidSentryDsn(sentryDsn)) {
     // Only enable debug in development
     debug: process.env.NODE_ENV === 'development',
 
-    environment: process.env.NODE_ENV || 'development',
+    environment: process.env.VERCEL_ENV || process.env.NODE_ENV || 'development',
     
     beforeSend(event) {
       // Only log in development

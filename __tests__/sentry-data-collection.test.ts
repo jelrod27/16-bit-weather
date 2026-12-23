@@ -26,6 +26,8 @@ describe('Sentry 11 privacy configuration', () => {
       ...originalEnv,
       SENTRY_DSN: 'https://public@example.ingest.sentry.io/1',
       NEXT_PUBLIC_SENTRY_DSN: 'https://public@example.ingest.sentry.io/1',
+      VERCEL_ENV: 'preview',
+      NEXT_PUBLIC_VERCEL_ENV: 'preview',
     };
   });
 
@@ -39,6 +41,7 @@ describe('Sentry 11 privacy configuration', () => {
       const sentry = require('@sentry/nextjs') as typeof Sentry;
       require(`../sentry.${runtime}.config`);
       expect(sentry.init).toHaveBeenCalledWith(expect.objectContaining({
+        environment: 'preview',
         dataCollection: expectedDataCollection,
       }));
       expect(sentry.init).toHaveBeenCalledTimes(1);
@@ -53,6 +56,7 @@ describe('Sentry 11 privacy configuration', () => {
       window.dispatchEvent(new Event('load'));
       await jest.runAllTimersAsync();
       expect(sentry.init).toHaveBeenCalledWith(expect.objectContaining({
+        environment: 'preview',
         dataCollection: expectedDataCollection,
         tracesSampleRate: 0,
         replaysSessionSampleRate: 0,
