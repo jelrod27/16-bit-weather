@@ -1,5 +1,6 @@
 /** @jest-environment node */
 import { readFileSync } from 'node:fs';
+import * as Sentry from '@sentry/nextjs';
 import { FEED_SOURCES } from '@/lib/services/rss/feedSources';
 import { clearFeedSnapshots, fetchFeed } from '@/lib/services/rss/fetch-feed';
 import { deduplicateItems } from '@/lib/services/rss/parse-feed';
@@ -36,11 +37,38 @@ describe('NWS news evidence', () => {
     expect(fetcher.mock.calls[0][1]).toMatchObject({ cache: 'no-store', headers: { Accept: expect.stringContaining('geo+json') } });
   });
 
+  it('uses revisions past row 500 of a single national response', async () => {
+    const cancel = alert('cancel', {
+      sent: iso(-30_000), messageType: 'Cancel',
+      parameters: { VTEC: ['/O.CAN.KFWD.TO.W.0001.261011T2249Z-261011T2320Z/'] },
+    });
+    const rows = Array.from({ length: 500 }, (_, i) => alert(String(i)));
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(page([...rows, cancel]));
+    const result = await fetchFeed(source);
+    expect(result.health).toMatchObject({ state: 'fresh', received: 501, accepted: 501, truncated: false });
+    expect(result.items.at(-1)?.hazard?.messageId).toBe('cancel');
+    expect(selectHappeningNow(result.items, NOW)).toHaveLength(0);
+  });
+
+  it('shares the record budget across pages, counting duplicates before deduplication', async () => {
+    const repeated = alert('one');
+    const fetcher = jest.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(page(Array(3999).fill(repeated), 'https://api.weather.gov/alerts?cursor=2'))
+      .mockResolvedValueOnce(page([alert('two'), alert('over-budget')], 'https://api.weather.gov/alerts?cursor=3'));
+    const result = await fetchFeed(source);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(result.health).toMatchObject({ state: 'partial', received: 4001, accepted: 2, truncated: true });
+    expect(result.items.every(item => item.lifecycle === 'unverified')).toBe(true);
+  });
+
   it('distinguishes verified empty coverage from HTTP failure and malformed success', async () => {
     const fetcher = jest.spyOn(globalThis, 'fetch').mockResolvedValue(page([]));
     expect((await fetchFeed(source)).health.state).toBe('fresh');
     clearFeedSnapshots(); fetcher.mockResolvedValue(new Response('down', { status: 503 }));
     expect(await fetchFeed(source)).toMatchObject({ items: [], health: { state: 'unavailable', lastSuccessAt: null } });
+    expect(Sentry.captureMessage).toHaveBeenCalledWith('[news] high-priority feed down', expect.objectContaining({
+      fingerprint: ['news-feed-down', 'nws-alerts'],
+    }));
     clearFeedSnapshots(); fetcher.mockResolvedValue(Response.json({ features: [] }));
     expect((await fetchFeed(source)).health.state).toBe('unavailable');
   });

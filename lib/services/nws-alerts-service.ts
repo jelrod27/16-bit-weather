@@ -22,6 +22,10 @@ const NWS_USER_AGENT =
 const NWS_ACCEPT = 'application/geo+json, application/json'
 
 const NWS_FETCH_TIMEOUT_MS = 25_000
+// /alerts/active can return the entire country in one unpaginated response.
+// Keep the original 8 x 500 work bound across the snapshot, regardless of page size.
+const NWS_SNAPSHOT_MAX_RECORDS = 4_000
+const NWS_SNAPSHOT_TIMEOUT_MS = 8_000
 
 export function nwsContinuationUrl(raw: unknown): string | null {
   if (typeof raw !== 'string' || !raw.trim()) return null
@@ -315,19 +319,23 @@ export async function fetchNwsAlertSnapshot(startUrl: string, maxPages = 8): Pro
   const result: NwsAlertSnapshot = { alerts: [], received: 0, rejected: 0, pages: 0, truncated: false, issues: [] }
   const visited = new Set<string>()
   const messages = new Map<string, string>()
-  const deadline = Date.now() + 20_000
+  const deadline = Date.now() + NWS_SNAPSHOT_TIMEOUT_MS
   let url: string | null = nwsContinuationUrl(startUrl)
   if (!url) throw new Error('Invalid NWS collection URL')
-  while (url && result.pages < maxPages && Date.now() < deadline) {
+  while (url && result.pages < maxPages && result.received < NWS_SNAPSHOT_MAX_RECORDS && Date.now() < deadline) {
     if (visited.has(url)) { result.issues.push('NWS pagination repeated a page'); break }
     visited.add(url)
     try {
       const fc = await fetchNwsFeatureCollection(url, Math.max(1, deadline - Date.now()), true)
       result.pages += 1
       result.generatedAt = result.generatedAt && result.generatedAt < fc.generatedAt ? result.generatedAt : fc.generatedAt
+      const remaining = NWS_SNAPSHOT_MAX_RECORDS - result.received
       result.received += fc.features.length
-      if (fc.features.length > 500) { result.truncated = true; result.issues.push('NWS page exceeded the record limit') }
-      for (const feature of fc.features.slice(0, 500)) {
+      if (fc.features.length > remaining) {
+        result.truncated = true
+        result.issues.push('NWS collection exceeded the record limit')
+      }
+      for (const feature of fc.features.slice(0, remaining)) {
         if (!feature || typeof feature !== 'object' || !feature.properties) { result.rejected++; continue }
         const alert = mapNwsFeatureToDetail(feature)
         const terminal = alert.messageType === 'Cancel' || ['CAN', 'EXP', 'UPG'].includes(alert.vtecAction ?? '')

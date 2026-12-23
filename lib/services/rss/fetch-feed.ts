@@ -36,6 +36,7 @@ export function reportFeedHealth(
   if (kind === 'fetch-error' && source.priority === 'high') {
     Sentry.captureMessage('[news] high-priority feed down', {
       level: 'warning',
+      fingerprint: ['news-feed-down', source.id],
       tags: { context: 'news', sourceId: source.id },
       extra: { source: source.id, category: source.category, reason },
     });
