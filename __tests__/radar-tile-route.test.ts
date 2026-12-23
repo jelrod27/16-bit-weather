@@ -14,6 +14,7 @@ jest.mock('@/lib/services/weather-rate-limiter', () => ({
 }))
 
 const PATH = 'v2/radar/abc123/256/4/3/6/2/1_1.png'
+const HRRR = 'iem/hrrr::REFP-F0150-202612082000/5/5/12.png'
 const START = new Date('2026-11-08T12:00:00Z')
 const PNG = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])
 
@@ -175,6 +176,35 @@ describe('radar tile proxy', () => {
       'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/hrrr::REFP-F0150-202612082000/5/5/12.png',
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     )
+  })
+
+  it('shares one recovery request for a dropped HRRR connection and caches the real tile', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('fetch failed')).mockResolvedValueOnce(new Response(PNG))
+    const responses = await Promise.all([request(HRRR), request(HRRR)])
+    for (const response of [...responses, await request(HRRR)]) {
+      expect(new Uint8Array(await response.arrayBuffer())).toEqual(PNG)
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(sentry.captureException).not.toHaveBeenCalled()
+  })
+
+  it('stops a stalled HRRR request within the original total deadline and reports it', async () => {
+    fetchMock.mockImplementation((_url, options) => new Promise((_resolve, reject) => {
+      options!.signal!.addEventListener('abort', () => reject(options!.signal!.reason))
+    }))
+    const pending = request(HRRR)
+    await jest.advanceTimersByTimeAsync(8000)
+    expect((await pending).status).toBe(502)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(sentry.addBreadcrumb).toHaveBeenCalledWith(expect.objectContaining({
+      category: 'upstream-timeout', data: expect.objectContaining({ tile: HRRR, staleFallback: false }),
+    }))
+  })
+
+  it.each([404, 429])('does not retry an HTTP %i from IEM', async status => {
+    fetchMock.mockResolvedValue(new Response(null, { status }))
+    expect((await request(HRRR)).status).toBe(status === 404 ? 404 : 502)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it('uses the tile quota and preserves a rate-limit rejection before fetching', async () => {

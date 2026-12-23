@@ -25,7 +25,8 @@ interface RawIemHrrrMetadata {
 
 const hrrrRunCache = createTtlCache<HrrrRunMetadata>({
   ttlMs: HRRR_CACHE_TTL_MS,
-  staleMs: 0,
+  // Allow two missed refreshes without moving the run's original initialization time.
+  staleMs: 2 * HRRR_CACHE_TTL_MS,
   maxEntries: 1,
   now: () => Date.now(),
 })
@@ -143,14 +144,14 @@ export async function fetchHrrrRunMetadataSafe(
     return requestHrrrRunMetadata(fetchImpl)
   }
 
-  const cached = hrrrRunCache.get(HRRR_CACHE_KEY)
-  if (cached) return cached
-
-  if (typeof globalThis.fetch !== 'function') return null
-
-  const loaded = await requestHrrrRunMetadata(globalThis.fetch)
-  if (loaded) {
-    hrrrRunCache.set(HRRR_CACHE_KEY, loaded)
+  try {
+    return await hrrrRunCache.load(HRRR_CACHE_KEY, async () => {
+      const run = await requestHrrrRunMetadata(globalThis.fetch)
+      if (!run) throw new Error('HRRR model run unavailable')
+      return run
+    })
+  } catch {
+    // Returning outside load() prevents a failed refresh from extending the TTL.
+    return hrrrRunCache.getStale(HRRR_CACHE_KEY) ?? null
   }
-  return loaded
 }

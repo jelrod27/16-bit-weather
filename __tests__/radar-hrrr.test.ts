@@ -1,6 +1,7 @@
 import {
   buildHrrrForecastFrames,
   buildIemHrrrTileTemplate,
+  fetchHrrrRunMetadataSafe,
   isHrrrConusCoverage,
   isIemHrrrTilePath,
   normalizeHrrrRunMetadata,
@@ -57,6 +58,28 @@ describe('NOAA HRRR future radar via IEM', () => {
       offsetMinutes: 175,
       tilePath: '/iem/hrrr::REFP-F0315-202612082000',
     })
+  })
+
+  it('shares metadata loads and expires the original run after failed refreshes', async () => {
+    const originalFetch = globalThis.fetch
+    const start = Date.parse('2026-12-08T22:20:00Z')
+    const run = { model_init_utc: '2026-12-08T20:00:00Z' }
+    jest.useFakeTimers().setSystemTime(start)
+    globalThis.fetch = jest.fn().mockResolvedValueOnce({ ok: true, json: async () => run })
+      .mockRejectedValue(new TypeError('fetch failed'))
+    try {
+      const expected = normalizeHrrrRunMetadata(run)
+      expect(await Promise.all([fetchHrrrRunMetadataSafe(), fetchHrrrRunMetadataSafe()])).toEqual([expected, expected])
+      expect(globalThis.fetch).toHaveBeenCalledTimes(1)
+      jest.setSystemTime(start + 6 * 60_000)
+      expect(await fetchHrrrRunMetadataSafe()).toEqual(expected)
+      jest.setSystemTime(start + 15 * 60_000 + 1)
+      expect(await fetchHrrrRunMetadataSafe()).toBeNull()
+      expect(globalThis.fetch).toHaveBeenCalledTimes(3)
+    } finally {
+      globalThis.fetch = originalFetch
+      jest.useRealTimers()
+    }
   })
 
   it('switches HRRR tile product between precip-type (REFP) and reflectivity (REFD)', () => {

@@ -2,7 +2,7 @@ import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
 import * as Sentry from '@sentry/nextjs'
 import { createTtlCache } from '@/lib/cache/ttl-cache'
-import { logRouteError } from '@/lib/error-utils'
+import { isAbortError, logRouteError } from '@/lib/error-utils'
 import { withApiRoute } from '@/lib/api/with-api-route'
 
 const RAINVIEWER_TILE_HOST = 'https://tilecache.rainviewer.com'
@@ -65,9 +65,9 @@ function tileResponse(
   })
 }
 
-async function fetchUpstreamTile(upstream: string): Promise<CachedTile> {
+async function fetchTileOnce(upstream: string, timeoutMs: number): Promise<CachedTile> {
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), TILE_FETCH_TIMEOUT_MS)
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
 
   try {
     const response = await fetch(upstream, {
@@ -95,6 +95,24 @@ async function fetchUpstreamTile(upstream: string): Promise<CachedTile> {
   }
 }
 
+async function fetchUpstreamTile(upstream: string, key: string): Promise<CachedTile> {
+  // Retry only cold HRRR transport failures, inside the shared cache load.
+  // HTTP errors (including missing frames and rate limits) go straight to GET.
+  if (!upstream.startsWith(IEM_TILE_BASE) || tileCache.getStale(key)) {
+    return fetchTileOnce(upstream, TILE_FETCH_TIMEOUT_MS)
+  }
+  const deadline = Date.now() + TILE_FETCH_TIMEOUT_MS
+  try {
+    return await fetchTileOnce(upstream, TILE_FETCH_TIMEOUT_MS / 2)
+  } catch (error) {
+    const remaining = deadline - Date.now()
+    const transportFailure = error instanceof TypeError || isAbortError(error) ||
+      (error instanceof Error && error.name === 'TimeoutError')
+    if (!transportFailure || remaining <= 0) throw error
+    return fetchTileOnce(upstream, remaining)
+  }
+}
+
 export async function GET(
   request: NextRequest,
   context: { params: Promise<{ path: string[] }> },
@@ -113,7 +131,7 @@ export async function GET(
       // Serves a fresh tile, or coalesces concurrent misses into one upstream
       // fetch and stores the result.
       const { body, contentType } = await tileCache.load(joined, () =>
-        fetchUpstreamTile(upstream),
+        fetchUpstreamTile(upstream, joined),
       )
       return tileResponse(
         body,
