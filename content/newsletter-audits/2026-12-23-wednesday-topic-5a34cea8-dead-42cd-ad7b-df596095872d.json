@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "cadence": "wednesday_topic",
+  "generatedAt": "2026-12-23T12:26:44.991Z",
+  "window": {
+    "start": "2026-12-20T12:26:44.991Z",
+    "end": "2026-12-23T12:26:44.991Z"
+  },
+  "sources": [
+    {
+      "id": "editorial-topic",
+      "label": "Curated educational topic outline: Urban Climate (not current observations)",
+      "url": "https://github.com/jelrod27/16-bit-weather/blob/main/scripts/newsletter/topics.ts",
+      "retrievedAt": "2026-12-23T12:26:44.991Z",
+      "requested": {
+        "start": "2026-12-20T12:26:44.991Z",
+        "end": "2026-12-23T12:26:44.991Z"
+      },
+      "covered": [
+        {
+          "start": "2026-12-20T12:26:44.991Z",
+          "end": "2026-12-23T12:26:44.991Z"
+        }
+      ],
+      "status": "complete",
+      "usable": true,
+      "records": 1,
+      "observationStart": null,
+      "observationEnd": null,
+      "unit": "curated topic outlines",
+      "reasons": []
+    },
+    {
+      "id": "news-headlines",
+      "label": "Recent headline sample (up to 40; original stories require review)",
+      "url": "https://www.16bitweather.co/api/news/rss?maxItems=40&maxAge=72",
+      "retrievedAt": "2026-12-23T12:26:44.992Z",
+      "requested": {
+        "start": "2026-12-20T12:26:44.991Z",
+        "end": "2026-12-23T12:26:44.991Z"
+      },
+      "covered": [],
+      "status": "unavailable",
+      "usable": false,
+      "records": 0,
+      "observationStart": null,
+      "observationEnd": null,
+      "unit": "sampled headlines",
+      "reasons": [
+        "Connection timed out"
+      ]
+    }
+  ]
+}
