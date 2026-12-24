@@ -1,0 +1,4 @@
+interface:
+  display_name: "16-Bit Weather PR Loop"
+  short_description: "Review, test and track 16-Bit Weather pull requests"
+  default_prompt: "Use $16bit-weather-pr to check this 16-Bit Weather PR for merge blockers and report the next action."
