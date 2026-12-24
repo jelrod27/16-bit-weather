@@ -26,6 +26,7 @@
 - Start with checks scoped to the change. For Jest, use `npm test -- <pattern>`. Add or update tests for changes to behavior, data transforms, or UI states. Use Playwright or a browser to verify affected user flows. Check [tsconfig.tests.json](tsconfig.tests.json) for coverage of new test files.
 - Broaden verification for shared logic, routing, auth, middleware, layout, and weather data. Follow the [CI workflow](.github/workflows/ci.yml) for lint, both TypeScript checks, Jest, database tests, Knip, build, and production rendering. `npm run validate:pr` covers build, Playwright, and desktop/mobile Lighthouse. See [the workflows directory](.github/workflows/) for separate PR and preview checks.
 - For PRs, use a focused branch from current `main` and use fast-forward-only updates to local `main`. Use `gh` for requested GitHub work and report the result. [CODING.md](CODING.md) documents the hooks. Use the [concise PR skill](.agents/skills/concise-pr/SKILL.md) when drafting or editing a PR title and description.
+- For review, CI monitoring, CodeRabbit fixes, or merge verification, follow the [16-Bit Weather PR loop](.agents/skills/16bit-weather-pr/SKILL.md). Keep review-only requests read-only.
 - Require an explicit user request before pushing, opening or merging PRs, bypassing hooks, deleting files, or resetting Git state.
 - Review the final diff and run `git diff --check`. Report which files changed, checks and outcomes, skipped checks and their reasons, and any remaining risks or follow-ups.
 
