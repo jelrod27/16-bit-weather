@@ -76,3 +76,35 @@ test('fail closed on truncated results and inaccessible rules', () => {
   data.branch.protection = {};
   assert.throws(() => inspect(sha, data), /Required checks unavailable/);
 });
+
+test('find required checks, preview failures and CodeRabbit beyond the first page', () => {
+  const data = snapshot();
+  data.status.statuses[0].state = 'failure';
+  data.runs = [
+    { total_count: 102, check_runs: Array.from({ length: 100 }, (_, i) => ({
+      head_sha: sha, name: 'Optional ' + i,
+    })) },
+    { ...data.runs, total_count: 102 },
+  ];
+  data.status = [
+    { sha, total_count: 101, statuses: Array.from({ length: 100 }, (_, i) => ({
+      context: 'Optional ' + i, state: 'success',
+    })) },
+    { ...data.status, total_count: 101 },
+  ];
+  const result = inspect(sha, data);
+  assert.equal(result.required.Build, 'success');
+  assert.equal(result.codeRabbit, 'success');
+  assert.equal(result.required['Preview Smoke'], 'failure');
+});
+
+test('reject inconsistent totals, empty page lists and mixed status revisions', () => {
+  const data = snapshot();
+  const next = { sha, total_count: 1, statuses: [] };
+  data.status = [data.status, { ...next, sha: 'c'.repeat(40) }];
+  assert.throws(() => inspect(sha, data), /Mixed revisions/);
+  data.status[1] = { ...next, total_count: 2 };
+  assert.throws(() => inspect(sha, data), /Incomplete results/);
+  data.status = [];
+  assert.throws(() => inspect(sha, data), /Incomplete results/);
+});

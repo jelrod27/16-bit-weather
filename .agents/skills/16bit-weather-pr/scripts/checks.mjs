@@ -6,19 +6,20 @@ import { promisify } from 'node:util';
 
 const runGh = promisify(execFile);
 
-async function api(path) {
+async function api(path, paginate = false) {
   const { stdout } = await runGh('gh', [
     'api', '--hostname', 'github.com', '--method', 'GET',
+    ...(paginate ? ['--paginate', '--slurp'] : []),
     'repos/jelrod27/16-bit-weather/' + path,
-  ], { encoding: 'utf8', timeout: 30000, maxBuffer: 8 * 1024 * 1024 });
+  ], { encoding: 'utf8', timeout: 30000, maxBuffer: 32 * 1024 * 1024 });
   return JSON.parse(stdout);
 }
 
 async function collect(sha) {
   const [branch, runs, status] = await Promise.all([
     api('branches/main'),
-    api(`commits/${sha}/check-runs?filter=latest&per_page=100`),
-    api(`commits/${sha}/status?per_page=100`),
+    api(`commits/${sha}/check-runs?filter=latest&per_page=100`, true),
+    api(`commits/${sha}/status?per_page=100`, true),
   ]);
   return { branch, runs, status };
 }
@@ -30,23 +31,37 @@ function outcome(checks) {
   return run.status === 'completed' ? (run.conclusion || 'unknown') : (run.status || 'unknown');
 }
 
+function rows(response, key, sha) {
+  const pages = Array.isArray(response) ? response : [response];
+  const total = pages[0]?.total_count;
+  if (!Number.isSafeInteger(total) ||
+      pages.some(page => page.total_count !== total || !Array.isArray(page[key]))) {
+    throw new Error('Incomplete results. Refresh all pages in GitHub.');
+  }
+  if (key === 'statuses' && pages.some(page => page.sha !== sha)) {
+    throw new Error('Mixed revisions. Refresh the PR head and fetch new evidence.');
+  }
+  const records = pages.flatMap(page => page[key]);
+  if (records.length !== total) throw new Error('Incomplete results. Read all pages in GitHub.');
+  return records;
+}
+
 export function inspect(sha, { branch, runs, status }) {
   const rules = branch.protection?.required_status_checks;
   if (branch.name !== 'main' || !Array.isArray(rules?.contexts) || !rules.contexts.length) {
     throw new Error('Required checks unavailable. Read the live PR rules in GitHub.');
   }
-  if (status.sha !== sha || runs.check_runs.some(run => run.head_sha !== sha)) {
+  const checkRuns = rows(runs, 'check_runs', sha);
+  const statuses = rows(status, 'statuses', sha);
+  if (checkRuns.some(run => run.head_sha !== sha)) {
     throw new Error('Mixed revisions. Refresh the PR head and fetch new evidence.');
-  }
-  if (runs.total_count !== runs.check_runs.length || status.total_count !== status.statuses.length) {
-    throw new Error('Incomplete results. Read all pages in GitHub.');
   }
   const required = Object.create(null);
   for (const name of rules.contexts) {
     const app = rules.checks?.find(rule => rule.context === name)?.app_id;
-    const checks = runs.check_runs.filter(run =>
+    const checks = checkRuns.filter(run =>
       run.name === name && (!(app > 0) || run.app?.id === app));
-    const contexts = status.statuses.filter(s => s.context === name);
+    const contexts = statuses.filter(s => s.context === name);
     // The trusted preview workflow posts a status, not a check run. The
     // combined status endpoint omits app IDs, so also check PR enforcement.
     if (name === 'Preview Smoke') {
@@ -57,7 +72,7 @@ export function inspect(sha, { branch, runs, status }) {
       required[name] = contexts.length ? 'ambiguous' : outcome(checks);
     }
   }
-  const rabbit = runs.check_runs.filter(run =>
+  const rabbit = checkRuns.filter(run =>
     run.name === 'CodeRabbit' && run.app?.slug === 'coderabbitai');
   return {
     sha, required, codeRabbit: outcome(rabbit),
