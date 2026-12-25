@@ -24,7 +24,7 @@ function denied(status: number) {
 }
 
 export default {
-  async fetch(request: Request, env: { OPEN_METEO_WORKER_TOKEN?: string }): Promise<Response> {
+  async fetch(request: Request, env: { OPEN_METEO_WORKER_TOKEN?: string; LIGHTHOUSE_ONLY?: string }): Promise<Response> {
     const token = env.OPEN_METEO_WORKER_TOKEN
     if (!token || request.headers.get('Authorization') !== 'Bearer ' + token) return denied(403)
     if (request.method !== 'GET') return denied(405)
@@ -32,9 +32,16 @@ export default {
     const origin = providerOrigin(url.pathname)
     if (!origin || !validQuery(url)) return denied(400)
 
+    // The CI credential can only exercise the single New York audit location.
+    if (env.LIGHTHOUSE_ONLY === '1') {
+      const lat = Number(url.searchParams.get('latitude'))
+      const lon = Number(url.searchParams.get('longitude'))
+      if (!(Math.abs(lat - 40.71) < 0.05 && Math.abs(lon + 74.01) < 0.05)) return denied(403)
+    }
+
     // Start with clean headers. The bearer token and visitor cookies must stay here.
     const upstream = await fetch(origin + url.pathname + url.search, {
-      headers: { Accept: 'application/json', 'User-Agent': '16-Bit-Weather/preview' },
+      headers: { Accept: 'application/json', 'User-Agent': '16-Bit-Weather/forecast' },
       redirect: 'manual',
       cache: 'no-store',
     })

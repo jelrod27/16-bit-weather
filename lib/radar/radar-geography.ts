@@ -35,3 +35,21 @@ export function roadNumber(network: string, ref: string): string | null {
   if (network === 'us-highway') return 'US ' + ref
   return ref
 }
+
+const roads = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service'])
+const numberedRoads = new Set(['motorway', 'trunk', 'primary'])
+
+/** Conservative union of the basemap styles at all zooms and densities. */
+export function usesRadarFeature(properties: Record<string, unknown>): boolean {
+  const kind = properties.class
+  switch (properties.layer) {
+    case 'waterway': return kind === 'river'
+    case 'landcover': return kind === 'wood' || kind === 'grass'
+    case 'boundary': return !properties.maritime && Number(properties.admin_level) <= 4
+    case 'transportation': return typeof kind === 'string' && roads.has(kind)
+    case 'transportation_name':
+      return typeof kind === 'string' && numberedRoads.has(kind) &&
+        properties.subclass !== 'junction' && Boolean(properties.ref)
+    default: return true
+  }
+}

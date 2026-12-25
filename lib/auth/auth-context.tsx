@@ -242,7 +242,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
           return
         }
 
-        // Start the SDK at mount without blocking the initial page bundle.
+        // Keep the SDK out of the initial page bundle.
         const { supabase } = await import('@/lib/supabase/client')
         if (!isMounted) return
         try {
@@ -296,13 +296,22 @@ export function AuthProvider({ children }: AuthProviderProps) {
       }
     }, AUTH_INIT_TIMEOUT_MS)
 
-    // Initialize
-    initializeAuth()
+    // Give the map and forecast first access to the main thread on guest
+    // visits. Existing sessions and account routes always initialize at mount.
+    const publicWeather = /^\/(weather\/|radar(?:\/|$)|read-your-sky(?:\/|$))/.test(window.location.pathname)
+    const canWait = publicWeather && !/(?:^|;\s*)sb-[^=;]+-auth-token/.test(document.cookie)
+    let idle: number | undefined
+    if (canWait && typeof window.requestIdleCallback === 'function') {
+      idle = window.requestIdleCallback(() => { void initializeAuth() }, { timeout: 750 })
+    } else {
+      void initializeAuth()
+    }
 
     // Cleanup function
     return () => {
       isMounted = false
       clearTimeout(timeoutId)
+      if (idle !== undefined) window.cancelIdleCallback(idle)
       subscription?.unsubscribe()
     }
   }, [handleAuthState])

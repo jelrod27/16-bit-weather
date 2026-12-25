@@ -138,8 +138,8 @@ export default async function CityWeatherPage({ params }: PageParams) {
   ) : null
 
   // Server-rendered so the page has its topic heading before the live card loads.
-  const heading = (
-    <h1 className="mb-3 font-mono text-lg font-bold uppercase tracking-wider text-primary sm:text-xl">
+  const heading = (loading: boolean) => (
+    <h1 style={loading ? { fontFamily: 'ui-monospace, monospace' } : undefined} className="mb-3 font-mono text-lg font-bold uppercase tracking-wider text-primary sm:text-xl">
       {isPredefinedCity ? `${fullLocation} Weather & Climate Guide` : `${fullLocation} hourly and 7-day weather forecast`}
     </h1>
   )
@@ -162,11 +162,11 @@ export default async function CityWeatherPage({ params }: PageParams) {
           <div className="min-h-screen bg-background text-foreground">
             <ResponsiveContainer maxWidth="2xl" padding="md" className="pt-6">
               <div className="mb-7"><HomeLink /></div>
-              {heading}
+              {heading(true)}
               {/* Keep the guide below the initial viewport while the live
                   forecast hydrates, so already-painted reading is not pushed
                   down. The anchor keeps the static guide reachable. */}
-              <div className="min-h-screen font-mono text-sm text-muted-foreground">
+              <div className="min-h-screen text-sm text-muted-foreground" style={{ fontFamily: 'system-ui, sans-serif' }}>
                 <p>Loading live weather data...</p>
                 {climateGuide ? (
                   <a href="#city-climate-guide" className="mt-3 inline-block underline underline-offset-2">
@@ -185,7 +185,7 @@ export default async function CityWeatherPage({ params }: PageParams) {
             lat: coordinates.lat, lon: coordinates.lon, displayName: `${fullLocation}, US`, country: 'US',
           } : international}
           citySlug={citySlug}
-          heading={heading}
+          heading={heading(false)}
           climateGuide={climateGuide}
         />
       </Suspense>

@@ -9,8 +9,16 @@ import XYZ from 'ol/source/XYZ'
 import VectorTileLayer from 'ol/layer/VectorTile'
 import VectorTileSource from 'ol/source/VectorTile'
 import { countyStyle, referenceStyle, stateStyle, terrainStyle } from '@/components/radar-v2/geography-styles'
-import { countyTileUrl, planetTemplate } from '@/lib/radar/radar-geography'
+import { countyTileUrl, planetTemplate, usesRadarFeature } from '@/lib/radar/radar-geography'
 import type { RadarTilePreferences } from '@/lib/radar/radar-url-state'
+
+// One tile feeds terrain, borders and labels. Drop features none of these
+// styles can paint before OpenLayers indexes and sorts them for each layer.
+class RadarBasemapFormat extends MVT {
+  override readFeatures(...args: Parameters<MVT['readFeatures']>): ReturnType<MVT['readFeatures']> {
+    return super.readFeatures(...args).filter(feature => usesRadarFeature(feature.getProperties()))
+  }
+}
 
 const PLANET = 'https://tiles.openfreemap.org/planet'
 const ATTRIBUTION = '<a href="https://openfreemap.org/">OpenFreeMap</a> &copy; <a href="https://openmaptiles.org/">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
@@ -80,7 +88,7 @@ export function useRadarGeography(
     if (!map || !carto || !detailed) return
     const controller = new AbortController()
     const source = new VectorTileSource({
-      format: new MVT({ layers: ['water', 'waterway', 'landcover', 'boundary', 'transportation', 'place', 'transportation_name', 'water_name'] }),
+      format: new RadarBasemapFormat({ layers: ['water', 'waterway', 'landcover', 'boundary', 'transportation', 'place', 'transportation_name', 'water_name'] }),
       // On narrow maps use the parent vector tiles between whole zooms.
       // Precipitation and county boundaries have their own independent sources.
       zDirection: (map.getSize()?.[0] ?? 0) < 640 ? 1 : 0,

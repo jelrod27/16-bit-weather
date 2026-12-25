@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import countyTiles from '@/lib/radar/county-tiles.json'
-import { HIGHWAY_WIDTH, countyTileUrl, placeSize, planetTemplate, roadNumber } from '@/lib/radar/radar-geography'
+import { HIGHWAY_WIDTH, countyTileUrl, placeSize, planetTemplate, roadNumber, usesRadarFeature } from '@/lib/radar/radar-geography'
 import { DEFAULT_RADAR_LAYERS, parseRadarUrlState, serializeRadarUrlParams } from '@/lib/radar/radar-url-state'
 
 describe('radar geography', () => {
@@ -43,4 +43,17 @@ describe('radar geography', () => {
     expect(params.get('detail')).toBe('0')
     expect(params.get('layers')).toBeNull()
   })
+})
+
+it('retains basemap features needed after zoom or theme changes and skips unused geometry', () => {
+  for (const kind of ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service']) {
+    expect(usesRadarFeature({ layer: 'transportation', class: kind })).toBe(true)
+  }
+  expect(usesRadarFeature({ layer: 'transportation_name', class: 'motorway', ref: '80' })).toBe(true)
+  expect(usesRadarFeature({ layer: 'boundary', admin_level: '4' })).toBe(true)
+  expect(usesRadarFeature({ layer: 'waterway', class: 'river' })).toBe(true)
+  expect(usesRadarFeature({ layer: 'place', class: 'hamlet' })).toBe(true)
+  expect(usesRadarFeature({ layer: 'boundary', admin_level: 6 })).toBe(false)
+  expect(usesRadarFeature({ layer: 'transportation', class: 'rail' })).toBe(false)
+  expect(usesRadarFeature({ layer: 'transportation_name', class: 'minor' })).toBe(false)
 })

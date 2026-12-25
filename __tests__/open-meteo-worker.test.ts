@@ -12,6 +12,7 @@ const original = process.env
 beforeEach(() => {
   process.env = { ...original, ...env, VERCEL_ENV: 'preview', OPEN_METEO_WORKER_ORIGIN: origin }
   delete process.env.OPEN_METEO_API_KEY
+  delete process.env.OPEN_METEO_TRANSPORT
 })
 afterEach(() => {
   process.env = original
@@ -79,4 +80,36 @@ it('blocks anonymous use, arbitrary targets, oversized batches and redirects', a
   }
   expect(upstream).not.toHaveBeenCalled()
   expect((await worker.fetch(new Request(url, { headers }), env)).status).toBe(502)
+})
+
+it.each(['production', 'preview', 'ci'])('activates and rolls back the relay on %s', stage => {
+  if (stage === 'ci') delete process.env.VERCEL_ENV
+  else process.env.VERCEL_ENV = stage
+  process.env.OPEN_METEO_TRANSPORT = 'worker'
+  const [url, options] = openMeteoRequest(forecast, { cache: 'no-store' })
+  expect(new URL(url).origin).toBe(origin)
+  expect(new Headers(options.headers).get('authorization')).toBe('Bearer ' + token)
+  process.env.OPEN_METEO_TRANSPORT = 'direct'
+  expect(openMeteoRequest(forecast, {})).toEqual([forecast, {}])
+})
+
+it('never silently falls through an invalid deployment to the direct endpoint', () => {
+  process.env.VERCEL_ENV = 'production'
+  delete process.env.OPEN_METEO_WORKER_TOKEN
+  delete process.env.OPEN_METEO_WORKER_ORIGIN
+  process.env.OPEN_METEO_TRANSPORT = 'worker'
+  expect(() => openMeteoRequest(forecast, {})).toThrow('configuration')
+  process.env.OPEN_METEO_TRANSPORT = 'typo'
+  expect(() => openMeteoRequest(forecast, {})).toThrow('transport')
+})
+
+it('restricts the Lighthouse relay to the audit location including rounded radar coordinates', async () => {
+  const upstream = jest.spyOn(global, 'fetch').mockResolvedValue(new Response('{}'))
+  const run = (coords: string) => worker.fetch(new Request(origin + '/v1/forecast?' + coords, {
+    headers: { Authorization: 'Bearer ' + token },
+  }), { ...env, LIGHTHOUSE_ONLY: '1' })
+  expect((await run('latitude=40.71&longitude=-74.01')).status).toBe(200)
+  expect((await run('latitude=40.71,32&longitude=-74.01,15')).status).toBe(403)
+  expect((await run('latitude=35&longitude=-74.01')).status).toBe(403)
+  expect(upstream).toHaveBeenCalledTimes(1)
 })
