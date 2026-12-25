@@ -1,7 +1,7 @@
 'use client'
 
 import { authErrorMessage } from '@/lib/auth/auth-errors'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Eye, EyeOff, Mail, Lock, Globe, Code, ChevronDown, ChevronUp } from 'lucide-react'
@@ -45,6 +45,12 @@ export default function AuthForm({ mode: initialMode, initialError, next }: Auth
   const themeClasses = themeTokens.auth
 
   const validatedNext = next ? validateRedirectPath(next) : undefined
+  const leaving = useRef(false)
+
+  useEffect(() => {
+    leaving.current = false
+    return () => { leaving.current = true }
+  }, [])
 
   // Turnstile tokens are single-use — grab the current token and force a
   // fresh challenge so retries don't submit a consumed token.
@@ -93,6 +99,7 @@ export default function AuthForm({ mode: initialMode, initialError, next }: Auth
     try {
       if (mode === 'signin') {
         const { user, error } = await signIn({ email, password, captchaToken: submittedCaptchaToken })
+        if (leaving.current) return
         if (error) {
           setError(authErrorMessage(error.code))
         } else if (user) {
@@ -164,7 +171,7 @@ export default function AuthForm({ mode: initialMode, initialError, next }: Auth
     <div className="min-h-screen flex items-center justify-center px-4">
       <Card className={`w-full max-w-md container-primary ${themeClasses.background}`}>
         <CardHeader className="text-center space-y-4">
-          <AuthHomeLink />
+          <AuthHomeLink onNavigate={() => { leaving.current = true }} />
           <div>
             <CardTitle className={`text-2xl font-bold uppercase tracking-wider font-mono ${themeClasses.text}`}>
               Sign In

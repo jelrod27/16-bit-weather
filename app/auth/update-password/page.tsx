@@ -1,7 +1,7 @@
 'use client'
 
 import { authErrorMessage } from '@/lib/auth/auth-errors'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Lock, ArrowLeft } from 'lucide-react'
@@ -22,9 +22,11 @@ export default function UpdatePasswordPage() {
   const [hasSession, setHasSession] = useState<boolean | null>(null)
   const router = useRouter()
   const themeClasses = themeTokens.auth
+  const leaving = useRef(false)
 
   useEffect(() => {
     let cancelled = false
+    leaving.current = false
 
     const checkSession = async () => {
       try {
@@ -44,8 +46,19 @@ export default function UpdatePasswordPage() {
 
     return () => {
       cancelled = true
+      leaving.current = true
     }
   }, [])
+
+  useEffect(() => {
+    if (!message) return
+    const timer = setTimeout(() => {
+      if (leaving.current) return
+      router.push('/dashboard')
+      router.refresh()
+    }, 1500)
+    return () => clearTimeout(timer)
+  }, [message, router])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -66,14 +79,11 @@ export default function UpdatePasswordPage() {
 
     try {
       const { error } = await updatePassword(password)
+      if (leaving.current) return
       if (error) {
         setError(authErrorMessage(error.code))
       } else {
         setMessage('Password updated. Redirecting to your dashboard...')
-        setTimeout(() => {
-          router.push('/dashboard')
-          router.refresh()
-        }, 1500)
       }
     } catch {
       console.error('[update-password] Password update failed')
@@ -88,7 +98,7 @@ export default function UpdatePasswordPage() {
       <div className={`w-full max-w-md p-8 border-4 ${themeClasses.background} ${themeClasses.borderColor} ${themeClasses.glow}`}>
         {/* Header */}
         <div className="text-center mb-8">
-          <div className="mb-4"><AuthHomeLink /></div>
+          <div className="mb-4"><AuthHomeLink onNavigate={() => { leaving.current = true }} /></div>
           <h1 className={`text-2xl font-bold uppercase tracking-wider font-mono mb-2 ${themeClasses.text}`}>
             Set New Password
           </h1>
@@ -179,6 +189,7 @@ export default function UpdatePasswordPage() {
           <Link
             prefetch={false}
             href="/auth"
+            onNavigate={() => { leaving.current = true }}
             className={`inline-flex items-center space-x-2 text-sm font-mono hover:underline ${themeClasses.accentText}`}
           >
             <ArrowLeft className="w-4 h-4" />

@@ -98,7 +98,7 @@ function AuthResultContent() {
 function LoadingFallback() {
     return (
         <div className="min-h-screen flex items-center justify-center px-4" style={{ backgroundColor: 'var(--bg, #0a0a0a)' }}>
-            <div className="text-center p-8 border-4 max-w-md w-full bg-black border-green-500 shadow-lg shadow-green-500/20">
+            <div className="text-center p-8 border-4 max-w-md w-full bg-background text-foreground border-primary shadow-lg">
                 <div className="mb-6">
                     <AuthHomeLink>
                         <div className="w-24 h-24 animate-pulse">
@@ -107,20 +107,20 @@ function LoadingFallback() {
                                 alt="16-Bit Weather"
                                 width={96}
                                 height={96}
-                                className="text-green-500"
+                                className="text-primary"
                                 priority
                             />
                         </div>
                     </AuthHomeLink>
                 </div>
-                <h1 className="text-xl font-bold uppercase tracking-wider font-mono mb-4 text-green-500">
+                <h1 className="text-xl font-bold uppercase tracking-wider font-mono mb-4">
                     16-Bit Weather
                 </h1>
-                <p className="text-sm font-mono mb-4 text-green-400">
+                <p className="text-sm font-mono mb-4">
                     Processing...
                 </p>
                 <div className="mt-4">
-                    <div className="inline-block animate-spin rounded-full h-6 w-6 border-2 border-t-transparent border-green-500"></div>
+                    <div className="inline-block animate-spin rounded-full h-6 w-6 border-2 border-t-transparent border-primary"></div>
                 </div>
             </div>
         </div>

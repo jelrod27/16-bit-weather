@@ -18,6 +18,21 @@ describe('authentication result navigation', () => {
 
   afterEach(() => jest.useRealTimers())
 
+  it('pairs the Home label with the theme background while the result is loading', () => {
+    mockSearchParams = new URLSearchParams()
+    const pending = new Promise<never>(() => {})
+    const get = jest.spyOn(mockSearchParams, 'get').mockImplementation(() => { throw pending })
+    try {
+      render(<AuthResultPage />)
+      expect(screen.getByText('Processing...')).toBeVisible()
+      const home = screen.getByRole('link', { name: '16-Bit Weather home' })
+      expect(home).toHaveClass('text-foreground')
+      expect(home.closest('.bg-background')).not.toBeNull()
+    } finally {
+      get.mockRestore()
+    }
+  })
+
   it.each(['private detail%', 'constructor', '__proto__'])('discards unknown error %s', (error) => {
     mockSearchParams = new URLSearchParams({ error, success: 'true' })
     render(<AuthResultPage />)

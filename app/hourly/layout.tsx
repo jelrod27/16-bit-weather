@@ -6,7 +6,7 @@
  */
 
 import type { Metadata } from 'next'
-import PageWrapper from '@/components/page-wrapper'
+import Navigation from '@/components/navigation'
 
 export const metadata: Metadata = {
   title: '48-Hour Forecast',
@@ -20,5 +20,11 @@ export default function HourlyLayout({
 }: {
   children: React.ReactNode
 }): React.JSX.Element {
-  return <PageWrapper showFooter={false}>{children}</PageWrapper>
+  // PageWrapper also polls warnings for the active pin, which can be a search draft here.
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      <Navigation />
+      <main>{children}</main>
+    </div>
+  )
 }
