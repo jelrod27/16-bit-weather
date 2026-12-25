@@ -8,16 +8,16 @@
 
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
-import { createTtlCache } from '@/lib/cache/ttl-cache';
+import { createWeatherCache } from '@/lib/cache/weather-cache';
 import { fetchPrecipitationHistory } from '@/lib/open-meteo';
 import { isExpectedUpstreamHttpError, logRouteError } from '@/lib/error-utils'
 import { ApiError, withApiRoute } from '@/lib/api/with-api-route'
 
 // 15 minutes — precipitation changes fast during active rain.
-const history = createTtlCache<{
+const history = createWeatherCache<{
   forecast: Awaited<ReturnType<typeof fetchPrecipitationHistory>>;
   receivedAt: number;
-}>({ ttlMs: 15 * 60_000, maxEntries: 250 });
+}>({ name: 'rain', ttlMs: 15 * 60_000, maxEntries: 250 });
 
 interface PrecipitationResponse {
   currentRain: number;
@@ -74,7 +74,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
           throw new ApiError(502, 'Incomplete precipitation data');
         }
         return { forecast: data, receivedAt: Date.now() };
-      });
+      }, ({ forecast: data }) => data.hourly?.time?.length >= 24 &&
+        data.hourly.precipitation?.length === data.hourly.time.length &&
+        data.hourly.precipitation.every(Number.isFinite));
 
       const current = forecast.current;
       const daily = forecast.daily;
@@ -157,7 +159,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         snow24h = todaySnow + yesterdaySnow;
       }
 
-      if (!hourlyHasFullCoverage) history.delete(cacheKey);
 
       const precipitationData: PrecipitationResponse = {
         currentRain,

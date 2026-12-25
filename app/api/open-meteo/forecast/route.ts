@@ -1,6 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
-import { createTtlCache } from '@/lib/cache/ttl-cache';
+import { createWeatherCache } from '@/lib/cache/weather-cache';
 import { getForecastMoonInfo } from '@/lib/weather/forecast-moon';
 import { fetchOpenMeteoForecast } from '@/lib/open-meteo';
 import { logRouteError } from '@/lib/error-utils'
@@ -8,10 +8,10 @@ import { withApiRoute } from '@/lib/api/with-api-route'
 
 // Coalesce concurrent misses and reuse fresh results on warm instances.
 // Keep quota checks and client-specific headers outside the shared value.
-const forecasts = createTtlCache<{
+const forecasts = createWeatherCache<{
   data: Awaited<ReturnType<typeof fetchOpenMeteoForecast>>;
   fetchedAt: number;
-}>({ ttlMs: 5 * 60_000, maxEntries: 100 });
+}>({ name: 'forecast', ttlMs: 5 * 60_000, maxEntries: 100 });
 
 // GET /api/open-meteo/forecast?lat=..&lon=..&days=7
 export async function GET(request: NextRequest) {

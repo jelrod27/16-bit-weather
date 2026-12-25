@@ -14,7 +14,7 @@ import {
   WaypointRateLimitError,
   type WaypointWeather,
 } from '@/lib/services/travel-corridor-service';
-import { createTtlCache } from '@/lib/cache/ttl-cache';
+import { createWeatherCache } from '@/lib/cache/weather-cache';
 import interstateData from '@/public/data/us-interstates.json';
 import { logRouteError } from '@/lib/error-utils'
 import { withApiRoute } from '@/lib/api/with-api-route'
@@ -32,7 +32,7 @@ const uniquePoints = [...new Map(corridors.flatMap(c =>
 
 // Keep each multi-location URL small and retain the original order for scoring.
 const BATCH_SIZE = 80;
-const batches = createTtlCache<Array<WaypointWeather | null>>({ ttlMs: 10 * 60_000, maxEntries: 12 });
+const batches = createWeatherCache<Array<WaypointWeather | null>>({ name: 'corridors', ttlMs: 10 * 60_000, maxEntries: 12 });
 let retryAt = 0;
 
 async function loadOutlook(day: number) {
@@ -48,8 +48,7 @@ async function loadOutlook(day: number) {
         return fetchWeatherForWaypoints(points, day, {
           requestSignal: deadline, userAgent: '16-Bit-Weather/travel-corridors',
         });
-      });
-      if (data.length !== points.length || data.some(point => !point)) batches.delete(key);
+      }, data => data.length === points.length && data.every(Boolean));
       points.forEach((point, i) => samples.set(pointKey(point), data[i] ?? null));
     } catch (error) {
       if (error instanceof WaypointRateLimitError) retryAt = Math.max(retryAt, error.retryAt);

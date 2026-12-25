@@ -1,12 +1,14 @@
 import { NextResponse } from 'next/server'
 import { withApiRoute, ApiError } from '@/lib/api/with-api-route'
 import { fetchOpenMeteoSky } from '@/lib/open-meteo'
-import { createTtlCache } from '@/lib/cache/ttl-cache'
+import { createWeatherCache } from '@/lib/cache/weather-cache'
 import { isSkyFresh, readSkyEstimate, type SkyEstimate } from '@/lib/sky/estimate'
 import { parseSingleCoordinateParams } from '@/lib/utils/coordinates'
 import type { NextRequest } from 'next/server'
 
-const estimates = createTtlCache<SkyEstimate>({ ttlMs: 5 * 60_000, maxEntries: 250 })
+const estimates = createWeatherCache<SkyEstimate>({
+  name: 'sky', ttlMs: 5 * 60_000, maxEntries: 250, usable: value => isSkyFresh(value, Date.now()),
+})
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
   return withApiRoute(request, async ({ rateLimitHeaders }) => {
@@ -14,8 +16,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     if (!parsed) throw new ApiError(400, 'A valid latitude and longitude are required')
     const { lat, lon } = parsed
     const key = `${lat},${lon}`
-    const cached = estimates.get(key)
-    if (cached && !isSkyFresh(cached, Date.now())) estimates.delete(key)
     const estimate = await estimates.load(key, async () => {
       const { body, providerReceivedAt } = await fetchOpenMeteoSky(lat, lon)
       const value = readSkyEstimate(body, Date.now(), providerReceivedAt)
