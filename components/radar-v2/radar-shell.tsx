@@ -1,11 +1,11 @@
 'use client'
 
-import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import 'ol/ol.css'
 import { formatLocationTimeWithZone } from '@/lib/format-location-time'
 import { cn } from '@/lib/utils'
 import { RadarInspector } from '@/components/radar-v2/radar-inspector'
+import { RadarLayerSheet } from '@/components/radar-v2/radar-layer-sheet'
 import { RadarNowcastStrip } from '@/components/radar-v2/radar-nowcast-strip'
 import { RadarPlayerDock } from '@/components/radar-v2/radar-player-dock'
 import { RadarPlaybackSpeed } from '@/components/radar-v2/radar-playback-speed'
@@ -20,8 +20,6 @@ import { ShareButtons } from '@/components/share-buttons'
 import type { ThemeType } from '@/lib/theme-config'
 import type { NWSAlertDetail } from '@/lib/services/nws-alerts-service'
 import type { RadarCoordinates } from '@/hooks/useRadarMapEngine'
-
-const RadarLayerSheet = dynamic(() => import('./radar-layer-sheet').then(module => module.RadarLayerSheet))
 
 interface RadarShellProps {
   national?: boolean
@@ -175,7 +173,7 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
           </div>
         ) : null}
 
-        {isFullPage && layerSheetOpen ? (
+        {isFullPage ? (
           <RadarLayerSheet
             open={layerSheetOpen}
             geography={geography}
