@@ -14,7 +14,7 @@
 
 'use client'
 
-// export const runtime = 'nodejs';
+import { HomeLink } from '@/components/home-link'
 
 export default function Error({
   error: _error,
@@ -25,7 +25,7 @@ export default function Error({
 }) {
   return (
     <div className="min-h-screen bg-gradient-to-b from-gray-900 to-black flex items-center justify-center">
-      <div className="text-center">
+      <div className="text-center text-white">
         <h2 className="text-2xl font-bold text-white mb-4">Something went wrong!</h2>
         <button
           onClick={() => reset()}
@@ -33,6 +33,7 @@ export default function Error({
         >
           Try again
         </button>
+        <HomeLink />
       </div>
     </div>
   )

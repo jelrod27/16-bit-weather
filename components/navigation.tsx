@@ -50,6 +50,19 @@ export default function Navigation({ weatherLocation, weatherTemperature, weathe
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [weatherMenuOpen, setWeatherMenuOpen] = useState(false)
   const toggleWeatherMenu = () => setWeatherMenuOpen(prev => !prev)
+  const brand = (
+    <Link
+      href="/"
+      aria-label="16-Bit Weather home"
+      className="truncate font-extrabold tracking-wider hover:underline focus-visible:outline-2 focus-visible:-outline-offset-2"
+      onClick={() => {
+        setIsMobileMenuOpen(false)
+        setWeatherMenuOpen(false)
+      }}
+    >
+      16-BIT WEATHER
+    </Link>
+  )
   const pathname = usePathname()
   const topNavItems = [
     { href: "/", label: "HOME", icon: Home },
@@ -98,11 +111,10 @@ export default function Navigation({ weatherLocation, weatherTemperature, weathe
         {/* Desktop Navigation */}
         <div className="hidden xl:flex items-center justify-between px-6 py-3 max-w-7xl mx-auto">
           {/* Logo/Brand with Weather Data - TOP LEFT */}
-          {/* Logo/Brand with Weather Data - TOP LEFT */}
           <div className="flex items-center space-x-3">
             {/* The brand is not the page heading: each page owns its single <h1>. */}
             <div className="text-xl font-extrabold tracking-tight text-foreground flex items-center gap-2">
-              <span className="font-extrabold tracking-wider">16-BIT WEATHER</span>
+              {brand}
               {weatherLocation && weatherTemperature != null ? (
                 <span className="text-sm font-normal text-muted-foreground bg-muted/50 px-2 py-0.5 rounded-full border border-border">
                   {formatHeaderLocation(weatherLocation)} <span className="text-foreground font-bold">{Math.round(weatherTemperature)}°{weatherUnit === '°F' ? 'F' : 'C'}</span>
@@ -193,7 +205,7 @@ export default function Navigation({ weatherLocation, weatherTemperature, weathe
           {/* Mobile Logo with Weather Data */}
           <div className="flex items-center space-x-2 flex-1 min-w-0">
             <div className="text-lg font-extrabold tracking-tight text-foreground truncate flex flex-col leading-tight">
-              <span className="font-extrabold tracking-wider">16-BIT WEATHER</span>
+              {brand}
               {weatherLocation && weatherTemperature != null && (
                 <span className="text-xs font-normal text-muted-foreground">
                   {Math.round(weatherTemperature)}°{weatherUnit === '°F' ? 'F' : 'C'} in {formatHeaderLocation(weatherLocation).split(',')[0]}

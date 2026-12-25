@@ -10,6 +10,7 @@ import type { Metadata } from 'next'
 
 import { safeJsonLd } from '@/lib/utils'
 import CityWeatherClient from './client'
+import { HomeLink } from '@/components/home-link'
 import CityClimateGuide from '@/components/city/city-climate-guide'
 import { ResponsiveContainer } from '@/components/responsive-container'
 import {
@@ -157,7 +158,8 @@ export default async function CityWeatherPage({ params }: PageParams) {
       <Suspense
         fallback={
           <div className="min-h-screen bg-background text-foreground">
-            <ResponsiveContainer maxWidth="2xl" padding="md" className="pt-24">
+            <ResponsiveContainer maxWidth="2xl" padding="md" className="pt-6">
+              <div className="mb-7"><HomeLink /></div>
               {heading}
               {/* Keep the guide below the initial viewport while the live
                   forecast hydrates, so already-painted reading is not pushed

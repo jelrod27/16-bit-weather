@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import HourlyClient from '@/app/hourly/hourly-client';
-import { fetchWeatherData } from '@/lib/weather';
+import { fetchHourlyWeather } from '@/lib/weather';
+import type { WeatherData } from '@/lib/types';
 import { weatherSessionCache } from '@/lib/weather-session-cache';
 
 let params = new URLSearchParams();
@@ -11,16 +12,27 @@ jest.mock('next/navigation', () => ({ useSearchParams: () => params, useRouter: 
 jest.mock('@/components/location-context', () => ({ useLocationContext: () => ({ currentLocation: location, locationInput: draftLocation }) }));
 jest.mock('@/components/theme-provider', () => ({ useTheme: () => ({ theme: 'nord' }) }));
 jest.mock('@/lib/auth', () => ({ useAuth: () => ({ preferences: null }) }));
-jest.mock('@/lib/weather', () => ({ fetchWeatherData: jest.fn() }));
-jest.mock('@/lib/weather-session-cache', () => ({ weatherSessionCache: { getLastDisplayed: jest.fn(() => null) } }));
+jest.mock('@/lib/weather', () => ({ fetchHourlyWeather: jest.fn() }));
+jest.mock('@/lib/weather-session-cache', () => ({
+  weatherSessionCache: { rememberHourly: jest.fn(), getHourly: jest.fn(() => null), getLastDisplayed: jest.fn(() => null) },
+}));
 jest.mock('@/components/weather-search', () => ({ __esModule: true, default: ({ onSearch }: { onSearch: (q: string) => void }) => <button onClick={() => onSearch('London, UK')}>Search London</button> }));
 jest.mock('@/components/hourly-forecast', () => ({ __esModule: true, default: () => <div>Hourly results</div> }));
 
-const fetchMock = jest.mocked(fetchWeatherData);
-const fixture = { location: 'London, England, GB', unit: '°C', coordinates: { lat: 51.5, lon: -0.12 }, hourlyForecast: [{ dt: 1 }] } as Awaited<ReturnType<typeof fetchWeatherData>>;
+const fetchMock = jest.mocked(fetchHourlyWeather);
+const fixture = { location: 'London, England, GB', unit: '°C', coordinates: { lat: 51.5, lon: -0.12 }, hourlyForecast: [{ dt: 1 }] } as WeatherData;
 beforeEach(() => { jest.clearAllMocks(); params = new URLSearchParams(); location = ''; draftLocation = ''; fetchMock.mockResolvedValue(fixture); });
 
 describe('Hourly location recovery', () => {
+  it('uses a matching forecast immediately without requesting the weather again', async () => {
+    params = new URLSearchParams('lat=51.5&lon=-0.12&city=London');
+    jest.mocked(weatherSessionCache.getHourly).mockReturnValueOnce(fixture);
+    render(<HourlyClient />);
+    expect(await screen.findByText('Hourly results')).toBeVisible();
+    expect(weatherSessionCache.getHourly).toHaveBeenCalledWith('51.5,-0.12', expect.any(String));
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(weatherSessionCache.getLastDisplayed).not.toHaveBeenCalled();
+  });
   it('offers search on a direct visit without a location', async () => {
     render(<HourlyClient />);
     expect(await screen.findByText(/Choose a location/)).toBeInTheDocument();

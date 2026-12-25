@@ -1,13 +1,14 @@
 'use client'
 
 import { authErrorMessage } from '@/lib/auth/auth-errors'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Eye, EyeOff, Mail, Lock, Globe, Code, ChevronDown, ChevronUp } from 'lucide-react'
 import { signIn, signUp, signInWithProvider, signInWithMagicLink } from '@/lib/supabase/auth'
 import { validateRedirectPath } from '@/lib/utils/redirect-validation'
 import TurnstileWidget, { isTurnstileEnabled } from '@/components/auth/turnstile-widget'
+import { AuthHomeLink } from '@/components/auth/auth-home-link'
 import { themeTokens } from '@/lib/theme-tokens'
 
 import { Button } from "@/components/ui/button"
@@ -44,6 +45,12 @@ export default function AuthForm({ mode: initialMode, initialError, next }: Auth
   const themeClasses = themeTokens.auth
 
   const validatedNext = next ? validateRedirectPath(next) : undefined
+  const leaving = useRef(false)
+
+  useEffect(() => {
+    leaving.current = false
+    return () => { leaving.current = true }
+  }, [])
 
   // Turnstile tokens are single-use — grab the current token and force a
   // fresh challenge so retries don't submit a consumed token.
@@ -92,6 +99,7 @@ export default function AuthForm({ mode: initialMode, initialError, next }: Auth
     try {
       if (mode === 'signin') {
         const { user, error } = await signIn({ email, password, captchaToken: submittedCaptchaToken })
+        if (leaving.current) return
         if (error) {
           setError(authErrorMessage(error.code))
         } else if (user) {
@@ -163,9 +171,7 @@ export default function AuthForm({ mode: initialMode, initialError, next }: Auth
     <div className="min-h-screen flex items-center justify-center px-4">
       <Card className={`w-full max-w-md container-primary ${themeClasses.background}`}>
         <CardHeader className="text-center space-y-4">
-          <div className={`w-12 h-12 border-2 flex items-center justify-center mx-auto rounded-md ${themeClasses.accentBg} ${themeClasses.borderColor}`}>
-            <span className="text-primary-foreground font-bold text-lg">16</span>
-          </div>
+          <AuthHomeLink onNavigate={() => { leaving.current = true }} />
           <div>
             <CardTitle className={`text-2xl font-bold uppercase tracking-wider font-mono ${themeClasses.text}`}>
               Sign In

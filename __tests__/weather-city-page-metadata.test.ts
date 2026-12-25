@@ -57,6 +57,7 @@ describe('weather/[city]/page generateMetadata', () => {
     container.innerHTML = renderToStaticMarkup(page)
 
     expect(container.querySelector('h1')).toHaveTextContent('Atlanta')
+    expect(container.querySelector('a[href="/"]')).toHaveTextContent('Home')
     expect(container.querySelector('#city-climate-guide')).toHaveAttribute('open')
     expect(container.querySelectorAll('tbody td')).toHaveLength(24)
     expect(container.querySelector('a[href*="USW00013874.csv"]')).not.toBeNull()

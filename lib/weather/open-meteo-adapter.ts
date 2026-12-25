@@ -8,6 +8,8 @@
  */
 
 import type { WeatherData } from '../types';
+import type { UnitSystem } from '@/lib/preferences/resolve';
+import type { GeocodedLocation } from './weather-geocoding';
 import type {
   OpenMeteoAirQualityResponse,
   OpenMeteoForecastResponse,
@@ -123,41 +125,63 @@ function pollenFromAirQuality(
   return normalizePollenCategories(mapped.tree, mapped.grass, mapped.weed);
 }
 
+export type HourlyWeather = Pick<WeatherData, 'location' | 'coordinates' | 'timezone' | 'unit' | 'hourlyForecast'>;
+
+async function fetchForecastViaApi(
+  lat: number,
+  lon: number,
+  units: UnitSystem,
+  days: number,
+  countryCode?: string,
+): Promise<OpenMeteoForecastResponse> {
+  const forecastQuery = new URLSearchParams({
+    lat: String(lat),
+    lon: String(lon),
+    days: String(days),
+    temperature_unit: units === 'metric' ? 'celsius' : 'fahrenheit',
+    wind_speed_unit: units === 'metric' ? 'kmh' : 'mph',
+    precipitation_unit: units === 'metric' ? 'mm' : 'inch',
+  });
+  if (countryCode) forecastQuery.set('country_code', countryCode);
+
+  const forecastRes = await fetch(getApiUrl(`/api/open-meteo/forecast?${forecastQuery.toString()}`), {
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!forecastRes.ok) throw new Error(`Open-Meteo proxy error: ${forecastRes.status}`);
+  return forecastRes.json();
+}
+
+/** Hourly needs at most three local calendar days to fill a rolling 48-hour window. */
+export async function fetchHourlyViaApi(
+  { lat, lon, displayName, country }: GeocodedLocation,
+  units: UnitSystem,
+): Promise<HourlyWeather> {
+  const forecast = await fetchForecastViaApi(lat, lon, units, 3, country);
+  return {
+    location: displayName,
+    coordinates: { lat, lon },
+    unit: units === 'metric' ? '°C' : '°F',
+    timezone: forecast.timezone,
+    hourlyForecast: buildHourlyWindow(forecast).hourlyForecast,
+  };
+}
+
 async function fetchForecastAndAirQualityViaApi(
   lat: number,
   lon: number,
-  temperatureUnit: 'celsius' | 'fahrenheit',
-  windSpeedUnit: 'kmh' | 'mph',
-  precipitationUnit: 'mm' | 'inch',
+  units: UnitSystem,
   countryCode?: string,
 ): Promise<{
   forecast: OpenMeteoForecastResponse;
   airQuality: OpenMeteoAirQualityResponse | null;
 }> {
-  const forecastQuery = new URLSearchParams({
-    lat: String(lat),
-    lon: String(lon),
-    days: '7',
-    temperature_unit: temperatureUnit,
-    wind_speed_unit: windSpeedUnit,
-    precipitation_unit: precipitationUnit,
-  });
-  if (countryCode) forecastQuery.set('country_code', countryCode);
-
-  const [forecastRes, airQualityRes] = await Promise.all([
-    fetch(getApiUrl(`/api/open-meteo/forecast?${forecastQuery.toString()}`), {
-      signal: AbortSignal.timeout(10000),
-    }),
+  const [forecast, airQualityRes] = await Promise.all([
+    fetchForecastViaApi(lat, lon, units, 7, countryCode),
     fetch(getApiUrl(`/api/open-meteo/air-quality?lat=${lat}&lon=${lon}`), {
       signal: AbortSignal.timeout(10000),
     }).catch(() => null),
   ]);
 
-  if (!forecastRes.ok) {
-    throw new Error(`Open-Meteo proxy error: ${forecastRes.status}`);
-  }
-
-  const forecast = (await forecastRes.json()) as OpenMeteoForecastResponse;
   const airQuality = airQualityRes?.ok
     ? ((await airQualityRes.json()) as OpenMeteoAirQualityResponse)
     : null;
@@ -227,14 +251,7 @@ export async function buildWeatherDataFromOpenMeteo(
         precipitationUnit,
         countryCode,
       )
-    : await fetchForecastAndAirQualityViaApi(
-        lat,
-        lon,
-        temperatureUnit,
-        windSpeedUnit,
-        precipitationUnit,
-        countryCode,
-      );
+    : await fetchForecastAndAirQualityViaApi(lat, lon, unitSystem, countryCode);
 
   const pollenData = pollenPromise
     ? await pollenPromise
@@ -314,10 +331,55 @@ export async function buildWeatherDataFromOpenMeteo(
       });
     }
   }
+
+  const { hourlyForecast, startIdx } = buildHourlyWindow(forecast);
+  const hourly = forecast.hourly;
+  if (hourly?.time?.length) {
+    // Surface the current-hour visibility on day 0. Open-Meteo reports
+    // visibility in meters; the Visibility card renders miles. Without this
+    // the card always showed "N/A" with a default-driven "Clear" badge,
+    // even in dense fog — the data was fetched and discarded.
+    const visibilityMeters = hourly.visibility?.[startIdx];
+    const day0Details = forecastDays[0]?.details;
+    if (visibilityMeters != null && day0Details && forecastDays[0].date === daily?.time?.[0]) {
+      day0Details.visibility =
+        Math.round((visibilityMeters / 1609.34) * 10) / 10;
+    }
+  }
+
+  return {
+    currentDate: current?.time?.split('T')[0] ?? daily?.time?.[0],
+    location: displayName,
+    country: resolvedCountry,
+    temperature,
+    unit,
+    condition,
+    description,
+    humidity: current?.relative_humidity_2m ?? 0,
+    wind: { speed: windSpeed, direction: windDirection, gust: windGust },
+    pressure,
+    sunrise,
+    sunset,
+    timezone: forecast.timezone,
+    timezoneAbbreviation: forecast.timezone_abbreviation,
+    utcOffsetSeconds: forecast.utc_offset_seconds,
+    coordinates: { lat, lon },
+    forecast: forecastDays,
+    moonPhase,
+    uvIndex,
+    aqi,
+    aqiCategory,
+    pollen: pollenData,
+    hourlyForecast,
+  };
+}
+
+function buildHourlyWindow(forecast: OpenMeteoForecastResponse) {
   // Build hourly forecast (48 hours forward from now) from Open-Meteo hourly arrays
   // Open-Meteo returns hourly data starting at midnight — find the current hour first
   const hourlyForecast: WeatherData['hourlyForecast'] = [];
   const hourly = forecast.hourly;
+  let startIdx = 0;
   if (hourly?.time && hourly.time.length > 0) {
     const nowMs = Date.now();
 
@@ -330,7 +392,6 @@ export async function buildWeatherDataFromOpenMeteo(
     const utcOffsetSeconds = forecast.utc_offset_seconds ?? 0;
 
     // Find the first hourly entry at or after the current time
-    let startIdx = 0;
     for (let i = 0; i < hourly.time.length; i++) {
       if (openMeteoLocalTimeToEpoch(hourly.time[i], utcOffsetSeconds) >= nowMs - 30 * 60 * 1000) {
         startIdx = i;
@@ -372,42 +433,6 @@ export async function buildWeatherDataFromOpenMeteo(
         isDay: hourlyDaylight(forecast, i),
       });
     }
-
-    // Surface the current-hour visibility on day 0. Open-Meteo reports
-    // visibility in meters; the Visibility card renders miles. Without this
-    // the card always showed "N/A" with a default-driven "Clear" badge,
-    // even in dense fog — the data was fetched and discarded.
-    const visibilityMeters = hourly.visibility?.[startIdx];
-    const day0Details = forecastDays[0]?.details;
-    if (visibilityMeters != null && day0Details && forecastDays[0].date === daily?.time?.[0]) {
-      day0Details.visibility =
-        Math.round((visibilityMeters / 1609.34) * 10) / 10;
-    }
   }
-
-  return {
-    currentDate: current?.time?.split('T')[0] ?? daily?.time?.[0],
-    location: displayName,
-    country: resolvedCountry,
-    temperature,
-    unit,
-    condition,
-    description,
-    humidity: current?.relative_humidity_2m ?? 0,
-    wind: { speed: windSpeed, direction: windDirection, gust: windGust },
-    pressure,
-    sunrise,
-    sunset,
-    timezone: forecast.timezone,
-    timezoneAbbreviation: forecast.timezone_abbreviation,
-    utcOffsetSeconds: forecast.utc_offset_seconds,
-    coordinates: { lat, lon },
-    forecast: forecastDays,
-    moonPhase,
-    uvIndex,
-    aqi,
-    aqiCategory,
-    pollen: pollenData,
-    hourlyForecast,
-  };
+  return { hourlyForecast, startIdx };
 }

@@ -23,6 +23,14 @@ import Navigation from '@/components/navigation';
 afterEach(() => { mockPathname = '/'; });
 
 describe('Navigation', () => {
+  it('links both wordmarks home, even with the mobile menu closed', () => {
+    mockPathname = '/hourly';
+    render(<Navigation />);
+    const brands = screen.getAllByRole('link', { name: '16-Bit Weather home' });
+    expect(brands).toHaveLength(2);
+    for (const brand of brands) expect(brand).toHaveAttribute('href', '/');
+  });
+
   it.each(['blog', 'news'])('links to /%s without prefetching on desktop or mobile', route => {
     render(<Navigation />);
     fireEvent.click(screen.getByLabelText('Toggle navigation menu'));

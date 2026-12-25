@@ -3,7 +3,7 @@
  */
 
 import React from 'react'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react'
 
 const mockPush = jest.fn()
 const mockRefresh = jest.fn()
@@ -84,6 +84,22 @@ describe('AuthForm', () => {
     expect(screen.getByTestId('auth-success-alert')).toHaveTextContent(/check your email/i)
     expect(screen.queryByPlaceholderText(/full name/i)).not.toBeInTheDocument()
     expect(screen.queryByPlaceholderText(/username/i)).not.toBeInTheDocument()
+  })
+
+  it.each([true, false])('only redirects after password sign-in if still on the form (left=%s)', async (left) => {
+    mockSignIn.mockResolvedValueOnce({ user: { id: 'user-1' }, error: null })
+    const { unmount } = render(<AuthForm mode="signin" next="/weather/london" />)
+    fireEvent.click(screen.getByTestId('auth-more-options-toggle'))
+    fireEvent.change(screen.getByPlaceholderText(/enter your email/i), { target: { value: 'test@example.com' } })
+    fireEvent.change(screen.getByPlaceholderText(/enter your password/i), { target: { value: 'example-input' } })
+    fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }))
+    expect(mockSignIn).toHaveBeenCalledTimes(1)
+    if (left) unmount()
+    await act(async () => { await mockSignIn.mock.results[0].value })
+
+    expect(mockPush).toHaveBeenCalledTimes(left ? 0 : 1)
+    expect(mockRefresh).toHaveBeenCalledTimes(left ? 0 : 1)
+    if (!left) expect(mockPush).toHaveBeenCalledWith('/weather/london')
   })
 
   it('shows a destructive alert for sign-in errors', async () => {
