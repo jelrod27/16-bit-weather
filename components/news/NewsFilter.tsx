@@ -126,6 +126,7 @@ export default function NewsFilter({
             return (
               <TabsTrigger
                 key={cat.id}
+                aria-controls="news-results"
                 value={cat.id}
                 aria-label={cat.label}
                 className={cn(

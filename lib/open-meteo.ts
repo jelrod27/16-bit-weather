@@ -5,6 +5,9 @@
  * All functions return typed responses. No API key required.
  */
 
+import { openMeteoRequest } from '@/lib/weather/open-meteo-endpoint';
+import { createWeatherCache } from '@/lib/cache/weather-cache';
+import { requestWithBackoff } from '@/lib/weather/open-meteo-backoff';
 import { fetchWithTimeout } from '@/lib/fetch-with-timeout';
 import { isInConus } from '@/lib/geo/point-in-polygon';
 import {
@@ -26,13 +29,37 @@ export async function fetchOpenMeteoSky(lat: number, lon: number): Promise<{ bod
     current: 'cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,is_day,precipitation,weather_code,visibility',
     hourly: 'cloud_cover', forecast_hours: '3', precipitation_unit: 'mm',
   }).toString();
-  const response = await fetchWithTimeout(url, {
+  const response = await requestWithBackoff(String(url), () => fetchWithTimeout(...openMeteoRequest(url, {
     timeoutMs: 8000, maxRetries: 0, cache: 'no-store',
     headers: { 'User-Agent': '16-Bit-Weather/read-your-sky' },
-  });
+  })));
   if (!response.ok) throw new Error(`Sky provider returned ${response.status}`);
   const date = Date.parse(response.headers.get('date') ?? '');
   return { body: await response.json(), providerReceivedAt: Number.isFinite(date) ? date : null };
+}
+
+interface PrecipitationHistory {
+  utc_offset_seconds: number;
+  current: { precipitation: number; temperature_2m: number };
+  hourly: { time: string[]; precipitation: number[]; temperature_2m: number[] };
+  daily: { time: string[]; precipitation_sum: number[]; temperature_2m_max: number[] };
+}
+
+/** Request only the fields needed for local-day and rolling precipitation totals. */
+export async function fetchPrecipitationHistory(lat: number, lon: number): Promise<PrecipitationHistory> {
+  const url = new URL(FORECAST_BASE);
+  url.search = new URLSearchParams({
+    latitude: String(lat), longitude: String(lon), timezone: 'auto',
+    current: 'temperature_2m,precipitation', hourly: 'temperature_2m,precipitation',
+    daily: 'temperature_2m_max,precipitation_sum', temperature_unit: 'fahrenheit',
+    precipitation_unit: 'mm', past_days: '1', forecast_days: '1',
+  }).toString();
+  const response = await requestWithBackoff(String(url), () => fetchWithTimeout(...openMeteoRequest(url, {
+    timeoutMs: 8000, maxRetries: 0,
+    headers: { 'User-Agent': '16-Bit-Weather/precipitation-history' },
+  })));
+  if (!response.ok) throw new Error(`Open-Meteo Forecast API error ${response.status}: history unavailable`);
+  return response.json();
 }
 
 /**
@@ -48,6 +75,8 @@ export async function fetchOpenMeteoForecast(
   options?: {
     /** Resolved geocoding country, not a default inferred from units or language. */
     countryCode?: string;
+    /** Bound the entire proxy request, including upstream retry delays. */
+    signal?: AbortSignal;
     forecastDays?: number;
     pastDays?: number;
     temperatureUnit?: 'fahrenheit' | 'celsius';
@@ -133,7 +162,7 @@ export async function fetchOpenMeteoForecast(
     url.searchParams.set('past_days', pastDays.toString());
   }
 
-  const baseline = requestForecast(url);
+  const baseline = requestForecast(url, false, options?.signal);
   // Country plus bounds excludes Canada/Mexico, Alaska, Hawaii and territories.
   // Limit this policy to the displayed short-range forecast; history and longer
   // horizons keep the existing source until separately evaluated.
@@ -149,19 +178,22 @@ export async function fetchOpenMeteoForecast(
   // model must not add a retry chain to the required weather request.
   const [base, nbm] = await Promise.all([
     baseline,
-    requestForecast(nbmUrl, true).catch(() => null),
+    requestForecast(nbmUrl, true, options?.signal).catch(() => null),
   ]);
   return applyNbmForecastTemperatures(base, nbm);
 }
 
-async function requestForecast(url: URL, optional = false): Promise<OpenMeteoForecastResponse> {
-  const response = await fetchWithTimeout(url.toString(), {
+async function requestForecast(url: URL, optional: boolean, signal?: AbortSignal): Promise<OpenMeteoForecastResponse> {
+  const response = await requestWithBackoff(String(url), () => fetchWithTimeout(...openMeteoRequest(url, {
+    // The browser owns the one retry for interactive loads. Never multiply
+    // attempts at both layers or retry a provider quota refusal here.
+    signal,
     timeoutMs: optional ? 3000 : 8000,
-    ...(optional ? { maxRetries: 0 } : {}),
+    maxRetries: 0,
     headers: { 'User-Agent': '16-Bit-Weather/open-meteo' },
-  });
+  })));
   if (!response.ok) {
-    const text = await response.text().catch(() => '');
+    const text = process.env.OPEN_METEO_API_KEY ? 'provider unavailable' : await response.text().catch(() => '');
     throw new Error(
       `Open-Meteo Forecast API error ${response.status}: ${text}`
     );
@@ -170,11 +202,21 @@ async function requestForecast(url: URL, optional = false): Promise<OpenMeteoFor
   return response.json() as Promise<OpenMeteoForecastResponse>;
 }
 
+const airQuality = createWeatherCache<OpenMeteoAirQualityResponse>({
+  name: 'cams', ttlMs: 300_000, maxEntries: 100,
+});
+
 /**
  * Fetch current air quality data from Open-Meteo.
  * Returns US EPA AQI composite plus individual pollutant concentrations.
  */
-export async function fetchOpenMeteoAirQuality(
+export function fetchOpenMeteoAirQuality(lat: number, lon: number): Promise<OpenMeteoAirQualityResponse> {
+  // Both routes deduct this five-minute server window from their edge TTL.
+  return airQuality.load(`${lat},${lon}`, () => requestAirQuality(lat, lon),
+    data => Number.isFinite(data.current?.us_aqi) && !!data.hourly?.time?.length);
+}
+
+async function requestAirQuality(
   lat: number,
   lon: number
 ): Promise<OpenMeteoAirQualityResponse> {
@@ -210,13 +252,13 @@ export async function fetchOpenMeteoAirQuality(
   url.searchParams.set('forecast_days', '1');
   url.searchParams.set('timezone', 'auto');
 
-  const response = await fetchWithTimeout(url.toString(), {
-    timeoutMs: 8000,
+  const response = await fetchWithTimeout(...openMeteoRequest(url, {
+    timeoutMs: 8000, retryOnRateLimit: false,
     headers: { 'User-Agent': '16-Bit-Weather/open-meteo' },
-  });
+  }));
 
   if (!response.ok) {
-    const text = await response.text().catch(() => '');
+    const text = process.env.OPEN_METEO_API_KEY ? 'provider unavailable' : await response.text().catch(() => '');
     throw new Error(
       `Open-Meteo Air Quality API error ${response.status}: ${text}`
     );

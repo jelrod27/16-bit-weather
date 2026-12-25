@@ -7,7 +7,7 @@ import { updateProfile } from '@/lib/supabase/database'
 import { themeTokens } from '@/lib/theme-tokens'
 import { User, Mail, Save, Loader2 } from 'lucide-react'
 import Navigation from '@/components/navigation'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -101,16 +101,14 @@ function ProfileContent() {
     <div className={`min-h-screen ${themeClasses.background}`}>
       <Navigation />
 
-      <div className="container mx-auto px-4 py-8">
-        <Card className={`max-w-2xl mx-auto border-4 ${themeClasses.background} ${themeClasses.borderColor} ${themeClasses.glow}`}>
+      <main className="container mx-auto px-4 py-8">
+        <Card className="forecast-surface mx-auto max-w-2xl">
           <CardHeader className="text-center space-y-4 pb-8">
             <div className={`w-16 h-16 border-2 flex items-center justify-center mx-auto rounded-full ${themeClasses.accentBg} ${themeClasses.borderColor}`}>
               <User className="w-8 h-8 text-primary-foreground" />
             </div>
             <div>
-              <CardTitle className={`text-3xl font-bold uppercase tracking-wider font-mono ${themeClasses.text}`}>
-                User Profile
-              </CardTitle>
+              <h1>User Profile</h1>
               <CardDescription className={`font-mono mt-2 ${themeClasses.secondary || themeClasses.text}`}>
                 Update your display name and username. Weather units and saved locations live on the{' '}
                 <Link href="/dashboard" className={`font-bold hover:underline ${themeClasses.accentText}`}>
@@ -231,7 +229,7 @@ function ProfileContent() {
             </div>
           </CardContent>
         </Card>
-      </div>
+      </main>
     </div>
   )
 }

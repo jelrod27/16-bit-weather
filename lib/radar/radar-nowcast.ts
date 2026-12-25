@@ -1,3 +1,5 @@
+import { requestWithBackoff } from '@/lib/weather/open-meteo-backoff'
+import { openMeteoRequest } from '@/lib/weather/open-meteo-endpoint'
 import { createTtlCache } from '@/lib/cache/ttl-cache'
 
 export type RadarPrecipIntensity = 'none' | 'light' | 'moderate' | 'heavy' | 'unavailable'
@@ -63,7 +65,7 @@ function readFiniteNumber(values: unknown, index: number): number | null {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null
 }
 
-function roundCacheCoordinate(value: number): number {
+export function roundCacheCoordinate(value: number): number {
   return Math.round(value * 100) / 100
 }
 
@@ -246,14 +248,15 @@ async function requestRadarNowcast(
   })
 
   const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), NOWCAST_TIMEOUT_MS)
+  const timeout = setTimeout(() => controller.abort(new DOMException('Nowcast timed out', 'TimeoutError')), NOWCAST_TIMEOUT_MS)
 
   try {
-    const response = await fetchImpl(`${OPEN_METEO_FORECAST_URL}?${params.toString()}`, {
+    const url = `${OPEN_METEO_FORECAST_URL}?${params.toString()}`
+    const response = await requestWithBackoff(url, () => fetchImpl(...openMeteoRequest(url, {
       signal: controller.signal,
       headers: { Accept: 'application/json' },
       cache: 'no-store',
-    })
+    })))
 
     if (!response.ok) {
       throw new Error(`Open-Meteo nowcast request failed: ${response.status}`)

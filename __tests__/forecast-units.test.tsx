@@ -11,7 +11,7 @@ const day: ForecastDay = {
 
 it.each([['GB', '°F'], ['US', '°C']])('uses the supplied unit for a %s forecast', (country, tempUnit) => {
   render(<Forecast forecast={[{ ...day, country }]} tempUnit={tempUnit} />);
-  expect(screen.getByRole('button', { name: `Forecast for Friday: High 75${tempUnit}, Low 57${tempUnit}, clear sky` })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: new RegExp(`Friday.*clear sky.*Low 57° *${tempUnit[1]}.*High 75° *${tempUnit[1]}`, 'i') })).toBeInTheDocument();
 });
 
 it('labels expanded metric temperatures and calm wind with the actual units', () => {

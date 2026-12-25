@@ -15,6 +15,7 @@
  */
 
 
+import { SectionTitle } from '@/components/section-title'
 import React, { useState } from "react"
 import Link from "@/components/education/weather-learning-link"
 import PageWrapper from "@/components/page-wrapper"
@@ -94,10 +95,10 @@ export default function CloudTypesPage() {
         <EducationBackLink />
 
         {/* Header */}
-        <div className="text-center mb-12">
-          <h1 className={`text-4xl md:text-6xl font-bold mb-4 font-mono uppercase tracking-wider ${themeClasses.accentText} ${themeClasses.glow}`}>
-            16-BIT CLOUD ATLAS
-          </h1>
+        <div className="mb-6">
+          <SectionTitle scene="clouds">
+            <h1>16-Bit Cloud Atlas</h1>
+          </SectionTitle>
           <p className={`text-lg font-mono mb-6 ${themeClasses.mutedText}`}>
             Comprehensive meteorological database - {cloudDatabase.length} cloud types loaded
           </p>
@@ -159,6 +160,7 @@ export default function CloudTypesPage() {
         <Tabs defaultValue="all" value={selectedCategory} onValueChange={setSelectedCategory} className="mb-8">
           <TabsList className="flex flex-wrap justify-center gap-2 h-auto bg-transparent">
             <TabsTrigger
+              aria-controls="cloud-results"
               value="all"
               className="px-4 py-2 text-xs font-mono font-bold uppercase tracking-wider card-inner data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
             >
@@ -170,12 +172,13 @@ export default function CloudTypesPage() {
 
             {(['high', 'mid', 'low', 'vertical', 'rare'] as const).map((category) => (
               <TabsTrigger
+                aria-controls="cloud-results"
                 key={category}
                 value={category}
                 className="px-4 py-2 text-xs font-mono font-bold uppercase tracking-wider card-inner data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
               >
                 {category.toUpperCase()}
-                <span className="ml-1 opacity-75">
+                <span className="ml-1">
                   [{category === 'high' ? categoryStats.high :
                     category === 'mid' ? categoryStats.mid :
                       category === 'low' ? categoryStats.low :
@@ -190,12 +193,13 @@ export default function CloudTypesPage() {
 
             {(['genus', 'species', 'variety', 'feature', 'special'] as const).map((cloudType) => (
               <TabsTrigger
+                aria-controls="cloud-results"
                 key={cloudType}
                 value={cloudType}
                 className="px-4 py-2 text-xs font-mono font-bold uppercase tracking-wider card-inner data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
               >
                 {cloudType.toUpperCase()}
-                <span className="ml-1 opacity-75">
+                <span className="ml-1">
                   [{typeStats[cloudType]}]
                 </span>
               </TabsTrigger>
@@ -204,7 +208,7 @@ export default function CloudTypesPage() {
         </Tabs>
 
         {/* Cloud Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-7xl mx-auto mb-12">
+        <div id="cloud-results" role="tabpanel" aria-label="Filtered clouds" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-7xl mx-auto mb-12">
           {filteredClouds.map((cloud) => (
             <React.Fragment key={cloud.id}>
               {/* Cloud Card */}

@@ -5,9 +5,11 @@ import { usePathname } from 'next/navigation'
 import { BookmarkPlus, Check, Loader2 } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
 import { saveUserLocation } from '@/lib/dashboard/save-user-location'
-import AuthGateModal from '@/components/auth/auth-gate-modal'
+import dynamic from 'next/dynamic'
 import { Button } from '@/components/ui/button'
 import type { WeatherData } from '@/lib/types'
+
+const AuthGateModal = dynamic(() => import('@/components/auth/auth-gate-modal'))
 
 interface SaveLocationButtonProps {
   weather: WeatherData
@@ -70,9 +72,9 @@ export default function SaveLocationButton({ weather, cityName, state }: SaveLoc
       <Button
         onClick={handleClick}
         disabled={status === 'saving' || status === 'saved'}
-        variant="outline"
+        variant="ghost"
         size="sm"
-        className="font-mono font-bold uppercase tracking-wider border-2"
+        className="min-h-11 px-2 text-sm font-semibold text-primary"
         data-testid="save-location-button"
       >
         {status === 'saving' ? (
@@ -82,7 +84,7 @@ export default function SaveLocationButton({ weather, cityName, state }: SaveLoc
         ) : (
           <BookmarkPlus className="w-4 h-4 mr-2" />
         )}
-        {status === 'saved' ? 'Saved' : 'Save to Dashboard'}
+        {status === 'saved' ? 'Saved' : <>Save<span className="sr-only"> to Dashboard</span></>}
       </Button>
       {message && (
         <span
@@ -93,13 +95,13 @@ export default function SaveLocationButton({ weather, cityName, state }: SaveLoc
         </span>
       )}
 
-      <AuthGateModal
+      {gateOpen && <AuthGateModal
         open={gateOpen}
         onOpenChange={setGateOpen}
         title="Save this location"
         description="Sign in to pin this city to your dashboard and get severe weather alerts for it."
         next={pathname ?? undefined}
-      />
+      />}
     </div>
   )
 }

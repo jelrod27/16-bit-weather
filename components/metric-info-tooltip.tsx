@@ -25,9 +25,10 @@ import { getMetricDefinition } from "@/lib/weather-definitions"
 
 interface MetricInfoTooltipProps {
   metricId: string
+  timeZone?: string
 }
 
-export function MetricInfoTooltip({ metricId }: MetricInfoTooltipProps): React.ReactNode {
+export function MetricInfoTooltip({ metricId, timeZone }: MetricInfoTooltipProps): React.ReactNode {
   const metric = getMetricDefinition(metricId)
   if (!metric) return null
 
@@ -52,6 +53,7 @@ export function MetricInfoTooltip({ metricId }: MetricInfoTooltipProps): React.R
         <p className="text-xs leading-relaxed text-popover-foreground/80 mb-2">
           {metric.brief}
         </p>
+        {timeZone && <p className="mb-2 text-xs">Time zone <span>{timeZone}</span></p>}
         <Link
           href={`/education/glossary#${metric.id}`}
           className="text-xs font-medium text-primary hover:underline inline-flex items-center gap-1"

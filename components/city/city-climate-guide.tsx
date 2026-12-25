@@ -1,3 +1,4 @@
+import { BookOpen, ChevronDown } from 'lucide-react';
 import Link from 'next/link';
 import type { CitySeoEnrichment } from '@/lib/cities';
 
@@ -16,6 +17,39 @@ export interface CityClimateGuideProps {
   defaultOpen?: boolean;
 }
 
+function MonthlyRanges({ highs, lows, location }: {
+  highs: number[];
+  lows: number[];
+  location: string;
+}) {
+  const min = Math.min(...lows);
+  const max = Math.max(...highs);
+  const span = max - min || 1;
+
+  return (
+    <table className="monthly-ranges">
+      <caption className="sr-only">Average monthly high and low temperatures for {location} in °F</caption>
+      <thead className="sr-only">
+        <tr><th scope="col">Month</th><th scope="col">High °F</th><th scope="col">Low °F</th></tr>
+      </thead>
+      <tbody>
+        {MONTH_LABELS.map((month, i) => (
+          <tr key={month}>
+            <th scope="row">
+              {month}
+              <span className="monthly-track" aria-hidden="true">
+                <span style={{ top: ((max - highs[i]) / span) * 100 + '%', bottom: ((lows[i] - min) / span) * 100 + '%' }} />
+              </span>
+            </th>
+            <td>{highs[i]}°</td>
+            <td>{lows[i]}°</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 /**
  * Climate / SEO reading for curated city pages.
  * Priority cities render expanded so monthly averages stay in the initial HTML.
@@ -31,131 +65,44 @@ export default function CityClimateGuide({
   return (
     <details
       id="city-climate-guide"
-      className="mx-auto max-w-4xl border-t border-weather-border/40 pt-6 font-mono text-weather-text group"
+      className="forecast-surface climate-guide"
       open={defaultOpen}
     >
-      <summary className="cursor-pointer list-none px-2 py-3 rounded-md border border-weather-border/60 bg-weather-bg-elev/50 hover:border-weather-primary/50 transition-colors [&::-webkit-details-marker]:hidden">
-        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-          <span className="text-sm font-bold uppercase tracking-wider text-weather-primary">
-            Climate guide &amp; monthly averages — {fullLocation}
-          </span>
-          {defaultOpen ? null : (
-            <span className="text-[10px] uppercase tracking-widest text-weather-muted">
-              Optional reading · tap to expand
-            </span>
-          )}
-        </div>
+      <summary>
+        <h2>
+          <BookOpen size={20} aria-hidden />
+          <span>{fullLocation} climate guide<span className="sr-only"> and monthly averages</span></span>
+          <ChevronDown size={18} aria-hidden />
+        </h2>
       </summary>
 
-      <article className="px-2 pt-8 pb-8">
-        <nav aria-label="Breadcrumb" className="mb-6 text-xs uppercase tracking-wider text-weather-muted">
+      <article>
+        <nav aria-label="Breadcrumb" className="mb-3 text-sm text-muted-foreground">
           <ol className="flex flex-wrap items-center gap-2">
             <li>
-              <Link href="/" className="hover:text-weather-primary">
+              <Link href="/" className="hover:text-primary">
                 Home
               </Link>
             </li>
             <li aria-hidden="true">/</li>
-            <li><Link href="/weather" prefetch={false} className="hover:text-weather-primary">City climate guides</Link></li>
+            <li><Link href="/weather" prefetch={false} className="hover:text-primary">City climate guides</Link></li>
             <li aria-hidden="true">/</li>
-            <li className="text-weather-primary" aria-current="page">
+            <li className="text-primary" aria-current="page">
               {fullLocation}
             </li>
           </ol>
         </nav>
 
-        <header className="mb-8">
-          <h2 className="text-2xl md:text-3xl font-bold uppercase tracking-tight text-weather-primary mb-3">
-            {`${fullLocation} Climate Guide`}
-          </h2>
-          <p className="text-sm md:text-base text-weather-muted leading-relaxed max-w-3xl">
-            {content.intro}
-          </p>
-          {enrichment?.climateType ? (
-            <p className="mt-3 text-xs uppercase tracking-widest text-weather-muted">
-              Climate type: <span className="text-weather-primary">{enrichment.climateType}</span>
-            </p>
-          ) : null}
-        </header>
-
-        <section className="mb-10">
-          <h3 className="text-xl font-bold uppercase tracking-wider text-weather-primary mb-3">
-            {cityName} Climate Overview
-          </h3>
-          <p className="text-sm leading-relaxed mb-3">{content.climate}</p>
-          <p className="text-sm leading-relaxed">{content.patterns}</p>
-        </section>
-
-        {enrichment?.seasons ? (
-          <section className="mb-10">
-            <h3 className="text-xl font-bold uppercase tracking-wider text-weather-primary mb-4">
-              {cityName} Weather by Season
-            </h3>
-            <div className="grid gap-4 sm:grid-cols-2">
-              {(['spring', 'summer', 'fall', 'winter'] as const).map((season) => (
-                <div
-                  key={season}
-                  className="rounded-lg border-2 border-weather-border bg-weather-bg-elev p-4"
-                >
-                  <h4 className="text-sm font-bold uppercase tracking-wider text-weather-primary mb-2">
-                    {season}
-                  </h4>
-                  <p className="text-xs leading-relaxed">{enrichment.seasons[season]}</p>
-                </div>
-              ))}
-            </div>
-          </section>
-        ) : null}
-
         {enrichment?.monthlyHighs?.length === MONTH_LABELS.length &&
         enrichment?.monthlyLows?.length === MONTH_LABELS.length ? (
-          <section className="mb-10">
-            <h3 className="text-xl font-bold uppercase tracking-wider text-weather-primary mb-4">
-              {cityName} Average Monthly Temperatures
-            </h3>
-            <div className="overflow-x-auto rounded-lg border-2 border-weather-border">
-              <table className="w-full text-xs">
-                <caption className="sr-only">
-                  Average monthly high and low temperatures for {fullLocation} in °F
-                </caption>
-                <thead className="bg-weather-bg-elev">
-                  <tr>
-                    <th scope="col" className="px-2 py-2 text-left uppercase tracking-wider">
-                      Month
-                    </th>
-                    {MONTH_LABELS.map((month) => (
-                      <th key={month} scope="col" className="px-2 py-2 text-center uppercase tracking-wider">
-                        {month}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr className="border-t-2 border-weather-border">
-                    <th scope="row" className="px-2 py-2 text-left font-bold uppercase text-weather-primary">
-                      High °F
-                    </th>
-                    {enrichment.monthlyHighs.map((temp, i) => (
-                      <td key={i} className="px-2 py-2 text-center">
-                        {temp}°
-                      </td>
-                    ))}
-                  </tr>
-                  <tr className="border-t border-weather-border">
-                    <th scope="row" className="px-2 py-2 text-left font-bold uppercase text-weather-muted">
-                      Low °F
-                    </th>
-                    {enrichment.monthlyLows.map((temp, i) => (
-                      <td key={i} className="px-2 py-2 text-center">
-                        {temp}°
-                      </td>
-                    ))}
-                  </tr>
-                </tbody>
-              </table>
+          <section className="climate-months">
+            <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-2">
+              <h3 className="forecast-title">Monthly averages</h3>
+              <p className="text-sm text-muted-foreground">Daily high and low (°F)</p>
             </div>
+            <MonthlyRanges highs={enrichment.monthlyHighs} lows={enrichment.monthlyLows} location={fullLocation} />
             {enrichment.climateSource ? (
-              <p className="mt-3 text-xs leading-relaxed text-weather-muted">
+              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
                 Source: <a href={enrichment.climateSource.url} className="underline underline-offset-2">
                   {enrichment.climateSource.label}
                 </a>
@@ -164,24 +111,51 @@ export default function CityClimateGuide({
           </section>
         ) : null}
 
+        <div className="climate-intro">
+          <div>
+            <header>
+              <h3 className="forecast-title">Climate overview</h3>
+              <p>{content.intro}</p>
+              {enrichment?.climateType && (
+                <p className="mt-3"><strong>Climate type</strong> · {enrichment.climateType}</p>
+              )}
+            </header>
+            <div className="mt-3">
+              <p className="mb-3">{content.climate}</p>
+              <p>{content.patterns}</p>
+            </div>
+          </div>
+          {enrichment?.seasons && (
+            <section>
+              <h3 className="forecast-title">Weather by season</h3>
+              {(['spring', 'summer', 'fall', 'winter'] as const).map((season) => (
+                <div key={season} className="season">
+                  <h4 className="font-semibold capitalize">{season}</h4>
+                  <p>{enrichment.seasons[season]}</p>
+                </div>
+              ))}
+            </section>
+          )}
+        </div>
+
         {enrichment?.bestTimeToVisit ? (
-          <section className="mb-10 grid gap-4 md:grid-cols-2">
-            <div className="rounded-lg border-2 border-weather-border bg-weather-bg-elev p-4">
-              <h3 className="text-sm font-bold uppercase tracking-wider text-weather-primary mb-2">
-                Best Time to Visit {cityName}
+          <section className="grid gap-6 md:grid-cols-2">
+            <div>
+              <h3 className="forecast-title">
+                Best time to visit {cityName}
               </h3>
-              <p className="text-xs leading-relaxed">{enrichment.bestTimeToVisit}</p>
+              <p className="text-sm leading-relaxed">{enrichment.bestTimeToVisit}</p>
             </div>
             {enrichment.severeRisks?.length ? (
-              <div className="rounded-lg border-2 border-weather-border bg-weather-bg-elev p-4">
-                <h3 className="text-sm font-bold uppercase tracking-wider text-weather-primary mb-2">
-                  Severe Weather Risks
+              <div>
+                <h3 className="forecast-title">
+                  Severe weather risks
                 </h3>
                 <ul className="flex flex-wrap gap-2">
                   {enrichment.severeRisks.map((risk) => (
                     <li
                       key={risk}
-                      className="text-[10px] uppercase tracking-wider border border-weather-border rounded px-2 py-1"
+                      className="text-sm rounded bg-muted px-2 py-1"
                     >
                       {risk}
                     </li>
@@ -193,14 +167,14 @@ export default function CityClimateGuide({
         ) : null}
 
         {enrichment?.uniqueFacts && enrichment.uniqueFacts.length > 0 ? (
-          <section className="mb-10">
-            <h3 className="text-xl font-bold uppercase tracking-wider text-weather-primary mb-3">
-              Weather Facts About {cityName}
+          <section>
+            <h3 className="forecast-title">
+              Weather facts about {cityName}
             </h3>
             <ul className="space-y-2 text-sm leading-relaxed">
               {enrichment.uniqueFacts.map((fact, i) => (
                 <li key={i} className="flex gap-2">
-                  <span className="text-weather-primary">&gt;</span>
+                  <span className="text-primary">&gt;</span>
                   <span>{fact}</span>
                 </li>
               ))}
@@ -209,39 +183,36 @@ export default function CityClimateGuide({
         ) : null}
 
         {enrichment?.faqs && enrichment.faqs.length > 0 ? (
-          <section className="mb-10">
-            <h3 className="text-xl font-bold uppercase tracking-wider text-weather-primary mb-4">
-              {cityName} Weather FAQ
+          <section>
+            <h3 className="forecast-title">
+              {cityName} weather FAQ
             </h3>
             <div className="space-y-4">
               {enrichment.faqs.map((faq, i) => (
-                <div
-                  key={i}
-                  className="rounded-lg border-2 border-weather-border bg-weather-bg-elev p-4"
-                >
-                  <h4 className="text-sm font-bold text-weather-primary mb-2">{faq.question}</h4>
-                  <p className="text-xs leading-relaxed">{faq.answer}</p>
+                <div key={i}>
+                  <h4 className="font-semibold mb-1">{faq.question}</h4>
+                  <p className="text-sm leading-relaxed">{faq.answer}</p>
                 </div>
               ))}
             </div>
           </section>
         ) : null}
 
-        <section className="mb-8 rounded-lg border-2 border-weather-border bg-weather-bg-elev p-4">
-          <h3 className="text-sm font-bold uppercase tracking-wider text-weather-primary mb-2">
-            Track Live Storms Around {cityName}
+        <section>
+          <h3 className="forecast-title">
+            Track live storms around {cityName}
           </h3>
-          <p className="text-xs leading-relaxed text-weather-muted mb-3">
+          <p className="text-sm leading-relaxed text-muted-foreground mb-3">
             Climate normals show typical averages—check live precipitation and active alerts before heading out.
           </p>
-          <div className="flex flex-wrap gap-4 text-xs uppercase tracking-wider">
-            <Link href="/radar" className="text-weather-primary underline underline-offset-4">
+          <div className="flex flex-wrap gap-x-6 text-sm font-semibold">
+            <Link href="/radar" className="text-primary underline underline-offset-4">
               Live &amp; 3h Future Radar &rarr;
             </Link>
-            <Link href="/warnings" className="text-weather-primary underline underline-offset-4">
+            <Link href="/warnings" className="text-primary underline underline-offset-4">
               Active NWS Warnings &rarr;
             </Link>
-            <Link href="/severe" className="text-weather-primary underline underline-offset-4">
+            <Link href="/severe" className="text-primary underline underline-offset-4">
               SPC Severe Outlook &rarr;
             </Link>
           </div>
@@ -249,15 +220,15 @@ export default function CityClimateGuide({
 
         {nearbyCities.length > 0 ? (
           <section className="mb-4">
-            <h3 className="text-xl font-bold uppercase tracking-wider text-weather-primary mb-4">
-              Explore Nearby City Weather
+            <h3 className="forecast-title">
+              Explore nearby city weather
             </h3>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-x-3 sm:grid-cols-2 lg:grid-cols-4">
               {nearbyCities.map((neighbor) => (
                 <Link
                   key={neighbor.slug}
                   href={`/weather/${neighbor.slug}`}
-                  className="block rounded-lg border-2 border-weather-border bg-weather-bg-elev p-3 text-xs uppercase tracking-wider transition-colors hover:border-weather-primary hover:text-weather-primary"
+                  className="text-primary font-semibold hover:underline"
                 >
                   {neighbor.name}, {neighbor.state}
                 </Link>

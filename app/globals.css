@@ -10,6 +10,8 @@
 
 @import "./theme.css";
 @import "./clear-sky.css";
+@import "../styles/forecast-surfaces.css";
+@import "../styles/site.css";
 
 @layer base {
   * {
@@ -949,6 +951,47 @@ input:focus-visible,
 /* Our controls should always be on top and interactive */
 [data-radar-container]>div:not([class*="ol-"]) {
   position: relative;
+}
+
+/* The native range keeps its keyboard behavior. Its 20px thumb travels
+   between the 10px insets of the observation and forecast tracks. */
+[data-radar-dock] {
+  --radar-forecast: color-mix(in srgb, var(--text) 50%, #9755ed);
+}
+
+.radar-forecast-track {
+  background: repeating-linear-gradient(to right, var(--radar-forecast) 0 8px, transparent 8px 12px);
+  border-radius: 1rem;
+}
+
+[data-radar-dock] input.radar-timeline:focus-visible {
+  outline-offset: 0;
+}
+
+@media (forced-colors: active) {
+  .radar-timeline {
+    appearance: auto;
+  }
+}
+
+.radar-timeline::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--bg-elev);
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 1px currentColor;
+}
+
+.radar-timeline::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--bg-elev);
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 1px currentColor;
 }
 
 /* Full-page radar: keep OpenLayers zoom and attribution clear of floating HUD bars */

@@ -56,7 +56,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json(pollen, {
         status: 200,
         headers: {
-          'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=600',
+          'Cache-Control': `public, s-maxage=${pollen.source === 'open-meteo' ? 3300 : 3600}, stale-while-revalidate=600`,
           ...rateLimitHeaders,
         },
       })

@@ -279,8 +279,9 @@ export function useRadarOverlayLoader({
           const prefersReducedMotion = window.matchMedia?.(
             '(prefers-reduced-motion: reduce)',
           ).matches ?? false
+          const compactViewport = window.matchMedia?.('(max-width: 639px)').matches ?? false
           setIsPlaying(
-            parsed.frameIndex == null && shouldAutoplayRadar(isFullPage, prefersReducedMotion),
+            parsed.frameIndex == null && shouldAutoplayRadar(isFullPage, prefersReducedMotion, compactViewport),
           )
         } else {
           const clampedIndex = Math.min(frameIndexRef.current, maxIndex)

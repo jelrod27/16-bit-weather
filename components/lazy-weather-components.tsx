@@ -17,7 +17,7 @@
  * Components load only when needed, improving initial page load times
  */
 
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, type ComponentProps } from 'react'
 import { ErrorBoundary } from './error-boundary'
 import { LoadingSpinner } from '@/components/ui/loading-state'
 import type { ForecastDay } from '@/lib/types'
@@ -37,16 +37,10 @@ function WeatherComponentLoader() {
   )
 }
 
-export function LazyForecast(props: {
-  forecast: ForecastDay[];
-  tempUnit?: string;
-  theme?: ThemeType;
-  onDayClick?: (index: number) => void;
-  selectedDay?: number | null;
-}) {
+export function LazyForecast(props: ComponentProps<typeof Forecast>) {
   return (
     <ErrorBoundary componentName="Weather Forecast">
-      <Suspense fallback={<WeatherComponentLoader />}>
+      <Suspense fallback={<div className="min-h-44"><WeatherComponentLoader /></div>}>
         <Forecast {...props} />
       </Suspense>
     </ErrorBoundary>

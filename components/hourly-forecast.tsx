@@ -16,11 +16,11 @@
 
 import { useEffect, useRef, useState } from "react"
 import Link from 'next/link'
-import { Droplets } from "lucide-react"
+import { ChevronRight, Droplets } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 import { formatLocationTime } from '@/lib/format-location-time'
-import WeatherIconModern from "./weather-icon-modern"
+import ForecastIcon from "./weather-icon-modern"
 import type { ThemeType } from "@/lib/theme-config"
 import type { EnhancedHourlyForecast } from '@/lib/types'
 
@@ -54,25 +54,16 @@ export default function HourlyForecast({
     setNow(Date.now());
   }, []);
 
-  // Auto-scroll to current hour once client time is known
+  // Scroll only the hours, keeping the surrounding page and planner in place.
   useEffect(() => {
-    if (now === null || !scrollContainerRef.current) return;
-    const container = scrollContainerRef.current;
-    const currentHourCard = container.querySelector('.current-hour');
-    if (currentHourCard) {
-      // Move only this strip; scrollIntoView also pulls the whole page past the briefing.
-      container.scrollLeft += currentHourCard.getBoundingClientRect().left - container.getBoundingClientRect().left;
-    }
-  }, [now]);
-
-  useEffect(() => {
-    if (selectedHour === undefined || !scrollContainerRef.current) return;
-    const container = scrollContainerRef.current;
-    const selectedCard = container.querySelector(`[data-hour="${selectedHour}"]`);
-    if (selectedCard) {
-      container.scrollLeft += selectedCard.getBoundingClientRect().left - container.getBoundingClientRect().left;
-    }
-  }, [selectedHour]);
+    const container = scrollContainerRef.current
+    const target = container?.querySelector(selectedHour === undefined ? '.current-hour' : `[data-hour="${selectedHour}"]`)
+    if (!container || !target) return
+    const bounds = container.getBoundingClientRect()
+    const card = target.getBoundingClientRect()
+    if (card.top < bounds.top || card.bottom > bounds.bottom) container.scrollTop += card.top - bounds.top
+    if (card.left < bounds.left || card.right > bounds.right) container.scrollLeft += card.left - bounds.left
+  }, [now, selectedHour])
 
   if (!hourly || hourly.length === 0) {
     return null;
@@ -82,28 +73,32 @@ export default function HourlyForecast({
   const displayHours = hourly.slice(0, maxHours);
 
   return (
-    <Card className="p-3 sm:p-4 lg:p-6 border-0 rounded-xl dashboard-surface backdrop-blur-md bg-card/55 animate-slide-in">
-      <CardHeader className="p-0 mb-3 sm:mb-4 flex-row items-center justify-between gap-3">
+    <Card className="p-3 sm:p-4 dashboard-surface bg-card">
+      <CardHeader className="p-0 flex-row flex-wrap items-center justify-between gap-x-2">
         <CardTitle className="text-base sm:text-lg font-semibold tracking-tight text-foreground">
           Your day, hour by hour
         </CardTitle>
+        <span className="text-xs text-muted-foreground">{timezone}</span>
         {moreHref && <Link href={moreHref} className="min-h-11 inline-flex items-center text-sm text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring">View all hours →</Link>}
       </CardHeader>
 
       <CardContent className="p-0">
+        <div className="hour-row py-2 text-xs text-muted-foreground sm:hidden" aria-hidden="true">
+          <span className="col-span-2">Hour</span><span>Temp.</span><span className="col-span-2">Precip. chance</span>
+        </div>
         <div
           ref={scrollContainerRef}
-          className="overflow-x-auto overflow-y-hidden py-4 px-2 scrollbar-hide scroll-smooth snap-x snap-mandatory"
+          className="max-h-80 overflow-auto sm:max-h-none sm:py-3 sm:px-1"
           style={{
             scrollbarWidth: 'thin',
             scrollbarColor: 'hsl(var(--primary)) transparent'
           }}
         >
-          <div className="flex gap-3 sm:gap-4 pb-2 w-max mx-auto sm:mx-0">
+          <div className="sm:flex sm:w-max">
             {displayHours.map((hour) => {
               const hourTime = new Date(hour.dt * 1000);
               const isCurrentHour =
-                now !== null && Math.abs(hourTime.getTime() - now) < 1800000; // Within 30 min
+                now !== null && hourTime.getTime() <= now && now < hourTime.getTime() + 3600000;
 
               return (
                 <HourlyCard
@@ -122,7 +117,7 @@ export default function HourlyForecast({
 
         {/* Scroll hint for mobile */}
         <div className="text-center mt-2 text-xs text-muted-foreground/90">
-          ← Scroll for more hours →
+          Scroll for more hours · Times are local to the forecast
         </div>
       </CardContent>
     </Card>
@@ -152,64 +147,45 @@ function HourlyCard({
     <Card
       data-hour={hour.dt}
       className={cn(
-        "hourly-forecast-card flex-shrink-0 flex flex-col items-center justify-between snap-start",
-        "rounded-xl p-3 sm:p-4 min-w-[84px] sm:min-w-[100px]",
-        "transition-all duration-200 hover:-translate-y-0.5",
-        "backdrop-blur-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-        "shadow-[0_10px_28px_-14px_rgba(0,0,0,0.55)]",
-        isCurrentHour
-          ? "bg-primary/12 border border-primary/25 shadow-[0_0_20px_rgba(var(--theme-accent-rgb),0.28)] current-hour"
-          : "bg-card/55 hover:bg-card/75 border border-[var(--border-invisible)] hover:border-[var(--border-subtle)] hover:shadow-[0_12px_32px_-14px_rgba(0,0,0,0.5)]",
-        isMidnight && "border-l-0",
-        selected && "ring-2 ring-primary"
+        "hourly-forecast-card hour-row relative tabular-nums sm:flex sm:w-28 sm:flex-col sm:items-center sm:justify-between sm:gap-2 sm:p-3",
+        isCurrentHour && "current-hour text-primary",
+        selected && "bg-secondary",
       )}
     >
-      {/* Time */}
-      <div className={cn(
-        "text-xs sm:text-sm font-bold mb-2 whitespace-nowrap text-foreground",
-        isCurrentHour && "text-primary glow"
-      )}>
-        {isCurrentHour ? 'NOW' : localTime}
+      <div className="text-xs font-semibold sm:min-h-10 sm:text-center sm:text-sm">
+        <span className="block">{localTime}</span>
+        {isCurrentHour && <span className="block text-primary">NOW</span>}
+        {isMidnight && <span className="block text-primary">{new Date(hour.dt * 1000).toLocaleDateString('en-US', { weekday: 'short', timeZone: timezone })}</span>}
       </div>
-
-      {/* Day marker for midnight */}
-      {isMidnight && !isCurrentHour && (
-        <div className="text-xs mb-1 font-bold uppercase tracking-widest text-primary/90">
-          {new Date(hour.dt * 1000).toLocaleDateString('en-US', { weekday: 'short', timeZone: timezone })}
-        </div>
-      )}
-
-      {/* Weather Icon */}
-      <div className="mb-3 flex items-center justify-center filter drop-shadow-md">
-        <WeatherIconModern
+      <span className="w-6 sm:w-10">
+        <ForecastIcon
           condition={hour.condition}
           isNight={hour.isDay !== undefined ? !hour.isDay : hour.icon?.endsWith('n')}
-          size={40}
-          className="hover:scale-110 transition-transform"
         />
-      </div>
-
-      {/* Temperature */}
-      <div className={cn(
-        "text-lg sm:text-xl font-bold mb-2 tabular-nums tracking-tight text-primary font-mono",
-        isCurrentHour && "glow"
-      )}>
+      </span>
+      <div className="text-sm font-bold sm:text-xl">
         {hour.temp !== null && Number.isFinite(hour.temp) ? `${Math.round(hour.temp)}${tempUnit}` : <span aria-label="Temperature unavailable">—</span>}
       </div>
-
-      {onSelect && <button type="button" aria-pressed={selected} aria-label={`Details for ${formatLocationTime(hour.dt * 1000, timezone, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric' })}`} onClick={onSelect} className="my-1 min-h-11 rounded px-2 text-xs font-semibold text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring">Details</button>}
-
-      {/* Stats Row */}
-      <div className="flex items-center gap-3 w-full justify-center text-xs text-muted-foreground/90">
-        {/* Precip */}
-        <div className={cn(
-          "flex items-center gap-0.5",
-          hour.precipChance !== null && hour.precipChance > 0 ? "text-terminal-weather-precip" : "text-muted-foreground"
-        )}>
-          <Droplets className="w-3 h-3" />
-          <span>{hour.precipChance !== null && Number.isFinite(hour.precipChance) ? `${hour.precipChance}%` : 'Chance unavailable'}</span>
-        </div>
+      <div className="flex w-full items-center gap-1 text-xs sm:flex-wrap sm:justify-center sm:text-sm">
+        <Droplets className="hidden size-4 text-primary sm:block" aria-hidden="true" />
+        {hour.precipChance !== null && Number.isFinite(hour.precipChance) ? <>
+          <span className="w-9 sm:w-auto">{hour.precipChance}%</span>
+          <span className="hour-chance h-1.5 flex-1 bg-muted sm:flex-auto sm:basis-full" aria-hidden="true">
+            <span className="block h-full bg-primary" style={{ width: `${hour.precipChance}%` }} />
+          </span>
+        </> : 'Chance unavailable'}
       </div>
+      {onSelect && <button
+        type="button"
+        aria-pressed={selected}
+        aria-controls="selected-hour-details"
+        aria-label={`Details for ${formatLocationTime(hour.dt * 1000, timezone, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric' })}`}
+        onClick={onSelect}
+        className="flex min-h-11 items-center justify-end text-xs font-semibold text-primary after:absolute after:inset-0 sm:underline sm:underline-offset-4"
+      >
+        <span className="hidden sm:inline">Details</span>
+        <ChevronRight size={15} className="sm:hidden" aria-hidden="true" />
+      </button>}
     </Card>
-  );
+  )
 }

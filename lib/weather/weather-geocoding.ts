@@ -199,6 +199,12 @@ export const getLocationNotFoundError = (locationQuery: LocationQuery): string =
 // Geocoding
 // ============================================================================
 
+// The initial document hint and the client fetch must use the exact same URL.
+export function cityLookupPath(location: LocationQuery): string {
+  const query = [location.city || location.query, location.state, location.country].filter(Boolean).join(',');
+  return `/api/weather/geocoding?q=${encodeURIComponent(query)}&limit=1`;
+}
+
 /**
  * Geocode location query to coordinates
  */
@@ -238,18 +244,8 @@ export const geocodeLocation = async (
       country: data.country
     };
   } else {
-    // Use direct geocoding endpoint
-    let query = locationQuery.city || locationQuery.query;
-
-    if (locationQuery.state) {
-      query += `,${locationQuery.state}`;
-    }
-    if (locationQuery.country) {
-      query += `,${locationQuery.country}`;
-    }
-
     const response = await fetch(
-      `${baseUrl}?q=${encodeURIComponent(query)}&limit=1`,
+      getApiUrl(cityLookupPath(locationQuery)),
       { signal: AbortSignal.timeout(10000) }
     );
 

@@ -15,6 +15,7 @@
  */
 
 
+import { SectionTitle } from '@/components/section-title'
 import { useState } from "react"
 import Link from "@/components/education/weather-learning-link"
 import PageWrapper from "@/components/page-wrapper"
@@ -67,10 +68,10 @@ export default function FunFactsPage() {
           ]}
         />
         <EducationBackLink />
-        <div className="text-center mb-12">
-          <h1 className={`text-4xl md:text-6xl font-bold mb-4 font-mono uppercase tracking-wider ${themeClasses.headerText} ${themeClasses.glow}`}>
-            16-BIT TAKES
-          </h1>
+        <div className="mb-6">
+          <SectionTitle scene="clouds">
+            <h1>16-Bit Takes</h1>
+          </SectionTitle>
           <p className={`text-lg ${themeClasses.secondaryText} font-mono mb-6`}>
             Weather phenomena explained with 16-bit gaming references
           </p>

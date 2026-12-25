@@ -16,12 +16,11 @@ export function ForecastDiscovery({ weather, children }: ForecastDiscoveryProps)
     <aside aria-label="Explore your weather" className="forecast-discovery">
       {children}
       <Link href={links.radar} className="forecast-discovery-card group">
-        <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
-          <Radar className="shrink-0 text-primary" size={24} strokeWidth={1.5} aria-hidden="true" />
-          Radar explorer
+        <Radar className="radar-symbol" size={42} strokeWidth={1.5} aria-hidden="true" />
+        <h2 className="flex items-center gap-2 text-base font-bold tracking-tight text-primary">
+          Explore local radar <ArrowUpRight size={16} aria-hidden="true" />
         </h2>
-        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Precipitation around {weather.location}, with frame times and playback.</p>
-        <span className="mt-2 inline-flex items-center gap-2 text-sm font-semibold text-primary">Explore local radar <ArrowUpRight size={16} aria-hidden="true" /></span>
+        <p className="text-sm text-muted-foreground">Track precipitation around {weather.location}.</p>
       </Link>
     </aside>
   )

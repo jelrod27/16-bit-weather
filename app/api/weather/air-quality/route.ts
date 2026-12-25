@@ -11,7 +11,7 @@ import { fetchOpenMeteoAirQuality } from '@/lib/open-meteo'
 import { getAQIDescription } from '@/lib/air-quality-utils'
 import { logRouteError } from '@/lib/error-utils'
 
-const CACHE_DURATION = 3600
+const CACHE_DURATION = 3300 // Reserve five minutes for the shared CAMS cache.
 
 export async function GET(request: NextRequest) {
   return withApiRoute(request, async ({ request: req, rateLimitHeaders }) => {

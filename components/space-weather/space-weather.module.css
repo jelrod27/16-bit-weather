@@ -24,3 +24,9 @@
   --primary: 205 85% 34%;
   --muted-foreground: 28 12% 32%;
 }
+
+/* Nord uses a lighter slate under the tinted storm labels. */
+:global([data-theme='nord']) .monitor {
+  --sw-danger: #ffb7b7;
+  --sw-orange: #ffcb91;
+}

@@ -46,7 +46,7 @@ interface SharePlatform {
   getShareUrl: (text: string, url: string) => string;
 }
 
-function ShareWeatherModal({
+export default function ShareWeatherModal({
   isOpen,
   onClose,
   weatherData,
@@ -398,79 +398,5 @@ function ShareWeatherModal({
         </p>
       </DialogContent>
     </Dialog>
-  );
-}
-
-// ShareButton Component
-export interface ShareButtonProps {
-  weatherData: ShareWeatherModalProps["weatherData"];
-  variant?: "icon" | "button";
-  className?: string;
-}
-
-export function ShareButton({
-  weatherData,
-  variant = "button",
-  className,
-}: ShareButtonProps) {
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const themeClasses = themeTokens.button;
-
-  const handleClick = () => {
-    setIsModalOpen(true);
-  };
-
-  const handleClose = () => {
-    setIsModalOpen(false);
-  };
-
-  if (variant === "icon") {
-    return (
-      <>
-        <Button
-          onClick={handleClick}
-          variant="ghost"
-          size="icon"
-          className={cn(
-            "transition-all duration-200",
-            themeClasses.hoverBg,
-            className
-          )}
-          aria-label="Share weather"
-        >
-          <Share2 className="w-4 h-4" />
-        </Button>
-        <ShareWeatherModal
-          isOpen={isModalOpen}
-          onClose={handleClose}
-          weatherData={weatherData}
-        />
-      </>
-    );
-  }
-
-  return (
-    <>
-      <Button
-        onClick={handleClick}
-        variant="outline"
-        className={cn(
-          "font-mono uppercase tracking-wider transition-all duration-200",
-          themeClasses.borderColor,
-          themeClasses.text,
-          themeClasses.hoverBg,
-          className
-        )}
-        aria-label="Share weather"
-      >
-        <Share2 className="w-4 h-4 mr-2" />
-        Share
-      </Button>
-      <ShareWeatherModal
-        isOpen={isModalOpen}
-        onClose={handleClose}
-        weatherData={weatherData}
-      />
-    </>
   );
 }

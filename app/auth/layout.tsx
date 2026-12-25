@@ -10,5 +10,5 @@ export default function AuthLayout({
 }: {
   children: React.ReactNode
 }) {
-  return children
+  return <main className="account-page">{children}</main>
 }

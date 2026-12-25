@@ -4,6 +4,7 @@
  * NHC tropical outlooks, satellite imagery, and hurricane season info.
  * Official imagery with source-file update times and recoverable image loading.
  */
+import { SectionTitle } from '@/components/section-title'
 import React, { Suspense } from 'react';
 import PageWrapper from '@/components/page-wrapper';
 import TropicalGraphic from '@/components/tropical/tropical-graphic';
@@ -19,16 +20,18 @@ export default function TropicalPage(): React.JSX.Element {
   return (
     <PageWrapper>
       <div className="max-w-7xl mx-auto px-4 py-8 space-y-8">
-        <div className="text-center space-y-2">
-          <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight font-mono uppercase">Tropical Tracker</h1>
-          <p className="text-sm font-mono text-muted-foreground tracking-wider">// NHC OUTLOOKS // ATLANTIC BASIN // SATELLITE IMAGERY</p>
+        <div className="space-y-2">
+          <SectionTitle scene="coast">
+            <h1>Tropical tracker</h1>
+          </SectionTitle>
+          <p className="text-sm font-mono text-muted-foreground tracking-wider">NHC outlooks and satellite imagery for the Atlantic basin.</p>
           <ShareButtons
             config={{
               title: 'Tropical Weather',
               text: 'Tropical weather -- NHC outlooks and satellite imagery at 16bitweather.co',
               url: 'https://www.16bitweather.co/tropical',
             }}
-            className="mt-3 justify-center"
+            className="mt-3"
           />
         </div>
 

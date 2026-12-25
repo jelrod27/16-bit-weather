@@ -33,25 +33,27 @@ import ErrorBoundaryWrapper from "@/components/error-boundary"
 // AuthDebug removed — dev-only panel was cluttering the UI
 
 // PERFORMANCE: Use next/font for non-blocking font loading
-// Include all weights used in codebase (400, 500, 600, 700, 800)
+// Preload only the reading face. Retro and technical fonts load when used.
 const ibmPlexSans = IBM_Plex_Sans({
   subsets: ["latin"],
   display: "swap",
   variable: "--font-ui",
-  weight: ["400", "500", "600", "700"],
+  weight: "variable",
 })
 
 const inconsolata = Inconsolata({
   subsets: ["latin"],
   display: 'swap',
   variable: '--font-inconsolata',
-  weight: ['400', '500', '600', '700', '800'], // 500=medium, 800=extrabold used in components
+  weight: 'variable',
+  preload: false,
 })
 
 const vt323 = VT323({
   subsets: ["latin"],
   display: 'swap',
   variable: '--font-vt323',
+  preload: false,
   weight: '400',
 })
 
@@ -165,7 +167,7 @@ export default function RootLayout({
       </head>
       {/* Fonts are self-hosted by next/font, pollen is fetched server-side, and
           map tile hosts are preconnected from the layouts that draw maps. */}
-      <body className={`${ibmPlexSans.variable} ${inconsolata.variable} ${vt323.variable} min-h-screen font-sans antialiased`} style={{ backgroundColor: 'var(--bg)', color: 'var(--text)' }}>
+      <body className={`${ibmPlexSans.variable} ${inconsolata.variable} ${vt323.variable} weather-site min-h-screen font-sans antialiased`} style={{ backgroundColor: 'var(--bg)', color: 'var(--text)' }}>
         <ErrorBoundaryWrapper>
           <AuthProvider>
             <AppThemeProvider>

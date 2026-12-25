@@ -5,6 +5,7 @@
  * thunderstorm, tornado, wind, hail, and flood warnings. Server component
  * with a client leaf (SevereAlerts) for live alert polling.
  */
+import { SectionTitle } from '@/components/section-title'
 import { Suspense } from 'react';
 import RainfallPanel from '@/components/severe/rainfall-outlook';
 import Link from 'next/link';
@@ -18,16 +19,18 @@ export default function SeverePage() {
   return (
     <PageWrapper>
       <div className="max-w-7xl mx-auto px-4 py-8 space-y-8">
-        <div className="text-center space-y-2">
-          <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight font-mono uppercase">Severe Weather</h1>
-          <p className="text-sm font-mono text-muted-foreground tracking-wider">// SPC STORM OUTLOOKS // ACTIVE WARNINGS</p>
+        <div className="space-y-2">
+          <SectionTitle scene="storm">
+            <h1>Severe weather</h1>
+          </SectionTitle>
+          <p className="text-sm font-mono text-muted-foreground tracking-wider">SPC storm outlooks and active warnings.</p>
           <ShareButtons
             config={{
               title: 'Severe Weather Outlook',
               text: 'Severe weather outlook -- SPC convective outlooks and NWS alerts at 16bitweather.co',
               url: 'https://www.16bitweather.co/severe',
             }}
-            className="mt-3 justify-center"
+            className="mt-3"
           />
           <div className="pt-2 flex flex-wrap items-center justify-center gap-3 text-xs font-mono">
             <Link

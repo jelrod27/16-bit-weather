@@ -57,8 +57,15 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('displays main weather search component', async ({ page }) => {
-  // Use .first() because both desktop and mobile search inputs share the same testid
-  await expect(page.getByTestId('location-search-input').first()).toBeVisible({ timeout: 30000 });
+  const trigger = page.getByRole('button', { name: /Change location/ });
+  await trigger.click();
+  const input = page.getByTestId('location-search-input');
+  await expect(input).toBeFocused();
+  await input.press('Escape');
+  await expect(trigger).toBeFocused();
+  await expect(input).toBeHidden();
+  await trigger.click();
+  await expect(input).toBeFocused();
 });
 
 test('displays home hub discovery cards', async ({ page }) => {
@@ -84,11 +91,15 @@ test('responsive layout on mobile', async ({ page }) => {
   // Set mobile viewport
   await page.setViewportSize({ width: 375, height: 667 });
 
-  // Wait for app to initialize - use .first() to handle duplicate elements
-  await expect(page.getByTestId('location-search-input').first()).toBeVisible({ timeout: 10000 });
-
-  // Check that the app is still functional
-  await expect(page.getByTestId('location-search-input').first()).toBeVisible();
+  const trigger = page.getByRole('button', { name: /Change location/ });
+  await expect(trigger.getByText('Change', { exact: true })).toBeVisible();
+  await trigger.click();
+  await expect(page.getByTestId('location-search-input')).toBeFocused();
+  await expect(page.getByRole('button', { name: /Close search/ })).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 test('navigation links work correctly', async ({ page }) => {
@@ -142,6 +153,8 @@ test('rate limiting message appears after multiple searches', async ({ page }) =
   // Wait for hydration and rate limit check
   await page.waitForTimeout(2000);
 
+  const location = page.getByRole('button', { name: /Change location/ });
+  if (await location.isVisible()) await location.click();
   const searchInput = page.getByTestId('location-search-input');
 
   // Expect input to be disabled due to rate limit

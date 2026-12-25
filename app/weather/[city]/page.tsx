@@ -20,6 +20,7 @@ import {
   getNearbyCities,
 } from '@/lib/cities'
 import { slugToDisplayName, slugToSearchTerm } from '@/lib/city-slug'
+import { featuredCityLocation } from '@/lib/geocoding/featured-cities'
 import {
   buildCityPageMetadata,
   PRIORITY_SEO_CITY_SLUGS,
@@ -74,7 +75,8 @@ export default async function CityWeatherPage({ params }: PageParams) {
   const enrichment = isPredefinedCity ? getCityEnrichment(citySlug) : null
   const nearbyCities = isPredefinedCity ? getNearbyCities(citySlug) : []
   const fullLocation = cityInfo.state ? `${cityInfo.name}, ${cityInfo.state}` : cityInfo.name
-  const coordinates = (CITY_DATA as Record<string, { lat: number; lon: number } | undefined>)[citySlug]
+  const international = featuredCityLocation(citySlug)
+  const coordinates = international ?? (CITY_DATA as Record<string, { lat: number; lon: number } | undefined>)[citySlug]
 
   const webPageJsonLd = {
     '@context': 'https://schema.org',
@@ -89,7 +91,7 @@ export default async function CityWeatherPage({ params }: PageParams) {
         '@type': 'PostalAddress',
         addressLocality: cityInfo.name,
         addressRegion: cityInfo.state || undefined,
-        addressCountry: 'US',
+        addressCountry: international?.country ?? (city ? 'US' : undefined),
       },
       // schema.org has no WeatherForecast type; coordinates are what a Place can carry.
       ...(coordinates
@@ -136,9 +138,9 @@ export default async function CityWeatherPage({ params }: PageParams) {
   ) : null
 
   // Server-rendered so the page has its topic heading before the live card loads.
-  const heading = (
-    <h1 className="mb-3 font-mono text-lg font-bold uppercase tracking-wider text-primary sm:text-xl">
-      {fullLocation} Weather{isPredefinedCity ? ' & Climate Guide' : ''}
+  const heading = (loading: boolean) => (
+    <h1 style={loading ? { fontFamily: 'ui-monospace, monospace' } : undefined} className="mb-3 font-mono text-lg font-bold uppercase tracking-wider text-primary sm:text-xl">
+      {isPredefinedCity ? `${fullLocation} Weather & Climate Guide` : `${fullLocation} hourly and 7-day weather forecast`}
     </h1>
   )
 
@@ -160,11 +162,11 @@ export default async function CityWeatherPage({ params }: PageParams) {
           <div className="min-h-screen bg-background text-foreground">
             <ResponsiveContainer maxWidth="2xl" padding="md" className="pt-6">
               <div className="mb-7"><HomeLink /></div>
-              {heading}
+              {heading(true)}
               {/* Keep the guide below the initial viewport while the live
                   forecast hydrates, so already-painted reading is not pushed
                   down. The anchor keeps the static guide reachable. */}
-              <div className="min-h-screen font-mono text-sm text-muted-foreground">
+              <div className="min-h-screen text-sm text-muted-foreground" style={{ fontFamily: 'system-ui, sans-serif' }}>
                 <p>Loading live weather data...</p>
                 {climateGuide ? (
                   <a href="#city-climate-guide" className="mt-3 inline-block underline underline-offset-2">
@@ -179,8 +181,11 @@ export default async function CityWeatherPage({ params }: PageParams) {
       >
         <CityWeatherClient
           city={cityInfo}
+          catalogLocation={city && coordinates ? {
+            lat: coordinates.lat, lon: coordinates.lon, displayName: `${fullLocation}, US`, country: 'US',
+          } : international}
           citySlug={citySlug}
-          heading={heading}
+          heading={heading(false)}
           climateGuide={climateGuide}
         />
       </Suspense>

@@ -297,7 +297,7 @@ export default function EarthSciencesClient() {
           <button
             type="button"
             onClick={handleRefresh}
-            className="inline-flex items-center gap-1.5 rounded border border-destructive/50 bg-destructive/15 px-3 py-1.5 font-mono text-xs uppercase tracking-wider text-destructive hover:bg-destructive/25 transition-colors"
+            className="inline-flex items-center gap-1.5 rounded border border-destructive/50 bg-card px-3 py-1.5 font-mono text-xs uppercase tracking-wider text-foreground hover:bg-muted transition-colors"
           >
             <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Retry</span>

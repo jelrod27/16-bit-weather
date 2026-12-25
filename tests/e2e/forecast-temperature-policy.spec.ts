@@ -49,12 +49,72 @@ for (const units of ['imperial', 'metric'] as const) {
       });
       await page.goto(entry === 'home' ? '/' : '/weather/pleasanton-ca?location=37.6624%2C-121.8747');
       await dismissWarningTakeoverIfPresent(page);
-      await expect(page.getByRole('button', { name: new RegExp(`Forecast for Friday: High ${metric ? '31°C' : '89°F'}`) })).toBeVisible();
-      await expect(page.getByRole('button', { name: new RegExp(`Forecast for Saturday: High ${metric ? '27°C' : '80°F'}`) })).toBeVisible();
+      await expect(page.getByRole('button', { name: new RegExp(`Forecast for Friday.*High ${metric ? '31° *C' : '89° *F'}`) })).toBeVisible();
+      await expect(page.getByRole('button', { name: new RegExp(`Forecast for Saturday.*High ${metric ? '27° *C' : '80° *F'}`) })).toBeVisible();
       expect(forecastRequests).toBeGreaterThan(0);
       await page.getByRole('region', { name: 'Next few hours' }).getByRole('link', { name: 'Hourly details', exact: true }).click();
       await expect(page).toHaveURL(/\/hourly\?/);
       await expect(page.getByText(metric ? '30°C' : '86°F', { exact: true }).first()).toBeVisible();
+      const hours = page.locator('.hourly-forecast-card');
+      await expect(hours).toHaveCount(48);
+      await hours.last().getByRole('button').click();
+      await expect(hours.last().getByRole('button')).toHaveAttribute('aria-pressed', 'true');
     });
   }
 }
+
+for (const width of [390, 1440]) {
+  test(`forecast actions and daily details at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await stubWeatherApis(page);
+    await stubHomeHubApis(page);
+    await page.route('**/api/weather/alerts**', route => route.fulfill({ json: { alerts: [] } }));
+    await page.goto('/weather/new-york-ny?location=40.7128%2C-74.006');
+    const place = page.getByRole('button', { name: /Change location/ });
+    const share = page.getByRole('button', { name: 'Share weather' });
+    await expect(share).toBeVisible();
+    await expect(place).toContainText('New York');
+    await expect(page.getByTestId('local-warning')).toBeVisible();
+    await page.getByTestId('save-location-button').click();
+    await expect(page.getByTestId('auth-gate-modal')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await share.click();
+    await expect(page.getByRole('dialog', { name: 'Share Weather' })).toContainText('New York');
+    await page.keyboard.press('Escape');
+    const day = page.locator('.forecast-day-card').first();
+    await day.click();
+    await expect(day).toHaveAttribute('aria-expanded', 'true');
+    const details = page.getByText('DETAILED FORECAST', { exact: true });
+    await expect(details).toBeVisible();
+    if (width === 390) {
+      await expect(day.locator('xpath=following-sibling::*[1]')).toContainText('DETAILED FORECAST');
+    }
+    await day.press('Space');
+    await expect(details).toBeHidden();
+    await expect(day).toHaveAttribute('aria-expanded', 'false');
+  });
+}
+
+test('retry keeps the selected city after a provider outage', async ({ page }) => {
+  await stubWeatherApis(page);
+  await stubHomeHubApis(page);
+  await page.route('**/api/weather/alerts**', route => route.fulfill({ json: { alerts: [] } }));
+  const requests: string[] = [];
+  let unavailable = true;
+  await page.route('**/api/open-meteo/forecast**', route => {
+    requests.push(route.request().url());
+    return unavailable
+      ? route.fulfill({ status: 502, json: { error: 'Weather service unavailable' } })
+      : route.fallback();
+  });
+  await page.goto('/weather/new-york-ny');
+  const retry = page.getByRole('button', { name: 'Retry forecast' });
+  await expect(retry).toBeVisible();
+  const attempts = requests.length;
+  expect(attempts).toBeGreaterThanOrEqual(2);
+  unavailable = false;
+  await retry.click();
+  await expect(page.getByTestId('temperature-value').first()).toBeVisible();
+  expect(requests).toHaveLength(attempts + 1);
+  expect(new Set(requests).size).toBe(1);
+});

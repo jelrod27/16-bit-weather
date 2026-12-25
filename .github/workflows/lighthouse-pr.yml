@@ -20,7 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
-      NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:3499
+      SUPABASE_SERVICE_ROLE_KEY: lighthouse-local-only
       NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder-anon-key
       NEXT_PUBLIC_BASE_URL: http://localhost:3000
 
@@ -42,6 +43,11 @@ jobs:
       - name: Build app
         run: npm run build
 
+      - name: Start isolated quota store for weather requests
+        run: |
+          node scripts/lighthouse-quota.mjs &
+          curl --silent --show-error --fail --retry 12 --retry-connrefused --retry-delay 1 http://127.0.0.1:3499/ready
+
       - name: Run Lighthouse CI (desktop gate)
         run: npm run lighthouse
 
@@ -49,7 +55,15 @@ jobs:
       # manual dispatch so PRs don't wait ~2.5 extra minutes for non-blocking checks.
       - name: Run Lighthouse CI on mobile forecast, radar, and sky reading
         if: github.event_name != 'pull_request'
-        run: npm run lighthouse:mobile
+        # Only trusted manual runs and main can use the New York-only relay.
+        # Other branches run directly. PR code never receives this credential.
+        env:
+          OPEN_METEO_TRANSPORT: ${{ (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/forecast-redesign') && 'worker' || 'direct' }}
+          OPEN_METEO_WORKER_ORIGIN: https://weather-lighthouse-16bit.open-meteo.workers.dev
+          OPEN_METEO_WORKER_TOKEN: ${{ (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/forecast-redesign') && secrets.LIGHTHOUSE_WEATHER_TOKEN || '' }}
+        run: |
+          npm run lighthouse:mobile
+          node scripts/check-lighthouse-weather.mjs
 
       - name: Upload Lighthouse artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

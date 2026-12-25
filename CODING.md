@@ -110,6 +110,8 @@ Use this order:
 
 ## Styling And UI
 
+- Follow the [pass five design principles](planning/design-principles.md) for shared layouts, artwork, themes and responsive checks.
+
 - Use Tailwind CSS v4 and existing CSS custom properties.
 - Use the `cn()` utility from `@/lib/utils` for conditional classes.
 - Prefer theme variables such as `var(--bg)`, `var(--text)`, and `var(--primary)`.

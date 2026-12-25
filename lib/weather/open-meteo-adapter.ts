@@ -144,11 +144,26 @@ async function fetchForecastViaApi(
   });
   if (countryCode) forecastQuery.set('country_code', countryCode);
 
-  const forecastRes = await fetch(getApiUrl(`/api/open-meteo/forecast?${forecastQuery.toString()}`), {
-    signal: AbortSignal.timeout(10000),
-  });
-  if (!forecastRes.ok) throw new Error(`Open-Meteo proxy error: ${forecastRes.status}`);
-  return forecastRes.json();
+  const url = getApiUrl(`/api/open-meteo/forecast?${forecastQuery.toString()}`);
+  // One short recovery attempt for a cold gateway or dropped connection.
+  // Never repeat a rejected input or a rate-limited browser request.
+  for (const timeout of [9500, 4500]) {
+    const signal = AbortSignal.timeout(timeout);
+    try {
+      const response = await fetch(url, { priority: 'high', signal });
+      if (response.ok) return await response.json();
+      if (response.status === 429 || response.headers?.has('retry-after')) {
+        throw new Error('The weather service is busy. Please wait before trying again.');
+      }
+      if (![502, 503, 504].includes(response.status)) {
+        throw new Error('Unable to load this forecast. Check the location and try again.');
+      }
+      await response.body?.cancel().catch(() => {});
+    } catch (error) {
+      if (!signal.aborted && !(error instanceof TypeError)) throw error;
+    }
+  }
+  throw new Error('The forecast is temporarily unavailable. Please try again.');
 }
 
 /** Hourly needs at most three local calendar days to fill a rolling 48-hour window. */
@@ -166,52 +181,15 @@ export async function fetchHourlyViaApi(
   };
 }
 
-async function fetchForecastAndAirQualityViaApi(
-  lat: number,
-  lon: number,
-  units: UnitSystem,
-  countryCode?: string,
-): Promise<{
-  forecast: OpenMeteoForecastResponse;
-  airQuality: OpenMeteoAirQualityResponse | null;
-}> {
-  const [forecast, airQualityRes] = await Promise.all([
-    fetchForecastViaApi(lat, lon, units, 7, countryCode),
-    fetch(getApiUrl(`/api/open-meteo/air-quality?lat=${lat}&lon=${lon}`), {
+async function fetchAirQualityViaApi(lat: number, lon: number): Promise<OpenMeteoAirQualityResponse | null> {
+  try {
+    const response = await fetch(getApiUrl(`/api/open-meteo/air-quality?lat=${lat}&lon=${lon}`), {
       signal: AbortSignal.timeout(10000),
-    }).catch(() => null),
-  ]);
-
-  const airQuality = airQualityRes?.ok
-    ? ((await airQualityRes.json()) as OpenMeteoAirQualityResponse)
-    : null;
-
-  return { forecast, airQuality };
-}
-
-async function fetchForecastAndAirQualityDirect(
-  lat: number,
-  lon: number,
-  temperatureUnit: 'celsius' | 'fahrenheit',
-  windSpeedUnit: 'kmh' | 'mph',
-  precipitationUnit: 'mm' | 'inch',
-  countryCode?: string,
-): Promise<{
-  forecast: OpenMeteoForecastResponse;
-  airQuality: OpenMeteoAirQualityResponse | null;
-}> {
-  const [forecast, airQuality] = await Promise.all([
-    fetchOpenMeteoForecast(lat, lon, {
-      countryCode,
-      forecastDays: 7,
-      temperatureUnit,
-      windSpeedUnit,
-      precipitationUnit,
-    }),
-    fetchOpenMeteoAirQuality(lat, lon).catch(() => null),
-  ]);
-
-  return { forecast, airQuality };
+    });
+    return response.ok ? await response.json() : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function buildWeatherDataFromOpenMeteo(
@@ -219,7 +197,8 @@ export async function buildWeatherDataFromOpenMeteo(
   lon: number,
   displayName: string,
   unitSystem: 'metric' | 'imperial',
-  countryCode?: string
+  countryCode?: string,
+  onForecast?: (weather: WeatherData) => void,
 ): Promise<WeatherData> {
   const resolvedCountry = countryCode || 'US';
   const temperatureUnit = unitSystem === 'metric' ? 'celsius' as const : 'fahrenheit' as const;
@@ -240,22 +219,14 @@ export async function buildWeatherDataFromOpenMeteo(
         }))
       : null;
 
-  // Client must keep same-origin /api proxies (CSP + rate limit).
-  // Server calls lib/open-meteo directly to avoid HTTP self-proxy / VERCEL_URL hops.
-  const { forecast, airQuality } = onServer
-    ? await fetchForecastAndAirQualityDirect(
-        lat,
-        lon,
-        temperatureUnit,
-        windSpeedUnit,
-        precipitationUnit,
-        countryCode,
-      )
-    : await fetchForecastAndAirQualityViaApi(lat, lon, unitSystem, countryCode);
-
-  const pollenData = pollenPromise
-    ? await pollenPromise
-    : pollenFromAirQuality(airQuality);
+  const airQualityPromise = onServer
+    ? fetchOpenMeteoAirQuality(lat, lon).catch(() => null)
+    : fetchAirQualityViaApi(lat, lon);
+  const forecast = onServer
+    ? await fetchOpenMeteoForecast(lat, lon, {
+        countryCode, forecastDays: 7, temperatureUnit, windSpeedUnit, precipitationUnit,
+      })
+    : await fetchForecastViaApi(lat, lon, unitSystem, 7, countryCode);
 
   const current = forecast.current;
   const daily = forecast.daily;
@@ -283,8 +254,6 @@ export async function buildWeatherDataFromOpenMeteo(
     : 'N/A';
 
   const uvIndex = Math.round(current?.uv_index ?? 0);
-  const aqi = airQuality?.current?.us_aqi ?? 0;
-  const aqiCategory = getAQIDescription(aqi);
   let moonPhase = forecast.moonPhase ?? null;
   if (onServer) {
     try {
@@ -347,7 +316,7 @@ export async function buildWeatherDataFromOpenMeteo(
     }
   }
 
-  return {
+  const readings = {
     currentDate: current?.time?.split('T')[0] ?? daily?.time?.[0],
     location: displayName,
     country: resolvedCountry,
@@ -367,10 +336,24 @@ export async function buildWeatherDataFromOpenMeteo(
     forecast: forecastDays,
     moonPhase,
     uvIndex,
-    aqi,
-    aqiCategory,
-    pollen: pollenData,
     hourlyForecast,
+  };
+
+  // Render the forecast as soon as it is usable. Only the completed result
+  // is returned to the session cache, so pending readings never persist.
+  if (onForecast && forecastDays.length) {
+    onForecast({
+      ...readings, environmentPending: true, aqi: null,
+      pollen: { tree: {}, grass: {}, weed: {} },
+    });
+  }
+  const [airQuality, pollen] = await Promise.all([airQualityPromise, pollenPromise]);
+  const aqi = airQuality?.current?.us_aqi ?? null;
+  return {
+    ...readings,
+    aqi,
+    aqiCategory: aqi == null ? undefined : getAQIDescription(aqi),
+    pollen: pollen ?? pollenFromAirQuality(airQuality),
   };
 }
 

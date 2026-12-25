@@ -252,9 +252,9 @@ export default function AirportMiseryBoard({ className }: AirportMiseryBoardProp
       {/* Error state */}
       {error && !isLoading && (
         <div
-          className="m-4 p-4 border-4 font-mono text-sm flex items-start gap-2"
+          className="m-4 p-4 rounded-lg border font-mono text-sm flex items-start gap-2"
           style={{
-            color: 'var(--severity-extreme)',
+            color: 'var(--text)',
             backgroundColor: 'var(--severity-extreme-bg)',
             borderColor: 'var(--severity-extreme)',
           }}
@@ -404,7 +404,7 @@ export default function AirportMiseryBoard({ className }: AirportMiseryBoardProp
 
       {/* Footer */}
       <div
-        className="px-4 py-2 border-t border-subtle font-mono text-[10px] uppercase tracking-wider opacity-60 text-center"
+        className="px-4 py-2 border-t border-subtle font-mono text-xs text-center"
         style={{ color: 'var(--text)' }}
       >
         METAR + SIGMET/AIRMET via NOAA AWC. Misery score is illustrative; not for flight planning.

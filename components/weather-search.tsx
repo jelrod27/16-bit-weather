@@ -11,7 +11,8 @@
  */
 
 
-import { useState, useEffect, useRef } from "react"
+import ForecastIcon from "@/components/weather-icon-modern"
+import { useId, useState, useEffect, useRef } from "react"
 import { Search, MapPin, X } from "lucide-react"
 import { LoadingSpinner } from "@/components/ui/loading-state"
 import { Button } from "@/components/ui/button"
@@ -188,23 +189,16 @@ export default function WeatherSearch({
     })
   }
 
+  const inputId = useId()
   const controlsDisabled = isLoading || isDisabled
 
   return (
-    <div className="mb-4 sm:mb-6 w-full max-w-2xl mx-auto">
+    <div className={cn('mx-auto mb-4 w-full', compactLocationPrompt ? 'max-w-lg pt-8 sm:pt-16' : 'max-w-2xl')}>
       {compactLocationPrompt ? (
-        <div className="mb-3 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-          <button
-            type="button"
-            onClick={handleLocationClick}
-            disabled={controlsDisabled || isAutoDetecting}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded px-2 font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:no-underline disabled:opacity-70"
-            aria-label={isAutoDetecting ? 'Waiting for location access' : 'Use my location'}
-          >
-            <MapPin className="size-4" aria-hidden="true" />
-            {isAutoDetecting ? 'Waiting for location…' : 'Use my location'}
-          </button>
-          <span>{isAutoDetecting ? 'or search below anytime' : 'or search below'}</span>
+        <div className="mb-6 px-2 sm:px-0">
+          <div aria-hidden="true"><ForecastIcon condition="Drizzle" className="mb-4 w-28" /></div>
+          <h2 className="text-3xl font-bold tracking-tight">Find your forecast</h2>
+          <p className="mt-2 text-muted-foreground">Check the next few hours, open local radar or learn what’s happening in the sky.</p>
         </div>
       ) : <p className="mb-2 sm:mb-3 text-center px-2 text-xs sm:text-sm text-muted-foreground leading-relaxed">
         <span className="hidden sm:inline">
@@ -222,8 +216,10 @@ export default function WeatherSearch({
 
       {/* Search Form - Mobile optimized */}
       <form onSubmit={handleSubmit} className="mb-3 sm:mb-4 px-2 sm:px-0">
+        {compactLocationPrompt && <label htmlFor={inputId} className="mb-2 block text-sm font-semibold">City or ZIP code</label>}
         <div className="relative">
           <Input
+            id={inputId}
             type="text"
             data-testid="location-search-input"
             value={searchTerm}
@@ -265,8 +261,7 @@ export default function WeatherSearch({
               </Button>
             )}
 
-            {/* Search button */}
-            <Button
+            {!compactLocationPrompt && <Button
               type="submit"
               variant="ghost"
               size="icon"
@@ -284,7 +279,7 @@ export default function WeatherSearch({
               ) : (
                 <Search className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
               )}
-            </Button>
+            </Button>}
           </div>
 
           {/* City Autocomplete */}
@@ -297,7 +292,26 @@ export default function WeatherSearch({
             onVisibilityChange={setShowAutocomplete}
           />
         </div>
+        {compactLocationPrompt && <Button type="submit" aria-label={isLoading ? 'Searching...' : 'Search for weather'}
+          disabled={controlsDisabled || !searchTerm.trim()} className="mt-4 min-h-12 w-full bg-primary text-base text-primary-foreground disabled:opacity-100">
+          {isLoading ? 'Searching…' : 'Search for weather →'}
+        </Button>}
       </form>
+      {compactLocationPrompt && (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2 text-sm text-muted-foreground sm:px-0">
+          <button
+            type="button"
+            onClick={handleLocationClick}
+            disabled={controlsDisabled || isAutoDetecting}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:no-underline disabled:opacity-70"
+            aria-label={isAutoDetecting ? 'Waiting for location access' : 'Use my location'}
+          >
+            <MapPin className="size-4" aria-hidden="true" />
+            {isAutoDetecting ? 'Waiting for location…' : 'Use my location'}
+          </button>
+          {isAutoDetecting && <span>or search anytime</span>}
+        </div>
+      )}
 
       {/* Location Button - Mobile friendly */}
       {!hideLocationButton && !compactLocationPrompt && onLocationSearch && (
@@ -323,12 +337,8 @@ export default function WeatherSearch({
 
       {/* Error Display - Mobile responsive */}
       {(error || rateLimitError) && (
-        <div role="alert" className={`p-3 sm:p-4 mx-2 sm:mx-0 ${themeClasses.errorBg} border ${themeClasses.errorText}
-                      text-xs sm:text-sm text-center pixel-font ${themeClasses.specialBorder}`}>
-          <div className="flex items-center justify-center gap-2 mb-2 sm:mb-3">
-            <span>!</span>
-            <span className="uppercase tracking-wider break-words">{error || rateLimitError}</span>
-          </div>
+        <div role="alert" className="mx-2 border-l-2 border-primary px-3 py-1 text-sm text-foreground sm:mx-0">
+          <p className="break-words">{error || rateLimitError}</p>
 
           {/* Interactive suggestions based on error type */}
           {error?.includes('not found') && (

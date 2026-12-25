@@ -29,3 +29,12 @@ it.each(['http', 'network'])('stops %s retry backoff at the caller deadline', as
     await result
   }
 })
+
+it('preserves network retries but stops at a quota refusal when requested', async () => {
+  const provider = jest.fn().mockRejectedValueOnce(new TypeError('fetch failed'))
+    .mockResolvedValue(new Response(null, { status: 429 }))
+  global.fetch = provider
+  const result = await fetchWithTimeout('https://example.test/forecast', { retryOnRateLimit: false, baseBackoffMs: 1 })
+  expect(result.status).toBe(429)
+  expect(provider).toHaveBeenCalledTimes(2)
+})

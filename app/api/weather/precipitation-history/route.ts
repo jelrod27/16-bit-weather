@@ -3,18 +3,22 @@
  *
  * Precipitation History API Route
  * Fetches 24-hour precipitation totals using Open-Meteo
- * Available for all users with 1-hour cache TTL
+ * Available for all users with 15-minute cache TTL
  */
 
-import type { NextRequest} from 'next/server';
+import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
-import { createTtlCache } from '@/lib/cache/ttl-cache';
-import { fetchOpenMeteoForecast } from '@/lib/open-meteo';
+import { createWeatherCache } from '@/lib/cache/weather-cache';
+import { ProviderBusyError } from '@/lib/weather/open-meteo-backoff';
+import { fetchPrecipitationHistory } from '@/lib/open-meteo';
 import { isExpectedUpstreamHttpError, logRouteError } from '@/lib/error-utils'
 import { ApiError, withApiRoute } from '@/lib/api/with-api-route'
 
 // 15 minutes — precipitation changes fast during active rain.
-const precipitationCache = createTtlCache<PrecipitationResponse>({ ttlMs: 15 * 60 * 1000 });
+const history = createWeatherCache<{
+  forecast: Awaited<ReturnType<typeof fetchPrecipitationHistory>>;
+  receivedAt: number;
+}>({ name: 'rain', ttlMs: 15 * 60_000, maxEntries: 250 });
 
 interface PrecipitationResponse {
   currentRain: number;
@@ -36,11 +40,9 @@ function mmToInches(mm: number): number {
   return Math.round((mm / 25.4) * 100) / 100;
 }
 
-export async function GET(request: NextRequest) {
+export async function GET(request: NextRequest): Promise<NextResponse> {
   return withApiRoute(request, async ({ rateLimitHeaders }) => {
     try {
-      // Check rate limit first
-
       const sp = request.nextUrl.searchParams;
       const lat = sp.get('lat');
       const lon = sp.get('lon');
@@ -52,40 +54,30 @@ export async function GET(request: NextRequest) {
         );
       }
 
-      const latitude = parseFloat(lat);
-      const longitude = parseFloat(lon);
+      const latitude = Number(lat);
+      const longitude = Number(lon);
 
-      if (Number.isNaN(latitude) || Number.isNaN(longitude)) {
+      if (!lat.trim() || !lon.trim() || !Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) {
         return NextResponse.json(
           { error: 'Invalid coordinates' },
           { status: 400 }
         );
       }
 
-      // Check cache
-      const cacheKey = `${latitude.toFixed(2)},${longitude.toFixed(2)}`;
-      const cached = precipitationCache.get(cacheKey);
-
-      if (cached) {
-        return NextResponse.json(cached, {
-          headers: {
-            'X-Cache': 'HIT',
-            'Cache-Control': 'private, max-age=900',
-            ...rateLimitHeaders,
-          },
-        });
-      }
-
-      // Fetch from Open-Meteo with past_days=1 + forecast_days=1
-      // This gives us yesterday + today in daily/hourly arrays (chronological order)
-      // Hourly data spans yesterday midnight → today end, covering a full 24h rolling window
-      const forecast = await fetchOpenMeteoForecast(latitude, longitude, {
-        pastDays: 1,
-        forecastDays: 1,
-        temperatureUnit: 'fahrenheit',
-        windSpeedUnit: 'mph',
-        precipitationUnit: 'mm', // We convert to inches ourselves for precision
-      });
+      const cacheKey = `${latitude},${longitude}`;
+      const cached = history.get(cacheKey);
+      const { forecast, receivedAt } = cached ?? await history.load(cacheKey, async () => {
+        const data = await fetchPrecipitationHistory(latitude, longitude);
+        // Missing totals must never be presented as zero rain or snow.
+        const required = [data.current?.temperature_2m, data.current?.precipitation, data.utc_offset_seconds,
+          ...[0, 1].flatMap(i => [data.daily?.precipitation_sum?.[i], data.daily?.temperature_2m_max?.[i]])];
+        if (data.daily?.time?.length !== 2 || !required.every(Number.isFinite)) {
+          throw new ApiError(502, 'Incomplete precipitation data');
+        }
+        return { forecast: data, receivedAt: Date.now() };
+      }, ({ forecast: data }) => data.hourly?.time?.length >= 24 &&
+        data.hourly.precipitation?.length === data.hourly.time.length &&
+        data.hourly.precipitation.every(Number.isFinite));
 
       const current = forecast.current;
       const daily = forecast.daily;
@@ -136,7 +128,8 @@ export async function GET(request: NextRequest) {
           // Convert location-local timestamp to true UTC epoch
           const hourMs = new Date(hourly.time[i] + 'Z').getTime() - utcOffsetMs;
           if (hourMs >= oneDayAgo && hourMs <= nowMs) {
-            const precipMm = hourly.precipitation[i] ?? 0;
+            const precipMm = hourly.precipitation[i];
+            if (!Number.isFinite(precipMm)) continue;
             // Per-hour snow classification using hourly temperature if available
             const hourTempF = hourly.temperature_2m?.[i];
             const hourIsSnow = hourTempF != null ? hourTempF <= 32 : currentTempF <= 32;
@@ -167,7 +160,6 @@ export async function GET(request: NextRequest) {
         snow24h = todaySnow + yesterdaySnow;
       }
 
-      const dataAvailable = daily?.time != null && daily.time.length > 0;
 
       const precipitationData: PrecipitationResponse = {
         currentRain,
@@ -178,27 +170,24 @@ export async function GET(request: NextRequest) {
         yesterdayRain,
         todaySnow,
         yesterdaySnow,
-        lastUpdated: new Date().toISOString(),
+        lastUpdated: new Date(receivedAt).toISOString(),
         dataSource: 'day_summary',
-        dataAvailable,
+        dataAvailable: true,
         dataQuality: hourlyHasFullCoverage ? 'full' : 'partial',
       };
 
-      // Only cache successful responses
-      if (dataAvailable) {
-        precipitationCache.set(cacheKey, precipitationData);
-      }
-
+      const remaining = Math.max(0, 900 - Math.ceil((Date.now() - receivedAt) / 1000));
       return NextResponse.json(precipitationData, {
         headers: {
-          'X-Cache': 'MISS',
-          'Cache-Control': 'private, max-age=900',
+          'X-Cache': cached ? 'HIT' : 'MISS',
+          'Cache-Control': hourlyHasFullCoverage ? `private, max-age=${remaining}` : 'no-store',
           ...rateLimitHeaders,
         },
       });
 
     } catch (error) {
-      if (isExpectedUpstreamHttpError(error)) {
+      if (error instanceof ApiError) throw error;
+      if (error instanceof ProviderBusyError || isExpectedUpstreamHttpError(error)) {
         throw new ApiError(502, 'Failed to fetch precipitation data');
       }
       logRouteError('Precipitation API', error);

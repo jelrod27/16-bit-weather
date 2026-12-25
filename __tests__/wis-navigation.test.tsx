@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import Navigation from '@/components/navigation'
 
 jest.mock('next/navigation', () => ({ usePathname: () => '/' }))
@@ -20,6 +20,8 @@ it('shares one poll, skips hidden tabs, resumes when due and stops on unmount', 
   })
   const view = render(<Navigation />)
   await act(async () => { await jest.advanceTimersByTimeAsync(0) })
+  expect(screen.getByText('25')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Toggle navigation menu' }))
   expect(screen.getAllByText('25')).toHaveLength(2)
   expect(global.fetch).toHaveBeenCalledTimes(1)
 

@@ -58,14 +58,14 @@ export default function SPCOutlookTabs() {
         <span className="text-xs font-mono text-muted-foreground">Storm Prediction Center</span>
       </div>
 
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         {DAYS.map((d) => (
           <button
             key={d}
             type="button"
             onClick={() => handleDayChange(d)}
             className={cn(
-              'px-4 py-2 rounded-lg font-mono text-sm font-bold transition-colors',
+              'min-h-11 px-4 py-2 rounded-lg font-mono text-sm font-bold transition-colors',
               day === d
                 ? 'bg-primary text-primary-foreground'
                 : 'bg-card/50 text-muted-foreground hover:bg-card/80 border border-border'
@@ -76,14 +76,14 @@ export default function SPCOutlookTabs() {
         ))}
       </div>
 
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         {availableTypes.map((t) => (
           <button
             key={t}
             type="button"
             onClick={() => setType(t)}
             className={cn(
-              'px-4 py-2 rounded-lg font-mono text-xs font-bold transition-colors',
+              'min-h-11 px-2 sm:px-4 py-2 rounded-lg font-mono text-xs font-bold transition-colors',
               type === t
                 ? 'bg-primary/20 text-primary border border-primary/50'
                 : 'bg-card/50 text-muted-foreground hover:bg-card/80 border border-border'

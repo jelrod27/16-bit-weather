@@ -34,6 +34,7 @@ interface CorridorsResponse {
   corridors: CorridorData[];
   worstCorridors: CorridorData[];
   forecastDay: number;
+  retryIn?: number;
   fetchedAt: string;
 }
 
@@ -224,7 +225,7 @@ function DriveContent({ day }: { day: TripDay }): React.JSX.Element {
 
     setIsLoading(true);
     setError(null);
-    setData(null);
+    setData(previous => previous?.forecastDay === forecastDay ? previous : null);
     try {
       const res = await fetch(`/api/travel/corridors?day=${forecastDay}`, { signal: controller.signal });
       if (!res.ok) throw new Error('Failed to fetch corridor data');
@@ -250,6 +251,22 @@ function DriveContent({ day }: { day: TripDay }): React.JSX.Element {
     return () => abortRef.current?.abort();
   }, []);
 
+  // One recovery attempt for a visible, throttled map. A day change or
+  // unmount cancels it. Never poll a provider that keeps refusing requests.
+  const retried = useRef(false);
+  useEffect(() => {
+    retried.current = false;
+  }, [day]);
+  useEffect(() => {
+    if (!data?.retryIn || data.retryIn > 3600 || data.forecastDay !== day || !inView || retried.current) return;
+    const timer = window.setTimeout(() => {
+      if (document.hidden) return;
+      retried.current = true;
+      void fetchCorridors(day);
+    }, data.retryIn * 1000);
+    return () => window.clearTimeout(timer);
+  }, [data, day, inView, fetchCorridors]);
+
   const currentData = data?.forecastDay === day ? data : null;
   const loadingCurrentDay = isLoading || (data !== null && data.forecastDay !== day);
 
@@ -269,6 +286,11 @@ function DriveContent({ day }: { day: TripDay }): React.JSX.Element {
         )}
       </div>
 
+      {currentData?.retryIn && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Road weather is temporarily limited. Unsampled sections have unknown conditions.
+        </p>
+      )}
       {!error && (<>
         {currentData && <p className="text-xs font-mono text-muted-foreground">{day === 0 ? 'Current conditions at sampled points.' : 'Midday forecast samples for the selected day; not a departure-time prediction.'} {currentData.corridors.filter(c => c.coverage.available < c.coverage.total).length} corridors have incomplete coverage. Route averages use available points only. Fetched <time dateTime={currentData.fetchedAt}>{new Date(currentData.fetchedAt).toLocaleString()}</time>.</p>}
         <WorstCorridors corridors={currentData?.worstCorridors ?? []} isLoading={loadingCurrentDay} />

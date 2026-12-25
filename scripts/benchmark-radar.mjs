@@ -30,7 +30,7 @@ const frame = weather.radar.past.at(-1)
 if (!/^\/v2\/radar\/[a-z0-9]+$/i.test(frame.path)) throw new Error('Invalid radar path')
 const iso = new Date(frame.time * 1000).toISOString()
 const stamp = iso.slice(0, 16).replace(/\D/g, '')
-const archive = 'https://mesonet.agron.iastate.edu/archive/data/' + iso.slice(0, 10).replaceAll('-', '/') + '/GIS/uscomp/'
+const archive = 'https://iem.weather.im/archive/data/' + iso.slice(0, 10).replaceAll('-', '/') + '/GIS/uscomp/'
 const mosaic = 'n0q_' + stamp
 const image = await sample(mosaic + '.png', archive + mosaic + '.png')
 const world = (await sample(mosaic + '.wld', archive + mosaic + '.wld')).toString().trim().split(/\s+/).map(Number)
@@ -58,12 +58,15 @@ for (const [city, lat, lon, z, x0, y0] of [
   const iemM = [dx * meters * Math.cos(radians), -dy * meters]
   console.error({ city, rainViewerM: Math.round(rainViewerM), tileBytes: tile.length, iemM: iemM.map(Math.round) })
   if (!capture) continue
-  // Buffer for both test viewports including areas under the controls.
-  for (let col = x0; col < x0 + 4; col++) {
-    for (let row = y0; row < y0 + 3; row++) {
-      const name = 'map-' + z + '-' + col + '-' + row + '.pbf'
-      const url = tiles[0].replace('{z}', z).replace('{x}', col).replace('{y}', row)
-      await sample(name, url)
+  // Include parent tiles for compact maps between whole zoom levels.
+  for (const scale of [1, 2]) {
+    const level = scale === 1 ? z : z - 1
+    for (let col = Math.floor(x0 / scale); col <= Math.floor((x0 + 3) / scale); col++) {
+      for (let row = Math.floor(y0 / scale); row <= Math.floor((y0 + 2) / scale); row++) {
+        const name = 'map-' + level + '-' + col + '-' + row + '.pbf'
+        const url = tiles[0].replace('{z}', level).replace('{x}', col).replace('{y}', row)
+        await sample(name, url)
+      }
     }
   }
 }

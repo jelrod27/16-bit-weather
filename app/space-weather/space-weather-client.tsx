@@ -9,6 +9,7 @@
 
 'use client';
 
+import { SectionTitle } from '@/components/section-title'
 import React, { useEffect, useState, useCallback, startTransition } from 'react';
 import { cn } from '@/lib/utils';
 import { themeTokens } from '@/lib/theme-tokens';
@@ -150,15 +151,9 @@ export default function SpaceWeatherClient({ children }: { children?: React.Reac
       <div className={cn('container mx-auto px-4 py-8', themeClasses.background, styles.monitor)}>
         {/* Header Section */}
         <div className="mb-8">
-          <h1
-            className={cn(
-              'text-3xl sm:text-4xl md:text-5xl font-extrabold mb-4 font-mono',
-              themeClasses.accentText,
-              themeClasses.glow
-            )}
-          >
-            Space Weather Monitor
-          </h1>
+          <SectionTitle scene="space">
+            <h1>Space Weather Monitor</h1>
+          </SectionTitle>
           <p className={cn('text-base sm:text-lg font-mono max-w-3xl', themeClasses.text)}>
             Live solar flare monitor and space weather tracker — Kp index, solar wind,
             geomagnetic storm alerts, and aurora forecast from NOAA SWPC, NASA SDO, and

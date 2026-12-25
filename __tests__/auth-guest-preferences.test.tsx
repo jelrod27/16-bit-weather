@@ -72,3 +72,27 @@ it('still resets mirrored account settings on a signed-out notification', async 
   await act(async () => { await callback('SIGNED_OUT', null) })
   expect(userCacheService.getPreferences()?.settings).toMatchObject({ units: 'imperial', auto_location: true })
 })
+
+it('schedules guest weather auth for idle time but restores cookie sessions immediately', async () => {
+  const idle = jest.fn(() => 7)
+  const cancel = jest.fn()
+  const prior = [window.requestIdleCallback, window.cancelIdleCallback] as const
+  const path = window.location.pathname
+  window.requestIdleCallback = idle
+  window.cancelIdleCallback = cancel
+  try {
+    window.history.replaceState({}, '', '/radar')
+    const guest = render(<AuthProvider><AuthProbe /></AuthProvider>)
+    expect(idle).toHaveBeenCalledTimes(1)
+    guest.unmount()
+    expect(cancel).toHaveBeenCalledWith(7)
+    document.cookie = 'sb-example-auth-token.0=test; Path=/'
+    render(<AuthProvider><AuthProbe /></AuthProvider>)
+    await screen.findByText('Guest ready')
+    expect(idle).toHaveBeenCalledTimes(1)
+  } finally {
+    document.cookie = 'sb-example-auth-token.0=; Max-Age=0; Path=/'
+    window.history.replaceState({}, '', path)
+    ;[window.requestIdleCallback, window.cancelIdleCallback] = prior
+  }
+})

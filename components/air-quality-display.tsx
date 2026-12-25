@@ -44,7 +44,8 @@ interface PollutantData {
 }
 
 interface AirQualityDisplayProps {
-  aqi: number
+  aqi: number | null
+  pending?: boolean
   theme: ThemeType
   className?: string
   minimal?: boolean
@@ -61,7 +62,7 @@ const POLLUTANT_ITEMS: { label: string; key: keyof PollutantData; unit: string }
   { label: 'CO', key: 'carbon_monoxide', unit: 'μg/m³' },
 ]
 
-export function AirQualityDisplay({ aqi, theme, className, minimal = false, pollutants }: AirQualityDisplayProps): ReactElement {
+export function AirQualityDisplay({ aqi, pending, theme, className, minimal = false, pollutants }: AirQualityDisplayProps): ReactElement {
   // Theme-aware styles using CSS variables
   const styles = minimal
     ? {
@@ -75,7 +76,7 @@ export function AirQualityDisplay({ aqi, theme, className, minimal = false, poll
         border: 'border-border'
       };
 
-  const hasAqi = Number.isFinite(aqi) && aqi >= 0;
+  const hasAqi = aqi != null && Number.isFinite(aqi) && aqi >= 0;
 
   // Check if we have any pollutant data to show
   const hasPollutants = pollutants && Object.values(pollutants).some(v => v != null && Number.isFinite(v) && v >= 0);
@@ -102,12 +103,12 @@ export function AirQualityDisplay({ aqi, theme, className, minimal = false, poll
 
       {/* AQI Value and Description */}
       <p className={cn("text-lg font-bold mb-3", hasAqi ? getAQIColor(aqi, isLightTheme(theme)) : 'text-muted-foreground', minimal ? "text-base mb-2" : "min-h-12")}>
-        {hasAqi ? `${aqi} - ${getAQIDescription(aqi)}` : 'Air quality unavailable'}
+        {hasAqi ? `${aqi} - ${getAQIDescription(aqi)}` : pending ? 'Loading air quality…' : 'Air quality unavailable'}
       </p>
 
       {/* Horizontal AQI Color Bar */}
       {hasAqi && <div className="mb-3">
-        <div className="relative w-full h-4 rounded-full overflow-hidden border border-gray-400/50">
+        <div className="aqi-track relative w-full h-4 rounded-full overflow-hidden border border-gray-400/50">
           {/* Color segments */}
           <div className="absolute inset-0 flex">
             {AQI_COLOR_SEGMENTS.map((segment, index) => (
@@ -142,7 +143,7 @@ export function AirQualityDisplay({ aqi, theme, className, minimal = false, poll
 
       {/* Health Recommendation */}
       <p className={cn("text-sm font-medium mb-2", styles.text, minimal && "text-xs line-clamp-2")}>
-        {hasAqi ? getAQIRecommendation(aqi) : 'No current air quality reading is available for this location.'}
+        {hasAqi ? getAQIRecommendation(aqi) : pending ? null : 'No current air quality reading is available for this location.'}
       </p>
 
       {/* Pollutant Breakdown */}
@@ -167,7 +168,7 @@ export function AirQualityDisplay({ aqi, theme, className, minimal = false, poll
 
       {/* EPA AQI Legend - Updated */}
       {!minimal && (
-        <div className="mt-auto pt-3">
+        <div className="aqi-legend mt-auto pt-3">
           <p className={cn("border-t pt-3 text-xs font-medium", styles.text, styles.border)}>EPA Air Quality Index • Lower = Better</p>
         </div>
       )}

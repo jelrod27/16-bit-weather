@@ -19,18 +19,27 @@ import WeatherSearch from '@/components/weather-search'
 import { useTheme } from '@/components/theme-provider'
 import { Loader2 } from 'lucide-react'
 import { ResponsiveContainer } from '@/components/responsive-container'
-import { WeatherDisplay } from '@/components/weather-display'
+import dynamic from 'next/dynamic'
 import SaveLocationButton from '@/components/weather/save-location-button'
 import { locationInputToSlug } from '@/lib/city-slug'
 import { useHubLocation } from '@/hooks/use-hub-location'
+import type { GeocodedLocation } from '@/lib/weather/weather-geocoding'
 import { useCityWeatherSession } from '@/hooks/useCityWeatherSession'
 import { usePrecipitationHistory } from '@/hooks/usePrecipitationHistory'
-import dynamic from 'next/dynamic'
+import { ForecastLocation } from '@/components/weather/forecast-location'
 
-const HomeHub = dynamic(() => import('@/components/home/home-hub'), {
-  ssr: false,
-  loading: () => <div className="mt-4 h-16 animate-pulse rounded-md bg-gray-800/30" aria-hidden />,
+const WeatherDisplay = dynamic(() => import('@/components/weather-display').then(mod => mod.WeatherDisplay), {
+  loading: WeatherLoading,
 })
+
+function WeatherLoading(): JSX.Element {
+  return (
+    <div className="flex justify-center items-center pt-8" role="status">
+      <Loader2 className="h-8 w-8 animate-spin text-weather-primary" />
+      <span className="ml-2 text-weather-text">Loading weather data...</span>
+    </div>
+  )
+}
 
 interface CityWeatherClientProps {
   city: {
@@ -45,12 +54,13 @@ interface CityWeatherClientProps {
       patterns: string
     }
   }
+  catalogLocation?: GeocodedLocation
   citySlug: string
   heading?: ReactNode
   climateGuide?: ReactNode
 }
 
-export default function CityWeatherClient({ city, citySlug, heading, climateGuide }: CityWeatherClientProps): JSX.Element {
+export default function CityWeatherClient({ city, citySlug, catalogLocation, heading, climateGuide }: CityWeatherClientProps): JSX.Element {
   const router = useRouter()
   const searchParams = useSearchParams()
   const routedLocation = searchParams.get('location')?.trim()
@@ -60,14 +70,27 @@ export default function CityWeatherClient({ city, citySlug, heading, climateGuid
     weather,
     loading,
     error,
+    retry,
     handleLocationSearch,
-  } = useCityWeatherSession(routedLocation || city.searchTerm)
+  } = useCityWeatherSession(
+    routedLocation || city.searchTerm,
+    routedLocation ? undefined : catalogLocation,
+  )
 
+  // Keep the location row in place while the forecast loads. A routed pin
+  // can override this slug, so never label it with the slug's city.
+  const location = loading && !routedLocation ? city.searchTerm : !error && !loading ? weather?.location : undefined
   const precipitation = usePrecipitationHistory(
     weather?.coordinates?.lat,
     weather?.coordinates?.lon,
   )
   const hubLocation = useHubLocation(weather)
+  // Fetch the display code alongside the network request, before the readings arrive.
+  useEffect(() => {
+    void import('@/components/weather-display').catch(() => {
+      // The dynamic component handles loading errors when it mounts.
+    })
+  }, [])
   const [selectedDay, setSelectedDay] = useState<number | null>(null)
 
   useEffect(() => {
@@ -84,65 +107,66 @@ export default function CityWeatherClient({ city, citySlug, heading, climateGuid
   return (
     <PageWrapper
       weatherLocation={weather?.location}
+      weatherCoordinates={loading ? (routedLocation ? undefined : catalogLocation) : weather?.coordinates}
       weatherTemperature={weather?.temperature}
       weatherUnit={weather?.unit}
     >
       <div className="min-h-screen bg-gradient-to-b from-[hsl(var(--background))] to-[hsl(var(--card))]">
         <ResponsiveContainer maxWidth="2xl" padding="md">
 
-          {routedLocation ? (
-            <h1 className="mb-3 font-mono text-lg font-bold uppercase tracking-wider text-primary sm:text-xl">
-              {weather && !loading && !error ? `${weather.location} Weather` : 'Weather Forecast'}
-            </h1>
-          ) : heading}
-
-          <WeatherSearch
-            key={citySlug}
-            onSearch={handleSearch}
-            onLocationSearch={handleLocationSearch}
-            isLoading={loading}
-            error={error}
-            rateLimitError=""
-            isDisabled={false}
-            hideLocationButton={true}
-          />
-
-          {/* The rail's location is derived from the weather fetch, so it
-              renders nothing until that resolves and then appears at full
-              height, shoving the live card and the climate guide down. It
-              always arrives on a city page, so hold its slot from first paint:
-              the chip strip plus its heading and margins. */}
-          <div className="min-h-[10rem]">
-            <HomeHub userLocation={hubLocation} />
+          <div className={location ? 'sr-only' : undefined}>
+            {routedLocation ? (
+              <h1 className="mb-3 font-mono text-lg font-bold uppercase tracking-wider text-primary sm:text-xl">
+                {weather && !loading && !error ? `${weather.location} Weather` : 'Weather Forecast'}
+              </h1>
+            ) : heading}
           </div>
+
+          <ForecastLocation
+            key={routedLocation || citySlug}
+            location={location}
+            weather={loading ? undefined : weather ?? undefined}
+            actions={!loading && !error && weather && (
+              <SaveLocationButton
+                weather={weather}
+                cityName={routedLocation ? weather.location.split(',')[0].trim() : city.name}
+                state={routedLocation ? undefined : city.state}
+              />
+            )}
+          >
+            <WeatherSearch
+              onSearch={handleSearch}
+              onLocationSearch={handleLocationSearch}
+              isLoading={loading}
+              error={error}
+              hideLocationButton
+            />
+            {error && !loading && (
+              <button
+                type="button"
+                onClick={retry}
+                className="mr-4 min-h-11 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground"
+              >
+                Retry forecast
+              </button>
+            )}
+            {!routedLocation && climateGuide && (
+              <a href="#city-climate-guide" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">
+                Read the climate guide for {city.name}
+              </a>
+            )}
+          </ForecastLocation>
 
           {/* Keep the guide below the initial viewport while weather loads.
               A fixed 480px slot lets it briefly paint on tall desktop screens
               before the full forecast pushes it down. */}
           <div className="min-h-[max(480px,100vh)]">
-            {loading && (
-              <div className="flex justify-center items-center mt-8">
-                <Loader2 className="h-8 w-8 animate-spin text-weather-primary" />
-                <span className="ml-2 text-weather-text">Loading weather data...</span>
-              </div>
-            )}
-
-            {error && (
-              <div className="text-weather-danger text-center mt-4">
-                {error}
-              </div>
-            )}
+            {loading && <WeatherLoading />}
 
             {weather && !loading && !error && (
               <div id="live-weather" className="scroll-mt-24">
-                <div className="flex justify-end mb-2">
-                  <SaveLocationButton
-                    weather={weather}
-                    cityName={routedLocation ? weather.location.split(',')[0].trim() : city.name}
-                    state={routedLocation ? undefined : city.state}
-                  />
-                </div>
                 <WeatherDisplay
+                  hubLocation={hubLocation}
                   weather={weather}
                   theme={theme || 'nord'}
                   selectedDay={selectedDay}
@@ -153,7 +177,7 @@ export default function CityWeatherClient({ city, citySlug, heading, climateGuid
             )}
           </div>
 
-          {!routedLocation && climateGuide ? <div className="mt-8">{climateGuide}</div> : null}
+          {!routedLocation && climateGuide ? <div className="mt-4">{climateGuide}</div> : null}
         </ResponsiveContainer>
       </div>
     </PageWrapper>

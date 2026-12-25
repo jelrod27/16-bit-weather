@@ -140,6 +140,16 @@ describe('fetchWeatherForWaypoints', () => {
     expect(url.searchParams.get('forecast_days')).toBe('2');
   });
 
+  it('propagates the provider retry time on a 503 without resending the batch', async () => {
+    const retryAt = Date.now() + 31_000;
+    const now = jest.spyOn(Date, 'now').mockReturnValue(retryAt - 31_000);
+    try {
+      global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 503, headers: new Map([['retry-after', '31']]) });
+      await expect(fetchWeatherForWaypoints([[40, -100]], 0)).rejects.toMatchObject({ retryAt });
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+    } finally { now.mockRestore(); }
+  });
+
   it('throws when the upstream response is not ok', async () => {
     global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 503 }) as unknown as typeof fetch;
     await expect(fetchWeatherForWaypoints([[40, -100]], 0)).rejects.toThrow('503');
@@ -177,4 +187,27 @@ it('selects actual location-local noon across a daylight-saving change', async (
     expect(sample?.sampledAt).toBe('2026-10-25T12:00:00.000Z')
     expect(sample?.precipitation).toBe(37)
   } finally { global.fetch = original; clock.mockRestore() }
+})
+
+it('gets current and both local noons in one multi-day request', async () => {
+  const { fetchWaypointDays } = await import('@/lib/services/travel-corridor-service')
+  const original = global.fetch
+  const start = Date.parse(new Date().toISOString().slice(0, 10) + 'T00:00Z')
+  const time = Array.from({ length: 72 }, (_, i) => new Date(start + i * 3600000).toISOString().slice(0, 16))
+  const sample = { precipitation: 1, snowfall: 0, wind_gusts_10m: 10, visibility: 9000 }
+  const provider = jest.fn().mockResolvedValue({ ok: true, json: async () => ({
+    timezone: 'UTC', utc_offset_seconds: 0, current: { ...sample, time: time[0] },
+    hourly: { time, precipitation: time.map((_, i) => i), snowfall: time.map(() => 0),
+      wind_gusts_10m: time.map(() => 10), visibility: time.map(() => 9000) },
+  }) })
+  global.fetch = provider
+  try {
+    const result = await fetchWaypointDays([[40, -100]], [0, 1, 2])
+    expect(provider).toHaveBeenCalledTimes(1)
+    expect(result.map(day => day[0]?.precipitation)).toEqual([1, 36, 60])
+    const params = new URL(provider.mock.calls[0][0]).searchParams
+    expect(params.get('forecast_days')).toBe('3')
+    expect(params.get('hourly')).toContain('precipitation')
+    expect(params.get('current')).toContain('precipitation')
+  } finally { global.fetch = original }
 })

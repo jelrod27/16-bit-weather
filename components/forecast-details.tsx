@@ -27,16 +27,16 @@ export default function ForecastDetails({
   }
 
   return (
-    <Card className="p-3 sm:p-4 lg:p-6 border-0 shadow-xl animate-slide-in">
+    <Card className="py-3 sm:p-4 border-0 shadow-none">
       <CardHeader className="p-0 mb-3 sm:mb-4">
-        <CardTitle className="text-center text-base sm:text-lg lg:text-xl font-bold uppercase tracking-wider text-primary glow">
+        <CardTitle className="text-sm font-semibold lowercase text-muted-foreground first-letter:uppercase">
           DETAILED FORECAST
         </CardTitle>
       </CardHeader>
 
       <CardContent className="p-0">
-        <div className="bg-muted/50 p-4 rounded-lg border-0">
-          <div className="flex items-center justify-between mb-4">
+        <div className="bg-muted/50 p-3 sm:p-4 rounded-lg border-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div>
               <h3 className="text-lg font-bold text-primary pixel-glow">
                 {forecast[selectedDay].day}
@@ -71,7 +71,7 @@ function DetailedWeatherInfo({ forecastDay, windUnit }: {
   const weatherMetrics = [
     {
       icon: <Droplets className="w-4 h-4" />,
-      label: "Chance of Rain",
+      label: "Precipitation chance",
       value: dayDetails?.precipitationChance != null ? `${dayDetails.precipitationChance}%` : "Unavailable"
     },
     {
@@ -118,14 +118,14 @@ function DetailedWeatherInfo({ forecastDay, windUnit }: {
 
   return (
     <TooltipProvider>
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
+      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
         {weatherMetrics.map((metric, index) => (
           <div key={index} className="flex items-center space-x-2">
             <div className="text-primary flex-shrink-0">
               {metric.icon}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-xs text-muted-foreground flex items-center gap-1">
+              <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-1 [overflow-wrap:anywhere]">
                 {metric.label}
                 {(metric as { tooltip?: string }).tooltip && (
                   <Tooltip>
@@ -138,7 +138,7 @@ function DetailedWeatherInfo({ forecastDay, windUnit }: {
                   </Tooltip>
                 )}
               </div>
-              <div className="text-sm font-medium text-foreground truncate">
+              <div className="text-sm font-medium text-foreground [overflow-wrap:anywhere]">
                 {metric.value}
               </div>
             </div>

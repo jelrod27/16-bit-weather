@@ -4,6 +4,8 @@
  * Scores weather conditions along US interstate corridors using Open-Meteo data.
  */
 
+import { providerRefusal } from '@/lib/weather/open-meteo-backoff';
+import { openMeteoRequest } from '@/lib/weather/open-meteo-endpoint';
 import { openMeteoLocalTimeToEpoch } from '@/lib/pollen/open-meteo-pollen';
 import { fetchWithTimeout } from '@/lib/fetch-with-timeout';
 
@@ -181,7 +183,17 @@ export async function fetchWeatherForWaypoints(
   forecastDay: number,
   options: { userAgent?: string; requestSignal?: AbortSignal } = {},
 ): Promise<Array<WaypointWeather | null>> {
-  if (waypoints.length === 0) return [];
+  const [samples] = await fetchWaypointDays(waypoints, [forecastDay], options);
+  return samples;
+}
+
+/** Only the national map needs multiple days. Preserve trip-specific request sizes. */
+export async function fetchWaypointDays(
+  waypoints: number[][],
+  days: number[],
+  options: { userAgent?: string; requestSignal?: AbortSignal } = {},
+): Promise<Array<Array<WaypointWeather | null>>> {
+  if (!waypoints.length || !days.length) return days.map(() => []);
 
   const lats = waypoints.map((w) => w[0]).join(',');
   const lons = waypoints.map((w) => w[1]).join(',');
@@ -190,28 +202,34 @@ export async function fetchWeatherForWaypoints(
   url.searchParams.set('latitude', lats);
   url.searchParams.set('longitude', lons);
 
-  if (forecastDay === 0) {
+  if (days.includes(0)) {
     url.searchParams.set('current', 'precipitation,snowfall,wind_gusts_10m,visibility');
-  } else {
+  }
+  const lastDay = Math.max(...days);
+  if (lastDay > 0) {
     url.searchParams.set('hourly', 'precipitation,snowfall,wind_gusts_10m,visibility');
-    url.searchParams.set('forecast_days', String(forecastDay + 1));
+    url.searchParams.set('forecast_days', String(lastDay + 1));
   }
   url.searchParams.set('timezone', 'auto');
 
-  const response = await fetchWithTimeout(url.toString(), {
+  const response = await fetchWithTimeout(...openMeteoRequest(url, {
     timeoutMs: WAYPOINT_FETCH_TIMEOUT_MS,
+    // A rejected batch must not create two more quota-consuming requests.
+    maxRetries: 0,
     signal: options.requestSignal,
     headers: { 'User-Agent': options.userAgent ?? '16-Bit-Weather/travel' },
-  });
+  }));
 
   if (!response.ok) {
+    const refusal = providerRefusal(response);
+    if (refusal) throw refusal;
     throw new Error(`Open-Meteo request failed: ${response.status}`);
   }
 
   const data = await response.json();
   const locations = Array.isArray(data) ? data : [data];
 
-  return waypoints.map((_, index): WaypointWeather | null => {
+  return days.map(forecastDay => waypoints.map((_, index): WaypointWeather | null => {
     const loc = locations[index];
     if (!loc || typeof loc !== 'object') return null;
     const source = forecastDay === 0 ? loc.current : loc.hourly;
@@ -234,5 +252,5 @@ export async function fetchWeatherForWaypoints(
     return { precipitation, snowfall, windGusts, visibility, freezingLevel: 3000,
       sampledAt: Number.isFinite(epoch) ? new Date(epoch).toISOString() : null,
       timeZone: typeof loc.timezone === 'string' ? loc.timezone : null };
-  });
+  }));
 }

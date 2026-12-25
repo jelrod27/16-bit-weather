@@ -2,7 +2,6 @@
 
 import { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react'
 import type { User, Session, AuthChangeEvent } from '@supabase/supabase-js'
-import { supabase } from '@/lib/supabase/client'
 import type { Profile, UserPreferences } from '@/lib/supabase/types'
 import { fetchUserPreferences } from '@/lib/services/preferences-service'
 import { AuthUserDataLoadGate } from '@/lib/auth/auth-load-generation'
@@ -169,6 +168,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   // Sign out function
   const handleSignOut = useCallback(async () => {
+    const { supabase } = await import('@/lib/supabase/client')
     try {
       setLoading(true)
 
@@ -227,6 +227,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   useEffect(() => {
     let isMounted = true
+    let subscription: { unsubscribe: () => void } | undefined
 
     // Initialize authentication
     const initializeAuth = async () => {
@@ -239,6 +240,17 @@ export function AuthProvider({ children }: AuthProviderProps) {
             setIsInitialized(true)
           }
           return
+        }
+
+        // Keep the SDK out of the initial page bundle.
+        const { supabase } = await import('@/lib/supabase/client')
+        if (!isMounted) return
+        try {
+          subscription = supabase.auth.onAuthStateChange(async (event, session) => {
+            if (isMounted) await handleAuthState(event, session)
+          }).data.subscription
+        } catch (error) {
+          console.error('Error setting up auth listener:', error)
         }
 
         // Get initial session. The Playwright test-mode phantom-session
@@ -273,31 +285,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
       }
     }
 
-    // Set up auth state change listener with timeout
-    const setupAuthListener = () => {
-      try {
-        // Check if Supabase is configured before setting up listener
-        if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
-          return { unsubscribe: () => { } }
-        }
-
-        const {
-          data: { subscription },
-        } = supabase.auth.onAuthStateChange(async (event, session) => {
-          if (isMounted) {
-            await handleAuthState(event, session)
-          }
-        })
-
-        return subscription
-      } catch (error) {
-        console.error('Error setting up auth listener:', error)
-        return { unsubscribe: () => { } }
-      }
-    }
-
-    const subscription = setupAuthListener()
-
     // Initialize with timeout to prevent infinite loading
     // Use ref check to avoid closure capturing stale loading state
     const timeoutId = setTimeout(() => {
@@ -309,14 +296,23 @@ export function AuthProvider({ children }: AuthProviderProps) {
       }
     }, AUTH_INIT_TIMEOUT_MS)
 
-    // Initialize
-    initializeAuth()
+    // Give the map and forecast first access to the main thread on guest
+    // visits. Existing sessions and account routes always initialize at mount.
+    const publicWeather = /^\/(weather\/|radar(?:\/|$)|read-your-sky(?:\/|$))/.test(window.location.pathname)
+    const canWait = publicWeather && !/(?:^|;\s*)sb-[^=;]+-auth-token/.test(document.cookie)
+    let idle: number | undefined
+    if (canWait && typeof window.requestIdleCallback === 'function') {
+      idle = window.requestIdleCallback(() => { void initializeAuth() }, { timeout: 750 })
+    } else {
+      void initializeAuth()
+    }
 
     // Cleanup function
     return () => {
       isMounted = false
       clearTimeout(timeoutId)
-      subscription.unsubscribe()
+      if (idle !== undefined) window.cancelIdleCallback(idle)
+      subscription?.unsubscribe()
     }
   }, [handleAuthState])
 

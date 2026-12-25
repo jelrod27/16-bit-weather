@@ -15,6 +15,8 @@ export interface FetchWithTimeoutOptions extends RequestInit {
   timeoutMs?: number;
   /** Maximum retries on 429/502/503 or network error. Default: 2 (3 attempts total). */
   maxRetries?: number;
+  /** Disable for quota-limited providers while retaining transient network retries. */
+  retryOnRateLimit?: boolean;
   /** Base backoff in ms; actual delay is base * 2^attempt, capped at maxBackoffMs. */
   baseBackoffMs?: number;
   maxBackoffMs?: number;
@@ -53,6 +55,7 @@ export async function fetchWithTimeout(
   const {
     timeoutMs = 10_000,
     maxRetries = 2,
+    retryOnRateLimit = true,
     baseBackoffMs = 300,
     maxBackoffMs = 5_000,
     signal: externalSignal,
@@ -71,6 +74,7 @@ export async function fetchWithTimeout(
     try {
       const response = await fetch(input, { ...rest, signal });
 
+      if (!retryOnRateLimit && response.status === 429) return response;
       if (RETRYABLE_STATUSES.has(response.status) && attempt < maxRetries) {
         // Honor Retry-After on 429 when sane (<= maxBackoffMs)
         let wait = backoffFor(attempt, baseBackoffMs, maxBackoffMs);

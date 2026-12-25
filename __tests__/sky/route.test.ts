@@ -63,10 +63,30 @@ describe('Read your sky API boundary', () => {
     fetchMock.mockResolvedValueOnce({ ok: true, headers: new Headers(), json: async () => ({
       timezone: 'UTC', current_units: { time: 'unixtime', cloud_cover: '%' }, current: { time: Math.floor(Date.now() / 1000) - 7200, cloud_cover: 0 },
     }) } as Response)
-    expect((await GET(request({ lat: '0', lon: '0' }))).status).toBe(502)
+    expect((await GET(request({ lat: '2', lon: '1' }))).status).toBe(502)
     fetchMock.mockRejectedValueOnce(new Error('provider unavailable'))
-    const failed = await GET(request({ lat: '0', lon: '0' }))
+    const failed = await GET(request({ lat: '2', lon: '1' }))
     expect(failed.status).toBe(502)
     expect(await failed.json()).toEqual({ error: 'Current sky estimate unavailable' })
   })
+})
+
+test('shares a sky load without extending a nearly expired model timestamp', async () => {
+  jest.useFakeTimers()
+  try {
+    const current = Math.floor(Date.now() / 1000) - 29 * 60
+    fetchMock.mockResolvedValue({ ok: true, headers: new Headers(), json: async () => ({
+      timezone: 'UTC', current_units: { time: 'unixtime', cloud_cover: '%' }, current: { time: current, cloud_cover: 15 },
+    }) } as Response)
+    const load = () => GET(request({ lat: '42', lon: '12' }))
+    const [a, b] = await Promise.all([load(), load()])
+    expect(a.status).toBe(200)
+    expect(await a.json()).toEqual(await b.json())
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    jest.advanceTimersByTime(61_000)
+    expect((await load()).status).toBe(502)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  } finally {
+    jest.useRealTimers()
+  }
 })

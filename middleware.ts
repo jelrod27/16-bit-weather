@@ -8,6 +8,9 @@ import {
 } from '@/lib/auth/middleware-redirects'
 import { supabaseTimedFetch } from '@/lib/supabase/timed-fetch'
 import { cityData } from '@/lib/cities'
+import { slugToSearchTerm } from '@/lib/city-slug'
+import { featuredCityLocation } from '@/lib/geocoding/featured-cities'
+import { cityLookupPath, parseLocationInput } from '@/lib/weather/weather-geocoding'
 import { resolveCitySlugAlias } from '@/lib/seo/city-page-seo'
 import type { User } from '@supabase/supabase-js'
 
@@ -62,6 +65,16 @@ export async function middleware(request: NextRequest) {
       const destination = request.nextUrl.clone()
       destination.pathname = `/weather/${canonicalSlug}`
       return NextResponse.redirect(destination, 308)
+    }
+    // Overlap uncatalogued city lookup with hydration, without preloading
+    // a different place for shared pins or consuming quota for link previews.
+    if (!cityData[slug] && !featuredCityLocation(slug) && !searchParams.has('location') && request.method === 'GET'
+      && requestHeaders.get('sec-fetch-dest') === 'document' && !requestHeaders.has('rsc')
+      && /^[a-z-]{2,100}$/i.test(slug)) {
+      const place = parseLocationInput(slugToSearchTerm(slug))
+      if (place.type !== 'zip') {
+        response.headers.append('Link', `<${cityLookupPath(place)}>; rel=preload; as=fetch; crossorigin=anonymous`)
+      }
     }
   }
 

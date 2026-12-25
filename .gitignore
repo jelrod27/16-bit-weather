@@ -162,3 +162,7 @@ supabase/.temp/
 
 # Newsletter run reports and failed-generation diagnostics (uploaded as workflow artifacts)
 /newsletter-output/
+
+# Local Wrangler state and secrets
+.wrangler/
+.dev.vars*

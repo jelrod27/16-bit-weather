@@ -2,7 +2,7 @@
  * City-mode characterization for useCityWeatherSession.
  * Pins seed load, cache-hit persist after clear, and route-clear flags.
  */
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import type { WeatherData } from '@/lib/types'
 
 jest.mock('@/lib/weather', () => ({
@@ -107,6 +107,17 @@ beforeEach(() => {
 })
 
 describe('useCityWeatherSession', () => {
+  it('uses catalog coordinates for the city seed and keeps typed searches independent', async () => {
+    const point = { lat: 42.36, lon: -71.06, country: 'US', displayName: 'Boston, MA, US' }
+    mockFetchWeatherData.mockResolvedValueOnce(makeWeather())
+    const { result } = renderHook(() => useCityWeatherSession('Boston, MA', point))
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(mockFetchWeatherData).toHaveBeenCalledWith(point, 'imperial', expect.any(Function))
+    mockFetchWeatherData.mockResolvedValueOnce(makeWeather({ location: 'Denver' }))
+    await act(async () => { await result.current.handleSearch('Denver, CO') })
+    expect(mockFetchWeatherData).toHaveBeenLastCalledWith('Denver, CO', 'imperial', expect.any(Function))
+  })
+
   it('loads seed weather and disables route-clear while mounted', async () => {
     mockFetchWeatherData.mockResolvedValueOnce(makeWeather())
 
@@ -119,11 +130,42 @@ describe('useCityWeatherSession', () => {
 
     expect(clearLocationState).toHaveBeenCalled()
     expect(setShouldClearOnRouteChange).toHaveBeenCalledWith(false)
-    expect(mockFetchWeatherData).toHaveBeenCalledWith('Boston, MA', 'imperial')
+    expect(mockFetchWeatherData).toHaveBeenCalledWith('Boston, MA', 'imperial', expect.any(Function))
     expect(weatherSessionCache.getLastDisplayed()?.location).toBe('Boston, MA')
 
     unmount()
     expect(setShouldClearOnRouteChange).toHaveBeenCalledWith(true)
+  })
+
+  it('shows primary readings without caching a partial result or accepting a late response from a previous city', async () => {
+    let finish!: (value: WeatherData) => void
+    mockFetchWeatherData.mockImplementationOnce((_query, _units, publish) => {
+      publish?.(makeWeather({ environmentPending: true, aqi: null }))
+      return new Promise(resolve => { finish = resolve })
+    })
+    const { result, rerender } = renderHook((city: string) => useCityWeatherSession(city), { initialProps: 'Boston, MA' })
+    await waitFor(() => expect(result.current.weather?.environmentPending).toBe(true))
+    expect(result.current.loading).toBe(false)
+    expect(weatherSessionCache.getSearch('Boston, MA', 'imperial')).toBeFalsy()
+    mockFetchWeatherData.mockResolvedValueOnce(makeWeather({ location: 'Denver' }))
+    rerender('Denver, CO')
+    await waitFor(() => expect(result.current.weather?.location).toBe('Denver'))
+    await act(async () => { finish(makeWeather()) })
+    expect(result.current.weather?.location).toBe('Denver')
+    expect(weatherSessionCache.getLastDisplayed()?.location).toBe('Denver, CO')
+  })
+
+  it('clears the previous city only once per route even when effects replay', async () => {
+    mockFetchWeatherData.mockResolvedValue(makeWeather())
+    const { result, rerender } = renderHook((seed: string) => useCityWeatherSession(seed), {
+      initialProps: 'Boston, MA',
+      reactStrictMode: true,
+    })
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(clearLocationState).toHaveBeenCalledTimes(1)
+    rerender('Denver, CO')
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(clearLocationState).toHaveBeenCalledTimes(2)
   })
 
   it('serves search-cache hits and rewrites last-displayed after clear', async () => {
@@ -156,11 +198,22 @@ describe('useCityWeatherSession', () => {
     // Wait for applyWeather/persistWeather — not just fetchWeatherData —
     // so the final setLocationInput + cache write are settled.
     await waitFor(() => {
-      expect(mockFetchWeatherData).toHaveBeenCalledWith('San Ramon, CA', 'imperial')
+      expect(mockFetchWeatherData).toHaveBeenCalledWith('San Ramon, CA', 'imperial', expect.any(Function))
       const locationWrites = setLocationInput.mock.calls.map((c) => c[0])
       expect(locationWrites.at(-1)).toBe('San Ramon, CA')
       expect(weatherSessionCache.getLastDisplayed()?.location).toBe('San Ramon, CA')
     })
+  })
+
+  it('retries the original pin after an outage without re-geocoding', async () => {
+    const pin = { lat: 42.36, lon: -71.06, displayName: 'Boston', country: 'US' }
+    mockFetchWeatherData.mockRejectedValueOnce(new Error('Unavailable')).mockResolvedValueOnce(makeWeather())
+    const { result } = renderHook(() => useCityWeatherSession('Boston', pin))
+    await waitFor(() => expect(result.current.error).toBe('Unavailable'))
+    act(() => result.current.retry())
+    await waitFor(() => expect(result.current.weather?.temperature).toBe(60))
+    expect(result.current.error).toBe('')
+    expect(mockFetchWeatherData).toHaveBeenLastCalledWith(pin, 'imperial', expect.any(Function))
   })
 
   it('sets error when seed fetch fails', async () => {

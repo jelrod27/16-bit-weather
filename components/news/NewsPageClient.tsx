@@ -1,5 +1,6 @@
 'use client';
 
+import { SectionTitle } from '@/components/section-title'
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -125,10 +126,10 @@ export default function NewsPageClient({
         <NewsUrlObserver onChange={syncView} />
       </React.Suspense>
       <div className="container mx-auto px-4 py-6">
-        <header className="mb-6 border-b-2 border-primary/30 pb-6">
-          <h1 id="news-overview-title" tabIndex={-1} className="mb-2 font-mono text-3xl font-extrabold text-primary sm:text-4xl md:text-5xl">
-            EARTH &amp; SPACE NEWS
-          </h1>
+        <header className="mb-5">
+          <SectionTitle scene="city">
+            <h1 id="news-overview-title" tabIndex={-1}>Earth &amp; space news</h1>
+          </SectionTitle>
           <p className="font-mono text-sm sm:text-base">
             Official hazard reports, outlooks, and science reading · Verified active coverage starts with NWS warnings
           </p>
@@ -248,37 +249,39 @@ export default function NewsPageClient({
           )}
         </div>
 
-        {feed.loading && !data ? (
-          <NewsSkeleton count={6} />
-        ) : data ? (
-          <>
-            <NewsCategorySections
-              sections={data.sections}
-              selectedSection={view.section}
-              busy={feed.refreshing}
-              countsArePartial={data.countsArePartial}
-              onViewAll={section => {
-                focusAfterLoad.current = section;
-                updateView(previous => ({ ...previous, section, offset: 0 }), 'push');
-              }}
-              onPageChange={offset => {
-                focusAfterLoad.current = view.section ?? null;
-                updateView(previous => ({ ...previous, offset }), 'push');
-              }}
-            />
-            {total === 0 && (
-              <NewsEmpty
-                type="no-results"
-                message="No matching reports in the available feeds. Missing or incomplete sources do not establish clear conditions."
+        <div id="news-results" role="tabpanel" aria-label="Filtered reports">
+          {feed.loading && !data ? (
+            <NewsSkeleton count={6} />
+          ) : data ? (
+            <>
+              <NewsCategorySections
+                sections={data.sections}
+                selectedSection={view.section}
+                busy={feed.refreshing}
+                countsArePartial={data.countsArePartial}
+                onViewAll={section => {
+                  focusAfterLoad.current = section;
+                  updateView(previous => ({ ...previous, section, offset: 0 }), 'push');
+                }}
+                onPageChange={offset => {
+                  focusAfterLoad.current = view.section ?? null;
+                  updateView(previous => ({ ...previous, offset }), 'push');
+                }}
               />
-            )}
-            <p className="mt-8 border-t pt-4 text-xs text-muted-foreground">
-              Counts describe the displayed check and can change between pages. Search includes reports beyond the overview. Source coverage lists provider limits; this is a national/global overview, not a complete archive.
-            </p>
-          </>
-        ) : (
-          !feed.loading && <NewsEmpty type="error" onRetry={feed.refresh} />
-        )}
+              {total === 0 && (
+                <NewsEmpty
+                  type="no-results"
+                  message="No matching reports in the available feeds. Missing or incomplete sources do not establish clear conditions."
+                />
+              )}
+              <p className="mt-8 border-t pt-4 text-xs text-muted-foreground">
+                Counts describe the displayed check and can change between pages. Search includes reports beyond the overview. Source coverage lists provider limits; this is a national/global overview, not a complete archive.
+              </p>
+            </>
+          ) : (
+            !feed.loading && <NewsEmpty type="error" onRetry={feed.refresh} />
+          )}
+        </div>
 
         {latestDispatch && (
           <aside

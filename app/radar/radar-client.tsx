@@ -6,9 +6,10 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import dynamicImport from 'next/dynamic'
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { ArrowLeft, Map as MapIcon } from 'lucide-react'
+import { RadarLoading } from './radar-loading'
 import { HomeLink } from '@/components/home-link'
 import { useLocationContext } from '@/components/location-context'
 import {
@@ -16,25 +17,16 @@ import {
   resolveRadarSelectedPlace,
 } from '@/lib/radar/radar-location-target'
 import { useTheme } from '@/components/theme-provider'
-import { fetchWeatherData } from '@/lib/weather'
-import WeatherSearch from '@/components/weather-search'
 import { getWeatherJourneyLinks, getWeatherLessonHref, getWeatherReturnHref } from '@/lib/weather/journey'
 import { useRadarWarning } from '@/hooks/useRadarWarning'
 import { getOfficialWarningHref, nwsGeometryBBox, radarWarningReturnHref } from '@/lib/warnings/alert-links'
 import type { WeatherData } from '@/lib/types'
 
-const RadarShell = dynamicImport(() => import('@/components/radar-v2/radar-shell'), {
+const RadarShell = dynamic(() => import('@/components/radar-v2/radar-shell'), {
   ssr: false,
-  loading: () => (
-    <div className="flex h-full w-full items-center justify-center bg-background">
-      <div className="text-center text-foreground">
-        <div className="mb-2 text-lg font-semibold">Loading radar…</div>
-        <div className="text-sm text-muted-foreground">Fetching RainViewer frames</div>
-        <HomeLink />
-      </div>
-    </div>
-  ),
+  loading: RadarLoading,
 })
+const WeatherSearch = dynamic(() => import('@/components/weather-search'))
 
 function RadarOverlayShell({
   message,
@@ -52,7 +44,7 @@ function RadarOverlayShell({
   children?: React.ReactNode
 }) {
   return (
-    <div className="fixed inset-0 z-40 flex min-h-dvh flex-col bg-background text-foreground">
+    <div className="relative flex min-h-dvh flex-col bg-background text-foreground">
       {title ? (
         <>
           <header className="flex items-center gap-3 border-b border-border px-4 py-3">
@@ -93,7 +85,7 @@ export default function RadarClient() {
   const warning = warningState.warning
   const { currentLocation } = useLocationContext()
   const { theme } = useTheme()
-  const [weatherData, setWeatherData] = useState<WeatherData | null>(null)
+  const [loadedWeather, setWeatherData] = useState<WeatherData | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [searchError, setSearchError] = useState<string | undefined>()
 
@@ -107,6 +99,7 @@ export default function RadarClient() {
   )
   const overview = searchParams.get('overview') === 'us'
   const targetLocation = coordinateTarget ? null : urlLocation || (warningId || overview ? null : currentLocation)
+  const weatherData = targetLocation ? loadedWeather : null
   const national = !targetLocation && !coordinateTarget && !warningId
 
   useEffect(() => {
@@ -125,7 +118,13 @@ export default function RadarClient() {
 
       if (targetLocation) {
         try {
-          const freshData = await fetchWeatherData(targetLocation, 'imperial')
+          const { fetchWeatherData } = await import('@/lib/weather')
+          if (cancelled) return
+          const freshData = await fetchWeatherData(targetLocation, 'imperial', forecast => {
+            if (cancelled || !forecast.coordinates) return
+            setWeatherData(forecast)
+            setIsLoading(false)
+          })
           if (
             !cancelled &&
             freshData?.coordinates?.lat != null &&
@@ -228,7 +227,7 @@ export default function RadarClient() {
     </RadarOverlayShell>
   }
 
-  if (isLoading) {
+  if (isLoading && !coordinateTarget && !national) {
     return <RadarOverlayShell message="Loading radar" returnHref={returnHref} returnLabel={returnLabel} />
   }
 
@@ -253,7 +252,7 @@ export default function RadarClient() {
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col overflow-hidden bg-black">
+    <div className="relative flex h-dvh flex-col overflow-hidden bg-black">
       <RadarShell
         key={JSON.stringify([national, warningId, activeTarget.latitude, activeTarget.longitude])}
         national={national}

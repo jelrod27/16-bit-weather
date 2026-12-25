@@ -158,6 +158,68 @@ afterEach(() => {
 });
 
 describe('buildWeatherDataFromOpenMeteo (client / jsdom)', () => {
+  it('publishes the forecast before slow pollen and never presents a missing AQI as zero', async () => {
+    const pollen = { tree: { Oak: 'Low' }, grass: {}, weed: {} };
+    let finish!: (value: typeof pollen) => void;
+    mockFetchPollenData.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    const early = jest.fn();
+    const full = buildWeatherDataFromOpenMeteo(40.71, -74.01, 'New York', 'imperial', 'US', early);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(early).toHaveBeenCalledWith(expect.objectContaining({ temperature: 55, aqi: null, environmentPending: true }));
+    finish(pollen);
+    const result = await full;
+    expect(result.forecast).toEqual(early.mock.calls[0][0].forecast);
+    expect(result.hourlyForecast).toHaveLength(48);
+    expect(result).toMatchObject({ aqi: 42, pollen });
+    expect(result.environmentPending).toBeUndefined();
+  });
+
+  it('keeps the forecast when the air quality response cannot be decoded', async () => {
+    mockFetch.mockImplementation((url: string) => Promise.resolve({
+      ok: true,
+      json: async () => {
+        if (url.includes('air-quality')) throw new Error('Invalid JSON');
+        return makeForecastResponse();
+      },
+    }));
+    const result = await buildWeatherDataFromOpenMeteo(40.71, -74.01, 'New York', 'imperial', 'US');
+    expect(result.temperature).toBe(55);
+    expect(result.aqi).toBeNull();
+    expect(result.aqiCategory).toBeUndefined();
+  });
+
+  it.each([502, 503, 504, 'network'])('recovers once from a transient %s for the same location', async fault => {
+    if (fault === 'network') mockFetch.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    else mockFetch.mockResolvedValueOnce({ ok: false, status: fault });
+    const result = await fetchHourlyViaApi({ lat: 40.71, lon: -74.01, displayName: 'New York' }, 'metric');
+    expect(result.hourlyForecast).toHaveLength(48);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(mockFetch.mock.calls[1][0]).toBe(mockFetch.mock.calls[0][0]);
+  });
+
+  it('recovers from a timeout using a fresh signal and a shorter deadline', async () => {
+    const expired = AbortSignal.abort(new DOMException('Timed out', 'TimeoutError'));
+    const timer = jest.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(expired);
+    mockFetch.mockRejectedValueOnce(expired.reason);
+    const result = await fetchHourlyViaApi({ lat: 40.71, lon: -74.01, displayName: 'New York' }, 'metric');
+    expect(result.hourlyForecast).toHaveLength(48);
+    expect(timer.mock.calls).toEqual([[9500], [4500]]);
+    expect(mockFetch.mock.calls[1][1].signal.aborted).toBe(false);
+  });
+
+  it.each([400, 429, 503])('respects a rejected request or Retry-After (%s)', async status => {
+    mockFetch.mockResolvedValueOnce({ ok: false, status, headers: new Headers(status === 503 ? { 'Retry-After': '10' } : {}) });
+    await expect(fetchHourlyViaApi({ lat: 0, lon: 0, displayName: 'Test' }, 'metric')).rejects.toThrow(status === 400 ? 'Check the location' : 'Please wait');
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops after one recovery attempt when the forecast is still unavailable', async () => {
+    const failure = { ok: false, status: 502 };
+    mockFetch.mockResolvedValueOnce(failure).mockResolvedValueOnce(failure);
+    await expect(fetchHourlyViaApi({ lat: 0, lon: 0, displayName: 'Test' }, 'metric')).rejects.toThrow('temporarily unavailable');
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
+
   it('loads only forecast data for Hourly and keeps the same local hours and model hints', async () => {
     const place = { lat: 40.71, lon: -74.01, displayName: 'New York', country: 'US' };
     const result = await fetchHourlyViaApi(place, 'metric');

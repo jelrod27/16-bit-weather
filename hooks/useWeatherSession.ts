@@ -5,6 +5,7 @@ import type { LocationData } from '@/lib/location-service'
 import { locationService } from '@/lib/location-service'
 import { userCacheService } from '@/lib/user-cache-service'
 import { toastService } from '@/lib/toast-service'
+import type { GeocodedLocation } from '@/lib/weather/weather-geocoding'
 import { useLocationContext } from '@/components/location-context'
 import { useAuth } from '@/lib/auth'
 import { checkRateLimit, recordRateLimitedRequest } from '@/lib/weather-rate-limit'
@@ -32,6 +33,7 @@ export type UseWeatherSessionResult = {
   loadQuery: (
     input: string,
     options?: {
+      catalogLocation?: GeocodedLocation
       bypassRateLimit?: boolean
       toastOnError?: boolean
       preferResolvedLocation?: boolean
@@ -242,6 +244,7 @@ export function useWeatherSession({
     async (
       input: string,
       options: {
+        catalogLocation?: GeocodedLocation
         bypassRateLimit?: boolean
         toastOnError?: boolean
         /** Prefer API-resolved location label over the search input. */
@@ -294,7 +297,13 @@ export function useWeatherSession({
           return
         }
 
-        const weatherData = await fetchWeatherData(input, unitSystem)
+        const weatherData = await fetchWeatherData(options.catalogLocation ?? input, unitSystem, (forecast) => {
+          if (isStale(loadId)) return
+          const label = preferResolvedLocation ? forecast.location || input : input
+          weatherSessionCache.rememberHourly(forecast)
+          applyWeather(forecast, label)
+          setLoading(false)
+        })
         if (isStale(loadId)) return
 
         if (!weatherData) throw new Error('City not found')
