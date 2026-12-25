@@ -8,6 +8,7 @@ import { Eye, EyeOff, Mail, Lock, Globe, Code, ChevronDown, ChevronUp } from 'lu
 import { signIn, signUp, signInWithProvider, signInWithMagicLink } from '@/lib/supabase/auth'
 import { validateRedirectPath } from '@/lib/utils/redirect-validation'
 import TurnstileWidget, { isTurnstileEnabled } from '@/components/auth/turnstile-widget'
+import { AuthHomeLink } from '@/components/auth/auth-home-link'
 import { themeTokens } from '@/lib/theme-tokens'
 
 import { Button } from "@/components/ui/button"
@@ -163,9 +164,7 @@ export default function AuthForm({ mode: initialMode, initialError, next }: Auth
     <div className="min-h-screen flex items-center justify-center px-4">
       <Card className={`w-full max-w-md container-primary ${themeClasses.background}`}>
         <CardHeader className="text-center space-y-4">
-          <div className={`w-12 h-12 border-2 flex items-center justify-center mx-auto rounded-md ${themeClasses.accentBg} ${themeClasses.borderColor}`}>
-            <span className="text-primary-foreground font-bold text-lg">16</span>
-          </div>
+          <AuthHomeLink />
           <div>
             <CardTitle className={`text-2xl font-bold uppercase tracking-wider font-mono ${themeClasses.text}`}>
               Sign In

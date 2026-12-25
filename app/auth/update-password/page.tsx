@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { Lock, ArrowLeft } from 'lucide-react'
 import { supabase } from '@/lib/supabase/client'
 import { updatePassword } from '@/lib/supabase/auth'
+import { AuthHomeLink } from '@/components/auth/auth-home-link'
 import { themeTokens } from '@/lib/theme-tokens'
 
 const MIN_PASSWORD_LENGTH = 10
@@ -87,9 +88,7 @@ export default function UpdatePasswordPage() {
       <div className={`w-full max-w-md p-8 border-4 ${themeClasses.background} ${themeClasses.borderColor} ${themeClasses.glow}`}>
         {/* Header */}
         <div className="text-center mb-8">
-          <div className={`w-12 h-12 border-2 flex items-center justify-center mx-auto mb-4 ${themeClasses.accentBg} ${themeClasses.borderColor}`}>
-            <span className="text-primary-foreground font-bold text-lg">16</span>
-          </div>
+          <div className="mb-4"><AuthHomeLink /></div>
           <h1 className={`text-2xl font-bold uppercase tracking-wider font-mono mb-2 ${themeClasses.text}`}>
             Set New Password
           </h1>

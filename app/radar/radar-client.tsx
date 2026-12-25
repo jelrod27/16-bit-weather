@@ -9,6 +9,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import dynamicImport from 'next/dynamic'
 import Link from 'next/link'
 import { ArrowLeft, Map as MapIcon } from 'lucide-react'
+import { HomeLink } from '@/components/home-link'
 import { useLocationContext } from '@/components/location-context'
 import {
   parseRadarCoordinateTarget,
@@ -29,6 +30,7 @@ const RadarShell = dynamicImport(() => import('@/components/radar-v2/radar-shell
       <div className="text-center text-foreground">
         <div className="mb-2 text-lg font-semibold">Loading radar…</div>
         <div className="text-sm text-muted-foreground">Fetching RainViewer frames</div>
+        <HomeLink />
       </div>
     </div>
   ),
@@ -61,7 +63,7 @@ function RadarOverlayShell({
               <ArrowLeft className="h-4 w-4" />
               {returnLabel}
             </Link>
-            <span className="text-xs font-mono uppercase tracking-wider text-muted-foreground">Weather Radar</span>
+            <HomeLink />
           </header>
           <div className="flex flex-1 flex-col items-center justify-center gap-4 px-4 text-center">
             <h2 className="text-xl font-bold font-mono text-primary">{title}</h2>
@@ -74,6 +76,7 @@ function RadarOverlayShell({
           <MapIcon className="h-10 w-10 text-primary" aria-hidden="true" />
           <p className="font-mono text-sm uppercase tracking-widest text-muted-foreground">{message}</p>
           <Link href={returnHref} className="min-h-11 inline-flex items-center text-sm underline">{returnLabel}</Link>
+          <HomeLink />
           <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
         </div>
       )}

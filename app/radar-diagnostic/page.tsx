@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import { HomeLink } from '@/components/home-link'
 import { Activity, ArrowRight, CheckCircle2, Radar, RefreshCw, XCircle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -190,6 +191,7 @@ export default function RadarDiagnostic() {
     <main className="min-h-screen bg-background text-foreground p-6 md:p-8">
       <div className="mx-auto max-w-4xl space-y-6">
         <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
+          <HomeLink />
           <div className="space-y-1">
             <h1 className="font-mono text-2xl md:text-3xl font-bold uppercase tracking-wider text-primary">
               Radar Stack Diagnostic

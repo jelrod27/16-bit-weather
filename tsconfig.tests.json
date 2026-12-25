@@ -18,6 +18,7 @@
     "__tests__/space-weather/imagery-viewers.test.tsx",
     "__tests__/current-conditions.test.tsx",
     "__tests__/navigation.test.tsx",
+    "__tests__/error-home.test.tsx",
     "__tests__/wis-navigation.test.tsx",
     "__tests__/wis-route.test.ts",
     "__tests__/city-prefetch.test.tsx",

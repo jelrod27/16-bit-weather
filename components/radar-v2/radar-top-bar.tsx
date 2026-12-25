@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { ArrowLeft, BookOpen, MapPin, Search, X } from 'lucide-react'
 import { ShareButtons } from '@/components/share-buttons'
+import { HomeLink } from '@/components/home-link'
 
 interface RadarTopBarProps {
   onNavigate?: () => void
@@ -40,14 +41,17 @@ export function RadarTopBar({ onNavigate, locationName, onSearch, searchError, s
     >
       <div className="pointer-events-auto mx-auto flex max-w-5xl flex-col gap-2">
         <div className="flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elev)] px-2 py-1.5 text-[var(--text)] shadow-lg">
-          <Link
-            href={returnHref ?? '/'}
-            onNavigate={onNavigate}
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            aria-label={returnLabel ?? (returnHref ? 'Back to warning' : 'Back to home')}
-          >
-            <ArrowLeft className="h-5 w-5" />
-          </Link>
+          {returnHref && returnHref !== '/' && (
+            <Link
+              href={returnHref}
+              onNavigate={onNavigate}
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              aria-label={returnLabel ?? 'Back to warning'}
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </Link>
+          )}
+          <HomeLink compact onNavigate={onNavigate} />
 
           {!searchOpen ? (
             <>

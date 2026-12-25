@@ -1,4 +1,5 @@
 import { Suspense } from 'react'
+import { HomeLink } from '@/components/home-link'
 import { safeJsonLd } from '@/lib/utils'
 import RadarSeoContent, { buildRadarFaqJsonLd } from '@/components/radar/radar-seo-content'
 import RadarClient from './radar-client'
@@ -15,8 +16,9 @@ export default function RadarPage() {
       <RadarSeoContent />
       <Suspense
         fallback={
-          <div className="fixed inset-0 z-40 flex items-center justify-center bg-background text-muted-foreground">
+          <div className="fixed inset-0 z-40 flex flex-col items-center justify-center gap-3 bg-background text-muted-foreground">
             Loading radar…
+            <HomeLink />
           </div>
         }
       >

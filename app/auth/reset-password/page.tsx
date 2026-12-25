@@ -5,6 +5,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { Mail, ArrowLeft } from 'lucide-react'
 import { resetPassword } from '@/lib/supabase/auth'
+import { AuthHomeLink } from '@/components/auth/auth-home-link'
 import { themeTokens } from '@/lib/theme-tokens'
 import TurnstileWidget, { isTurnstileEnabled } from '@/components/auth/turnstile-widget'
 
@@ -49,9 +50,7 @@ export default function ResetPasswordPage() {
       <div className={`w-full max-w-md p-8 border-4 ${themeClasses.background} ${themeClasses.borderColor} ${themeClasses.glow}`}>
         {/* Header */}
         <div className="text-center mb-8">
-          <div className={`w-12 h-12 border-2 flex items-center justify-center mx-auto mb-4 ${themeClasses.accentBg} ${themeClasses.borderColor}`}>
-            <span className="text-primary-foreground font-bold text-lg">16</span>
-          </div>
+          <div className="mb-4"><AuthHomeLink /></div>
           <h1 className={`text-2xl font-bold uppercase tracking-wider font-mono mb-2 ${themeClasses.text}`}>
             Reset Password
           </h1>

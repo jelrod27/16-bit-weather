@@ -21,6 +21,7 @@ describe('authentication result navigation', () => {
   it.each(['private detail%', 'constructor', '__proto__'])('discards unknown error %s', (error) => {
     mockSearchParams = new URLSearchParams({ error, success: 'true' })
     render(<AuthResultPage />)
+    expect(screen.getByRole('link', { name: '16-Bit Weather home' })).toHaveAttribute('href', '/')
     expect(screen.queryByText(error, { exact: false })).not.toBeInTheDocument()
     act(() => jest.advanceTimersByTime(3000))
     expect(mockPush).toHaveBeenCalledWith('/auth?error=auth_failed')

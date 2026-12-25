@@ -1,5 +1,7 @@
 'use client'
 
+import { HomeLink } from '@/components/home-link'
+
 interface RouteErrorFallbackProps {
   error: Error & { digest?: string }
   reset: () => void
@@ -25,6 +27,7 @@ export function RouteErrorFallback({
         >
           Try again
         </button>
+        <HomeLink />
       </div>
     </div>
   )

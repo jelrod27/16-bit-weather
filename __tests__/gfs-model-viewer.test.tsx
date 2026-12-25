@@ -64,6 +64,8 @@ async function renderViewer(region: string, run: string) {
 describe('GFSModelPage', () => {
   it('shows error state on image onError, increments retry param on Retry, and restores visible image on onLoad', async () => {
     await renderViewer('eus', '06z');
+    expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: /back to news/i })).toHaveAttribute('href', '/news');
 
     const initialImg = screen.getByRole('img', {
       name: /GFS Model - East Coast \(06:00 UTC\)/i,

@@ -12,6 +12,7 @@
 import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { HomeLink } from '@/components/home-link';
 import { ArrowLeft, Download, ExternalLink, Info, Radar, RefreshCw } from 'lucide-react';
 import { themeTokens } from '@/lib/theme-tokens';
 import { cn } from '@/lib/utils';
@@ -115,7 +116,7 @@ export default function GFSModelPage({ params }: PageProps) {
       <header className={cn('border-b-2 border-border', themeClasses.background)}>
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center justify-between flex-wrap gap-4">
-            {/* Back button */}
+            <HomeLink />
             <Link
               href="/news"
               className={cn(

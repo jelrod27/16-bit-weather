@@ -126,6 +126,7 @@ describe('radar controls', () => {
       returnHref="/?location=Portland" returnLabel="Back to forecast" learnHref="/guides/read-radar"
     />)
     expect(screen.getByText('Portland, OR')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/')
     expect(screen.getByRole('link', { name: 'Back to forecast' })).toHaveAttribute('href', '/?location=Portland')
     expect(screen.getByRole('link', { name: 'Read this radar' })).toHaveAttribute('href', '/guides/read-radar')
   })
