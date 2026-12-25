@@ -11,11 +11,10 @@ import {
   summarizeCorridor,
   getWorstCorridors,
   fetchWaypointDays,
-  WaypointRateLimitError,
   type WaypointWeather,
 } from '@/lib/services/travel-corridor-service';
 import { createWeatherCache } from '@/lib/cache/weather-cache';
-import { corridorDeadline } from '@/lib/weather/open-meteo-backoff';
+import { corridorDeadline, ProviderBusyError, providerTimeout } from '@/lib/weather/open-meteo-backoff';
 import interstateData from '@/public/data/us-interstates.json';
 import { logRouteError } from '@/lib/error-utils'
 import { withApiRoute } from '@/lib/api/with-api-route'
@@ -58,7 +57,8 @@ async function loadOutlook(day: number) {
       const batch = await batches.load(key, async () => {
         // Check after the weather cache, so valid samples remain available.
         retryAt = Math.max(retryAt, await corridorDeadline());
-        if (Date.now() < retryAt || deadline.aborted) return { days: [], fetchedAt: startedAt };
+        if (Date.now() < retryAt) throw new ProviderBusyError(retryAt);
+        deadline.throwIfAborted();
         const days = await fetchWaypointDays(points, [0, 1, 2], {
           requestSignal: deadline, userAgent: '16-Bit-Weather/travel-corridors',
         });
@@ -68,7 +68,9 @@ async function loadOutlook(day: number) {
       const data = batch.days[day] ?? [];
       points.forEach((point, i) => samples.set(pointKey(point), data[i] ?? null));
     } catch (error) {
-      if (error instanceof WaypointRateLimitError) retryAt = await corridorDeadline(error.retryAt);
+      // A shared load rejects for every waiting day, including the last batch.
+      const busy = error instanceof ProviderBusyError ? error : providerTimeout(error);
+      if (busy) retryAt = await corridorDeadline(busy.retryAt);
       else logRouteError('Travel Corridors', error);
     }
   }

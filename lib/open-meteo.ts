@@ -189,8 +189,7 @@ async function requestForecast(url: URL, optional: boolean, signal?: AbortSignal
     // attempts at both layers or retry a provider quota refusal here.
     signal,
     timeoutMs: optional ? 3000 : 8000,
-    retryOnRateLimit: false,
-    ...(optional || signal ? { maxRetries: 0 } : {}),
+    maxRetries: 0,
     headers: { 'User-Agent': '16-Bit-Weather/open-meteo' },
   })));
   if (!response.ok) {

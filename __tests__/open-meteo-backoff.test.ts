@@ -48,3 +48,36 @@ it('honors absolute dates and uses a one minute fallback for malformed deadlines
   expect(providerDeadline(date)).toBe(Date.parse(date))
   expect(providerDeadline('invalid')).toBeGreaterThanOrEqual(Date.now() + 59_900)
 })
+
+it('defers repeated 503s for the same request, honours Retry-After and recovers', async () => {
+  jest.useFakeTimers()
+  try {
+    const send = jest.fn().mockResolvedValueOnce(new Response(null, { status: 503, headers: { 'Retry-After': '23' } }))
+      .mockResolvedValue(new Response('ok'))
+    const retryAt = Date.now() + 23_000
+    await expect(requestWithBackoff('denver', send)).rejects.toMatchObject({ retryAt })
+    jest.advanceTimersByTime(22_999)
+    await expect(requestWithBackoff('denver', send)).rejects.toMatchObject({ retryAt })
+    expect(send).toHaveBeenCalledTimes(1)
+    await requestWithBackoff('boulder', send)
+    jest.advanceTimersByTime(1)
+    await requestWithBackoff('denver', send)
+    expect(send).toHaveBeenCalledTimes(3)
+  } finally { jest.useRealTimers() }
+})
+
+it('pauses after an upstream timeout but ignores a browser cancellation', async () => {
+  jest.useFakeTimers()
+  try {
+    const send = jest.fn().mockRejectedValueOnce(new DOMException('cancelled', 'AbortError'))
+      .mockRejectedValueOnce(new DOMException('timed out', 'TimeoutError'))
+      .mockResolvedValue(new Response('ok'))
+    await expect(requestWithBackoff('rain', send)).rejects.toMatchObject({ name: 'AbortError' })
+    const retryAt = Date.now() + 15_000
+    await expect(requestWithBackoff('rain', send)).rejects.toMatchObject({ retryAt })
+    await expect(requestWithBackoff('rain', send)).rejects.toMatchObject({ retryAt })
+    jest.advanceTimersByTime(15_000)
+    await requestWithBackoff('rain', send)
+    expect(send).toHaveBeenCalledTimes(3)
+  } finally { jest.useRealTimers() }
+})

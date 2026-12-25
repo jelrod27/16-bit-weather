@@ -9,6 +9,7 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { createWeatherCache } from '@/lib/cache/weather-cache';
+import { ProviderBusyError } from '@/lib/weather/open-meteo-backoff';
 import { fetchPrecipitationHistory } from '@/lib/open-meteo';
 import { isExpectedUpstreamHttpError, logRouteError } from '@/lib/error-utils'
 import { ApiError, withApiRoute } from '@/lib/api/with-api-route'
@@ -186,7 +187,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
     } catch (error) {
       if (error instanceof ApiError) throw error;
-      if (isExpectedUpstreamHttpError(error)) {
+      if (error instanceof ProviderBusyError || isExpectedUpstreamHttpError(error)) {
         throw new ApiError(502, 'Failed to fetch precipitation data');
       }
       logRouteError('Precipitation API', error);

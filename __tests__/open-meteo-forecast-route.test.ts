@@ -37,6 +37,7 @@ jest.mock('@/lib/open-meteo', () => ({
   fetchOpenMeteoForecast: jest.fn(),
 }));
 
+import { ProviderBusyError } from '@/lib/weather/open-meteo-backoff';
 import { GET } from '@/app/api/open-meteo/forecast/route';
 import { fetchOpenMeteoForecast } from '@/lib/open-meteo';
 import { rateLimitRequest } from '@/lib/services/weather-rate-limiter';
@@ -141,6 +142,13 @@ describe('GET /api/open-meteo/forecast', () => {
     expect(busy.headers).toMatchObject({ 'Retry-After': '60', 'Cache-Control': 'no-store' });
     mockedFetch.mockResolvedValueOnce({ ...readings, timezone: 'UTC' } as never);
     expect((await GET(req)).status).toBe(200);
+  });
+
+  it('returns the remaining pause to the browser after a provider outage', async () => {
+    mockedFetch.mockRejectedValueOnce(new ProviderBusyError(Date.now() + 15_000));
+    const response = await GET(new NextRequest('http://localhost/api/open-meteo/forecast?lat=39&lon=-105'));
+    expect(response.status).toBe(503);
+    expect(response.headers).toMatchObject({ 'Retry-After': '15', 'Cache-Control': 'no-store' });
   });
 
   it('rejects incomplete provider results instead of showing invented zero readings', async () => {

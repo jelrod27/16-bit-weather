@@ -140,6 +140,16 @@ describe('fetchWeatherForWaypoints', () => {
     expect(url.searchParams.get('forecast_days')).toBe('2');
   });
 
+  it('propagates the provider retry time on a 503 without resending the batch', async () => {
+    const retryAt = Date.now() + 31_000;
+    const now = jest.spyOn(Date, 'now').mockReturnValue(retryAt - 31_000);
+    try {
+      global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 503, headers: new Map([['retry-after', '31']]) });
+      await expect(fetchWeatherForWaypoints([[40, -100]], 0)).rejects.toMatchObject({ retryAt });
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+    } finally { now.mockRestore(); }
+  });
+
   it('throws when the upstream response is not ok', async () => {
     global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 503 }) as unknown as typeof fetch;
     await expect(fetchWeatherForWaypoints([[40, -100]], 0)).rejects.toThrow('503');

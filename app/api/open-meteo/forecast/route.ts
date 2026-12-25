@@ -92,8 +92,8 @@ export async function GET(request: NextRequest) {
     } catch (error) {
       const status = error instanceof Error ? /^Open-Meteo Forecast API error (429|5\d\d)\b/.exec(error.message)?.[1] : undefined;
       if (status) console.warn('[forecast] Provider HTTP status', Number(status));
-      else logRouteError('Open-Meteo Forecast API', error);
-      if (status === '429') {
+      else if (!(error instanceof ProviderBusyError)) logRouteError('Open-Meteo Forecast API', error);
+      if (error instanceof ProviderBusyError || status === '429') {
         const seconds = error instanceof ProviderBusyError
           ? Math.max(1, Math.ceil((error.retryAt - Date.now()) / 1000)) : 60;
         return NextResponse.json(

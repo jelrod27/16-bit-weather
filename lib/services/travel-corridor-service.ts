@@ -4,7 +4,7 @@
  * Scores weather conditions along US interstate corridors using Open-Meteo data.
  */
 
-import { providerDeadline } from '@/lib/weather/open-meteo-backoff';
+import { providerRefusal } from '@/lib/weather/open-meteo-backoff';
 import { openMeteoRequest } from '@/lib/weather/open-meteo-endpoint';
 import { openMeteoLocalTimeToEpoch } from '@/lib/pollen/open-meteo-pollen';
 import { fetchWithTimeout } from '@/lib/fetch-with-timeout';
@@ -168,15 +168,6 @@ function localNoonIndex(times: unknown, timeZone: unknown, offset: unknown, fore
 const OPEN_METEO_FORECAST = 'https://api.open-meteo.com/v1/forecast';
 const WAYPOINT_FETCH_TIMEOUT_MS = 15_000;
 
-export class WaypointRateLimitError extends Error {
-  readonly retryAt: number;
-
-  constructor(retryAfter: string | null) {
-    super('Waypoint weather rate limited');
-    this.retryAt = providerDeadline(retryAfter);
-  }
-}
-
 /**
  * Batched Open-Meteo fetch for an array of `[lat, lon]` waypoints. Returns one
  * WeatherConditions per waypoint. `forecastDay === 0` reads current conditions;
@@ -230,7 +221,8 @@ export async function fetchWaypointDays(
   }));
 
   if (!response.ok) {
-    if (response.status === 429) throw new WaypointRateLimitError(response.headers.get('retry-after'));
+    const refusal = providerRefusal(response);
+    if (refusal) throw refusal;
     throw new Error(`Open-Meteo request failed: ${response.status}`);
   }
 

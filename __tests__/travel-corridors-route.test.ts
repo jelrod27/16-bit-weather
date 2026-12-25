@@ -23,7 +23,8 @@ jest.mock('next/server', () => ({
 }));
 
 jest.mock('@/lib/services/travel-corridor-service', () => ({ ...jest.requireActual('@/lib/services/travel-corridor-service'), fetchWaypointDays: jest.fn() }));
-import { fetchWaypointDays, WaypointRateLimitError } from '@/lib/services/travel-corridor-service';
+import { ProviderBusyError } from '@/lib/weather/open-meteo-backoff';
+import { fetchWaypointDays } from '@/lib/services/travel-corridor-service';
 import { GET } from '@/app/api/travel/corridors/route';
 import { NextRequest } from 'next/server';
 
@@ -99,7 +100,7 @@ it('keeps available samples, respects provider cooldown and never CDN-caches a p
   jest.setSystemTime(new Date('2026-12-27T14:00:00Z'));
   const provider = jest.mocked(fetchWaypointDays);
   provider.mockClear().mockResolvedValueOnce(Array(3).fill(Array(80).fill(sample)))
-    .mockRejectedValueOnce(new WaypointRateLimitError('90'))
+    .mockRejectedValueOnce(new ProviderBusyError(Date.now() + 90_000, 429))
     .mockImplementation(async (points, days) => days.map(() => points.map(() => sample)));
   const load = () => GET(new NextRequest('http://localhost/api/travel/corridors?day=2'));
   const partial = await load();
@@ -112,5 +113,27 @@ it('keeps available samples, respects provider cooldown and never CDN-caches a p
   expect(provider).toHaveBeenCalledTimes(2);
   jest.advanceTimersByTime(1001);
   expect((await load()).headers).toMatchObject({ 'Cache-Control': expect.stringContaining('s-maxage') });
+  expect(provider).toHaveBeenCalledTimes(4);
+});
+
+it('stops cold batches on timeout, shares the retry time with all days and fills every sample on recovery', async () => {
+  jest.setSystemTime(new Date('2026-12-28T14:00:00Z'));
+  const provider = jest.mocked(fetchWaypointDays);
+  provider.mockClear().mockRejectedValueOnce(new DOMException('timed out', 'TimeoutError'))
+    .mockImplementation(async (points, days) => days.map(() => points.map(() => sample)));
+  const load = (day: number) => GET(new NextRequest('http://localhost/api/travel/corridors?day=' + day));
+  for (const response of await Promise.all([0, 1, 2].map(load))) {
+    expect(response.headers).toMatchObject({ 'Cache-Control': 'no-store', 'Retry-After': '15' });
+    expect((await response.json()).corridors[0].level).toBe('unknown');
+  }
+  jest.advanceTimersByTime(14_000);
+  expect((await (await load(0)).json()).retryIn).toBe(1);
+  expect(provider).toHaveBeenCalledTimes(1);
+  jest.advanceTimersByTime(1_000);
+  for (const response of await Promise.all([0, 1, 2].map(load))) {
+    const data = await response.json();
+    expect(data.retryIn).toBeUndefined();
+    for (const corridor of data.corridors) expect(corridor.coverage.available).toBe(corridor.coverage.total);
+  }
   expect(provider).toHaveBeenCalledTimes(4);
 });

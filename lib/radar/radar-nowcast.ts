@@ -248,7 +248,7 @@ async function requestRadarNowcast(
   })
 
   const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), NOWCAST_TIMEOUT_MS)
+  const timeout = setTimeout(() => controller.abort(new DOMException('Nowcast timed out', 'TimeoutError')), NOWCAST_TIMEOUT_MS)
 
   try {
     const url = `${OPEN_METEO_FORECAST_URL}?${params.toString()}`
