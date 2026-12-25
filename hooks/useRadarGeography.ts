@@ -9,16 +9,10 @@ import XYZ from 'ol/source/XYZ'
 import VectorTileLayer from 'ol/layer/VectorTile'
 import VectorTileSource from 'ol/source/VectorTile'
 import { countyStyle, referenceStyle, stateStyle, terrainStyle } from '@/components/radar-v2/geography-styles'
-import { countyTileUrl, planetTemplate, usesRadarFeature } from '@/lib/radar/radar-geography'
+import { RadarBasemapFormat } from '@/lib/radar/basemap-format'
+import { basemapLoader } from '@/lib/radar/basemap-loader'
+import { countyTileUrl, planetTemplate } from '@/lib/radar/radar-geography'
 import type { RadarTilePreferences } from '@/lib/radar/radar-url-state'
-
-// One tile feeds terrain, borders and labels. Drop features none of these
-// styles can paint before OpenLayers indexes and sorts them for each layer.
-class RadarBasemapFormat extends MVT {
-  override readFeatures(...args: Parameters<MVT['readFeatures']>): ReturnType<MVT['readFeatures']> {
-    return super.readFeatures(...args).filter(feature => usesRadarFeature(feature.getProperties()))
-  }
-}
 
 const PLANET = 'https://tiles.openfreemap.org/planet'
 const ATTRIBUTION = '<a href="https://openfreemap.org/">OpenFreeMap</a> &copy; <a href="https://openmaptiles.org/">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
@@ -87,11 +81,13 @@ export function useRadarGeography(
     const carto = map?.getLayers().getArray().find(layer => layer.get('name') === 'carto')
     if (!map || !carto || !detailed) return
     const controller = new AbortController()
+    const narrow = (map.getSize()?.[0] ?? 0) < 640
     const source = new VectorTileSource({
-      format: new RadarBasemapFormat({ layers: ['water', 'waterway', 'landcover', 'boundary', 'transportation', 'place', 'transportation_name', 'water_name'] }),
+      format: new RadarBasemapFormat(),
+      tileLoadFunction: narrow ? basemapLoader(controller.signal) : undefined,
       // On narrow maps use the parent vector tiles between whole zooms.
       // Precipitation and county boundaries have their own independent sources.
-      zDirection: (map.getSize()?.[0] ?? 0) < 640 ? 1 : 0,
+      zDirection: narrow ? 1 : 0,
       maxZoom: 14, transition: 0, attributions: ATTRIBUTION,
     })
     const terrain = new VectorTileLayer({
@@ -115,7 +111,6 @@ export function useRadarGeography(
     let settled = false
     // Avoid painting a second, short-lived basemap under the vector map on phones.
     // Slow connections still get the raster map while we wait for vector tiles.
-    const narrow = (map.getSize()?.[0] ?? 0) < 640
     if (narrow) carto.setVisible(false)
     const showRaster = narrow ? window.setTimeout(() => carto.setVisible(true), 1200) : undefined
     const timeout = window.setTimeout(fail, 12000)

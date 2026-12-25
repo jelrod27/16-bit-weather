@@ -32,7 +32,6 @@ import {
   getApiUrl,
 } from './weather-utils';
 import { fetchPollenData } from './weather-forecast';
-import { fetchPollenForLocation } from '@/lib/pollen/fetch-pollen';
 
 /** Format Open-Meteo city wall-clock hour ("…T14:00") as "2 PM" without runtime TZ. */
 function formatHourlyLabel(naiveLocalTime: string): string {
@@ -212,11 +211,9 @@ export async function buildWeatherDataFromOpenMeteo(
   const pollenPromise = !onServer
     ? fetchPollenData(lat, lon)
     : process.env.GOOGLE_POLLEN_API_KEY
-      ? fetchPollenForLocation(lat, lon).then(({ tree, grass, weed }) => ({
-          tree,
-          grass,
-          weed,
-        }))
+      ? import('@/lib/pollen/fetch-pollen')
+          .then(({ fetchPollenForLocation }) => fetchPollenForLocation(lat, lon))
+          .then(({ tree, grass, weed }) => ({ tree, grass, weed }))
       : null;
 
   const airQualityPromise = onServer
