@@ -114,14 +114,17 @@ it('preserves zero and negative model temperatures without treating them as miss
   expect(result.hourly?.temperature_2m).toEqual(nbm.hourly.temperature_2m);
 });
 
-it.each(['HTTP error', 'timeout', 'invalid JSON'])('keeps the baseline forecast when NBM has an %s', async fault => {
+// Use distinct request keys so a previous failure cannot suppress the next fault.
+it.each([
+  ['HTTP error', 37.66], ['timeout', 37.67], ['invalid JSON', 37.68],
+] as const)('keeps the baseline forecast on NBM failure (%s)', async (fault, latitude) => {
   const { base } = respond();
   mockRequest.mockImplementation(async (url: string) => {
     if (!new URL(url).searchParams.has('models')) return { ok: true, json: async () => base };
-    if (fault === 'timeout') throw new Error('TimeoutError');
-    return { ok: fault !== 'HTTP error', status: 503, text: async () => 'Unavailable', json: async () => { throw new Error('Invalid JSON'); } };
+    if (fault === 'timeout') throw new DOMException('Timed out', 'TimeoutError');
+    return { ok: fault !== 'HTTP error', status: fault === 'HTTP error' ? 503 : 200, text: async () => 'Unavailable', json: async () => { throw new Error('Invalid JSON'); } };
   });
-  expect(await fetchOpenMeteoForecast(37.66, -121.87, { countryCode: 'US' })).toEqual(base);
+  expect(await fetchOpenMeteoForecast(latitude, -121.87, { countryCode: 'US' })).toEqual(base);
   expect(mockRequest).toHaveBeenCalledWith(expect.stringContaining('models=ncep_nbm_conus'), expect.objectContaining({ maxRetries: 0, timeoutMs: 3000 }));
 });
 
