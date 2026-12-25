@@ -63,6 +63,8 @@ describe('Sitemap SEO', () => {
     })
 
     expect(sitemapPaths).toContain('/education/glossary')
+    expect(sitemapPaths.filter(path => path === '/read-your-sky')).toHaveLength(1)
+    expect(sitemapPaths.filter(path => path === '/weather/london')).toHaveLength(1)
     expect(sitemapPaths).toContain('/education/weather-skills')
     expect(sitemapPaths).toContain('/alerts')
     expect(sitemapPaths).toContain('/travel')

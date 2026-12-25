@@ -16,7 +16,10 @@ it.each([['GB', '°F'], ['US', '°C']])('uses the supplied unit for a %s forecas
 
 it('labels expanded metric temperatures and calm wind with the actual units', () => {
   render(<ForecastDetails forecast={[day]} selectedDay={0} tempUnit="°C" />);
-  expect(screen.getByText('75°C / 57°C')).toBeInTheDocument();
+  const details = screen.getByRole('region', { name: 'Detailed forecast for Friday' });
+  expect(details).toHaveTextContent(/Low 57°C.*High 75°C/);
+  expect(screen.getByRole('button', { name: 'About avg. humidity' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'About avg. pressure' })).toBeInTheDocument();
   expect(screen.getByText('0 km/h')).toBeInTheDocument();
 });
 

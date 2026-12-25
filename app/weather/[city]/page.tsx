@@ -1,8 +1,8 @@
 /**
  * City Weather Page - Server Component
  *
- * Live weather renders first; climate/SEO content follows. Priority city
- * climate guides stay expanded so monthly averages are in the initial HTML.
+ * Live weather renders first. Curated climate guides open below it, including
+ * monthly averages that readers can access without client-side weather data.
  */
 
 import { Suspense } from 'react'
@@ -20,21 +20,19 @@ import {
   getNearbyCities,
 } from '@/lib/cities'
 import { slugToDisplayName, slugToSearchTerm } from '@/lib/city-slug'
+import { london, londonClimate } from '@/lib/seo/london'
 import { featuredCityLocation } from '@/lib/geocoding/featured-cities'
-import {
-  buildCityPageMetadata,
-  PRIORITY_SEO_CITY_SLUGS,
-} from '@/lib/seo/city-page-seo'
+import { buildCityPageMetadata } from '@/lib/seo/city-page-seo'
 
 const BASE_URL = 'https://www.16bitweather.co'
 
 export async function generateStaticParams(): Promise<Array<{ city: string }>> {
-  return Object.keys(cityMetadata).map(citySlug => ({ city: citySlug }))
+  return [...Object.keys(cityMetadata), 'london'].map(citySlug => ({ city: citySlug }))
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ city: string }> }): Promise<Metadata> {
   const { city: citySlug } = await params
-  const city = cityMetadata[citySlug]
+  const city = citySlug === 'london' ? london : cityMetadata[citySlug]
 
   if (!city) {
     const displayName = slugToDisplayName(citySlug)
@@ -56,7 +54,7 @@ interface PageParams {
 export default async function CityWeatherPage({ params }: PageParams) {
   const { city: citySlug } = await params
 
-  const city = cityMetadata[citySlug]
+  const city = citySlug === 'london' ? london : cityMetadata[citySlug]
 
   const cityInfo = city || {
     name: slugToDisplayName(citySlug),
@@ -72,7 +70,7 @@ export default async function CityWeatherPage({ params }: PageParams) {
   }
 
   const isPredefinedCity = !!city
-  const enrichment = isPredefinedCity ? getCityEnrichment(citySlug) : null
+  const enrichment = city === london ? londonClimate : isPredefinedCity ? getCityEnrichment(citySlug) : null
   const nearbyCities = isPredefinedCity ? getNearbyCities(citySlug) : []
   const fullLocation = cityInfo.state ? `${cityInfo.name}, ${cityInfo.state}` : cityInfo.name
   const international = featuredCityLocation(citySlug)
@@ -133,7 +131,8 @@ export default async function CityWeatherPage({ params }: PageParams) {
       content={cityInfo.content}
       enrichment={enrichment}
       nearbyCities={nearbyCities}
-      defaultOpen={(PRIORITY_SEO_CITY_SLUGS as readonly string[]).includes(citySlug)}
+      country={international?.country}
+      defaultOpen
     />
   ) : null
 
@@ -181,9 +180,9 @@ export default async function CityWeatherPage({ params }: PageParams) {
       >
         <CityWeatherClient
           city={cityInfo}
-          catalogLocation={city && coordinates ? {
+          catalogLocation={international ?? (city && coordinates ? {
             lat: coordinates.lat, lon: coordinates.lon, displayName: `${fullLocation}, US`, country: 'US',
-          } : international}
+          } : undefined)}
           citySlug={citySlug}
           heading={heading(false)}
           climateGuide={climateGuide}

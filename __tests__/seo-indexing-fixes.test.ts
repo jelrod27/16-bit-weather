@@ -91,7 +91,7 @@ describe('SEO Indexing Fixes', () => {
     expect(content).toContain('revalidate')
     expect(content).not.toContain("dynamic = 'force-dynamic'")
     expect(content).toContain('defaultOpen')
-    expect(content).toContain('PRIORITY_SEO_CITY_SLUGS')
+    expect(content).toContain('CityClimateGuide')
   })
 
   it('hourly layout should noindex and omit JSON-LD', () => {

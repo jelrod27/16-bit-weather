@@ -84,10 +84,11 @@ for (const width of [390, 1440]) {
     const day = page.locator('.forecast-day-card').first();
     await day.click();
     await expect(day).toHaveAttribute('aria-expanded', 'true');
-    const details = page.getByText('DETAILED FORECAST', { exact: true });
+    const details = page.getByRole('region', { name: /^Detailed forecast for / });
     await expect(details).toBeVisible();
+    await expect(details.getByRole('heading')).toHaveCSS('text-shadow', 'none');
     if (width === 390) {
-      await expect(day.locator('xpath=following-sibling::*[1]')).toContainText('DETAILED FORECAST');
+      await expect(day.locator('xpath=following-sibling::*[1]').getByRole('region', { name: /^Detailed forecast for / })).toBeVisible();
     }
     await day.press('Space');
     await expect(details).toBeHidden();

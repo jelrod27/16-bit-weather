@@ -92,6 +92,8 @@ export default function CityDirectoryPage() {
             when they sit a thousand miles apart.
           </p>
           <p className="text-xs text-muted-foreground">
+            Outside the US, explore the{' '}
+            <Link href="/weather/london" className="text-primary underline">London weather and climate guide</Link>.{' '}
             Looking for somewhere not listed? Search any city from the{' '}
             <Link href="/" className="text-primary underline">
               home page

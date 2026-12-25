@@ -277,6 +277,9 @@ export async function buildWeatherDataFromOpenMeteo(
       const dayDate = new Date(daily.time[i] + 'T12:00:00');
       const dayName = dayDate.toLocaleDateString('en-US', { weekday: 'long' });
       const dayWeatherCode = daily.weather_code?.[i] ?? 0;
+      // Keep the provider's local-day boundaries and original index after skipped dates.
+      const humidity = daily.relative_humidity_2m_mean?.[i];
+      const pressureMean = daily.surface_pressure_mean?.[i];
       forecastDays.push({
         day: dayName,
         date: daily.time[i],
@@ -287,10 +290,12 @@ export async function buildWeatherDataFromOpenMeteo(
         condition: wmoCodeToConditionLabel(dayWeatherCode),
         description: getWMODescription(dayWeatherCode).toLowerCase(),
         details: {
-          humidity: undefined,
+          humidity: humidity != null && humidity >= 0 && humidity <= 100 ? Math.round(humidity) : undefined,
           windSpeed: roundAvailable(daily.wind_speed_10m_max?.[i]),
           windDirection: undefined,
-          pressure: undefined,
+          pressure: pressureMean != null && Number.isFinite(pressureMean) && pressureMean > 0
+            ? formatPressureByRegion(pressureMean, resolvedCountry, unitSystem === 'metric' ? 'hPa' : 'inHg')
+            : undefined,
           cloudCover: undefined,
           precipitationChance: roundAvailable(daily.precipitation_probability_max?.[i]),
           visibility: undefined,

@@ -624,9 +624,11 @@ export interface CitySeoEnrichment {
     fall: string
     winter: string
   }
-  /** 12 average monthly high temps in °F, Jan → Dec. */
+  /** US records default to Fahrenheit. Both monthly series use the same scale. */
+  temperatureUnit?: '°F' | '°C'
+  /** 12 average monthly high temps, Jan → Dec. */
   monthlyHighs: number[]
-  /** 12 average monthly low temps in °F, Jan → Dec. */
+  /** 12 average monthly low temps, Jan → Dec. */
   monthlyLows: number[]
   /** Source and baseline for the displayed monthly normals, when verified. */
   climateSource?: { label: string; url: string }

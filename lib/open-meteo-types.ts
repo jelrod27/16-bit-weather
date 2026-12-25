@@ -48,6 +48,8 @@ export interface OpenMeteoHourly {
 }
 
 export interface OpenMeteoDaily {
+  relative_humidity_2m_mean?: (number | null)[];
+  surface_pressure_mean?: (number | null)[];
   time: string[];
   weather_code: number[];
   temperature_2m_max: number[];

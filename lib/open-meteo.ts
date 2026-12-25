@@ -137,6 +137,8 @@ export async function fetchOpenMeteoForecast(
     'temperature_2m_min',
     'apparent_temperature_max',
     'apparent_temperature_min',
+    'relative_humidity_2m_mean',
+    'surface_pressure_mean',
     'sunrise',
     'sunset',
     'daylight_duration',

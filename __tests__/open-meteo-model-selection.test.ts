@@ -69,6 +69,11 @@ it.each(['fahrenheit', 'celsius'] as const)('uses aligned NBM daily and hourly t
   expect(result.daily?.weather_code).toEqual(base.daily.weather_code);
   expect(JSON.stringify(base)).toBe(before);
   const nbmUrl = new URL(mockRequest.mock.calls.find(([url]) => new URL(url).searchParams.has('models'))![0]);
+  const primary = new URL(mockRequest.mock.calls.find(([url]) => !new URL(url).searchParams.has('models'))![0]);
+  for (const field of ['relative_humidity_2m_mean', 'surface_pressure_mean']) {
+    expect(primary.searchParams.get('daily')?.split(',')).toContain(field);
+    expect(nbmUrl.searchParams.get('daily')).not.toContain(field);
+  }
   expect(nbmUrl.searchParams.get('models')).toBe('ncep_nbm_conus');
   expect(nbmUrl.searchParams.get('temperature_unit')).toBe(unit);
   expect(nbmUrl.searchParams.has('current')).toBe(false);
