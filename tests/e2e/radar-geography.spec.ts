@@ -94,6 +94,20 @@ for (const blocked of [false, true]) {
       await page.addInitScript(() => {
         Object.defineProperty(window, 'Worker', { value: undefined })
       })
+    } else {
+      await page.addInitScript(() => {
+        // Observe the actual reply, since local fallback also renders the labels.
+        window.MessageChannel = class extends MessageChannel {
+          constructor() {
+            super()
+            this.port1.addEventListener('message', ({ data }) => {
+              if (Array.isArray(data) && data.some(row => row?.[4]?.name === 'Dublin')) {
+                document.documentElement.dataset.workerDecodedPlace = 'Dublin'
+              }
+            })
+          }
+        }
+      })
     }
     const workers: string[] = []
     page.on('worker', worker => workers.push(worker.url()))
@@ -107,7 +121,10 @@ for (const blocked of [false, true]) {
         return pixels.some((v, i) => i % 4 === 3 && v > 150)
       })
     )).toBe(true)
-    if (!blocked) expect(workers.length).toBeGreaterThan(0)
+    if (!blocked) {
+      expect(workers.length).toBeGreaterThan(0)
+      await expect(page.locator('html')).toHaveAttribute('data-worker-decoded-place', 'Dublin')
+    }
     expect(requests.length).toBeGreaterThan(0)
     expect(new Set(requests).size).toBe(requests.length)
   })

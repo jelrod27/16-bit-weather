@@ -125,6 +125,7 @@
     "__tests__/radar-controls.test.tsx",
     "__tests__/radar-map-engine.test.tsx",
     "__tests__/radar-url-state.test.ts",
+    "__tests__/basemap-loader.test.ts",
     "__tests__/radar-geography.test.ts",
     "__tests__/radar-warning-window.test.ts",
     "__tests__/radar-products.test.ts",

@@ -28,14 +28,15 @@ export function basemapLoader(signal: AbortSignal): LoadFunction | undefined {
       void fetch(url, { signal }).then(async response => {
         if (!response.ok) throw new Error('Map tile unavailable')
         const bytes = await response.arrayBuffer()
-        if (signal.aborted) return
+        // OpenLayers keeps a queue slot until the tile reaches a terminal state.
+        if (signal.aborted) return tile.onError()
         const { port1, port2 } = new MessageChannel()
         // Retain the original bytes for local decoding if the worker script
         // fails to load. Never request a tile twice for a worker failure.
         const finish = (rows?: BasemapFeature[] | null) => {
           port1.close()
           pending.delete(finish)
-          if (signal.aborted) return
+          if (signal.aborted) return tile.onError()
           try {
             tile.setFeatures(rows
               ? rows.map(row => new RenderFeature(...row))
@@ -54,7 +55,7 @@ export function basemapLoader(signal: AbortSignal): LoadFunction | undefined {
           finish()
         }
       }).catch(() => {
-        if (!signal.aborted) tile.onError()
+        tile.onError()
       })
     })
   }

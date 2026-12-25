@@ -3,7 +3,12 @@ import type { Extent } from 'ol/extent'
 
 const format = new RadarBasemapFormat()
 
-self.onmessage = ({ data, ports }: MessageEvent<{ bytes: ArrayBuffer; extent: Extent }>) => {
+self.onmessage = (event: MessageEvent<{ bytes: ArrayBuffer; extent: Extent }>) => {
+  // The dedicated worker's implicit channel supplies an empty origin.
+  // Reject foreign origins and require the private response port for this tile.
+  if (event.origin !== '' && event.origin !== self.location.origin) return
+  if (event.ports.length !== 1) return
+  const { data, ports } = event
   const port = ports[0]
   try {
     const features = format.readFeatures(data.bytes, { extent: data.extent, featureProjection: 'EPSG:3857' })
