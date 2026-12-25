@@ -56,6 +56,10 @@ describe('local briefing display', () => {
   it('labels incomplete metrics unavailable instead of displaying a partial range', () => {
     render(<ForecastBrief weather={{ location: 'London', unit: '°C', timezone: 'Europe/London', hourlyForecast: [hour(1), hour(2, { temp: NaN, precipChance: undefined, windSpeed: undefined })] }} hourlyHref="/hourly?city=London" />)
     expect(screen.getAllByText('Unavailable')).toHaveLength(3)
+    const upcoming = screen.getByRole('list', { name: 'Upcoming hours' })
+    expect(upcoming.querySelectorAll('time')).toHaveLength(2)
+    expect(upcoming).toHaveTextContent('—')
+    expect(upcoming).not.toHaveTextContent('NaN')
     expect(screen.queryByText('15°C')).not.toBeInTheDocument()
   })
 })

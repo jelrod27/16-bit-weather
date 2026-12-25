@@ -3,7 +3,6 @@
 import { authErrorCode, authErrorMessage } from '@/lib/auth/auth-errors'
 import { useEffect, useState, Suspense } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
-import Image from 'next/image'
 import { AuthHomeLink } from '@/components/auth/auth-home-link'
 import { themeTokens } from '@/lib/theme-tokens'
 import { validateRedirectPath } from '@/lib/utils/redirect-validation'
@@ -50,33 +49,21 @@ function AuthResultContent() {
             <div className={`text-center p-8 border-4 max-w-md w-full ${themeClasses.background} ${themeClasses.borderColor} ${themeClasses.glow}`}>
                 {/* 16-Bit Weather Logo */}
                 <div className="mb-6">
-                    <AuthHomeLink>
-                        <div className={`w-24 h-24 flex items-center justify-center ${isError ? 'opacity-50' : ''}`}>
-                            <Image
-                                src="/logo-16bit-weather.svg"
-                                alt="16-Bit Weather"
-                                width={96}
-                                height={96}
-                                className={themeClasses.text}
-                                style={{ filter: isError ? 'grayscale(1)' : 'none' }}
-                                priority
-                            />
-                        </div>
-                    </AuthHomeLink>
+                    <AuthHomeLink />
                 </div>
 
-                <h1 className={`text-xl font-bold uppercase tracking-wider font-mono mb-4 ${isError ? 'text-red-400' : 'text-green-400'}`}>
+                <h1 className={`text-xl font-bold uppercase tracking-wider font-mono mb-4 ${isError ? 'text-destructive' : 'text-foreground'}`}>
                     {isError ? 'Authentication Failed' : 'Welcome to 16-Bit Weather!'}
                 </h1>
 
-                <p className={`text-sm font-mono mb-4 ${isError ? 'text-red-400' : themeClasses.secondary || themeClasses.text}`}>
+                <p className={`text-sm font-mono mb-4 ${isError ? 'text-destructive' : themeClasses.secondary || themeClasses.text}`}>
                     {isError
                         ? 'Authentication failed. Redirecting to login...'
                         : `Authentication successful! Redirecting in ${countdown}...`}
                 </p>
 
                 {error && (
-                    <div className={`text-xs font-mono text-red-400 mb-4 p-3 border-2 border-red-500 ${themeClasses.background}`}>
+                    <div className={`text-xs font-mono text-destructive mb-4 p-3 border-2 border-red-500 ${themeClasses.background}`}>
                         <strong>Error:</strong> {authErrorMessage(error)}
                     </div>
                 )}
@@ -87,7 +74,7 @@ function AuthResultContent() {
                     </div>
                 )}
 
-                <div className={`text-xs font-mono mt-6 opacity-70 ${themeClasses.text}`}>
+                <div className={`text-xs font-mono mt-6 ${themeClasses.text}`}>
                     {isError ? 'Returning to login page...' : `Heading to ${next === '/dashboard' ? 'your dashboard' : next}...`}
                 </div>
             </div>
@@ -100,18 +87,7 @@ function LoadingFallback() {
         <div className="min-h-screen flex items-center justify-center px-4" style={{ backgroundColor: 'var(--bg, #0a0a0a)' }}>
             <div className="text-center p-8 border-4 max-w-md w-full bg-background text-foreground border-primary shadow-lg">
                 <div className="mb-6">
-                    <AuthHomeLink>
-                        <div className="w-24 h-24 animate-pulse">
-                            <Image
-                                src="/logo-16bit-weather.svg"
-                                alt="16-Bit Weather"
-                                width={96}
-                                height={96}
-                                className="text-primary"
-                                priority
-                            />
-                        </div>
-                    </AuthHomeLink>
+                    <AuthHomeLink />
                 </div>
                 <h1 className="text-xl font-bold uppercase tracking-wider font-mono mb-4">
                     16-Bit Weather

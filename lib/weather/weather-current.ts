@@ -37,9 +37,14 @@ export async function fetchHourlyWeather(input: string, units: UnitSystem): Prom
   return fetchHourlyViaApi(await resolveWeatherInput(input), units);
 }
 
-export async function fetchWeatherData(input: string, units: UnitSystem = 'imperial'): Promise<WeatherData> {
-  const { lat, lon, displayName, country } = await resolveWeatherInput(input);
-  return buildWeatherDataFromOpenMeteo(lat, lon, displayName, units, country);
+export async function fetchWeatherData(
+  input: string | GeocodedLocation,
+  units: UnitSystem = 'imperial',
+  onForecast?: (weather: WeatherData) => void,
+): Promise<WeatherData> {
+  const { lat, lon, displayName, country } =
+    typeof input === 'string' ? await resolveWeatherInput(input) : input;
+  return buildWeatherDataFromOpenMeteo(lat, lon, displayName, units, country, onForecast);
 }
 
 export async function fetchWeatherByLocation(

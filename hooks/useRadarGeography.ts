@@ -53,11 +53,13 @@ export function useRadarGeography(
     const map = mapRef.current
     if (!map || !counties) return
     const source = new VectorTileSource({
-      format: new MVT(), maxZoom: 5, tileUrlFunction: countyTileUrl,
+      format: new MVT(), transition: 0, maxZoom: 5, tileUrlFunction: countyTileUrl,
       attributions: 'Counties: U.S. Census Bureau (2025)',
     })
+    // Cache the boundary strokes in tiles across weather frames. Hybrid mode
+    // still declutters the text with the other geography labels.
     const layer = new VectorTileLayer({
-      source, className: 'radar-counties', minZoom: 7, zIndex: 600, renderMode: 'vector',
+      source, className: 'radar-counties', minZoom: 7, zIndex: 600, renderMode: 'hybrid',
       declutter: 'geography', style: countyStyle,
     })
     const failed = () => setCountyError(true)
@@ -79,14 +81,17 @@ export function useRadarGeography(
     const controller = new AbortController()
     const source = new VectorTileSource({
       format: new MVT({ layers: ['water', 'waterway', 'landcover', 'boundary', 'transportation', 'place', 'transportation_name', 'water_name'] }),
-      maxZoom: 14, zDirection: 0, attributions: ATTRIBUTION,
+      // On narrow maps use the parent vector tiles between whole zooms.
+      // Precipitation and county boundaries have their own independent sources.
+      zDirection: (map.getSize()?.[0] ?? 0) < 640 ? 1 : 0,
+      maxZoom: 14, transition: 0, attributions: ATTRIBUTION,
     })
     const terrain = new VectorTileLayer({
       source, className: 'radar-terrain', zIndex: -1, background: '#eeeee6',
       style: (feature, resolution) => terrainStyle(feature, resolution, options.current.basemap),
     })
     const states = new VectorTileLayer({
-      source, className: 'radar-states', renderMode: 'vector', visible: false, zIndex: 610, style: stateStyle,
+      source, className: 'radar-states', renderMode: 'hybrid', visible: false, zIndex: 610, style: stateStyle,
     })
     const selected = name && latitude != null && longitude != null
       ? { name, point: fromLonLat([longitude, latitude]) }
@@ -157,13 +162,19 @@ export function useRadarGeography(
   }, [mapRef, detailed, latitude, longitude, name])
 
   useEffect(() => {
+    const previous = options.current
     options.current = backgroundError ? { ...preferences, basemap: 'light' } : preferences
     stateLayer.current?.setVisible(ready && preferences.states !== false)
     const style = options.current.basemap
     const terrain = terrainLayer.current
-    terrain?.setBackground(style === 'dark' ? '#303641' : style === 'satellite' || style === 'terrain' ? undefined : '#eeeee6')
-    terrain?.changed()
-    labelLayer.current?.changed()
+    const background = style === 'dark' ? '#303641' : style === 'satellite' || style === 'terrain' ? undefined : '#eeeee6'
+    if (terrain && (previous.basemap !== style || terrain.getBackground() !== background)) {
+      terrain.setBackground(background)
+      terrain.changed()
+    }
+    if (previous.density !== preferences.density || previous.size !== preferences.size || previous.outline !== preferences.outline) {
+      labelLayer.current?.changed()
+    }
   }, [preferences, backgroundError, ready, detailed])
 
   useEffect(() => {

@@ -24,12 +24,12 @@ export default function Error({
   reset: () => void
 }) {
   return (
-    <div className="min-h-screen bg-gradient-to-b from-gray-900 to-black flex items-center justify-center">
-      <div className="text-center text-white">
+    <div className="min-h-screen bg-background p-4 flex items-center justify-center">
+      <div className="forecast-surface text-center p-6">
         <h2 className="text-2xl font-bold text-white mb-4">Something went wrong!</h2>
         <button
           onClick={() => reset()}
-          className="text-terminal-accent hover:underline px-4 py-2 border-0 rounded"
+          className="bg-primary text-primary-foreground min-h-11 hover:underline px-4 py-2 rounded-md"
         >
           Try again
         </button>

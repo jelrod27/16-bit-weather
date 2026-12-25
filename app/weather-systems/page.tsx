@@ -15,6 +15,7 @@
  */
 
 
+import { SectionTitle } from '@/components/section-title'
 import React, { useState } from "react"
 import Link from "@/components/education/weather-learning-link"
 import PageWrapper from "@/components/page-wrapper"
@@ -76,10 +77,10 @@ export default function WeatherSystemsPage() {
         />
         <EducationBackLink />
         {/* Header Section */}
-        <div className="text-center mb-12">
-          <h1 className={`text-4xl md:text-6xl font-bold mb-4 font-mono uppercase tracking-wider ${themeClasses.headerText} ${themeClasses.glow}`}>
-            16-BIT WEATHER SYSTEMS
-          </h1>
+        <div className="mb-6">
+          <SectionTitle scene="storm">
+            <h1>16-Bit Weather Systems</h1>
+          </SectionTitle>
           <p className={`text-lg ${themeClasses.secondaryText} font-mono mb-6`}>
             Interactive 16-bit atmospheric phenomena database • {weatherSystemsDatabase.length} systems documented
           </p>
@@ -93,14 +94,8 @@ export default function WeatherSystemsPage() {
                 key={category}
                 variant={selectedCategory === category ? "default" : "outline"}
                 onClick={() => setSelectedCategory(category)}
-                className={`font-mono text-sm font-bold uppercase tracking-wider ${selectedCategory === category
-                  ? `${themeClasses.headerText}`
-                  : `${themeClasses.secondaryText}`
-                  }`}
-                style={selectedCategory === category ? {
-                  borderColor: themeClasses.shadowColor,
-                  boxShadow: `0 0 10px ${themeClasses.shadowColor}33`
-                } : {}}
+                aria-pressed={selectedCategory === category}
+                className="min-h-11 text-sm font-bold"
               >
                 {category === 'all' ? 'ALL SYSTEMS' : category.toUpperCase().replace('-', ' ')}
                 {category !== 'all' && ` (${categoryStats[category]})`}
@@ -135,7 +130,7 @@ export default function WeatherSystemsPage() {
                     <CardDescription className={`text-xs font-mono ${themeClasses.secondaryText}`}>
                       {system.classification}
                     </CardDescription>
-                    <div className={`text-xs font-mono font-bold uppercase ${getRarityColor(system.rarity)}`}>
+                    <div className={`text-xs font-mono font-bold uppercase status-label ${getRarityColor(system.rarity)}`}>
                       {system.rarity.replace('-', ' ')}
                     </div>
                   </CardHeader>

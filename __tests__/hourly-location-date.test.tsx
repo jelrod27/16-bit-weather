@@ -13,7 +13,8 @@ describe('forecast time and missing readings', () => {
     const day = screen.getByRole('img', { name: 'Weather: Clear' });
     // Assert the rendered shapes too: changing only an accessible label is not a fix.
     expect(night.querySelector('path')).not.toBeNull();
-    expect(day.querySelector('circle[r="10"]')).not.toBeNull();
+    expect(day.querySelector('path')).not.toBeNull();
+    expect(day.innerHTML).not.toEqual(night.innerHTML);
     expect(screen.getByText('12 AM')).toBeInTheDocument();
     expect(screen.getByText('7 AM')).toBeInTheDocument();
   });

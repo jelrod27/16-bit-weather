@@ -113,15 +113,15 @@ export default function GFSModelPage({ params }: PageProps) {
   return (
     <div className={cn('min-h-screen bg-background text-foreground')}>
       {/* Header */}
-      <header className={cn('border-b-2 border-border', themeClasses.background)}>
+      <header className="border-b border-border bg-card">
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center justify-between flex-wrap gap-4">
             <HomeLink />
             <Link
               href="/news"
               className={cn(
-                'inline-flex items-center gap-2 px-4 py-2 border-2 border-border rounded font-mono text-sm font-bold uppercase',
-                'transition-all duration-200 hover:border-primary/40 hover:scale-105',
+                'inline-flex items-center gap-2 min-h-11 px-3 py-2 border border-border rounded-lg text-sm font-bold',
+                'transition-colors hover:border-primary',
                 themeClasses.accentText
               )}
             >
@@ -142,10 +142,11 @@ export default function GFSModelPage({ params }: PageProps) {
             {/* Download button */}
             <button
               type="button"
+              aria-label="Download model image"
               onClick={handleDownload}
               className={cn(
-                'inline-flex items-center gap-2 px-4 py-2 border-2 border-border rounded font-mono text-sm font-bold uppercase',
-                'transition-all duration-200 hover:border-primary/40 hover:scale-105',
+                'inline-flex items-center gap-2 min-h-11 px-3 py-2 border border-border rounded-lg text-sm font-bold',
+                'transition-colors hover:border-primary',
                 themeClasses.accentText
               )}
             >
@@ -319,7 +320,7 @@ export default function GFSModelPage({ params }: PageProps) {
                     <Link
                       href="/news"
                       className={cn(
-                        'inline-flex items-center gap-2 px-4 py-2 border-2 border-border rounded font-mono text-sm font-bold uppercase',
+                        'inline-flex items-center gap-2 min-h-11 px-3 py-2 border border-border rounded-lg text-sm font-bold',
                         'hover:border-primary/40 transition-colors',
                         themeClasses.accentText
                       )}

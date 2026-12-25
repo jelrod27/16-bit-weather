@@ -178,8 +178,8 @@ for (const theme of ['clear-sky', 'daybreak', 'nord']) {
     await page.goto('/weather/llanfairpwll?location=53.22%2C-4.2')
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
     await dismissWarningTakeoverIfPresent(page)
-    const hero = page.locator('.hero-weather-card')
-    const heading = hero.getByRole('heading', { level: 2 })
+    const toolbar = page.locator('.forecast-location')
+    const heading = toolbar.getByRole('button', { name: /Change location/ })
     await expect(heading).toContainText(city)
     await expect(page.getByText('8% illuminated', { exact: true })).toBeVisible()
     await expect(page.getByText('156 - Unhealthy', { exact: true })).toBeVisible()
@@ -192,7 +192,7 @@ for (const theme of ['clear-sky', 'daybreak', 'nord']) {
       await expect(page.getByRole('region', { name: 'Next few hours', exact: true })).toHaveCount(1)
       const bounds = await heading.evaluate(el => {
         const title = el.getBoundingClientRect()
-        const card = el.closest('.hero-weather-card')!.getBoundingClientRect()
+        const card = el.closest('.forecast-location')!.getBoundingClientRect()
         return { titleRight: title.right, cardRight: card.right, titleFits: el.scrollWidth <= el.clientWidth, overflow: document.documentElement.scrollWidth > innerWidth }
       })
       expect(bounds.overflow).toBe(false)

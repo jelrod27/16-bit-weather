@@ -1,5 +1,6 @@
 "use client"
 
+import { SectionTitle } from '@/components/section-title'
 import React from "react"
 import PageWrapper from "@/components/page-wrapper"
 import { themeTokens } from '@/lib/theme-tokens'
@@ -98,15 +99,9 @@ export default function GlossaryPage() {
         />
 
         <div className="mb-10">
-          <h1
-            className={cn(
-              'text-4xl sm:text-5xl md:text-6xl font-extrabold mb-4 font-mono',
-              themeClasses.accentText,
-              themeClasses.glow,
-            )}
-          >
-            WEATHER GLOSSARY
-          </h1>
+          <SectionTitle scene="clouds">
+            <h1>Weather glossary</h1>
+          </SectionTitle>
           <p className={cn('text-sm font-mono uppercase tracking-widest mb-3', themeClasses.accentText)}>
             English forecast terms — not a live city forecast
           </p>
@@ -162,6 +157,7 @@ export default function GlossaryPage() {
             className={cn(
               'inline-flex items-center gap-2 px-4 py-2 text-xs font-mono font-bold rounded transition-colors',
               themeClasses.accentBg,
+              'text-primary-foreground',
             )}
           >
             Back to top

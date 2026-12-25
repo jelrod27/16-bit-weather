@@ -6,6 +6,7 @@
  * data to users who don't open the chat. Server component wraps a client
  * leaf that handles filter tabs, sorting, and fetch orchestration.
  */
+import { SectionTitle } from '@/components/section-title'
 import type { Metadata } from 'next';
 import PageWrapper from '@/components/page-wrapper';
 import { ShareButtons } from '@/components/share-buttons';
@@ -51,12 +52,12 @@ export default function EarthSciencesPage() {
   return (
     <PageWrapper>
       <div className="max-w-7xl mx-auto px-4 py-8 space-y-8">
-        <div className="text-center space-y-2">
-          <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight font-mono uppercase">
-            Earth Sciences
-          </h1>
+        <div className="space-y-2">
+          <SectionTitle scene="hills">
+            <h1>Earth sciences</h1>
+          </SectionTitle>
           <p className="text-sm font-mono text-muted-foreground tracking-wider">
-            // USGS SEISMIC FEED // GLOBAL EARTHQUAKE MONITOR
+            Global earthquakes from the USGS seismic feed.
           </p>
           <ShareButtons
             config={{
@@ -64,7 +65,7 @@ export default function EarthSciencesPage() {
               text: 'Live global earthquake activity via USGS at 16bitweather.co',
               url: `${BASE_URL}/earth-sciences`,
             }}
-            className="mt-3 justify-center"
+            className="mt-3"
           />
         </div>
 

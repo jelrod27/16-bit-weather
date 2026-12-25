@@ -185,6 +185,8 @@ for (const width of [390, 1200]) {
     })
     await page.goto('/radar?lat=37.779&lon=-121.978&zoom=16&layers=precip&frame=3&detail=0')
     await expect(page.locator('.radar-precip-layer canvas')).toBeVisible()
+    // The canvas can mount before the first frame has requested any tiles.
+    await expect.poll(() => native.length).toBeGreaterThan(0)
     await page.getByRole('slider', { name: 'Radar timeline' }).fill('7')
     await expect.poll(() => native.length).toBeGreaterThan(1)
     expect(Math.max(...native)).toBeLessThanOrEqual(7)

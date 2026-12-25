@@ -52,7 +52,7 @@ export const fetchPollenData = async (
   };
 
   try {
-    const response = await fetch(getApiUrl(`/api/weather/pollen?lat=${lat}&lon=${lon}`));
+    const response = await fetch(getApiUrl(`/api/weather/pollen?lat=${lat}&lon=${lon}`), { signal: AbortSignal.timeout(10000) });
 
     if (!response.ok) {
       return noData;

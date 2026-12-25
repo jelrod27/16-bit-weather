@@ -6,6 +6,7 @@
  * Platform overview, creator story, tech stack, and available modules.
  */
 
+import { SectionTitle } from '@/components/section-title'
 import React, { useState } from 'react';
 import Link from 'next/link';
 import {
@@ -58,15 +59,14 @@ const modules = [
 export default function AboutPage() {
   return (
     <PageWrapper>
-      <div className="max-w-5xl mx-auto px-4 py-8 space-y-8">
+      <div className="max-w-6xl mx-auto px-4 py-6 space-y-8">
         {/* Hero */}
-        <div className="text-center space-y-3">
-          <h1 className="text-3xl md:text-5xl font-extrabold tracking-tight font-mono uppercase">
-            Mission Status:{' '}
-            <span className="text-primary">About 16-Bit Weather</span>
-          </h1>
+        <div className="space-y-3">
+          <SectionTitle scene="hills">
+            <h1>About <span className="whitespace-nowrap">16-Bit</span> Weather</h1>
+          </SectionTitle>
           <p className="text-sm font-mono text-muted-foreground tracking-wider">
-            // RETRO SOUL // MODERN INTELLIGENCE // WEATHER EDUCATION
+            Weather forecasts, live tools and science education in a 16-bit world.
           </p>
         </div>
 

@@ -142,9 +142,9 @@ test.describe('Theme System', () => {
     // Wait for theme to be applied after navigation
     await page.waitForTimeout(300);
 
-    // Verify search input is visible
-    // Use .first() to handle potential duplicate elements during Suspense hydration
-    await expect(page.getByTestId('location-search-input').first()).toBeVisible({ timeout: 10000 });
+
+    await page.getByRole('button', { name: /Change location/ }).click();
+    await expect(page.getByTestId('location-search-input')).toBeVisible({ timeout: 10000 });
 
     // Verify theme is applied
     const currentTheme = await getCurrentTheme(page);
@@ -175,8 +175,9 @@ test.describe('Theme System', () => {
     // Wait for theme to be applied
     await page.waitForTimeout(300);
 
-    // Verify search input is visible (use .first() to handle duplicate elements)
-    await expect(page.getByTestId('location-search-input').first()).toBeVisible({ timeout: 10000 });
+
+    await page.getByRole('button', { name: /Change location/ }).click();
+    await expect(page.getByTestId('location-search-input')).toBeVisible({ timeout: 10000 });
 
     // Verify theme is applied
     const currentTheme = await getCurrentTheme(page);

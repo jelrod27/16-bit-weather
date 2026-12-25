@@ -9,6 +9,7 @@ import { OutdoorPlanner } from "@/components/outdoor-planner"
 import { formatLocationTime } from "@/lib/format-location-time"
 import { useTheme } from "@/components/theme-provider"
 import { useLocationContext } from "@/components/location-context"
+import { ForecastLocation } from "@/components/weather/forecast-location"
 import WeatherSearch from "@/components/weather-search"
 import { useAuth } from "@/lib/auth"
 import { fetchHourlyWeather } from "@/lib/weather"
@@ -89,18 +90,27 @@ export default function HourlyClient(): React.JSX.Element {
 
   const hourDetail = weather?.hourlyForecast?.find(hour => hour.dt === selectedHour) ?? weather?.hourlyForecast?.[0]
 
+  useEffect(() => {
+    if (weather?.hourlyForecast?.length && window.location.hash === '#outdoor-planner') {
+      document.getElementById('outdoor-planner')?.scrollIntoView()
+    }
+  }, [weather])
+
+  const back = <Link href={forecastHref} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary">Back to forecast</Link>
   return (
-    <div className="container mx-auto px-4 py-8 space-y-6">
-      <Link href={forecastHref} className="font-mono text-sm underline text-primary">Back to forecast</Link>
-      <h1 className="text-3xl font-semibold tracking-tight">48-Hour Forecast</h1>
-      <WeatherSearch
-        onSearch={(value) => {
-          const name = value.trim()
-          if (name) router.push(`/hourly?${new URLSearchParams({ city: name })}`)
-        }}
-        isLoading={loading}
-        hideLocationButton
-      />
+    <div className="mx-auto max-w-6xl space-y-3 px-4 py-3">
+      {!weather && back}
+      <h1 className={weather ? 'sr-only' : 'text-3xl font-semibold tracking-tight'}>48-Hour Forecast</h1>
+      <ForecastLocation key={query} location={weather?.location} actions={back}>
+        <WeatherSearch
+          onSearch={(value) => {
+            const name = value.trim()
+            if (name) router.push(`/hourly?${new URLSearchParams({ city: name })}`)
+          }}
+          isLoading={loading}
+          hideLocationButton
+        />
+      </ForecastLocation>
       {loading ? (
         <p role="status" className="flex items-center gap-3 font-mono"><Loader2 className="animate-spin" />Loading hourly forecast...</p>
       ) : error ? (
@@ -117,20 +127,18 @@ export default function HourlyClient(): React.JSX.Element {
         </div>
       ) : (
         <>
-          <p className="text-lg font-semibold tracking-tight">{weather.location}</p>
           <WeatherJourney weather={weather} active="hourly" />
-          <OutdoorPlanner weather={weather} onSelectHour={setSelectedHour} />
           <HourlyForecast hourly={weather.hourlyForecast} theme={theme} tempUnit={weather.unit} timezone={weather.timezone} maxHours={48} selectedHour={hourDetail?.dt} onSelectHour={setSelectedHour} />
-          {hourDetail && <section id="selected-hour-details" tabIndex={-1} aria-label="Selected hour details" className="scroll-mt-24 rounded-xl border border-border bg-card p-5 focus-visible:outline-2 focus-visible:outline-ring">
+          {hourDetail && <section id="selected-hour-details" tabIndex={-1} aria-label="Selected hour details" className="scroll-mt-[26rem] rounded-lg border border-border bg-card p-4 focus-visible:outline-2 focus-visible:outline-ring">
             <h2 className="text-xl font-semibold tracking-tight">{formatLocationTime(hourDetail.dt * 1000, weather.timezone || 'UTC', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })} · {hourDetail.condition}</h2>
-            <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-4">
+            <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-3 sm:gap-x-16">
               {hourDetail.temp !== null && Number.isFinite(hourDetail.temp) && <div><dt className="text-xs text-muted-foreground">Temperature</dt><dd className="text-xl tabular-nums">{Math.round(hourDetail.temp)}{weather.unit}</dd></div>}
               {Number.isFinite(hourDetail.precipChance) && <div><dt className="text-xs text-muted-foreground">Precipitation chance</dt><dd className="text-xl tabular-nums">{hourDetail.precipChance}%</dd></div>}
               {hourDetail.windSpeed != null && Number.isFinite(hourDetail.windSpeed) && <div><dt className="text-xs text-muted-foreground">Wind</dt><dd className="text-xl tabular-nums">{Math.round(hourDetail.windSpeed)} {weather.unit === '°C' ? 'km/h' : 'mph'}</dd></div>}
             </dl>
             <p className="mt-4 text-sm text-muted-foreground">Precipitation probability covers the hour ending at this time. It is a chance of rain or snow, not a guarantee.</p>
           </section>}
-          <p className="font-mono text-sm text-muted-foreground">Scroll horizontally to explore available hours. Times use the forecast location’s time zone.</p>
+          <OutdoorPlanner weather={weather} onSelectHour={setSelectedHour} />
         </>
       )}
     </div>

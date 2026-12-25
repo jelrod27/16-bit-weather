@@ -1,4 +1,4 @@
-import { Sun, Thermometer, Droplets, Gauge, Wind, CloudRain, Eye, Leaf, Navigation, ArrowDown, ArrowUp } from 'lucide-react'
+import { Sun, Thermometer, Droplets, Gauge, Wind, CloudRain, Eye, Leaf, ArrowDown, ArrowUp } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -20,6 +20,22 @@ interface CurrentConditionsProps {
   precipitation?: { rain24h: number; snow24h: number } | null
 }
 const METRIC_CARD = 'weather-metric-card relative min-w-0 border border-border bg-card shadow-sm [overflow-wrap:anywhere]'
+
+/** Point to the bearing the wind comes from, matching the direction label. */
+function WindCompass({ degrees }: { degrees: number }): ReactElement {
+  return (
+    <svg aria-hidden="true" className="wind-compass text-primary" viewBox="-26 -26 52 52">
+      <circle r="22" stroke="currentColor" opacity=".25" fill="none" />
+      <path stroke="currentColor" d="M0 22v-4M22 0h-4M-22 0h4M15 15l-2-2M-15 15l2-2M-15-15l2 2M15-15l-2 2" />
+      <path stroke="currentColor" strokeWidth="1.5" fill="none" d="M-2-18v-7l4 7v-7" />
+      <g transform={`rotate(${degrees})`} fill="currentColor">
+        <path d="M-5 0L0-15 5 0z" />
+        <path d="M-5 0L0 15 5 0z" opacity=".25" />
+      </g>
+      <circle r="2" fill="currentColor" />
+    </svg>
+  )
+}
 
 export function CurrentConditions({ weather, theme, precipitation }: CurrentConditionsProps): ReactElement {
   const themeClasses = themeTokens.weather
@@ -43,25 +59,25 @@ export function CurrentConditions({ weather, theme, precipitation }: CurrentCond
   const deltaSameClass = isLightTheme(theme) ? 'text-emerald-800' : 'text-emerald-400'
   const severityText = (color: string): string => getSeverityTextColor(color, isLightTheme(theme))
   return <section aria-label="Current conditions">
-    <h2 className="mb-4 text-xl font-semibold text-foreground">Current conditions</h2>
-    <div className="grid grid-cols-1 gap-4 sm:auto-rows-fr sm:grid-cols-2 xl:grid-cols-4">
+    <h2 className="forecast-title mb-2">Current conditions</h2>
+    <div className="condition-grid grid grid-cols-1 gap-4 sm:auto-rows-fr sm:grid-cols-2 xl:grid-cols-4">
 
         {/* UV Index */}
-        <Card className={cn(METRIC_CARD, "relative")} style={{ animationDelay: '30ms' }}>
+        <Card className={METRIC_CARD}>
           <MetricInfoTooltip metricId="uv-index" />
-          <CardHeader className="pb-2 pt-4 px-4 text-center">
-            <CardTitle className="text-xs font-semibold uppercase tracking-widest text-muted-foreground flex items-center justify-center gap-1.5">
-              <Sun size={14} className="text-primary group-hover:text-accent transition-colors" />
+          <CardHeader className="metric-heading p-0">
+            <CardTitle className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+              <Sun size={17} className="shrink-0 text-primary" />
               UV Index
             </CardTitle>
           </CardHeader>
-          <CardContent className="text-center pt-2 px-4 pb-4">
-            <p className={cn("text-3xl font-bold tabular-nums", themeClasses.text)}>
+          <CardContent className="metric-reading p-0">
+            <p className={cn("metric-value font-bold tabular-nums tracking-tight", themeClasses.text)}>
               {uvValue ?? 'N/A'}
             </p>
             <Badge
               variant="outline"
-              className="mt-2 border-0"
+              className="border-0 px-2 text-xs"
               style={{ color: severityText(uvSeverity.textColor), backgroundColor: `${uvSeverity.bgColor}20` }}
             >
               {uvSeverity.label}
@@ -70,27 +86,27 @@ export function CurrentConditions({ weather, theme, precipitation }: CurrentCond
               aria-label="UV index severity"
               aria-valuetext={`UV index ${uvValue}, ${uvSeverity.label}`}
               value={uvSeverity.percentage}
-              className="h-1.5 mt-3"
+              className="metric-scale rounded-none"
               indicatorColor={uvSeverity.bgColor}
             />}
           </CardContent>
         </Card>
 
         {/* Feels Like */}
-        <Card className={cn(METRIC_CARD, "relative")} style={{ animationDelay: '60ms' }}>
+        <Card className={METRIC_CARD}>
           <MetricInfoTooltip metricId="feels-like" />
-          <CardHeader className="pb-2 pt-4 px-4 text-center">
-            <CardTitle className="text-xs font-semibold uppercase tracking-widest text-muted-foreground flex items-center justify-center gap-1.5">
-              <Thermometer size={14} className="text-primary group-hover:text-accent transition-colors" />
+          <CardHeader className="metric-heading p-0">
+            <CardTitle className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+              <Thermometer size={17} className="shrink-0 text-primary" />
               Feels Like
             </CardTitle>
           </CardHeader>
-          <CardContent className="text-center pt-2 px-4 pb-4">
-            <p className={cn("text-3xl font-bold tabular-nums", themeClasses.text)}>
+          <CardContent className="metric-reading p-0">
+            <p className={cn("metric-value font-bold tabular-nums tracking-tight", themeClasses.text)}>
               {feelsLike != null ? `${feelsLike}°` : 'Unavailable'}
             </p>
             {feelsLike != null && feelsLikeDelta != null && feelsLikeDelta !== 0 && (
-              <div className="flex items-center justify-center gap-1 mt-2">
+              <div className="flex items-center gap-1">
                 {feelsLikeDelta < 0 ? (
                   <ArrowDown size={14} className="text-primary" />
                 ) : (
@@ -105,33 +121,33 @@ export function CurrentConditions({ weather, theme, precipitation }: CurrentCond
               </div>
             )}
             {feelsLike != null && feelsLikeDelta === 0 && (
-              <p className={cn("text-sm mt-2", deltaSameClass)}>Same as actual</p>
+              <p className={cn("text-sm", deltaSameClass)}>Same as actual</p>
             )}
           </CardContent>
         </Card>
 
         {/* Humidity */}
-        <Card className={cn(METRIC_CARD, "relative")} style={{ animationDelay: '120ms' }}>
+        <Card className={METRIC_CARD}>
           <MetricInfoTooltip metricId="humidity" />
-          <CardHeader className="pb-2 pt-4 px-4 text-center">
-            <CardTitle className="text-xs font-semibold uppercase tracking-widest text-muted-foreground flex items-center justify-center gap-1.5">
-              <Droplets size={14} className="text-primary group-hover:text-accent transition-colors" />
+          <CardHeader className="metric-heading p-0">
+            <CardTitle className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+              <Droplets size={17} className="shrink-0 text-primary" />
               Humidity
             </CardTitle>
           </CardHeader>
-          <CardContent className="text-center pt-2 px-4 pb-4">
-            <p className={cn("text-3xl font-bold tabular-nums", themeClasses.text)}>
+          <CardContent className="metric-reading p-0">
+            <p className={cn("metric-value font-bold tabular-nums tracking-tight", themeClasses.text)}>
               {humidityValue != null ? `${humidityValue}%` : 'N/A'}
             </p>
             {humidityValue != null && <Progress
               aria-label="Humidity"
               value={humidityValue}
-              className="h-1.5 mt-3"
+              className="metric-scale rounded-none"
               indicatorColor={humiditySeverity.bgColor}
             />}
             <Badge
               variant="outline"
-              className="mt-2 border-0"
+              className="border-0 px-2 text-xs"
               style={{ color: severityText(humiditySeverity.textColor), backgroundColor: `${humiditySeverity.bgColor}20` }}
             >
               {humiditySeverity.label}
@@ -140,21 +156,21 @@ export function CurrentConditions({ weather, theme, precipitation }: CurrentCond
         </Card>
 
         {/* Pressure */}
-        <Card className={cn(METRIC_CARD, "relative")} style={{ animationDelay: '150ms' }}>
+        <Card className={METRIC_CARD}>
           <MetricInfoTooltip metricId="pressure" />
-          <CardHeader className="pb-2 pt-4 px-4 text-center">
-            <CardTitle className="text-xs font-semibold uppercase tracking-widest text-muted-foreground flex items-center justify-center gap-1.5">
-              <Gauge size={14} className="text-primary group-hover:text-accent transition-colors" />
+          <CardHeader className="metric-heading p-0">
+            <CardTitle className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+              <Gauge size={17} className="shrink-0 text-primary" />
               Pressure
             </CardTitle>
           </CardHeader>
-          <CardContent className="text-center pt-2 px-4 pb-4">
-            <p className={cn("text-3xl font-bold tabular-nums", themeClasses.text)}>
+          <CardContent className="metric-reading p-0">
+            <p className={cn("metric-value font-bold tabular-nums tracking-tight", themeClasses.text)}>
               {hasPressure ? weather.pressure : 'N/A'}
             </p>
             <Badge
               variant="outline"
-              className="mt-2 border-0"
+              className="border-0 px-2 text-xs"
               style={{ color: severityText(pressureCategory.textColor), backgroundColor: `${pressureCategory.bgColor}20` }}
             >
               {pressureCategory.label}
@@ -163,30 +179,22 @@ export function CurrentConditions({ weather, theme, precipitation }: CurrentCond
         </Card>
 
         {/* Wind */}
-        <Card className={cn(METRIC_CARD, "relative")} style={{ animationDelay: '180ms' }}>
+        <Card className={METRIC_CARD}>
           <MetricInfoTooltip metricId="wind" />
-          <CardHeader className="pb-2 pt-4 px-4 text-center">
-            <CardTitle className="text-xs font-semibold uppercase tracking-widest text-muted-foreground flex items-center justify-center gap-1.5">
-              <Wind size={14} className="text-primary group-hover:text-accent transition-colors" />
+          <CardHeader className="metric-heading p-0">
+            <CardTitle className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+              <Wind size={17} className="shrink-0 text-primary" />
               Wind
             </CardTitle>
           </CardHeader>
-          <CardContent className="text-center pt-2 px-4 pb-4">
-            <p className={cn("text-3xl font-bold tabular-nums", themeClasses.text)}>
+          <CardContent className="metric-reading p-0">
+            <p className={cn("metric-value font-bold tabular-nums tracking-tight", themeClasses.text)}>
               {windValue ?? 'N/A'} <span className="text-lg">{windUnit}</span>
             </p>
-            <div className="flex items-center justify-center gap-2 mt-2">
-              {weather?.wind?.direction && (
-                <Navigation
-                  size={16}
-                  className="text-primary"
-                  style={{ transform: `rotate(${windDeg + 180}deg)` }}
-                />
-              )}
-              <span className={cn("text-sm", themeClasses.secondaryText)}>
-                {weather?.wind?.direction || 'N/A'}
-              </span>
-            </div>
+            {windDeg != null && <WindCompass degrees={windDeg} />}
+            <span className={cn("text-sm", themeClasses.secondaryText)}>
+              {windDeg != null ? 'From ' : ''}{weather?.wind?.direction || 'N/A'}
+            </span>
             {weather.wind?.gust != null && Number.isFinite(weather.wind.gust) && (
               <p className={cn("text-xs mt-1", themeClasses.secondaryText)}>
                 Gusts {weather.wind.gust} {windUnit}
@@ -194,7 +202,7 @@ export function CurrentConditions({ weather, theme, precipitation }: CurrentCond
             )}
             <Badge
               variant="outline"
-              className="mt-2 border-0"
+              className="border-0 px-2 text-xs"
               style={{ color: severityText(windSeverity.textColor), backgroundColor: `${windSeverity.bgColor}20` }}
             >
               {windSeverity.label}
@@ -202,45 +210,43 @@ export function CurrentConditions({ weather, theme, precipitation }: CurrentCond
           </CardContent>
         </Card>
 
-
-
         {/* Precipitation */}
-        <Card className={cn(METRIC_CARD, "relative")} style={{ animationDelay: '210ms' }}>
+        <Card className={METRIC_CARD}>
           <MetricInfoTooltip metricId="precipitation" />
-          <CardHeader className="pb-2 pt-4 px-4 text-center">
-            <CardTitle className="text-xs font-semibold uppercase tracking-widest text-muted-foreground flex items-center justify-center gap-1.5">
-              <CloudRain size={14} className="text-primary group-hover:text-accent transition-colors" />
+          <CardHeader className="metric-heading p-0">
+            <CardTitle className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+              <CloudRain size={17} className="shrink-0 text-primary" />
               Precipitation
             </CardTitle>
           </CardHeader>
-          <CardContent className="text-center pt-2 px-4 pb-4">
-            <p className={cn("text-3xl font-bold tabular-nums", themeClasses.text)}>
+          <CardContent className="metric-reading p-0">
+            <p className={cn("metric-value font-bold tabular-nums tracking-tight", themeClasses.text)}>
               {precipitationTotal != null
                 ? `${precipitationTotal.toFixed(2)}"`
                 : 'N/A'}
             </p>
-            <p className="text-xs text-muted-foreground mt-1">24h Total</p>
+            <p className="text-sm text-muted-foreground">24h total</p>
           </CardContent>
         </Card>
 
         {/* Visibility */}
-        <Card className={cn(METRIC_CARD, "relative")} style={{ animationDelay: '240ms' }}>
+        <Card className={METRIC_CARD}>
           <MetricInfoTooltip metricId="visibility" />
-          <CardHeader className="pb-2 pt-4 px-4 text-center">
-            <CardTitle className="text-xs font-semibold uppercase tracking-widest text-muted-foreground flex items-center justify-center gap-1.5">
-              <Eye size={14} className="text-primary group-hover:text-accent transition-colors" />
+          <CardHeader className="metric-heading p-0">
+            <CardTitle className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+              <Eye size={17} className="shrink-0 text-primary" />
               Visibility
             </CardTitle>
           </CardHeader>
-          <CardContent className="text-center pt-2 px-4 pb-4">
-            <p className={cn("text-3xl font-bold tabular-nums", themeClasses.text)}>
+          <CardContent className="metric-reading p-0">
+            <p className={cn("metric-value font-bold tabular-nums tracking-tight", themeClasses.text)}>
               {visibilitySeverity
                 ? <>{visibilityMi}<span className="text-lg ml-1">mi</span></>
                 : 'N/A'}
             </p>
             <Badge
               variant="outline"
-              className="mt-2 border-0"
+              className="border-0 px-2 text-xs"
               style={visibilitySeverity ? { color: severityText(visibilitySeverity.textColor), backgroundColor: `${visibilitySeverity.bgColor}20` } : undefined}
             >
               {visibilitySeverity?.label ?? 'Unavailable'}
@@ -249,21 +255,21 @@ export function CurrentConditions({ weather, theme, precipitation }: CurrentCond
         </Card>
 
         {/* Pollen */}
-        <Card className={cn(METRIC_CARD, "relative")} style={{ animationDelay: '270ms' }}>
+        <Card className={METRIC_CARD}>
           <MetricInfoTooltip metricId="pollen" />
-          <CardHeader className="pb-2 pt-4 px-4 text-center">
-            <CardTitle className="text-xs font-semibold uppercase tracking-widest text-muted-foreground flex items-center justify-center gap-1.5">
-              <Leaf size={14} className="text-primary group-hover:text-accent transition-colors" />
+          <CardHeader className="metric-heading p-0">
+            <CardTitle className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+              <Leaf size={17} className="shrink-0 text-primary" />
               Pollen
             </CardTitle>
           </CardHeader>
-          <CardContent className="text-center pt-2 px-4 pb-4">
-            <PollenDisplay
+          <CardContent className="metric-reading p-0">
+            {weather.environmentPending ? <span className="text-sm">Loading pollen…</span> : <PollenDisplay
               pollen={weather.pollen}
               theme={(theme || DEFAULT_THEME) as ThemeType}
               minimal={true}
-              className="border-none shadow-none p-0 bg-transparent"
-            />
+              className="metric-pollen w-full border-none shadow-none p-0 bg-transparent"
+            />}
           </CardContent>
         </Card>
 

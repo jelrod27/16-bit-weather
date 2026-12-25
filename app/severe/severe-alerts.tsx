@@ -88,7 +88,7 @@ export default function SevereAlerts() {
   if (alerts.length === 0) {
     return (
       <div className="min-h-[260px] flex flex-col items-center justify-center text-center py-12 border border-border rounded-lg bg-card/30">
-        <p className="text-lg font-mono text-green-400 font-bold">NO MATCHING NWS ALERTS</p>
+        <p className="text-lg font-mono status-label text-green-400 font-bold">NO MATCHING NWS ALERTS</p>
         <p className="text-sm font-mono text-muted-foreground mt-2">No current US severe weather alerts returned by this feed.</p>
       </div>
     );

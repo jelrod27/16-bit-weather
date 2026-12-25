@@ -1,11 +1,10 @@
 import Link from 'next/link'
-import { themeTokens } from '@/lib/theme-tokens'
+import { ForecastGlyph } from '@/components/weather/forecast-icon'
 
 export function AuthHomeLink({ children, onNavigate }: {
   children?: React.ReactNode
   onNavigate?: () => void
 }): React.JSX.Element {
-  const theme = themeTokens.auth
   return (
     <Link
       href="/"
@@ -14,8 +13,11 @@ export function AuthHomeLink({ children, onNavigate }: {
       className="mx-auto flex w-fit flex-col items-center gap-1 rounded-md font-mono text-sm text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
     >
       {children ?? (
-        <span className={`flex h-12 w-12 items-center justify-center rounded-md border-2 text-lg font-bold text-primary-foreground ${theme.accentBg} ${theme.borderColor}`}>
-          16
+        <span className="inline-flex items-center gap-2 text-base font-extrabold">
+          <svg aria-hidden="true" width="36" viewBox="0 0 40 34" shapeRendering="crispEdges">
+            <ForecastGlyph kind="partly-cloudy" night={false} />
+          </svg>
+          16-BIT WEATHER
         </span>
       )}
       Home

@@ -1,5 +1,6 @@
 'use client';
 
+import { SectionTitle } from '@/components/section-title'
 import React from 'react';
 import Link from 'next/link';
 import { Plane, Car } from 'lucide-react';
@@ -37,8 +38,9 @@ export default function TravelHub({
   return (
     <div className={cn('space-y-6', className)}>
       <header className="space-y-2">
-        <p className="font-mono text-xs font-bold uppercase tracking-wide text-primary">Weather for your journey</p>
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Travel Hub</h1>
+        <SectionTitle scene="road">
+          <h1>Travel Hub</h1>
+        </SectionTitle>
         <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
           Check road and airport conditions or explore the{' '}
           <Link href="/travel/turbulence" className="text-primary underline underline-offset-2">

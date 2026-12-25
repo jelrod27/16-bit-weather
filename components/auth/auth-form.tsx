@@ -14,7 +14,7 @@ import { themeTokens } from '@/lib/theme-tokens'
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Card, CardContent, CardHeader, CardFooter, CardTitle, CardDescription } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardFooter, CardDescription } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 
@@ -173,9 +173,9 @@ export default function AuthForm({ mode: initialMode, initialError, next }: Auth
         <CardHeader className="text-center space-y-4">
           <AuthHomeLink onNavigate={() => { leaving.current = true }} />
           <div>
-            <CardTitle className={`text-2xl font-bold uppercase tracking-wider font-mono ${themeClasses.text}`}>
+            <h1 className="text-2xl font-bold tracking-tight">
               Sign In
-            </CardTitle>
+            </h1>
             <CardDescription className={`font-mono mt-2 ${themeClasses.mutedText}`}>
               Save locations and customize your weather experience. New here? Same buttons — your account is created automatically.
             </CardDescription>
@@ -185,7 +185,7 @@ export default function AuthForm({ mode: initialMode, initialError, next }: Auth
         <CardContent className="space-y-6">
           {success && (
             <Alert
-              className="border-2 border-green-500/50 bg-green-950/30 text-green-400 font-mono"
+              className="border-2 border-green-500/50 bg-green-500/10 text-foreground font-mono"
               data-testid="auth-success-alert"
             >
               <AlertDescription>{success}</AlertDescription>

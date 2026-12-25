@@ -22,19 +22,19 @@ export default function GlobalError({
   }, [error]);
 
   return (
-    <html>
-      <body>
-        <div className="min-h-screen bg-gradient-to-b from-gray-900 to-black flex items-center justify-center">
+    <html lang="en">
+      <body style={{ margin: 0, background: "#0c1f3e", color: "white", fontFamily: "system-ui, sans-serif" }}>
+        <div style={{ display: "grid", placeItems: "center", minHeight: "100svh", paddingInline: 16, textAlign: "center" }}>
           <div className="text-center">
             <h2 className="text-2xl font-bold text-white mb-4">Something went wrong!</h2>
             <p className="text-gray-300 mb-6">An unexpected error occurred</p>
             <button
               onClick={() => reset()}
-              className="text-cyan-400 hover:underline px-4 py-2 border border-cyan-400 rounded mr-4"
+              style={{ background: "#b3e6ff", color: "#0c1f3e", font: "inherit", borderRadius: 6, border: 0, padding: "12px 16px", marginRight: 16 }}
             >
               Try again
             </button>
-            <Link href="/" className="text-cyan-400 hover:underline px-4 py-2 border border-cyan-400 rounded">
+            <Link href="/" style={{ color: "white" }}>
               Go home
             </Link>
           </div>

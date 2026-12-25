@@ -25,6 +25,17 @@ import { logRouteError } from '@/lib/error-utils'
 import { DEFAULT_THEME } from '@/lib/theme-config'
 import { withApiRoute } from '@/lib/api/with-api-route'
 
+function preferenceDefaults(userId: string) {
+  return {
+    user_id: userId,
+    theme: DEFAULT_THEME,
+    temperature_unit: 'fahrenheit',
+    wind_unit: 'mph',
+    auto_location: false,
+    notifications_enabled: true,
+  }
+}
+
 // GET /api/user/preferences - Fetch user preferences
 export async function GET(request: NextRequest) {
   return withApiRoute(request, async () => {
@@ -49,12 +60,7 @@ export async function GET(request: NextRequest) {
 
       return NextResponse.json({
         preferences: preferences || {
-          user_id: user.id,
-          theme: DEFAULT_THEME,
-          temperature_unit: 'fahrenheit',
-          wind_unit: 'mph',
-          auto_location: false,
-          notifications_enabled: true,
+          ...preferenceDefaults(user.id),
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString()
         }
@@ -102,18 +108,29 @@ export async function PUT(request: NextRequest) {
         }
       }
 
-      const { data: updatedPreferences, error: updateError } = await supabase
+      const updateExisting = () => supabase
         .from('user_preferences')
-        // The supabase-js generic infers `never` for our local Database type
-        // (it expects a PostgrestVersion marker we don't generate). Column set
-        // matches the live schema (see migrations/20260509_user_preferences_align.sql).
         // @ts-expect-error - supabase-js Database generic mismatch, not a column mismatch
         .update(updates)
         .eq('user_id', user.id)
         .select()
-        .single()
+        .maybeSingle()
 
-      if (updateError) {
+      // GET supplies defaults even for accounts without a preferences row.
+      // Create it on the first save, preserving other settings on later edits.
+      let result = await updateExisting()
+      if (!result.error && !result.data) {
+        result = await supabase
+          .from('user_preferences')
+          // @ts-expect-error - supabase-js Database generic mismatch, not a column mismatch
+          .insert({ ...preferenceDefaults(user.id), ...updates })
+          .select()
+          .single()
+        // Another tab may have saved the first row in the meantime.
+        if (result.error?.code === '23505') result = await updateExisting()
+      }
+      const { data: updatedPreferences, error: updateError } = result
+      if (updateError || !updatedPreferences) {
         logRouteError('user/preferences', updateError)
         return NextResponse.json(
           { error: 'Failed to update preferences' },
@@ -164,12 +181,9 @@ export async function POST(request: NextRequest) {
 
       // Create initial preferences
       const initialPreferences: Record<string, string | boolean> = {
-        user_id: user.id,
+        ...preferenceDefaults(user.id),
         theme,
         temperature_unit,
-        wind_unit: 'mph',
-        auto_location: false,
-        notifications_enabled: true,
       }
 
       const { data, error } = await supabase

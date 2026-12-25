@@ -12,10 +12,19 @@ beforeEach(() => {
   jest.mocked(reverseGeocodeLocation).mockResolvedValue({ displayName: 'London', country: 'GB' });
 });
 describe('Weather query routing', () => {
+  it('uses a catalog point directly without changing the selected units', async () => {
+    const point = { lat: 40.7128, lon: -74.006, displayName: 'New York, NY, US', country: 'US' };
+    const publish = jest.fn();
+    await fetchWeatherData(point, 'metric', publish);
+    expect(geocodeLocation).not.toHaveBeenCalled();
+    expect(reverseGeocodeLocation).not.toHaveBeenCalled();
+    expect(buildWeatherDataFromOpenMeteo).toHaveBeenCalledWith(40.7128, -74.006, point.displayName, 'metric', 'US', publish);
+  });
   it('geocodes city queries before loading forecast data', async () => {
-    await fetchWeatherData('London, UK', 'metric');
+    const onForecast = jest.fn();
+    await fetchWeatherData('London, UK', 'metric', onForecast);
     expect(geocodeLocation).toHaveBeenCalledWith({ query: 'London, UK' });
-    expect(buildWeatherDataFromOpenMeteo).toHaveBeenCalledWith(51.5, -0.12, 'London', 'metric', 'GB');
+    expect(buildWeatherDataFromOpenMeteo).toHaveBeenCalledWith(51.5, -0.12, 'London', 'metric', 'GB', onForecast);
   });
   it.each(['51.5,-0.12', '0,0'])('uses coordinate query %s without a city lookup', async (query) => {
     await fetchWeatherData(query, 'metric');

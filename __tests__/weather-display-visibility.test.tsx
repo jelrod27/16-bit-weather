@@ -121,10 +121,10 @@ it('moves the city-local sun times into the hero and updates them when the locat
   expect(within(sunTimes).getByText('7:12 am')).toBeInTheDocument();
   expect(within(sunTimes).getByText('Sunset')).toBeInTheDocument();
   expect(within(sunTimes).getByText('6:41 pm')).toBeInTheDocument();
-  expect(sunTimes).toHaveTextContent('America/Los_Angeles');
+  expect(within(sunTimes).getByTitle('America/Los_Angeles')).toHaveTextContent('Pacific Time');
 
   rerender(<WeatherDisplay weather={{ ...weather, location: 'Tokyo', timezone: 'Asia/Tokyo', sunrise: '5:42 am', sunset: '5:15 pm' }} theme="clear-sky" selectedDay={null} onDayClick={() => {}} />);
-  expect(sunTimes).toHaveTextContent('Asia/Tokyo');
+  expect(within(sunTimes).getByTitle('Asia/Tokyo')).toHaveTextContent('Japan Standard Time');
   expect(within(sunTimes).getByText('5:42 am')).toBeInTheDocument();
   expect(within(sunTimes).getByText('5:15 pm')).toBeInTheDocument();
   expect(screen.queryByText('7:12 am')).not.toBeInTheDocument();

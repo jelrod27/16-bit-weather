@@ -1,5 +1,6 @@
 'use client'
 
+import { SectionTitle } from '@/components/section-title'
 import { useState } from 'react'
 import Link from 'next/link'
 import { MapPin, Palette, Siren, Settings } from 'lucide-react'
@@ -44,14 +45,11 @@ export default function DashboardPreview() {
     <div className={`min-h-screen ${themeClasses.background}`}>
       <Navigation />
 
-      <div className="container mx-auto px-4 py-8 space-y-8" data-testid="dashboard-preview">
+      <main className="container mx-auto px-4 py-8 space-y-8" data-testid="dashboard-preview">
         <header className="text-center">
-          <h1
-            className={`text-3xl font-bold uppercase tracking-wider font-mono mb-3 ${themeClasses.text} ${themeClasses.glow}`}
-            style={{ fontFamily: 'monospace', fontSize: 'clamp(24px, 5vw, 40px)' }}
-          >
-            Weather Dashboard
-          </h1>
+          <SectionTitle scene="city">
+            <h1>Weather Dashboard</h1>
+          </SectionTitle>
           <p className={`text-base font-mono ${themeClasses.secondary || themeClasses.text} max-w-2xl mx-auto`}>
             Your cities, your themes, your alerts — sign in to set it up in under a minute.
           </p>
@@ -61,7 +59,7 @@ export default function DashboardPreview() {
           {FEATURES.map(({ icon: Icon, title, description }) => (
             <Card
               key={title}
-              className={`${themeClasses.background} border-2 ${themeClasses.borderColor}`}
+              className="forecast-surface"
             >
               <CardHeader>
                 <CardTitle
@@ -102,7 +100,7 @@ export default function DashboardPreview() {
             </Link>
           </div>
         </div>
-      </div>
+      </main>
 
       <AuthGateModal
         open={gateOpen}

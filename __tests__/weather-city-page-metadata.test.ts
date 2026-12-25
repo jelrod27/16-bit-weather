@@ -51,6 +51,18 @@ describe('weather/[city]/page generateMetadata', () => {
     expect(metaStr).toContain('/api/og?')
   })
 
+  it.each([
+    ['london', 'GB', 51.50853], ['paris', 'FR', 48.85341], ['toronto', 'CA', 43.65333],
+    ['sydney', 'AU', -33.86785], ['tokyo', 'JP', 35.6895],
+  ])('uses the forecast point and country for %s', async (slug, country, latitude) => {
+    const page = await CityWeatherPage({ params: makeParams(String(slug)) })
+    const container = document.createElement('div')
+    container.innerHTML = renderToStaticMarkup(page)
+    const { about } = JSON.parse(container.querySelector('script[type="application/ld+json"]')!.textContent!)
+    expect(about.address.addressCountry).toBe(country)
+    expect(about.geo.latitude).toBe(latitude)
+  })
+
   it('keeps the climate guide readable while the live client is suspended', async () => {
     const page = await CityWeatherPage({ params: makeParams('atlanta-ga') })
     const container = document.createElement('div')
@@ -60,6 +72,11 @@ describe('weather/[city]/page generateMetadata', () => {
     expect(container.querySelector('a[href="/"]')).toHaveTextContent('Home')
     expect(container.querySelector('#city-climate-guide')).toHaveAttribute('open')
     expect(container.querySelectorAll('tbody td')).toHaveLength(24)
+    expect(container.querySelectorAll('tbody th[scope="row"]')).toHaveLength(12)
+    expect(container.querySelectorAll('.monthly-track[aria-hidden="true"]')).toHaveLength(12)
+    expect(container.querySelector('table caption')).toHaveTextContent('Atlanta, GA in °F')
+    expect(container.querySelector('#city-climate-guide summary h2')).toHaveTextContent('Atlanta, GA climate guide')
+    expect(container.querySelector('#city-climate-guide article h3')).toHaveTextContent('Monthly averages')
     expect(container.querySelector('a[href*="USW00013874.csv"]')).not.toBeNull()
     expect(container.querySelector('a[href="/radar"]')).not.toBeNull()
   })

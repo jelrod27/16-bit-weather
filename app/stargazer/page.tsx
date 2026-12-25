@@ -1,5 +1,6 @@
 'use client';
 
+import { SectionTitle } from '@/components/section-title'
 import React, { Suspense } from 'react';
 import { cn } from '@/lib/utils';
 import { themeTokens } from '@/lib/theme-tokens';
@@ -14,16 +15,9 @@ function StargazerShell({ children }: { children: React.ReactNode }) {
     <PageWrapper>
       <div className={cn('container mx-auto px-4 py-8', themeClasses.background)}>
         <div className="mb-8">
-          <h1
-            data-testid="stargazer-page-title"
-            className={cn(
-              'text-3xl sm:text-4xl font-extrabold mb-3 font-mono',
-              themeClasses.accentText,
-              themeClasses.glow,
-            )}
-          >
-            STARGAZER
-          </h1>
+          <SectionTitle scene="night">
+            <h1 data-testid="stargazer-page-title">Stargazer</h1>
+          </SectionTitle>
           <p className={cn('text-base sm:text-lg font-mono max-w-3xl', themeClasses.text)}>
             Find an hour to look up, choose what to try, and learn where to look.
             Start with your eyes, then explore the detailed sky forecast.

@@ -20,7 +20,8 @@ jest.mock('@/components/weather/save-location-button', () => ({ __esModule: true
 
 const session = jest.mocked(useCityWeatherSession);
 const city = { name: 'Denver', state: 'CO', searchTerm: 'Denver, CO', title: '', description: '', content: { intro: '', climate: '', patterns: '' } };
-const props = { city, citySlug: 'denver-co', heading: <h1>Denver Weather &amp; Climate Guide</h1>, climateGuide: <p>Denver climate averages</p> };
+const catalogLocation = { lat: 39.7392, lon: -104.9903, country: 'US', displayName: 'Denver, CO, US' };
+const props = { city, catalogLocation, citySlug: 'denver-co', heading: <h1>Denver Weather &amp; Climate Guide</h1>, climateGuide: <p>Denver climate averages</p> };
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -33,7 +34,7 @@ describe('City route identity', () => {
     render(<CityWeatherClient {...props} />);
     expect(screen.getByRole('heading')).toHaveTextContent('Denver');
     expect(screen.getByText('Denver climate averages')).toBeInTheDocument();
-    expect(session).toHaveBeenCalledWith('Denver, CO');
+    expect(session).toHaveBeenCalledWith('Denver, CO', catalogLocation);
   });
 
   it('uses the resolved identity for a location override, including saved locations', () => {
@@ -46,7 +47,7 @@ describe('City route identity', () => {
     rerender(<CityWeatherClient {...props} />);
     expect(screen.getByRole('heading')).toHaveTextContent('London, England, GB Weather');
     expect(screen.queryByText(/Denver/)).not.toBeInTheDocument();
-    expect(session).toHaveBeenLastCalledWith('51.5,-0.12');
+    expect(session).toHaveBeenLastCalledWith('51.5,-0.12', undefined);
     expect(SaveLocationButton).toHaveBeenLastCalledWith(expect.objectContaining({ weather, cityName: 'London', state: undefined }), undefined);
   });
 });

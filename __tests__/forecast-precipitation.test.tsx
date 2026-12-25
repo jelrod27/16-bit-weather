@@ -2,11 +2,11 @@
  * Unit test for precipitation probability display in forecast cards
  */
 
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import Forecast from '@/components/forecast';
 
 describe('Forecast precipitation display', () => {
-  it('should display precipitation chance when greater than 0', () => {
+  it('distinguishes zero, absent and positive chances and opens a complete day', () => {
     const forecast = [
       {
         day: 'Monday',
@@ -26,11 +26,17 @@ describe('Forecast precipitation display', () => {
       },
     ];
 
-    render(<Forecast forecast={forecast} />);
+    const select = jest.fn();
+    const third = { ...forecast[0], day: 'Wednesday', description: 'Thunderstorms with heavy hail', details: {} };
+    render(<Forecast forecast={[...forecast, third]} selectedDay={2} onDayClick={select} />);
 
     // The card with 80% precip should show the percentage
     expect(screen.getByText('80%')).toBeTruthy();
-    // The card with 0% should not show precipitation
-    expect(screen.queryByText('0%')).toBeNull();
+    expect(screen.getByText('0%')).toBeVisible();
+    const day = screen.getByRole('button', { name: /Wednesday.*precipitation unavailable/i });
+    expect(day).toHaveTextContent('Thunderstorms with heavy hail');
+    expect(day).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(day);
+    expect(select).toHaveBeenCalledWith(2);
   });
 });

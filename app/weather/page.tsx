@@ -1,3 +1,4 @@
+import { SectionTitle } from '@/components/section-title'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import PageWrapper from '@/components/page-wrapper'
@@ -70,7 +71,7 @@ export default function CityDirectoryPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(directoryJsonLd) }}
       />
-      <div className="mx-auto max-w-4xl space-y-8 px-4 py-8 font-mono">
+      <div className="mx-auto max-w-6xl space-y-5 px-4 py-6 font-mono">
         <nav aria-label="Breadcrumb" className="text-xs uppercase tracking-wider text-muted-foreground">
           <Link href="/" className="hover:underline">
             Home
@@ -80,9 +81,9 @@ export default function CityDirectoryPage() {
         </nav>
 
         <header className="space-y-3">
-          <h1 className="text-2xl font-bold uppercase tracking-wider text-primary sm:text-3xl">
-            US City Climate Guides
-          </h1>
+          <SectionTitle scene="city">
+            <h1>US city climate guides</h1>
+          </SectionTitle>
           <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
             Every city here has a climate guide: average highs and lows for all twelve months, what
             each season actually feels like, the hazards worth knowing about, and when to visit if

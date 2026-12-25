@@ -125,7 +125,11 @@ export default function RadarClient() {
 
       if (targetLocation) {
         try {
-          const freshData = await fetchWeatherData(targetLocation, 'imperial')
+          const freshData = await fetchWeatherData(targetLocation, 'imperial', forecast => {
+            if (cancelled || !forecast.coordinates) return
+            setWeatherData(forecast)
+            setIsLoading(false)
+          })
           if (
             !cancelled &&
             freshData?.coordinates?.lat != null &&

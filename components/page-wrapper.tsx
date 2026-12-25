@@ -28,6 +28,7 @@ const WarningTakeover = dynamic(() => import("@/components/alerts/warning-takeov
 interface PageWrapperProps {
   children: React.ReactNode
   weatherLocation?: string
+  weatherCoordinates?: { lat: number; lon: number }
   weatherTemperature?: number
   weatherUnit?: string
   showFooter?: boolean
@@ -42,7 +43,7 @@ interface PageWrapperProps {
  * Uses CSS variables for theming - colors automatically adapt
  * based on the data-theme attribute set by ThemeProvider.
  */
-export default function PageWrapper({ children, weatherLocation, weatherTemperature, weatherUnit, showFooter = true }: PageWrapperProps): ReactElement {
+export default function PageWrapper({ children, weatherLocation, weatherCoordinates, weatherTemperature, weatherUnit, showFooter = true }: PageWrapperProps): ReactElement {
   const featuredCities = getFeaturedCities().slice(0, 10)
 
   return (
@@ -52,15 +53,15 @@ export default function PageWrapper({ children, weatherLocation, weatherTemperat
         weatherTemperature={weatherTemperature}
         weatherUnit={weatherUnit}
       />
-      <WarningTakeover />
-      <main className="relative z-10">
+      <WarningTakeover coordinates={weatherCoordinates} />
+      <main className="site-main relative z-10">
         {children}
       </main>
-      {showFooter && <footer className="site-footer border-t border-border/40 bg-card mt-16">
-        <div className="max-w-7xl mx-auto px-4 py-10">
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-8 text-sm font-mono">
+      {showFooter && <footer className="site-footer border-t border-border/40 bg-card mt-8">
+        <div className="max-w-6xl mx-auto px-4 py-6">
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-5 text-sm">
             <div>
-              <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground mb-3">Weather</h3>
+              <h3 className="text-base font-bold text-foreground mb-2">Weather</h3>
               <nav aria-label="Weather tools" className="flex flex-col gap-1.5">
                 <Link href="/radar" prefetch={false} className="text-muted-foreground hover:text-foreground transition-colors">Radar</Link>
                 <Link href="/severe" prefetch={false} className="text-muted-foreground hover:text-foreground transition-colors">Severe Weather</Link>
@@ -73,7 +74,7 @@ export default function PageWrapper({ children, weatherLocation, weatherTemperat
               </nav>
             </div>
             <div>
-              <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground mb-3">Cities</h3>
+              <h3 className="text-base font-bold text-foreground mb-2">Cities</h3>
               <nav aria-label="Popular city weather forecasts" className="flex flex-col gap-1.5">
                 {featuredCities.map((city) => (
                   <Link
@@ -88,7 +89,7 @@ export default function PageWrapper({ children, weatherLocation, weatherTemperat
               </nav>
             </div>
             <div>
-              <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground mb-3">Tools</h3>
+              <h3 className="text-base font-bold text-foreground mb-2">Tools</h3>
               <nav aria-label="Planning tools" className="flex flex-col gap-1.5">
                 <Link href="/warnings" prefetch={false} className="text-muted-foreground hover:text-foreground transition-colors">Warnings</Link>
                 <Link href="/alerts" prefetch={false} className="text-muted-foreground hover:text-foreground transition-colors">Weather Alerts</Link>
@@ -99,7 +100,7 @@ export default function PageWrapper({ children, weatherLocation, weatherTemperat
               </nav>
             </div>
             <div>
-              <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground mb-3">Learn</h3>
+              <h3 className="text-base font-bold text-foreground mb-2">Learn</h3>
               <nav aria-label="Weather education" className="flex flex-col gap-1.5">
                 <Link href="/education" prefetch={false} className="text-muted-foreground hover:text-foreground transition-colors">Education</Link>
                 <Link href="/education/glossary" prefetch={false} className="text-muted-foreground hover:text-foreground transition-colors">Weather Glossary</Link>
@@ -110,14 +111,14 @@ export default function PageWrapper({ children, weatherLocation, weatherTemperat
               </nav>
             </div>
             <div>
-              <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground mb-3">Site</h3>
+              <h3 className="text-base font-bold text-foreground mb-2">Site</h3>
               <nav aria-label="About this site" className="flex flex-col gap-1.5">
                 <Link href="/about" prefetch={false} className="text-muted-foreground hover:text-foreground transition-colors">About</Link>
                 <Link href="/weather-systems" prefetch={false} className="text-muted-foreground hover:text-foreground transition-colors">Weather Systems</Link>
               </nav>
             </div>
           </div>
-          <div className="mt-8 pt-6 border-t border-border/30 text-center text-xs font-mono text-muted-foreground">
+          <div className="mt-5 pt-4 border-t border-border/30 text-center text-xs text-muted-foreground">
             <p>&copy; <span suppressHydrationWarning>{new Date().getFullYear()}</span> 16-Bit Weather. All rights reserved.</p>
           </div>
         </div>

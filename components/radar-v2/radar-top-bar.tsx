@@ -40,9 +40,10 @@ export function RadarTopBar({ onNavigate, locationName, onSearch, searchError, s
       className="pointer-events-none absolute inset-x-0 top-0 z-[2600] px-3 pt-[max(0.75rem,env(safe-area-inset-top))]"
     >
       <div className="pointer-events-auto mx-auto flex max-w-5xl flex-col gap-2">
-        <div className="flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elev)] px-2 py-1.5 text-[var(--text)] shadow-lg">
+        <div className="radar-toolbar flex items-center gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elev)] px-2 py-1.5 text-[var(--text)] shadow-sm">
           {returnHref && returnHref !== '/' && (
             <Link
+              prefetch={false}
               href={returnHref}
               onNavigate={onNavigate}
               className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
@@ -68,7 +69,7 @@ export function RadarTopBar({ onNavigate, locationName, onSearch, searchError, s
                 <Search className="h-5 w-5" />
               </button>
               {learnHref ? (
-                <Link href={learnHref} onNavigate={onNavigate} className="hidden min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:inline-flex">
+                <Link prefetch={false} href={learnHref} onNavigate={onNavigate} className="hidden min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:inline-flex">
                   <BookOpen className="h-4 w-4" aria-hidden="true" />
                   Read this radar
                 </Link>

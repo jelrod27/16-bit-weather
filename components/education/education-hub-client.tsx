@@ -1,5 +1,6 @@
 'use client'
 
+import { SectionTitle } from '@/components/section-title'
 import {
   Cloud,
   Zap,
@@ -161,16 +162,13 @@ export default function EducationHubClient({ latestPosts, shareableGuides }: Edu
 
   return (
     <PageWrapper>
-      <div className="max-w-5xl mx-auto px-4 py-8 space-y-12">
+      <div className="max-w-6xl mx-auto px-4 py-6 space-y-6">
         <SkyLearningReturn />
         {/* Hero */}
         <div className="space-y-4">
-          <p className="text-xs font-mono tracking-widest text-muted-foreground uppercase">
-            // Learn // Explore // Spot
-          </p>
-          <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold font-mono uppercase text-primary">
-            Education Hub
-          </h1>
+          <SectionTitle scene="clouds">
+            <h1>Education Hub</h1>
+          </SectionTitle>
           <p className="text-base sm:text-lg text-muted-foreground max-w-3xl leading-relaxed">
             Encyclopedias, glossary reference, live weather tools, and weekly blog deep dives — all
             in one place.
@@ -300,7 +298,7 @@ export default function EducationHubClient({ latestPosts, shareableGuides }: Edu
                 className="text-sm text-muted-foreground hover:text-primary transition-colors py-1 leading-snug"
               >
                 {guide.title}
-                <span className="text-xs ml-2 opacity-60 capitalize">{guide.kind.replace('-', ' ')}</span>
+                <span className="text-xs ml-2 text-muted-foreground capitalize">{guide.kind.replace('-', ' ')}</span>
               </Link>
             ))}
           </nav>

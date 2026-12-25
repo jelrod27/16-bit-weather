@@ -1,5 +1,6 @@
 "use client"
 
+import { SectionTitle } from '@/components/section-title'
 import Link from 'next/link'
 import Image from 'next/image'
 
@@ -100,25 +101,13 @@ export function BlogIndex({
 
   return (
     <PageWrapper>
-      <div className="max-w-5xl mx-auto px-4 py-8 space-y-8">
+      <div className="max-w-6xl mx-auto px-4 py-6 space-y-8">
         {/* Header */}
-        <div className="text-center space-y-3">
-          <p className="text-xs font-mono tracking-widest text-muted-foreground">
-            // TRANSMISSION LOG
-          </p>
-          {/* text-primary, not themeClasses.accentText: accentText maps to
-              text-primary-foreground (the on-primary-button color), which
-              blends into the page background — white-on-white in Daybreak. */}
-          <h1
-            className={cn(
-              'text-4xl sm:text-5xl md:text-6xl font-extrabold font-mono',
-              'text-primary',
-              themeClasses.glow
-            )}
-          >
-            WEATHER BLOG
-          </h1>
-          <p className={cn('text-base sm:text-lg font-mono max-w-2xl mx-auto', themeClasses.text)}>
+        <div className="space-y-3">
+          <SectionTitle scene="hills">
+            <h1>Weather blog</h1>
+          </SectionTitle>
+          <p className={cn('text-base sm:text-lg font-mono max-w-2xl', themeClasses.text)}>
             Weekly dispatches from 16bitbot. Space weather, severe storms, weather
             phenomena, and climate records.
           </p>
@@ -128,7 +117,7 @@ export function BlogIndex({
               text: 'Weekly weather intelligence from 16bitbot at 16bitweather.co',
               url: 'https://www.16bitweather.co/blog',
             }}
-            className="mt-3 justify-center"
+            className="mt-3"
           />
         </div>
 
@@ -365,7 +354,7 @@ export function BlogIndex({
                 NEWER
               </a>
             ) : (
-              <span className={cn(CHIP_BASE, 'border-[hsl(var(--border))] opacity-30')}>NEWER</span>
+              <span className={cn(CHIP_BASE, 'border-dashed border-[hsl(var(--border))] text-muted-foreground')}>NEWER</span>
             )}
 
             {pageWindow(page, totalPages).map((target, index, all) => (
@@ -397,7 +386,7 @@ export function BlogIndex({
                 OLDER
               </a>
             ) : (
-              <span className={cn(CHIP_BASE, 'border-[hsl(var(--border))] opacity-30')}>OLDER</span>
+              <span className={cn(CHIP_BASE, 'border-dashed border-[hsl(var(--border))] text-muted-foreground')}>OLDER</span>
             )}
           </nav>
         )}

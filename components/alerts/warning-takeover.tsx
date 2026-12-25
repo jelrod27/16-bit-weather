@@ -34,8 +34,18 @@ function dismiss(alertId: string): void {
   }
 }
 
-export default function WarningTakeover() {
+type WarningPoint = { lat: number; lon: number }
+
+export default function WarningTakeover({ coordinates }: { coordinates?: WarningPoint }) {
+  return coordinates ? <PinWarnings pin={coordinates} /> : <SavedPinWarnings />
+}
+
+function SavedPinWarnings() {
   const pin = useActivePin()
+  return <PinWarnings pin={pin} />
+}
+
+function PinWarnings({ pin }: { pin: WarningPoint | null }) {
   const pathname = usePathname()
   const [alerts, setAlerts] = useState<NWSAlertDetail[]>([])
   const [hiddenId, setHiddenId] = useState<string | null>(null)

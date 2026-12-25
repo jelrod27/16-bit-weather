@@ -208,7 +208,7 @@ export default function SpaceWeatherAlertTicker({ alerts, isLoading = false, una
           </div>
 
           {/* Alert Title */}
-          <div className={cn('font-mono text-sm font-bold mb-2', themeClasses.headerText)}>
+          <div className={cn('font-mono text-sm font-bold mb-2', themeClasses.text)}>
             {currentAlert.title}
           </div>
 

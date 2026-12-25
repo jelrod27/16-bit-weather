@@ -23,6 +23,7 @@ import { formatHeaderLocation } from "@/lib/format-header-location"
 import AuthButton from "@/components/auth/auth-button"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
+import { ForecastGlyph } from "@/components/weather/forecast-icon"
 import WISBadge, { useWISScore } from "@/components/wis-badge"
 import AlertBell from "@/components/alerts/alert-bell"
 
@@ -50,6 +51,7 @@ export default function Navigation({ weatherLocation, weatherTemperature, weathe
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [weatherMenuOpen, setWeatherMenuOpen] = useState(false)
   const toggleWeatherMenu = () => setWeatherMenuOpen(prev => !prev)
+  const pathname = usePathname()
   const brand = (
     <Link
       href="/"
@@ -60,10 +62,12 @@ export default function Navigation({ weatherLocation, weatherTemperature, weathe
         setWeatherMenuOpen(false)
       }}
     >
+      <svg aria-hidden="true" className="mr-2 inline-block w-9 shrink-0" viewBox="0 0 40 34" shapeRendering="crispEdges">
+        <ForecastGlyph kind="partly-cloudy" night={false} />
+      </svg>
       16-BIT WEATHER
     </Link>
   )
-  const pathname = usePathname()
   const topNavItems = [
     { href: "/", label: "HOME", icon: Home },
   ]
@@ -105,18 +109,19 @@ export default function Navigation({ weatherLocation, weatherTemperature, weathe
     <>
       <nav aria-label="Main navigation" className={cn(
         "w-full sticky top-0 z-50 border-b backdrop-blur-md shadow-sm transition-all duration-300",
-        "bg-background/80 border-border"
+        "bg-background/80 border-border",
+        "forecast-nav"
       )}>
 
         {/* Desktop Navigation */}
-        <div className="hidden xl:flex items-center justify-between px-6 py-3 max-w-7xl mx-auto">
+        <div className="nav-desktop hidden xl:flex items-center justify-between px-6 py-3 max-w-7xl mx-auto">
           {/* Logo/Brand with Weather Data - TOP LEFT */}
           <div className="flex items-center space-x-3">
             {/* The brand is not the page heading: each page owns its single <h1>. */}
             <div className="text-xl font-extrabold tracking-tight text-foreground flex items-center gap-2">
               {brand}
               {weatherLocation && weatherTemperature != null ? (
-                <span className="text-sm font-normal text-muted-foreground bg-muted/50 px-2 py-0.5 rounded-full border border-border">
+                <span className="nav-place text-sm font-normal text-muted-foreground bg-muted/50 px-2 py-0.5 rounded-full border border-border">
                   {formatHeaderLocation(weatherLocation)} <span className="text-foreground font-bold">{Math.round(weatherTemperature)}°{weatherUnit === '°F' ? 'F' : 'C'}</span>
                 </span>
               ) : ''}
@@ -124,7 +129,7 @@ export default function Navigation({ weatherLocation, weatherTemperature, weathe
           </div>
 
           {/* Main Navigation Links - TOP CENTER */}
-          <div className="flex items-center space-x-1">
+          <div className="nav-pages flex items-center space-x-1">
             {/* Home */}
             {topNavItems.map((item) => {
               const Icon = item.icon
@@ -148,6 +153,7 @@ export default function Navigation({ weatherLocation, weatherTemperature, weathe
                 variant={isWeatherActive ? "secondary" : "ghost"}
                 size="sm"
                 className={cn("font-semibold transition-all duration-200 gap-1", isWeatherActive && "font-bold shadow-sm")}
+                aria-expanded={weatherMenuOpen}
                 onClick={() => toggleWeatherMenu()}
               >
                 <Cloud className="w-4 h-4" />
@@ -201,21 +207,15 @@ export default function Navigation({ weatherLocation, weatherTemperature, weathe
         </div>
 
         {/* Mobile Navigation */}
-        <div className="xl:hidden flex items-center justify-between px-4 py-3">
+        <div className="forecast-header xl:hidden flex items-center justify-between px-4 py-1">
           {/* Mobile Logo with Weather Data */}
           <div className="flex items-center space-x-2 flex-1 min-w-0">
             <div className="text-lg font-extrabold tracking-tight text-foreground truncate flex flex-col leading-tight">
               {brand}
-              {weatherLocation && weatherTemperature != null && (
-                <span className="text-xs font-normal text-muted-foreground">
-                  {Math.round(weatherTemperature)}°{weatherUnit === '°F' ? 'F' : 'C'} in {formatHeaderLocation(weatherLocation).split(',')[0]}
-                </span>
-              )}
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <WISBadge wis={wis} />
             <AlertBell />
           </div>
           <Button
@@ -244,6 +244,12 @@ export default function Navigation({ weatherLocation, weatherTemperature, weathe
             aria-label="Mobile navigation"
           >
             <div className="p-4 space-y-2">
+              {weatherLocation && weatherTemperature != null && (
+                <p className="px-3 text-sm [overflow-wrap:anywhere]">{weatherLocation} · {Math.round(weatherTemperature)}{weatherUnit}</p>
+              )}
+              {wis && <div className="flex items-center justify-between px-3 text-sm">
+                US weather intensity <WISBadge wis={wis} />
+              </div>}
               {/* All main nav items */}
               {allNavItems.map((item) => {
                 const Icon = item.icon

@@ -16,11 +16,14 @@
 
 
 import React, { memo } from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { LoadingSpinner } from "@/components/ui/loading-state"
 import { useTheme } from '@/components/theme-provider'
 import PageWrapper from "@/components/page-wrapper"
 import SupportLink from "@/components/support-link"
+import { ForecastLocation } from '@/components/weather/forecast-location'
+import SaveLocationButton from '@/components/weather/save-location-button'
 import WeatherSearch from "@/components/weather-search"
 import dynamic from 'next/dynamic'
 
@@ -34,11 +37,6 @@ const RandomCityLinks = dynamic(() => import('@/components/random-city-links'), 
 const WeatherDisplay = dynamic(() => import('@/components/weather-display').then(mod => ({ default: mod.WeatherDisplay })), {
   ssr: false,
   loading: () => <div className="animate-pulse bg-gray-800/30 rounded-lg h-96" />
-})
-
-const HomeHub = dynamic(() => import('@/components/home/home-hub'), {
-  ssr: false,
-  loading: () => <div className="mt-4 h-16 animate-pulse rounded-md bg-gray-800/30" aria-hidden />,
 })
 
 import { ResponsiveContainer } from "@/components/responsive-container"
@@ -114,20 +112,31 @@ function WeatherApp({ children }: WeatherAppProps): React.ReactElement {
       <div className="min-h-screen bg-gradient-to-b from-[hsl(var(--background))] to-[hsl(var(--card))]">
         <ResponsiveContainer maxWidth="2xl" padding="md">
           <ErrorBoundary componentName="Weather Search">
-            <WeatherSearch
-              onSearch={handleSearchWrapper}
-              onLocationSearch={handleLocationSearch}
-              isLoading={loading && !isAutoDetecting}
-              isAutoDetecting={isAutoDetecting}
-              compactLocationPrompt={!weather}
-              error={error}
-              rateLimitError=""
-              isDisabled={remainingSearches <= 0}
-              hideLocationButton={true}
-            />
+            <ForecastLocation
+              location={!loading && !error ? weather?.location : undefined}
+              weather={weather ?? undefined}
+              actions={weather && <SaveLocationButton weather={weather} cityName={weather.location.split(',')[0].trim()} />}
+            >
+              <WeatherSearch
+                onSearch={handleSearchWrapper}
+                onLocationSearch={handleLocationSearch}
+                isLoading={loading && !isAutoDetecting}
+                isAutoDetecting={isAutoDetecting}
+                compactLocationPrompt={!weather}
+                error={error}
+                rateLimitError=""
+                isDisabled={remainingSearches <= 0}
+                hideLocationButton={true}
+              />
+            </ForecastLocation>
           </ErrorBoundary>
 
-          {weather && <HomeHub userLocation={hubLocation} />}
+          {!weather && (!loading || isAutoDetecting) && (
+            <div className="mx-auto mt-8 max-w-lg border-t border-border px-2 pt-2 text-sm font-semibold text-primary sm:px-0">
+              <Link href="/warnings" className="flex min-h-11 items-center justify-between hover:underline">Browse US warnings <span aria-hidden="true">→</span></Link>
+              <Link href="/education" className="flex min-h-11 items-center justify-between hover:underline">Explore weather lessons <span aria-hidden="true">→</span></Link>
+            </div>
+          )}
 
           {loading && !isAutoDetecting && !weather && (
             <div className="mt-8">
@@ -148,6 +157,7 @@ function WeatherApp({ children }: WeatherAppProps): React.ReactElement {
             <ErrorBoundary componentName="Weather Display">
               <div id="live-weather" className="scroll-mt-24">
                 <WeatherDisplay
+                  hubLocation={hubLocation}
                   weather={weather}
                   theme={theme || 'nord'}
                   selectedDay={selectedDay}

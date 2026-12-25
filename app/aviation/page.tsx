@@ -6,6 +6,7 @@
 
 'use client';
 
+import { SectionTitle } from '@/components/section-title'
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -219,9 +220,9 @@ function AviationPageInner() {
 
       {error && (
         <div
-          className="mb-4 border-4 p-4 font-mono text-sm"
+          className="mb-4 rounded-lg border p-4 font-mono text-sm"
           style={{
-            color: 'var(--severity-extreme)',
+            color: 'var(--text)',
             backgroundColor: 'var(--severity-extreme-bg)',
             borderColor: 'var(--severity-extreme)',
           }}
@@ -322,15 +323,9 @@ export default function AviationPage() {
         {/* Heading and intro sit outside the Suspense boundary: the tracker reads
             search params, so nothing inside it reaches the prerendered HTML. */}
         <div className="mb-6">
-          <h1
-            className={cn(
-              'mb-3 font-mono text-4xl font-extrabold sm:text-5xl md:text-6xl',
-              themeClasses.accentText,
-              themeClasses.glow,
-            )}
-          >
-            LIVE FLIGHT TRACKER
-          </h1>
+          <SectionTitle scene="flight">
+            <h1>Live flight tracker</h1>
+          </SectionTitle>
           <p className={cn('max-w-3xl font-mono text-base sm:text-lg', themeClasses.text)}>
             ADS-B live sky map, callsign search, and NOAA weather briefs for the selected route.
             Educational only — not for operational flight planning or dispatch.

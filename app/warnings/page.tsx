@@ -1,3 +1,4 @@
+import { SectionTitle } from '@/components/section-title'
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import PageWrapper from '@/components/page-wrapper'
@@ -43,12 +44,12 @@ export default function WarningsPage() {
     <PageWrapper>
       {/* Server-rendered page H1: WarningsClient reads search params, so it and
           its heading are excluded from the prerendered HTML. */}
-      <div className="max-w-7xl mx-auto px-4 pt-8 text-center space-y-2">
-        <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight font-mono uppercase">
-          Warning center
-        </h1>
+      <div className="max-w-7xl mx-auto px-4 pt-8 space-y-2">
+        <SectionTitle scene="storm">
+          <h1>Warning center</h1>
+        </SectionTitle>
         <p className="text-sm font-mono text-muted-foreground tracking-wider">
-          // YOUR PIN FIRST · NATIONAL BROWSE · NWS POLYGONS //
+          Check NWS warning areas at your pin or browse nationwide.
         </p>
       </div>
       <Suspense

@@ -50,7 +50,7 @@ export function MoonPhaseIcon({
   illumination,
   size = 48,
   className = '',
-}: MoonPhaseIconProps) {
+}: MoonPhaseIconProps): React.JSX.Element {
   // Generate unique IDs for SVG defs to avoid conflicts with multiple instances
   const uniqueId = useId();
   const gradientId = `moonLitGradient-${uniqueId}`;
@@ -61,96 +61,21 @@ export function MoonPhaseIcon({
   const radius = 45; // Slightly smaller than viewBox to allow for potential glow effects
   const center = 50;
 
-  // Calculate the illumination curve based on phase and illumination percentage
-  // The curve offset determines how much of the moon is lit
-  // For quarters: 0 offset (half lit)
-  // For crescents: positive offset (less than half lit)
-  // For gibbous: negative offset (more than half lit)
-
-  const getIlluminationPath = (): { litPath: string; darkPath: string } => {
-    // Clamp illumination between 0 and 100
-    const illum = Math.max(0, Math.min(100, illumination));
-
-    // Calculate the curve control point offset based on illumination
-    // 0% = new moon (full dark), 50% = quarter, 100% = full moon (full lit)
-    // The offset ranges from radius (crescent) to 0 (quarter) to -radius (gibbous)
-    const illuminationFactor = (illum - 50) / 50; // -1 to 1
-    const curveOffset = -illuminationFactor * radius * 1.3; // Multiply for more pronounced curve
-
-    // Determine which side is lit based on waxing vs waning
-    const isWaxing = normalizedPhase.includes('waxing') ||
-                     normalizedPhase === 'first quarter' ||
-                     normalizedPhase === 'new moon';
-    const isWaning = normalizedPhase.includes('waning') ||
-                     normalizedPhase === 'last quarter';
-    const isFullMoon = normalizedPhase === 'full moon';
-    const isNewMoon = normalizedPhase === 'new moon';
-
-    // Full moon - entire circle is lit
-    if (isFullMoon || illum >= 99) {
-      return {
-        litPath: `M ${center} ${center - radius}
-                  A ${radius} ${radius} 0 1 1 ${center} ${center + radius}
-                  A ${radius} ${radius} 0 1 1 ${center} ${center - radius}`,
-        darkPath: '',
-      };
-    }
-
-    // New moon - entire circle is dark
-    if (isNewMoon && illum <= 1) {
-      return {
-        litPath: '',
-        darkPath: `M ${center} ${center - radius}
-                   A ${radius} ${radius} 0 1 1 ${center} ${center + radius}
-                   A ${radius} ${radius} 0 1 1 ${center} ${center - radius}`,
-      };
-    }
-
-    // Calculate curve based on illumination
-    // At 50%: straight line (quarter)
-    // Below 50%: crescent (curve inward)
-    // Above 50%: gibbous (curve outward)
-
-    const curveX = center + curveOffset;
-
-    if (isWaxing) {
-      // Waxing: right side is lit
-      // Lit path: right half with curved terminator
-      const litPath = `M ${center} ${center - radius}
-                       A ${radius} ${radius} 0 0 1 ${center} ${center + radius}
-                       Q ${curveX} ${center} ${center} ${center - radius}`;
-
-      // Dark path: left half with curved terminator
-      const darkPath = `M ${center} ${center - radius}
-                        A ${radius} ${radius} 0 0 0 ${center} ${center + radius}
-                        Q ${curveX} ${center} ${center} ${center - radius}`;
-
-      return { litPath, darkPath };
-    } else if (isWaning) {
-      // Waning: left side is lit
-      // Lit path: left half with curved terminator
-      const litPath = `M ${center} ${center - radius}
-                       A ${radius} ${radius} 0 0 0 ${center} ${center + radius}
-                       Q ${curveX} ${center} ${center} ${center - radius}`;
-
-      // Dark path: right half with curved terminator
-      const darkPath = `M ${center} ${center - radius}
-                        A ${radius} ${radius} 0 0 1 ${center} ${center + radius}
-                        Q ${curveX} ${center} ${center} ${center - radius}`;
-
-      return { litPath, darkPath };
-    }
-
-    // Fallback for edge cases
-    return {
-      litPath: '',
-      darkPath: `M ${center} ${center - radius}
-                 A ${radius} ${radius} 0 1 1 ${center} ${center + radius}
-                 A ${radius} ${radius} 0 1 1 ${center} ${center - radius}`,
-    };
-  };
-
-  const { litPath, darkPath } = getIlluminationPath();
+  // The lit area is a semicircle plus or minus a half ellipse. Its horizontal
+  // radius shrinks to zero at quarter phase. Mirror both arcs for waning moons.
+  const fraction = Math.max(0, Math.min(1, illumination / 100));
+  const waning = normalizedPhase.startsWith('waning') || normalizedPhase === 'last quarter';
+  const outerSweep = waning ? 0 : 1;
+  const innerSweep = fraction < 0.5 ? 1 - outerSweep : outerSweep;
+  const terminatorRadius = Math.abs(1 - 2 * fraction) * radius;
+  const litPath = fraction === 0 ? '' : [
+    `M ${center} ${center - radius}`,
+    `A ${radius} ${radius} 0 0 ${outerSweep} ${center} ${center + radius}`,
+    fraction === 0.5
+      ? `L ${center} ${center - radius}`
+      : `A ${terminatorRadius} ${radius} 0 0 ${innerSweep} ${center} ${center - radius}`,
+    'Z',
+  ].join(' ');
 
   return (
     <svg
@@ -189,20 +114,11 @@ export function MoonPhaseIcon({
         cx={center}
         cy={center}
         r={radius}
-        fill="var(--terminal-bg-elevated, #1a1a2e)"
+        fill="var(--terminal-bg-primary, #0a0a15)"
         stroke="var(--terminal-border, #333355)"
         strokeWidth="1"
         filter={`url(#${glowId})`}
       />
-
-      {/* Dark portion of the moon (the shadow) */}
-      {darkPath && (
-        <path
-          d={darkPath}
-          fill="var(--terminal-bg-primary, #0a0a15)"
-          clipPath={`url(#${clipId})`}
-        />
-      )}
 
       {/* Lit portion of the moon */}
       {litPath && (

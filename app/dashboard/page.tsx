@@ -1,5 +1,6 @@
 'use client'
 
+import { SectionTitle } from '@/components/section-title'
 import { useState, useEffect, useCallback, Suspense } from 'react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
@@ -85,15 +86,9 @@ function DashboardLoadingShell() {
 
       <main className="container mx-auto px-4 py-8 space-y-8">
         <header className="text-center">
-          <h1
-            className={`text-3xl font-bold uppercase tracking-wider font-mono mb-3 ${themeClasses.text} ${themeClasses.glow}`}
-            style={{
-              fontFamily: 'monospace',
-              fontSize: 'clamp(24px, 5vw, 40px)',
-            }}
-          >
-            Weather Dashboard
-          </h1>
+          <SectionTitle scene="city">
+            <h1>Weather Dashboard</h1>
+          </SectionTitle>
           <p
             className={`text-base font-mono ${themeClasses.secondary || themeClasses.text} max-w-2xl mx-auto`}
           >
@@ -194,15 +189,9 @@ function DashboardContent() {
       <main className="container mx-auto px-4 py-8 space-y-8">
         <header className="text-center space-y-4">
           <div>
-            <h1
-              className={`text-3xl font-bold uppercase tracking-wider font-mono mb-3 ${themeClasses.text} ${themeClasses.glow}`}
-              style={{
-                fontFamily: 'monospace',
-                fontSize: 'clamp(24px, 5vw, 40px)',
-              }}
-            >
-              Weather Dashboard
-            </h1>
+            <SectionTitle scene="city">
+              <h1>Weather Dashboard</h1>
+            </SectionTitle>
             <p
               className={`text-base font-mono ${themeClasses.secondary || themeClasses.text} max-w-2xl mx-auto`}
             >

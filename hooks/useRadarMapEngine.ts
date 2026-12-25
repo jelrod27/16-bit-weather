@@ -178,6 +178,7 @@ export function useRadarMapEngine({
           properties: { name: 'carto' },
           source: new XYZ({
             url: CARTO_VOYAGER_URL,
+            transition: 0,
             crossOrigin: 'anonymous',
             attributions: '&copy; CARTO &copy; OpenStreetMap',
           }),

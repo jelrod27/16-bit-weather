@@ -24,11 +24,11 @@ export const metadata: Metadata = {
 
 export default function NotFound() {
   return (
-    <div className="min-h-screen bg-gradient-to-b from-gray-900 to-black flex items-center justify-center">
-      <div className="text-center">
-        <h2 className="text-2xl font-bold text-white mb-4">Not Found</h2>
-        <p className="text-gray-300 mb-6">Could not find requested resource</p>
-        <Link href="/" className="text-terminal-accent hover:underline">
+    <div className="min-h-screen bg-background p-4 flex items-center justify-center">
+      <div className="forecast-surface p-6 text-center">
+        <h2 className="text-2xl font-bold text-foreground mb-4">Not Found</h2>
+        <p className="text-muted-foreground mb-6">Could not find requested resource</p>
+        <Link href="/" className="inline-flex items-center min-h-11 rounded-md bg-primary text-primary-foreground px-4 font-semibold hover:underline">
           Return Home
         </Link>
       </div>

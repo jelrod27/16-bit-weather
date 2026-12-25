@@ -68,7 +68,7 @@
     --card-foreground: 218 27% 94%;
     --popover: 222 16% 28%;
     --popover-foreground: 218 27% 94%;
-    --primary: 193 43% 67%;
+    --primary: 193.33 43.37% 67.45%;
     --primary-foreground: 220 16% 22%;
     --secondary: 220 17% 32%;
     --secondary-foreground: 218 27% 94%;
@@ -80,7 +80,7 @@
     --destructive-foreground: 218 27% 22.5%;
     --border: 220 16% 36%;
     --input: 220 17% 32%;
-    --ring: 193 43% 67%;
+    --ring: 193.33 43.37% 67.45%;
     --radius: 0.5rem;
 
     /* Legacy Mappings */
@@ -88,7 +88,7 @@
     --bg-elev: hsl(222 16% 28%);
     --text: hsl(218 27% 94%);
     --text-muted: hsl(219 28% 88%);
-    --weather-primary: hsl(193 43% 67%);
+    --weather-primary: hsl(193.33 43.37% 67.45%);
     --weather-accent: hsl(210 34% 63%);
 
     /* RGB values for Glow System (Nord Primary: #88C0D0) */

@@ -63,7 +63,7 @@ export default function FeaturedCityLinks({
             >
               {city.name}
               {city.state ? (
-                <span className="block text-[10px] opacity-70">{city.state}</span>
+                <span className="block text-xs">{city.state}</span>
               ) : null}
             </Link>
           ))}

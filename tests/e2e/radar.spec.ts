@@ -8,6 +8,9 @@ import {
   stubRadarApis,
 } from '../fixtures/utils';
 
+// Keep first-visit checks one minute after the latest observation in stubRadarApis.
+const freshRadarTime = (1718841600 + 60) * 1000;
+
 test.describe('Radar Map', () => {
   test.beforeEach(async ({ page }) => {
     await setupStableApp(page);
@@ -119,6 +122,7 @@ test.describe('Radar Map', () => {
 
   test('phone radar keeps playback visible and folds secondary controls into a keyboard-accessible drawer', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
+    await page.clock.setFixedTime(freshRadarTime);
     await navigateToRadarPage(page);
     await waitForRadarToLoad(page);
 
@@ -126,14 +130,22 @@ test.describe('Radar Map', () => {
     const controls = page.getByRole('button', { name: 'Controls', exact: true });
     await expect(page.getByTestId('radar-top-bar')).toBeVisible();
     await expect(player.locator('time')).toBeVisible();
-    await expect(page.getByRole('button', { name: /^(Play|Pause)$/i })).toBeVisible();
+    await expect(player.getByRole('button', { name: 'Latest', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(player.getByText('Tap Play to animate')).toBeVisible();
+    await player.getByRole('button', { name: 'Play', exact: true }).click();
+    await expect(player.getByText('Tap Play to animate')).toHaveCount(0);
+    await player.getByRole('button', { name: 'Pause', exact: true }).click();
     await expect(page.getByRole('slider', { name: 'Radar timeline' })).toBeVisible();
     await expect(player.getByText(/Past observations, not a forecast/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Severe', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Copy link', exact: true })).toHaveCount(0);
     await expect(controls).toHaveAttribute('aria-expanded', 'false');
     const dockHeight = await player.evaluate((element) => element.getBoundingClientRect().height);
-    expect(dockHeight).toBeLessThan(190);
+    expect(dockHeight).toBeLessThanOrEqual(136);
+    for (const action of ['Play', 'Latest', 'Controls']) {
+      const button = player.getByRole('button', { name: action, exact: true });
+      expect(await button.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+    }
 
     await controls.focus();
     await controls.press('Enter');
@@ -151,6 +163,38 @@ test.describe('Radar Map', () => {
     await expect(dialog).toHaveCount(0);
     await expect(controls).toBeFocused();
     await expect(controls).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('shows the mobile playback hint only once and keeps Latest selected after it expires', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.clock.install({ time: freshRadarTime });
+    await navigateToRadarPage(page);
+    await waitForRadarToLoad(page);
+    const player = page.getByTestId('radar-player-dock');
+    const play = player.getByRole('button', { name: 'Play', exact: true });
+    const hint = player.getByText('Tap Play to animate');
+    await expect(hint).toBeVisible();
+    await expect(play).toHaveAccessibleDescription('Tap Play to animate');
+    await expect(player.getByTestId('radar-now-marker')).toHaveCount(0);
+    const position = await player.getByRole('slider').inputValue();
+    await page.clock.fastForward(8000);
+    await expect(hint).toBeHidden();
+    await expect(play).toBeVisible();
+    await expect(player.getByRole('slider')).toHaveValue(position);
+    await expect(player.getByRole('button', { name: 'Latest' })).toHaveAttribute('aria-pressed', 'true');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await waitForRadarToLoad(page);
+    await expect(play).toBeVisible();
+    await expect(hint).toHaveCount(0);
+  });
+
+  test('does not show the playback hint over a delayed observation', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.clock.setFixedTime(freshRadarTime + 30 * 60_000);
+    await navigateToRadarPage(page);
+    await expect(page.getByTestId('radar-frame-status')).toHaveText('Delayed · 31m ago');
+    await expect(page.getByText('Tap Play to animate')).toHaveCount(0);
+    await expect(page.getByText('Latest (delayed)')).toBeVisible();
   });
 
   test('reduced motion starts radar animation paused', async ({ page }) => {
@@ -332,6 +376,10 @@ test.describe('Radar Map', () => {
           refreshIntervalSeconds: 300, frameStepMinutes: 10, pastMinutes: 30,
           supportsAnimation: true, qualityTier: 'community', notes: [],
         },
+        forecastProvider: includeForecast ? {
+          id: 'iem-hrrr', displayName: 'NOAA HRRR Future Radar',
+          attribution: 'NOAA HRRR via IEM', modelInitUtc: new Date(fixedNowMs).toISOString(),
+        } : undefined,
         frames,
         refreshIntervalSeconds: 300,
         legend: [],
@@ -382,8 +430,20 @@ test.describe('Radar Map', () => {
     await expect(page.locator('.radar-flashes canvas')).toBeVisible();
     await page.getByRole('slider', { name: 'Radar timeline' }).fill('4');
     await expect(page.getByTestId('radar-frame-status')).toHaveText('Forecast · +20m');
+    const dock = page.getByTestId('radar-player-dock');
+    await expect(dock.getByText(/^Observed /)).toBeVisible();
+    await expect(dock.getByText('Forecast', { exact: true })).toBeVisible();
+    await expect(dock.getByTestId('radar-now-marker')).toBeVisible();
+    await expect(dock.getByText('Tap Play to animate')).toHaveCount(0);
     await expect(page.locator('.radar-flashes')).toHaveCount(0);
     await expect(page.getByText(/Observations hidden during forecast/)).toBeVisible();
     expect(flashRequests).toEqual([String(fixedNowMs - 10 * 60000)]);
+
+    await expect(dock.getByText(/Past observations and forecast/)).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(dock.getByRole('link', { name: 'RainViewer' })).toBeVisible();
+    await expect(dock.getByText(/Future: NOAA HRRR via IEM/)).toBeVisible();
+    await expect(dock.getByTestId('radar-frame-status')).toHaveText('Forecast · +20m');
+    expect(await dock.evaluate(el => el.getBoundingClientRect().height)).toBeLessThanOrEqual(136);
   });
 });

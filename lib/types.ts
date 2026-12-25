@@ -124,7 +124,8 @@ export interface WeatherData {
     observingNight?: string;
   } | null;
   uvIndex: number;
-  aqi: number;
+  aqi: number | null;
+  environmentPending?: boolean;
   aqiCategory?: string;
   pollutants?: {
     pm2_5?: number;

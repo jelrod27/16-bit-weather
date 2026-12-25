@@ -158,6 +158,36 @@ afterEach(() => {
 });
 
 describe('buildWeatherDataFromOpenMeteo (client / jsdom)', () => {
+  it('publishes the forecast before slow pollen and never presents a missing AQI as zero', async () => {
+    const pollen = { tree: { Oak: 'Low' }, grass: {}, weed: {} };
+    let finish!: (value: typeof pollen) => void;
+    mockFetchPollenData.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    const early = jest.fn();
+    const full = buildWeatherDataFromOpenMeteo(40.71, -74.01, 'New York', 'imperial', 'US', early);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(early).toHaveBeenCalledWith(expect.objectContaining({ temperature: 55, aqi: null, environmentPending: true }));
+    finish(pollen);
+    const result = await full;
+    expect(result.forecast).toEqual(early.mock.calls[0][0].forecast);
+    expect(result.hourlyForecast).toHaveLength(48);
+    expect(result).toMatchObject({ aqi: 42, pollen });
+    expect(result.environmentPending).toBeUndefined();
+  });
+
+  it('keeps the forecast when the air quality response cannot be decoded', async () => {
+    mockFetch.mockImplementation((url: string) => Promise.resolve({
+      ok: true,
+      json: async () => {
+        if (url.includes('air-quality')) throw new Error('Invalid JSON');
+        return makeForecastResponse();
+      },
+    }));
+    const result = await buildWeatherDataFromOpenMeteo(40.71, -74.01, 'New York', 'imperial', 'US');
+    expect(result.temperature).toBe(55);
+    expect(result.aqi).toBeNull();
+    expect(result.aqiCategory).toBeUndefined();
+  });
+
   it('loads only forecast data for Hourly and keeps the same local hours and model hints', async () => {
     const place = { lat: 40.71, lon: -74.01, displayName: 'New York', country: 'US' };
     const result = await fetchHourlyViaApi(place, 'metric');
