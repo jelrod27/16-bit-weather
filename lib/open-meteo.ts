@@ -158,11 +158,11 @@ export async function fetchOpenMeteoForecast(
 
 async function requestForecast(url: URL, optional: boolean, signal?: AbortSignal): Promise<OpenMeteoForecastResponse> {
   const response = await fetchWithTimeout(url.toString(), {
-    // Interactive requests have room for one upstream retry. Leave longer
-    // running callers (e.g. the newsletter) on the original retry policy.
+    // The browser owns the one retry for interactive loads. Never multiply
+    // attempts at both layers or retry a provider quota refusal here.
     signal,
-    timeoutMs: optional ? 3000 : signal ? 3750 : 8000,
-    maxRetries: optional ? 0 : signal ? 1 : 2,
+    timeoutMs: optional ? 3000 : 8000,
+    ...(optional || signal ? { maxRetries: 0 } : {}),
     headers: { 'User-Agent': '16-Bit-Weather/open-meteo' },
   });
   if (!response.ok) {

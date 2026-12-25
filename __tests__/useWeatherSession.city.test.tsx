@@ -205,6 +205,17 @@ describe('useCityWeatherSession', () => {
     })
   })
 
+  it('retries the original pin after an outage without re-geocoding', async () => {
+    const pin = { lat: 42.36, lon: -71.06, displayName: 'Boston', country: 'US' }
+    mockFetchWeatherData.mockRejectedValueOnce(new Error('Unavailable')).mockResolvedValueOnce(makeWeather())
+    const { result } = renderHook(() => useCityWeatherSession('Boston', pin))
+    await waitFor(() => expect(result.current.error).toBe('Unavailable'))
+    act(() => result.current.retry())
+    await waitFor(() => expect(result.current.weather?.temperature).toBe(60))
+    expect(result.current.error).toBe('')
+    expect(mockFetchWeatherData).toHaveBeenLastCalledWith(pin, 'imperial', expect.any(Function))
+  })
+
   it('sets error when seed fetch fails', async () => {
     mockFetchWeatherData.mockRejectedValueOnce(new Error('City not found'))
 

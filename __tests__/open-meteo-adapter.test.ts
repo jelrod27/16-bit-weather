@@ -209,7 +209,7 @@ describe('buildWeatherDataFromOpenMeteo (client / jsdom)', () => {
 
   it.each([400, 429, 503])('respects a rejected request or Retry-After (%s)', async status => {
     mockFetch.mockResolvedValueOnce({ ok: false, status, headers: new Headers(status === 503 ? { 'Retry-After': '10' } : {}) });
-    await expect(fetchHourlyViaApi({ lat: 0, lon: 0, displayName: 'Test' }, 'metric')).rejects.toThrow(String(status));
+    await expect(fetchHourlyViaApi({ lat: 0, lon: 0, displayName: 'Test' }, 'metric')).rejects.toThrow(status === 400 ? 'Check the location' : 'Please wait');
     expect(mockFetch).toHaveBeenCalledTimes(1);
   });
 

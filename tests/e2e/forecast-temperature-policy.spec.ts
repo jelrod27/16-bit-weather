@@ -94,3 +94,27 @@ for (const width of [390, 1440]) {
     await expect(day).toHaveAttribute('aria-expanded', 'false');
   });
 }
+
+test('retry keeps the selected city after a provider outage', async ({ page }) => {
+  await stubWeatherApis(page);
+  await stubHomeHubApis(page);
+  await page.route('**/api/weather/alerts**', route => route.fulfill({ json: { alerts: [] } }));
+  const requests: string[] = [];
+  let unavailable = true;
+  await page.route('**/api/open-meteo/forecast**', route => {
+    requests.push(route.request().url());
+    return unavailable
+      ? route.fulfill({ status: 502, json: { error: 'Weather service unavailable' } })
+      : route.fallback();
+  });
+  await page.goto('/weather/new-york-ny');
+  const retry = page.getByRole('button', { name: 'Retry forecast' });
+  await expect(retry).toBeVisible();
+  const attempts = requests.length;
+  expect(attempts).toBeGreaterThanOrEqual(2);
+  unavailable = false;
+  await retry.click();
+  await expect(page.getByTestId('temperature-value').first()).toBeVisible();
+  expect(requests).toHaveLength(attempts + 1);
+  expect(new Set(requests).size).toBe(1);
+});

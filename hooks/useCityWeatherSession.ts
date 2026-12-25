@@ -1,7 +1,7 @@
 /**
  * City weather session: shared loader + route seed bootstrap.
  */
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import type { GeocodedLocation } from '@/lib/weather/weather-geocoding'
 import { useLocationContext } from '@/components/location-context'
 import { useWeatherSession } from '@/hooks/useWeatherSession'
@@ -10,6 +10,7 @@ export type UseCityWeatherSessionResult = {
   weather: ReturnType<typeof useWeatherSession>['weather']
   loading: boolean
   error: string
+  retry: () => void
   hasSearched: boolean
   remainingSearches: number
   handleSearch: ReturnType<typeof useWeatherSession>['handleSearch']
@@ -56,10 +57,7 @@ export function useCityWeatherSession(seed: string, catalogLocation?: GeocodedLo
     resetWeatherState,
   ])
 
-  useEffect(() => {
-    if (!seed.trim()) return
-
-    setShouldClearOnRouteChange(false)
+  const retry = useCallback(() => {
     void loadQuery(seed, {
       catalogLocation,
       bypassRateLimit: true,
@@ -69,13 +67,19 @@ export function useCityWeatherSession(seed: string, catalogLocation?: GeocodedLo
       // and made re-search ambiguous. WeatherDisplay still uses weather.location.
       preferResolvedLocation: false,
     })
+  }, [seed, catalogLocation, loadQuery])
 
+  useEffect(() => {
+    if (!seed.trim()) return
+    setShouldClearOnRouteChange(false)
+    retry()
     return () => {
       setShouldClearOnRouteChange(true)
     }
-  }, [seed, catalogLocation, loadQuery, setShouldClearOnRouteChange])
+  }, [seed, retry, setShouldClearOnRouteChange])
 
   return {
+    retry,
     weather,
     loading,
     error,

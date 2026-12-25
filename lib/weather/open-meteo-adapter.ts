@@ -152,8 +152,11 @@ async function fetchForecastViaApi(
     try {
       const response = await fetch(url, { priority: 'high', signal });
       if (response.ok) return await response.json();
-      if (![502, 503, 504].includes(response.status) || response.headers?.has('retry-after')) {
-        throw new Error(`Open-Meteo proxy error: ${response.status}`);
+      if (response.status === 429 || response.headers?.has('retry-after')) {
+        throw new Error('The weather service is busy. Please wait before trying again.');
+      }
+      if (![502, 503, 504].includes(response.status)) {
+        throw new Error('Unable to load this forecast. Check the location and try again.');
       }
       await response.body?.cancel().catch(() => {});
     } catch (error) {

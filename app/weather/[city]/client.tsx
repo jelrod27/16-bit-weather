@@ -70,6 +70,7 @@ export default function CityWeatherClient({ city, citySlug, catalogLocation, hea
     weather,
     loading,
     error,
+    retry,
     handleLocationSearch,
   } = useCityWeatherSession(
     routedLocation || city.searchTerm,
@@ -140,6 +141,15 @@ export default function CityWeatherClient({ city, citySlug, catalogLocation, hea
               error={error}
               hideLocationButton
             />
+            {error && !loading && (
+              <button
+                type="button"
+                onClick={retry}
+                className="mr-4 min-h-11 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground"
+              >
+                Retry forecast
+              </button>
+            )}
             {!routedLocation && climateGuide && (
               <a href="#city-climate-guide" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">
                 Read the climate guide for {city.name}
