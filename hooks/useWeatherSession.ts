@@ -114,6 +114,10 @@ export function useWeatherSession({
 
   useEffect(() => {
     setIsClient(true)
+    return () => {
+      // Late readings from a previous page must not replace the active city.
+      latestLoadId.current += 1
+    }
   }, [])
 
   useEffect(() => {

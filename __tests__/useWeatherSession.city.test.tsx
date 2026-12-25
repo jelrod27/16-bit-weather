@@ -229,3 +229,23 @@ describe('useCityWeatherSession', () => {
     expect(result.current.weather).toBeNull()
   })
 })
+
+it('keeps the new city when the previous page finishes loading air quality after navigation', async () => {
+  let finish!: (value: WeatherData) => void
+  const delayed = new Promise<WeatherData>(resolve => { finish = resolve })
+  mockFetchWeatherData.mockImplementationOnce(async (_input, _units, onForecast) => {
+    onForecast?.(makeWeather({ environmentPending: true, aqi: null }))
+    return delayed
+  })
+  const first = renderHook(() => useCityWeatherSession('Boston, MA'))
+  await waitFor(() => expect(first.result.current.weather?.environmentPending).toBe(true))
+  first.unmount()
+
+  mockFetchWeatherData.mockResolvedValueOnce(makeWeather({ location: 'Denver' }))
+  const second = renderHook(() => useCityWeatherSession('Denver, CO'))
+  await waitFor(() => expect(second.result.current.weather?.location).toBe('Denver'))
+  await act(async () => { finish(makeWeather()); await delayed })
+
+  expect(setCurrentLocation).toHaveBeenLastCalledWith('Denver, CO')
+  expect(weatherSessionCache.getLastDisplayed()?.location).toBe('Denver, CO')
+})
