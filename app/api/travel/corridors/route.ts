@@ -5,14 +5,16 @@
  * scores driving conditions, and returns corridor severity data.
  */
 
-import type { NextRequest} from 'next/server';
+import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import {
   summarizeCorridor,
   getWorstCorridors,
   fetchWeatherForWaypoints,
-  type CorridorResult,
+  WaypointRateLimitError,
+  type WaypointWeather,
 } from '@/lib/services/travel-corridor-service';
+import { createTtlCache } from '@/lib/cache/ttl-cache';
 import interstateData from '@/public/data/us-interstates.json';
 import { logRouteError } from '@/lib/error-utils'
 import { withApiRoute } from '@/lib/api/with-api-route'
@@ -23,53 +25,66 @@ interface InterstateCorridorData {
   path: number[][];
 }
 
-export async function GET(request: NextRequest) {
+const corridors: InterstateCorridorData[] = interstateData.corridors;
+const pointKey = (point: number[]): string => point.join(',');
+const uniquePoints = [...new Map(corridors.flatMap(c =>
+  c.waypoints.map(point => [pointKey(point), point] as const))).values()];
+
+// Keep each multi-location URL small and retain the original order for scoring.
+const BATCH_SIZE = 80;
+const batches = createTtlCache<Array<WaypointWeather | null>>({ ttlMs: 10 * 60_000, maxEntries: 12 });
+let retryAt = 0;
+
+async function loadOutlook(day: number) {
+  const samples = new Map<string, WaypointWeather | null>();
+  // Shared work has its own deadline, independent of any one browser disconnect.
+  const deadline = AbortSignal.timeout(15_000);
+  for (let index = 0; index < uniquePoints.length; index += BATCH_SIZE) {
+    const points = uniquePoints.slice(index, index + BATCH_SIZE);
+    const key = `${day}:${index}`;
+    try {
+      const data = await batches.load(key, async () => {
+        if (Date.now() < retryAt || deadline.aborted) return [];
+        return fetchWeatherForWaypoints(points, day, {
+          requestSignal: deadline, userAgent: '16-Bit-Weather/travel-corridors',
+        });
+      });
+      if (data.length !== points.length || data.some(point => !point)) batches.delete(key);
+      points.forEach((point, i) => samples.set(pointKey(point), data[i] ?? null));
+    } catch (error) {
+      if (error instanceof WaypointRateLimitError) retryAt = Math.max(retryAt, error.retryAt);
+      else logRouteError('Travel Corridors', error);
+    }
+  }
+
+  return corridors.map(({ name, waypoints, path }) => ({
+    ...summarizeCorridor(name, waypoints, waypoints.map(point => samples.get(pointKey(point)) ?? null)),
+    path,
+  }));
+}
+
+export async function GET(request: NextRequest): Promise<NextResponse> {
   return withApiRoute(request, async ({ rateLimitHeaders }) => {
-  try {
     const dayParam = request.nextUrl.searchParams.get('day') ?? '0';
     if (!/^[012]$/.test(dayParam)) {
-      return NextResponse.json({ error: 'day must be 0, 1, or 2' }, { status: 400, headers: rateLimitHeaders });
+      return NextResponse.json({ error: 'Invalid day parameter' }, { status: 400, headers: rateLimitHeaders });
     }
     const forecastDay = Number(dayParam);
-
-    const corridors = (interstateData as { corridors: InterstateCorridorData[] }).corridors;
-
-    // Each corridor batches its sample points in one provider request.
-    const results = await Promise.all(
-      corridors.map(async (corridor): Promise<CorridorResult & { path: number[][] }> => {
-        try {
-          const weatherData = await fetchWeatherForWaypoints(corridor.waypoints, forecastDay, {
-            requestSignal: request.signal,
-            userAgent: '16-Bit-Weather/travel-corridors',
-          });
-
-          return { ...summarizeCorridor(corridor.name, corridor.waypoints, weatherData), path: corridor.path };
-        } catch (err) {
-          logRouteError('Travel Corridors', err);
-          return { ...summarizeCorridor(corridor.name, corridor.waypoints, []), path: corridor.path };
-        }
-      })
-    );
-
-    const worstCorridors = getWorstCorridors(results, 5);
+    const results = await loadOutlook(forecastDay);
+    const complete = results.every(({ coverage }) => coverage.available === coverage.total);
 
     return NextResponse.json({
       corridors: results,
-      worstCorridors,
+      worstCorridors: getWorstCorridors(results, 5),
       forecastDay,
       fetchedAt: new Date().toISOString(),
     }, {
       headers: {
-          'Cache-Control': 'public, s-maxage=1800, stale-while-revalidate=600',
-          ...rateLimitHeaders,
+        // Never freeze an incomplete map in the CDN. Leave room for ten minutes
+        // of batch reuse within the original thirty-minute freshness budget.
+        'Cache-Control': complete ? 'public, s-maxage=1200, stale-while-revalidate=600' : 'no-store',
+        ...rateLimitHeaders,
       },
     });
-  } catch (error) {
-    logRouteError('Travel Corridors API', error);
-    return NextResponse.json(
-      { error: 'Failed to fetch corridor data' },
-      { status: 500 }
-    );
-  }
-  }, { context: 'Travel Corridors API' });
+  }, { context: 'Travel Corridors API', errorMessage: 'Failed to fetch corridor data' });
 }

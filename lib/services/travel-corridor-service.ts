@@ -166,6 +166,18 @@ function localNoonIndex(times: unknown, timeZone: unknown, offset: unknown, fore
 const OPEN_METEO_FORECAST = 'https://api.open-meteo.com/v1/forecast';
 const WAYPOINT_FETCH_TIMEOUT_MS = 15_000;
 
+export class WaypointRateLimitError extends Error {
+  readonly retryAt: number;
+
+  constructor(retryAfter: string | null) {
+    super('Waypoint weather rate limited');
+    const now = Date.now();
+    const delay = retryAfter && /^\d+$/.test(retryAfter)
+      ? Number(retryAfter) * 1000 : Date.parse(retryAfter ?? '') - now;
+    this.retryAt = now + (Number.isFinite(delay) && delay > 0 ? delay : 60_000);
+  }
+}
+
 /**
  * Batched Open-Meteo fetch for an array of `[lat, lon]` waypoints. Returns one
  * WeatherConditions per waypoint. `forecastDay === 0` reads current conditions;
@@ -200,11 +212,14 @@ export async function fetchWeatherForWaypoints(
 
   const response = await fetchWithTimeout(url.toString(), {
     timeoutMs: WAYPOINT_FETCH_TIMEOUT_MS,
+    // A rejected batch must not create two more quota-consuming requests.
+    maxRetries: 0,
     signal: options.requestSignal,
     headers: { 'User-Agent': options.userAgent ?? '16-Bit-Weather/travel' },
   });
 
   if (!response.ok) {
+    if (response.status === 429) throw new WaypointRateLimitError(response.headers.get('retry-after'));
     throw new Error(`Open-Meteo request failed: ${response.status}`);
   }
 

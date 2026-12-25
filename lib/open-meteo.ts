@@ -35,6 +35,30 @@ export async function fetchOpenMeteoSky(lat: number, lon: number): Promise<{ bod
   return { body: await response.json(), providerReceivedAt: Number.isFinite(date) ? date : null };
 }
 
+interface PrecipitationHistory {
+  utc_offset_seconds: number;
+  current: { precipitation: number; temperature_2m: number };
+  hourly: { time: string[]; precipitation: number[]; temperature_2m: number[] };
+  daily: { time: string[]; precipitation_sum: number[]; temperature_2m_max: number[] };
+}
+
+/** Request only the fields needed for local-day and rolling precipitation totals. */
+export async function fetchPrecipitationHistory(lat: number, lon: number): Promise<PrecipitationHistory> {
+  const url = new URL(FORECAST_BASE);
+  url.search = new URLSearchParams({
+    latitude: String(lat), longitude: String(lon), timezone: 'auto',
+    current: 'temperature_2m,precipitation', hourly: 'temperature_2m,precipitation',
+    daily: 'temperature_2m_max,precipitation_sum', temperature_unit: 'fahrenheit',
+    precipitation_unit: 'mm', past_days: '1', forecast_days: '1',
+  }).toString();
+  const response = await fetchWithTimeout(url, {
+    timeoutMs: 8000, maxRetries: 0,
+    headers: { 'User-Agent': '16-Bit-Weather/precipitation-history' },
+  });
+  if (!response.ok) throw new Error(`Open-Meteo Forecast API error ${response.status}: history unavailable`);
+  return response.json();
+}
+
 /**
  * Fetch current conditions + hourly + daily forecast from Open-Meteo.
  * Uses imperial units (fahrenheit, mph, inch) by default to match the app's US-first approach.
