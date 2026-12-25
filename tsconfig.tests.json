@@ -163,6 +163,7 @@
     "__tests__/open-meteo.test.ts",
     "__tests__/open-meteo-model-selection.test.ts",
     "__tests__/hourly-location-date.test.tsx",
+    "__tests__/hourly-recovery.test.tsx",
     "tests/e2e/hourly-daylight.spec.ts",
     "tests/e2e/forecast-temperature-policy.spec.ts",
     "__tests__/open-meteo-forecast-route.test.ts",

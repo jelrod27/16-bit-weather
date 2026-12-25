@@ -8,6 +8,6 @@
  * widening this surface again.
  */
 
-export { fetchWeatherData, fetchWeatherByLocation } from './weather-current';
+export { fetchHourlyWeather, fetchWeatherData, fetchWeatherByLocation } from './weather-current';
 
 export type { GeocodingResponse } from './weather-geocoding';

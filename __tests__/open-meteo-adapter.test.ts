@@ -32,7 +32,7 @@ jest.mock('@/lib/runtime-env', () => ({
   isServerRuntime: () => mockIsServerRuntime(),
 }));
 
-import { buildWeatherDataFromOpenMeteo } from '@/lib/weather/open-meteo-adapter';
+import { buildWeatherDataFromOpenMeteo, fetchHourlyViaApi } from '@/lib/weather/open-meteo-adapter';
 import { getForecastBrief } from '@/lib/weather/forecast-brief';
 import type {
   OpenMeteoAirQualityResponse,
@@ -158,6 +158,23 @@ afterEach(() => {
 });
 
 describe('buildWeatherDataFromOpenMeteo (client / jsdom)', () => {
+  it('loads only forecast data for Hourly and keeps the same local hours and model hints', async () => {
+    const place = { lat: 40.71, lon: -74.01, displayName: 'New York', country: 'US' };
+    const result = await fetchHourlyViaApi(place, 'metric');
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(mockFetchPollenData).not.toHaveBeenCalled();
+    const url = new URL(mockFetch.mock.calls[0][0], 'http://localhost');
+    expect(url.pathname).toBe('/api/open-meteo/forecast');
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({
+      days: '3', country_code: 'US', temperature_unit: 'celsius', wind_speed_unit: 'kmh', precipitation_unit: 'mm',
+    });
+    const full = await buildWeatherDataFromOpenMeteo(place.lat, place.lon, place.displayName, 'metric', place.country);
+    expect(result.hourlyForecast).toHaveLength(48);
+    expect(result.hourlyForecast).toEqual(full.hourlyForecast);
+    expect(result.timezone).toEqual(full.timezone);
+    expect(result.unit).toBe('°C');
+  });
+
   it.each(['US', 'CA', undefined])('passes only the resolved country %s to the forecast proxy', async country => {
     await buildWeatherDataFromOpenMeteo(37.66, -121.87, 'Selected location', 'imperial', country);
     const call = mockFetch.mock.calls.find(([url]) => String(url).includes('/api/open-meteo/forecast'));

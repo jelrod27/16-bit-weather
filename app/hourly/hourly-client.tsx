@@ -11,13 +11,14 @@ import { useTheme } from "@/components/theme-provider"
 import { useLocationContext } from "@/components/location-context"
 import WeatherSearch from "@/components/weather-search"
 import { useAuth } from "@/lib/auth"
-import { fetchWeatherData } from "@/lib/weather"
+import { fetchHourlyWeather } from "@/lib/weather"
+import { formatCoordinateParam, parseCoordinatePair } from "@/lib/utils/coordinates"
 import HourlyForecast from "@/components/hourly-forecast"
 import { resolveUnitSystem } from "@/lib/preferences/resolve"
 import { userCacheService } from "@/lib/user-cache-service"
 import { weatherSessionCache } from "@/lib/weather-session-cache"
 import { locationInputToSlug } from "@/lib/city-slug"
-import type { WeatherData } from "@/lib/types"
+import type { HourlyWeather } from "@/lib/weather/open-meteo-adapter"
 
 export default function HourlyClient(): React.JSX.Element {
   const searchParams = useSearchParams()
@@ -27,7 +28,7 @@ export default function HourlyClient(): React.JSX.Element {
   const { currentLocation, locationInput } = useLocationContext()
   const [viewedLocation] = useState(() => currentLocation || locationInput)
   const [savedLocation, setSavedLocation] = useState<string | null>(null)
-  const [weather, setWeather] = useState<WeatherData | null>(null)
+  const [weather, setWeather] = useState<HourlyWeather | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selectedHour, setSelectedHour] = useState<number | null>(null)
@@ -36,18 +37,18 @@ export default function HourlyClient(): React.JSX.Element {
   const lon = searchParams.get('lon')
   const city = searchParams.get('city')?.trim()
   const hasCoordinates = lat !== null || lon !== null
-  const validCoordinates = Boolean(lat?.trim() && lon?.trim()) &&
-    Number.isFinite(Number(lat)) && Number.isFinite(Number(lon)) &&
-    Math.abs(Number(lat)) <= 90 && Math.abs(Number(lon)) <= 180
+  const point = parseCoordinatePair(lat, lon)
   const query = hasCoordinates
-    ? validCoordinates ? `${Number(lat)},${Number(lon)}` : ''
+    ? point ? `${formatCoordinateParam(point.lat)},${formatCoordinateParam(point.lon)}` : ''
     : city || viewedLocation || savedLocation || ''
   const unitSystem = resolveUnitSystem(preferences, userCacheService.getUnitSystem())
   const locationReady = Boolean(query) || savedLocation !== null || hasCoordinates
 
   useEffect(() => {
-    setSavedLocation(weatherSessionCache.getLastDisplayed()?.location ?? '')
-  }, [])
+    if (!hasCoordinates && !city && !viewedLocation) {
+      setSavedLocation(weatherSessionCache.getLastDisplayed()?.location ?? '')
+    }
+  }, [hasCoordinates, city, viewedLocation])
 
   useEffect(() => {
     let cancelled = false
@@ -58,11 +59,15 @@ export default function HourlyClient(): React.JSX.Element {
       setLoading(false)
       return
     }
-    setLoading(true)
-    setWeather(null)
     setError(null)
-    void fetchWeatherData(query, unitSystem).then((data) => {
-      if (!cancelled) setWeather(data)
+    const cached = hasCoordinates ? weatherSessionCache.getHourly(query, unitSystem) : null
+    setWeather(cached)
+    setLoading(!cached)
+    if (cached) return
+    void fetchHourlyWeather(query, unitSystem).then((data) => {
+      if (cancelled) return
+      weatherSessionCache.rememberHourly(data)
+      setWeather(data)
     }).catch((err) => {
       if (!cancelled) {
         console.error('[Hourly]', err)

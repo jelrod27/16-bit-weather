@@ -200,6 +200,7 @@ export function useWeatherSession({
           if (isStale(loadId)) return
 
           if (fallbackWeather) {
+            weatherSessionCache.rememberHourly(fallbackWeather)
             applyWeather(fallbackWeather, fallbackQuery)
             persistWeather(fallbackQuery, fallbackWeather, unitSystem, {
               locationKey,
@@ -218,6 +219,7 @@ export function useWeatherSession({
         if (isStale(loadId)) return
 
         if (weatherData) {
+          weatherSessionCache.rememberHourly(weatherData)
           applyWeather(weatherData, location.displayName)
           persistWeather(location.displayName, weatherData, unitSystem, {
             locationKey,
@@ -301,6 +303,7 @@ export function useWeatherSession({
         const label = preferResolvedLocation
           ? weatherData.location || input
           : input
+        weatherSessionCache.rememberHourly(weatherData)
         applyWeather(weatherData, label)
         persistWeather(label, weatherData, unitSystem, { searchTerm: input })
 

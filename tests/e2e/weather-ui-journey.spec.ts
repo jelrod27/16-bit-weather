@@ -35,6 +35,13 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
       await expect(brief).toContainText('Precipitation chance')
       await dismissWarningTakeoverIfPresent(page)
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThan(10)
+      const duplicateRequests: string[] = []
+      page.on('request', request => {
+        const path = new URL(request.url()).pathname
+        if (['/api/open-meteo/forecast', '/api/open-meteo/air-quality', '/api/weather/pollen'].includes(path)) {
+          duplicateRequests.push(path)
+        }
+      })
       await brief.getByRole('link', { name: 'Hourly details' }).click()
       await expect(page).toHaveURL(/\/hourly\?.*lat=51.5&lon=-0.12/)
       await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible()
@@ -43,6 +50,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
       await page.keyboard.press('Enter')
       await expect(hour).toHaveAttribute('aria-pressed', 'true')
       await expect(page.getByRole('region', { name: 'Selected hour details' })).toBeVisible()
+      expect(duplicateRequests).toEqual([])
 
       await page.getByRole('navigation', { name: /Weather views for London/ }).getByRole('link', { name: 'Radar', exact: true }).click()
       await expect(page.getByTestId('radar-top-bar')).toContainText('London')

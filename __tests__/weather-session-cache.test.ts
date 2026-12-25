@@ -63,6 +63,33 @@ beforeEach(() => {
 })
 
 describe('weatherSessionCache last-displayed', () => {
+  it('only reuses recent hours for the same coordinates and units in this tab', () => {
+    const now = jest.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000)
+    const point = '0,-71'
+    try {
+      const data = makeWeather({
+        timezone: 'America/New_York',
+        coordinates: { lat: 0, lon: -71 },
+        hourlyForecast: [{ dt: Date.now() / 1000, time: '12 PM', temp: 0, condition: 'Clear', description: 'clear', precipChance: 0 }],
+      })
+      weatherSessionCache.rememberHourly(data)
+      expect(weatherSessionCache.getHourly(point, 'imperial')).toBe(data)
+      expect(weatherSessionCache.getHourly(point, 'metric')).toBeNull()
+      expect(weatherSessionCache.getHourly('0,-70', 'imperial')).toBeNull()
+      expect(weatherSessionCache.getHourly('Boston', 'imperial')).toBeNull()
+      now.mockReturnValue(Date.now() + LAST_DISPLAYED_TTL_MS)
+      weatherSessionCache.saveLastDisplayed('Boston', data)
+      expect(weatherSessionCache.getHourly(point, 'imperial')).toBeNull()
+      weatherSessionCache.rememberHourly({ ...data, hourlyForecast: [] })
+      expect(weatherSessionCache.getHourly(point, 'imperial')).toBeNull()
+      weatherSessionCache.rememberHourly(data)
+      weatherSessionCache.clearLastDisplayed()
+      expect(weatherSessionCache.getHourly(point, 'imperial')).toBeNull()
+    } finally {
+      now.mockRestore()
+    }
+  })
+
   it('round-trips fresh last-displayed weather without coordinates', () => {
     weatherSessionCache.saveLastDisplayed(
       'Boston',

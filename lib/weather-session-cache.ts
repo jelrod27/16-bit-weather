@@ -10,6 +10,8 @@
 import { WEATHER_CACHE_TTL_MS, WEATHER_SEARCH_CACHE_TTL_MS } from '@/lib/cache/weather-cache-policy'
 import { safeStorage } from '@/lib/safe-storage'
 import type { WeatherData } from '@/lib/types'
+import type { UnitSystem } from '@/lib/preferences/resolve'
+import type { HourlyWeather } from '@/lib/weather/open-meteo-adapter'
 import { userCacheService } from '@/lib/user-cache-service'
 
 export const LAST_LOCATION_KEY = 'bitweather_city'
@@ -21,6 +23,9 @@ export const SEARCH_CACHE_DURATION = WEATHER_SEARCH_CACHE_TTL_MS
 export const LAST_DISPLAYED_TTL_MS = WEATHER_CACHE_TTL_MS
 
 type SearchCacheEntry = { data: WeatherData; timestamp: number }
+
+// Keep one exact point in this tab only. Never add coordinates to the persisted snapshot.
+let lastHourly: { data: HourlyWeather; timestamp: number } | null = null
 
 function isSearchCacheEntry(value: unknown): value is SearchCacheEntry {
   if (typeof value !== 'object' || value === null) return false
@@ -68,6 +73,25 @@ function searchKey(searchTerm: string, unitSystem: string): string {
 }
 
 export const weatherSessionCache = {
+  // Record only new responses. Reading an older search or location cache must not renew this TTL.
+  rememberHourly(data: HourlyWeather): void {
+    if (typeof window !== 'undefined') lastHourly = { data, timestamp: Date.now() }
+  },
+
+  getHourly(query: string, units: UnitSystem): HourlyWeather | null {
+    if (!lastHourly) return null
+    const { data, timestamp } = lastHourly
+    const { coordinates, hourlyForecast, timezone, unit } = data
+    if (!coordinates || query !== `${coordinates.lat},${coordinates.lon}`) return null
+    if (!timezone || unit !== (units === 'metric' ? '°C' : '°F')) return null
+    const now = Date.now()
+    if (now < timestamp || now - timestamp >= LAST_DISPLAYED_TTL_MS) return null
+    // Match the adapter's rolling window even if the half-hour boundary passed within the TTL.
+    const first = hourlyForecast?.[0]?.dt
+    if (typeof first !== 'number' || !Number.isFinite(first) || Math.abs(first * 1000 - now) > 30 * 60 * 1000) return null
+    return data
+  },
+
   saveLastDisplayed(location: string, weatherData: WeatherData): void {
     try {
       safeStorage.setItem(LAST_LOCATION_KEY, location)
@@ -98,6 +122,7 @@ export const weatherSessionCache = {
   },
 
   clearLastDisplayed(): void {
+    lastHourly = null
     try {
       safeStorage.removeItem(LAST_LOCATION_KEY)
       safeStorage.removeItem(LAST_WEATHER_KEY)
