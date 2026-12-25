@@ -133,7 +133,7 @@ for (const width of [320, 390, 768, 1024, 1200, 1280, 1440]) {
       await page.screenshot({ path: `/tmp/clear-sky-${width}-${test.info().project.name}.png`, fullPage: true })
       const day = page.locator('.forecast-day-card').first()
       await day.click()
-      await expect(page.getByText('DETAILED FORECAST', { exact: true })).toBeVisible()
+      await expect(page.getByRole('region', { name: /^Detailed forecast for / })).toBeVisible()
       if (width === 768 || width === 1024) {
         await page.setViewportSize({ width, height: 768 })
         await page.getByRole('button', { name: 'Toggle navigation menu' }).click()

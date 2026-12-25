@@ -1,6 +1,8 @@
 import { test, expect } from './fixtures'
 
 const publicPages = [
+  '/weather/london',
+  '/read-your-sky',
   '/education/cloud-types/lenticular',
   '/education/phenomena/ball-lightning',
   '/education/weather-skills',

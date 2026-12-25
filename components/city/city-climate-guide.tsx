@@ -15,9 +15,28 @@ export interface CityClimateGuideProps {
   enrichment: CitySeoEnrichment | null;
   nearbyCities: Array<{ slug: string; name: string; state: string }>;
   defaultOpen?: boolean;
+  country?: string;
 }
 
-function MonthlyRanges({ highs, lows, location }: {
+function TemperatureSummary({ climate }: { climate: CitySeoEnrichment }) {
+  const { monthlyHighs, monthlyLows, temperatureUnit = '°F' } = climate;
+  const warmest = Math.max(...monthlyHighs);
+  const coolest = Math.min(...monthlyHighs);
+  const months = (value: number) => MONTH_LABELS.filter((_, index) => monthlyHighs[index] === value).join(' and ');
+  const ranges = monthlyHighs.map((high, index) => high - monthlyLows[index]);
+  const widest = ranges.indexOf(Math.max(...ranges));
+
+  return (
+    <p className="mt-3 text-sm">
+      Average highs peak at {warmest}{temperatureUnit} in {months(warmest)} and fall to {coolest}{temperatureUnit} in {months(coolest)}.
+      {' '}The largest gap between average daytime highs and overnight lows is in {MONTH_LABELS[widest]},
+      from {monthlyLows[widest]}{temperatureUnit} to {monthlyHighs[widest]}{temperatureUnit}.
+    </p>
+  );
+}
+
+function MonthlyRanges({ highs, lows, location, unit }: {
+  unit: string;
   highs: number[];
   lows: number[];
   location: string;
@@ -28,9 +47,9 @@ function MonthlyRanges({ highs, lows, location }: {
 
   return (
     <table className="monthly-ranges">
-      <caption className="sr-only">Average monthly high and low temperatures for {location} in °F</caption>
+      <caption className="sr-only">Average monthly high and low temperatures for {location} in {unit}</caption>
       <thead className="sr-only">
-        <tr><th scope="col">Month</th><th scope="col">High °F</th><th scope="col">Low °F</th></tr>
+        <tr><th scope="col">Month</th><th scope="col">High {unit}</th><th scope="col">Low {unit}</th></tr>
       </thead>
       <tbody>
         {MONTH_LABELS.map((month, i) => (
@@ -61,7 +80,9 @@ export default function CityClimateGuide({
   enrichment,
   nearbyCities,
   defaultOpen = false,
+  country = 'US',
 }: CityClimateGuideProps) {
+  const unit = enrichment?.temperatureUnit ?? '°F';
   return (
     <details
       id="city-climate-guide"
@@ -98,9 +119,10 @@ export default function CityClimateGuide({
           <section className="climate-months">
             <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-2">
               <h3 className="forecast-title">Monthly averages</h3>
-              <p className="text-sm text-muted-foreground">Daily high and low (°F)</p>
+              <p className="text-sm text-muted-foreground">Daily high and low ({unit})</p>
             </div>
-            <MonthlyRanges highs={enrichment.monthlyHighs} lows={enrichment.monthlyLows} location={fullLocation} />
+            <MonthlyRanges highs={enrichment.monthlyHighs} lows={enrichment.monthlyLows} location={fullLocation} unit={unit} />
+            <TemperatureSummary climate={enrichment} />
             {enrichment.climateSource ? (
               <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
                 Source: <a href={enrichment.climateSource.url} className="underline underline-offset-2">
@@ -198,25 +220,35 @@ export default function CityClimateGuide({
           </section>
         ) : null}
 
-        <section>
-          <h3 className="forecast-title">
-            Track live storms around {cityName}
-          </h3>
-          <p className="text-sm leading-relaxed text-muted-foreground mb-3">
-            Climate normals show typical averages—check live precipitation and active alerts before heading out.
-          </p>
-          <div className="flex flex-wrap gap-x-6 text-sm font-semibold">
-            <Link href="/radar" className="text-primary underline underline-offset-4">
-              Live &amp; 3h Future Radar &rarr;
-            </Link>
-            <Link href="/warnings" className="text-primary underline underline-offset-4">
-              Active NWS Warnings &rarr;
-            </Link>
-            <Link href="/severe" className="text-primary underline underline-offset-4">
-              SPC Severe Outlook &rarr;
-            </Link>
-          </div>
-        </section>
+        {country === 'GB' ? (
+          <section>
+            <h3 className="forecast-title">Plan around the London forecast</h3>
+            <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm font-semibold text-primary">
+              <Link href="/read-your-sky" className="underline">How to read cloud cover</Link>
+              <a className="underline" href="https://weather.metoffice.gov.uk/warnings-and-advice/uk-warnings">UK Met Office weather warnings</a>
+            </div>
+          </section>
+        ) : (
+          <section>
+            <h3 className="forecast-title">
+              Track live storms around {cityName}
+            </h3>
+            <p className="text-sm leading-relaxed text-muted-foreground mb-3">
+              Climate normals show typical averages—check live precipitation and active alerts before heading out.
+            </p>
+            <div className="flex flex-wrap gap-x-6 text-sm font-semibold">
+              <Link href="/radar" className="text-primary underline underline-offset-4">
+                Live &amp; 3h Future Radar &rarr;
+              </Link>
+              <Link href="/warnings" className="text-primary underline underline-offset-4">
+                Active NWS Warnings &rarr;
+              </Link>
+              <Link href="/severe" className="text-primary underline underline-offset-4">
+                SPC Severe Outlook &rarr;
+              </Link>
+            </div>
+          </section>
+        )}
 
         {nearbyCities.length > 0 ? (
           <section className="mb-4">

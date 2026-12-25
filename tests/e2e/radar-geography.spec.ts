@@ -1,13 +1,12 @@
 import { readFileSync } from 'node:fs'
+import type { Page } from '@playwright/test'
 import { GeoJSONVT } from '@maplibre/geojson-vt'
 import { fromGeojsonVt } from '@maplibre/vt-pbf'
 import { test, expect } from './fixtures'
 import { setupStableApp, stubRadarApis, waitForRadarToLoad } from '../fixtures/utils'
 
-test('keeps a separate vector label canvas above opaque precipitation', async ({ page }) => {
-  await setupStableApp(page)
-  await stubRadarApis(page)
-  await page.emulateMedia({ reducedMotion: 'reduce' })
+async function stubVectorMap(page: Page): Promise<string[]> {
+  const requests: string[] = []
   const borders = new GeoJSONVT({
     type: 'Feature',
     geometry: { type: 'LineString', coordinates: [[-122.05, 37.7], [-122.05, 37.9]] },
@@ -22,12 +21,21 @@ test('keeps a separate vector label canvas above opaque precipitation', async ({
     json: { tiles: ['https://tiles.openfreemap.org/planet/test/{z}/{x}/{y}.pbf'] },
   }))
   await page.route('https://tiles.openfreemap.org/planet/test/**', route => {
+    requests.push(route.request().url())
     const [z, x, y] = new URL(route.request().url()).pathname.replace('.pbf', '').split('/').slice(-3).map(Number)
     const tile = places.getTile(z, x, y)
     const boundary = borders.getTile(z, x, y)
     const body = Buffer.from(fromGeojsonVt({ ...(tile ? { place: tile } : {}), ...(boundary ? { boundary } : {}) }))
     return route.fulfill({ body, contentType: 'application/x-protobuf' })
   })
+  return requests
+}
+
+test('keeps a separate vector label canvas above opaque precipitation', async ({ page }) => {
+  await setupStableApp(page)
+  await stubRadarApis(page)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await stubVectorMap(page)
   const rain = await page.evaluate(() => {
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = 512
@@ -75,6 +83,52 @@ test('keeps a separate vector label canvas above opaque precipitation', async ({
   await expect(page.getByLabel('State borders')).not.toBeChecked()
   await expect(page.getByLabel('Label size')).toHaveValue('1')
 })
+
+for (const blocked of [false, true]) {
+  test(`mobile vector labels load once with worker ${blocked ? 'blocked' : 'enabled'}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await setupStableApp(page)
+    await stubRadarApis(page)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    if (blocked) {
+      await page.addInitScript(() => {
+        Object.defineProperty(window, 'Worker', { value: undefined })
+      })
+    } else {
+      await page.addInitScript(() => {
+        // Observe the actual reply, since local fallback also renders the labels.
+        window.MessageChannel = class extends MessageChannel {
+          constructor() {
+            super()
+            this.port1.addEventListener('message', ({ data }) => {
+              if (Array.isArray(data) && data.some(row => row?.[4]?.name === 'Dublin')) {
+                document.documentElement.dataset.workerDecodedPlace = 'Dublin'
+              }
+            })
+          }
+        }
+      })
+    }
+    const workers: string[] = []
+    page.on('worker', worker => workers.push(worker.url()))
+    const requests = await stubVectorMap(page)
+    await page.goto('/radar?lat=37.779&lon=-121.978&layers=precip&zoom=11')
+    await waitForRadarToLoad(page)
+    await expect.poll(() => page.locator('.radar-labels canvas').evaluateAll(canvases =>
+      canvases.some(element => {
+        const canvas = element as HTMLCanvasElement
+        const pixels = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data
+        return pixels.some((v, i) => i % 4 === 3 && v > 150)
+      })
+    )).toBe(true)
+    if (!blocked) {
+      expect(workers.length).toBeGreaterThan(0)
+      await expect(page.locator('html')).toHaveAttribute('data-worker-decoded-place', 'Dublin')
+    }
+    expect(requests.length).toBeGreaterThan(0)
+    expect(new Set(requests).size).toBe(requests.length)
+  })
+}
 
 test('national radar supports measurement without inventing a local pin', async ({ page }) => {
   await setupStableApp(page)

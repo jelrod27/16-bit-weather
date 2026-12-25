@@ -3,6 +3,11 @@ import { angularSeparationDeg } from './angular-separation';
 import { formatBestMonths } from './catalog';
 import type { DeepSkyObject } from './types';
 
+/** Altitude at upper culmination above a level horizon, ignoring atmospheric refraction. */
+export function transitAltitude(latitude: number, declination: number): number {
+  return 90 - Math.abs(latitude - declination);
+}
+
 export interface RelatedObject {
   id: string;
   name: string;

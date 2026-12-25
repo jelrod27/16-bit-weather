@@ -675,6 +675,24 @@ it.each([
   expect(result.forecast[0].details?.pressure).toBeUndefined();
 });
 
+it.each([
+  ['imperial', '30.09 in'],
+  ['metric', '1019 hPa'],
+] as const)('uses local daily means and preserves gaps in %s', async (units, expected) => {
+  const data = makeForecastResponse();
+  data.daily.relative_humidity_2m_mean = [0, 66, 75.6, null, 119];
+  data.daily.surface_pressure_mean = [null, 1000, 1019, 0, -1];
+  data.daily.weather_code[1] = Number.NaN;
+  stubClientApiFetches(data);
+  const { forecast } = await buildWeatherDataFromOpenMeteo(40, -74, 'Test', units, 'US');
+  expect(forecast[0].details).toMatchObject({ humidity: 0, pressure: undefined });
+  expect(forecast[1].date).toBe(data.daily.time[2]);
+  expect(forecast[1].details).toMatchObject({ humidity: 76, pressure: expected });
+  for (const row of forecast.slice(2)) {
+    expect(row.details).toMatchObject({ humidity: undefined, pressure: undefined });
+  }
+});
+
 it('does not substitute observations or zeroes for unavailable daily metrics', async () => {
   const response = makeForecastResponse();
   response.daily.precipitation_probability_max = [];

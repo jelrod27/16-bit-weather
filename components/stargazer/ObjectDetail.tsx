@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 import { themeTokens } from '@/lib/theme-tokens';
 import type { DeepSkyObject } from '@/lib/stargazer/types';
 import ObjectGuideLinks from './ObjectGuideLinks';
-import type { RelatedObject } from '@/lib/stargazer/object-guides';
+import { transitAltitude, type RelatedObject } from '@/lib/stargazer/object-guides';
 import TonightVisibility from '@/components/stargazer/TonightVisibility';
 
 interface ObjectDetailProps {
@@ -128,6 +128,25 @@ export default function ObjectDetail({ object: obj, related }: ObjectDetailProps
         <h2 className="font-semibold">What to expect through your eyes</h2>
         {reviewed ? <><p>{reviewed.appearance}</p><p>{reviewed.guidance}</p><a className="text-primary underline" href={reviewed.source.url}>{reviewed.source.title}</a></>
           : <><p>This object has not been reviewed for our beginner recommendation set. Catalog equipment notes are reference information; sky darkness, aperture and experience affect what you can see.</p><p>Do not expect the color and detail of a long-exposure photograph. Check an observing guide before setting out.</p></>}
+      </section>
+
+      <section className="forecast-surface space-y-3 p-4 text-sm">
+        <h2 className="font-semibold">How high does {obj.id} climb?</h2>
+        <p>Compare the highest point of {obj.name} above a level horizon at three observing latitudes. A target at 90° is directly overhead.</p>
+        <dl className="grid gap-2 sm:grid-cols-3">
+          {[40, 0, -40].map(latitude => {
+            const altitude = transitAltitude(latitude, obj.dec);
+            return (
+              <div key={latitude} className="flex flex-wrap justify-between gap-x-2 sm:block">
+                <dt className="text-muted-foreground">{latitude === 0 ? 'Equator' : latitude > 0 ? '40° north' : '40° south'}</dt>
+                <dd className="font-semibold tabular-nums">{altitude < 0 ? 'Below the horizon' : altitude === 0 ? 'On the horizon' : `${altitude.toFixed(1)}°`}</dd>
+              </div>
+            );
+          })}
+        </dl>
+        <p className="text-xs text-muted-foreground">
+          These <a className="underline" href="https://astro.unl.edu/naap/motion3/meridian.html">meridian heights</a> depend on latitude and the object’s declination ({obj.dec}°). The peak can occur in daylight. Check tonight’s local times and cloud cover before observing.
+        </p>
       </section>
 
       {/* Tonight's Visibility */}

@@ -58,6 +58,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       { url: `${baseUrl}/warnings`, lastModified: monthly, changeFrequency: 'monthly', priority: 0.95 },
       { url: `${baseUrl}/alerts`, lastModified: monthly, changeFrequency: 'monthly', priority: 0.9 },
       { url: `${baseUrl}/space-weather`, lastModified: hourly, changeFrequency: 'hourly', priority: 0.9 },
+      { url: `${baseUrl}/read-your-sky`, lastModified: monthly, changeFrequency: 'monthly', priority: 0.75 },
       { url: `${baseUrl}/stargazer`, lastModified: monthly, changeFrequency: 'monthly', priority: 0.85 },
       { url: `${baseUrl}/stargazer/objects`, lastModified: monthly, changeFrequency: 'monthly', priority: 0.6 },
       { url: `${baseUrl}/tropical`, lastModified: daily, changeFrequency: 'daily', priority: 0.8 },
@@ -112,7 +113,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     })
 
     // Climate copy is static; only the client-fetched forecast changes.
-    const cityPages: MetadataRoute.Sitemap = Object.keys(cityMetadata || {}).map(citySlug => ({
+    const cityPages: MetadataRoute.Sitemap = [...Object.keys(cityMetadata || {}), 'london'].map(citySlug => ({
       url: `${baseUrl}/weather/${citySlug}`,
       lastModified: monthly,
       changeFrequency: 'monthly' as const,

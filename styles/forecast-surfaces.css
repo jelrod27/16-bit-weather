@@ -10,6 +10,23 @@
   border:1px solid var(--border-subtle);
   border-radius:var(--radius);
 }
+.daily-readings > div + div {
+  padding-left:.75rem;
+  border-left:1px solid var(--border-subtle);
+}
+@media (max-width:639px) {
+  .daily-readings > div:first-child {
+    grid-column:1 / -1;
+    display:flex;
+    align-items:center;
+    gap:.5rem;
+  }
+  .daily-readings > div:first-child dd { margin-top:0; }
+  .daily-readings > div:nth-child(even) { padding-left:0; border-left:0; }
+}
+@media (min-width:640px) and (max-width:1023px) {
+  .daily-readings > div:nth-child(5) { padding-left:0; border-left:0; }
+}
 .update-list { display:grid; }
 .update-list > * + * { border-top:1px solid var(--border-subtle); }
 .update-detail { border-left:1px solid var(--border-subtle); padding-left:.5rem; }

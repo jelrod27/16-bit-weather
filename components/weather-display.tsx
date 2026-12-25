@@ -54,25 +54,10 @@ function subscribeDiscoveryLayout(onChange: () => void): () => void {
 function isDesktopDiscovery(): boolean { return window.matchMedia?.(DISCOVERY_MEDIA).matches ?? false }
 function serverDiscoveryLayout(): boolean { return false }
 
-export function WeatherDisplay({
-  weather,
-  theme,
-  selectedDay,
-  onDayClick,
-  precipitation,
-  hubLocation,
-}: WeatherDisplayProps): React.JSX.Element {
-  const desktopDiscovery = useSyncExternalStore(subscribeDiscoveryLayout, isDesktopDiscovery, serverDiscoveryLayout)
-  const illumination = weather.moonPhase?.illumination
-  const hasIllumination = illumination != null && Number.isFinite(illumination) && illumination >= 0 && illumination <= 100
-  const hasMoonPhase = ['new moon', 'waxing crescent', 'first quarter', 'waxing gibbous', 'full moon', 'waning gibbous', 'last quarter', 'third quarter', 'waning crescent'].includes(weather.moonPhase?.phase?.trim().toLowerCase() ?? '')
-  const themeClasses = themeTokens.weather
-
-  const { hourly: hourlyHref } = getWeatherJourneyLinks(weather)
+export function WeatherDisplay({ hubLocation, ...panels }: WeatherDisplayProps): React.JSX.Element {
+  const { weather } = panels
   const hub = useHomeHubData(hubLocation)
   const { alerts } = hub
-  const forecast = (weather.forecast ?? []).map(day => ({ ...day, country: weather.country || 'US' }))
-
   return (
     <div className="weather-layout font-sans">
       <div className="weather-layout-journey">
@@ -84,6 +69,32 @@ export function WeatherDisplay({
           />
         )}
       </div>
+      <ForecastPanels {...panels} />
+      {hubLocation && <HomeHub data={hub} userLocation={hubLocation} className="col-span-full" />}
+    </div>
+  )
+}
+
+// Alerts, headlines and stargazing finish independently. Keep these updates
+// from rebuilding every hour, day and metric in the forecast.
+const ForecastPanels = React.memo(function ForecastPanels({
+  weather,
+  theme,
+  selectedDay,
+  onDayClick,
+  precipitation,
+}: Omit<WeatherDisplayProps, 'hubLocation'>): React.JSX.Element {
+  const desktopDiscovery = useSyncExternalStore(subscribeDiscoveryLayout, isDesktopDiscovery, serverDiscoveryLayout)
+  const illumination = weather.moonPhase?.illumination
+  const hasIllumination = illumination != null && Number.isFinite(illumination) && illumination >= 0 && illumination <= 100
+  const hasMoonPhase = ['new moon', 'waxing crescent', 'first quarter', 'waxing gibbous', 'full moon', 'waning gibbous', 'last quarter', 'third quarter', 'waning crescent'].includes(weather.moonPhase?.phase?.trim().toLowerCase() ?? '')
+  const themeClasses = themeTokens.weather
+
+  const { hourly: hourlyHref } = getWeatherJourneyLinks(weather)
+  const forecast = (weather.forecast ?? []).map(day => ({ ...day, country: weather.country || 'US' }))
+
+  return (
+    <>
       <div className="weather-layout-main space-y-2 sm:space-y-3">
         <HeroWeatherCard weather={weather} />
         {!desktopDiscovery && <ForecastBrief weather={weather} hourlyHref={hourlyHref} />}
@@ -171,7 +182,6 @@ export function WeatherDisplay({
 
       </div>
       {!desktopDiscovery && <ForecastDiscovery weather={weather} />}
-      {hubLocation && <HomeHub data={hub} userLocation={hubLocation} className="col-span-full" />}
-    </div>
+    </>
   )
-}
+})

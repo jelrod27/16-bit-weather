@@ -63,6 +63,13 @@ describe('weather/[city]/page generateMetadata', () => {
     expect(about.geo.latitude).toBe(latitude)
   })
 
+  it('shows a previously collapsed city’s seasonal comparison in the initial document', async () => {
+    const html = document.createElement('div')
+    html.innerHTML = renderToStaticMarkup(await CityWeatherPage({ params: makeParams('buffalo-ny') }))
+    expect(html.querySelector('#city-climate-guide')).toHaveAttribute('open')
+    expect(html.querySelector('#city-climate-guide')).toHaveTextContent('Average highs peak')
+  })
+
   it('keeps the climate guide readable while the live client is suspended', async () => {
     const page = await CityWeatherPage({ params: makeParams('atlanta-ga') })
     const container = document.createElement('div')
@@ -142,4 +149,19 @@ describe('weather/[city]/page generateMetadata', () => {
       )
     }
   })
+})
+
+it('publishes a UK climate guide for London without changing similarly named cities', async () => {
+  const params = Promise.resolve({ city: 'london' })
+  const metadata = await generateMetadata({ params })
+  expect(metadata.alternates?.canonical).toBe('https://www.16bitweather.co/weather/london')
+  expect(metadata.description).toContain('Heathrow')
+  const page = document.createElement('div')
+  page.innerHTML = renderToStaticMarkup(await CityWeatherPage({ params }))
+  expect(page.querySelector('table caption')).toHaveTextContent('London, England in °C')
+  expect(page.querySelectorAll('tbody tr')).toHaveLength(12)
+  expect(page.querySelector('a[href*="metoffice.gov.uk/research"]')).not.toBeNull()
+  expect(page).not.toHaveTextContent('NWS Warnings')
+  const other = await generateMetadata({ params: Promise.resolve({ city: 'london-ontario-canada' }) })
+  expect(other.robots).toMatchObject({ index: false })
 })

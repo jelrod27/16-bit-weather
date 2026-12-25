@@ -13,7 +13,7 @@ import { isAbortError } from '@/lib/abort-error'
 import { describeSky, describeSkyOutlook, formatSkyTime, isSkyFresh, skyEstimateSchema } from '@/lib/sky/estimate'
 import SkyIllustration from './sky-illustration'
 import styles from './sky-reading.module.css'
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import type { SkyContext } from '@/lib/sky/context'
 import type { SkyEstimate } from '@/lib/sky/estimate'
 
@@ -21,10 +21,10 @@ const placeSchema = z.object({ name: z.string().min(1), state: z.string().option
 const GENERAL = { title: 'Start with what you can see', description: 'Cloud shapes can help you compare types. The illustration is a general example, not a view of your selected location.', tip: 'Compare broad layers, rounded patches, and delicate streaks. Their appearance helps you distinguish clouds; a model percentage alone cannot identify them.' }
 const PLACE_ERROR = 'Location not found or unavailable. Try a city and region, or try again.'
 
-interface SkyReadingProps { context: SkyContext }
+interface SkyReadingProps { context: SkyContext; children?: ReactNode }
 interface SkyClock { serverTimeAtReceipt: number; receivedAt: number; receivedWallTime: number }
 
-export default function SkyReading({ context }: SkyReadingProps): ReactElement {
+export default function SkyReading({ context, children }: SkyReadingProps): ReactElement {
   const router = useRouter()
   const [estimate, setEstimate] = useState<SkyEstimate | null>(null)
   const [loading, setLoading] = useState(Boolean(context.coordinates))
@@ -162,6 +162,7 @@ export default function SkyReading({ context }: SkyReadingProps): ReactElement {
         </section>
         {!loading && <section className={styles.tip} aria-label="Cloud reading tip"><h2 className={styles.eyebrow}><BookOpen size={13} aria-hidden="true" />{current ? 'When you look outside' : 'General learning'}</h2><p>{reading.tip}</p><Link href={getWeatherLessonHref('clouds', skyHref)} prefetch={false}>Learn to compare cloud shapes<ArrowRight size={14} aria-hidden="true" /></Link></section>}
       </div>
+      {children}
       <footer className={styles.footer}><div><strong>Keep looking. Keep learning.</strong><p>Examples help you compare shapes; they don’t identify the clouds overhead.</p></div><Link href={atlasHref} prefetch={false}>Browse the Cloud Atlas<ArrowRight size={15} aria-hidden="true" /></Link></footer>
       <details className={styles.data}><summary>About this estimate & scientific sources</summary>
         <p>Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>). We turn model values into explanatory text and an original schematic. Your view may differ from the model grid near your place.</p>

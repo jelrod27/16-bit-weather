@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 
+import { london } from '@/lib/seo/london'
 import { getCityEnrichment } from '@/lib/cities'
 import { clampDescription, MAX_DESCRIPTION_LENGTH } from '@/lib/seo/clamp-description'
 import { koppenFamily } from '@/lib/seo/city-directory'
@@ -53,6 +54,7 @@ export function resolveCitySlugAlias(
  * state abbreviation rather than push the whole title past 60.
  */
 export function buildCityPageTitle(city: CityMeta, citySlug: string): string {
+  if (citySlug === 'london') return london.title
   if (citySlug === 'atlanta-ga') return 'Atlanta Climate & Weather by Month'
   const label = city.name.length <= 10 ? `${city.name} ${city.state}` : city.name
   if ((PRIORITY_SEO_CITY_SLUGS as readonly string[]).includes(citySlug)) {
@@ -62,6 +64,7 @@ export function buildCityPageTitle(city: CityMeta, citySlug: string): string {
 }
 
 export function buildCityPageDescription(city: CityMeta, citySlug?: string): string {
+  if (citySlug === 'london') return london.description
   if (citySlug === 'boston-ma') {
     return `Boston MA climate and year-round weather guide: monthly averages, nor'easter winters, humid summers, and best time to visit, plus a live forecast.`
   }
@@ -138,7 +141,7 @@ export function buildCityPageMetadata(city: CityMeta, citySlug: string): Pick<
           alt: `${city.name} Climate & Weather - 16 Bit Weather`,
         },
       ],
-      locale: 'en_US',
+      locale: citySlug === 'london' ? 'en_GB' : 'en_US',
       type: 'website',
     },
     twitter: {

@@ -208,3 +208,23 @@ describe('Read your sky page', () => {
     expect(screen.queryByRole('heading', { name: 'Clouds at more than one height' })).not.toBeInTheDocument()
   })
 })
+
+it('offers an indexable, self-canonical guide without requiring geolocation', async () => {
+  const { generateMetadata } = await import('@/app/read-your-sky/page')
+  const props = { searchParams: Promise.resolve({}) }
+  const metadata = await generateMetadata(props)
+  expect(metadata.robots).toMatchObject({ index: true })
+  expect(metadata.alternates?.canonical).toBe('https://www.16bitweather.co/read-your-sky')
+  render(await SkyPage(props))
+  expect(screen.getByRole('heading', { name: 'How to read cloud cover' })).toBeVisible()
+  expect(fetchMock).not.toHaveBeenCalled()
+})
+
+it.each([{ lat: '45', lon: '20' }, { label: 'Test' }, { lat: ['1', '2'] }, { returnTo: '/' }])(
+  'keeps personalized and malformed sky URLs out of the index', async query => {
+    const { generateMetadata } = await import('@/app/read-your-sky/page')
+    const metadata = await generateMetadata({ searchParams: Promise.resolve(query) })
+    expect(metadata.robots).toEqual({ index: false, follow: true })
+    expect(metadata.alternates?.canonical).toBe('https://www.16bitweather.co/read-your-sky')
+  },
+)
