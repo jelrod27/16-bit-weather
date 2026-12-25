@@ -125,7 +125,7 @@
 .forecast-location { container-type:inline-size; }
 @container (max-width:440px) {
   .forecast-actions button svg { display:none; }
-  .forecast-actions button { padding-inline:.25rem; }
+  .forecast-actions button { min-width:2.75rem; padding-inline:.25rem; }
 }
 .weather-views a { padding-inline:0; }
 .weather-views ul { gap:.25rem; }

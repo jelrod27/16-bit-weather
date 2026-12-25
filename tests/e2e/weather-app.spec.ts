@@ -91,8 +91,14 @@ test('responsive layout on mobile', async ({ page }) => {
   // Set mobile viewport
   await page.setViewportSize({ width: 375, height: 667 });
 
-  await page.getByRole('button', { name: /Change location/ }).click();
+  const trigger = page.getByRole('button', { name: /Change location/ });
+  await expect(trigger.getByText('Change', { exact: true })).toBeVisible();
+  await trigger.click();
   await expect(page.getByTestId('location-search-input')).toBeFocused();
+  await expect(page.getByRole('button', { name: /Close search/ })).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 

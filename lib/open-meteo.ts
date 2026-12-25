@@ -48,6 +48,8 @@ export async function fetchOpenMeteoForecast(
   options?: {
     /** Resolved geocoding country, not a default inferred from units or language. */
     countryCode?: string;
+    /** Bound the entire proxy request, including upstream retry delays. */
+    signal?: AbortSignal;
     forecastDays?: number;
     pastDays?: number;
     temperatureUnit?: 'fahrenheit' | 'celsius';
@@ -133,7 +135,7 @@ export async function fetchOpenMeteoForecast(
     url.searchParams.set('past_days', pastDays.toString());
   }
 
-  const baseline = requestForecast(url);
+  const baseline = requestForecast(url, false, options?.signal);
   // Country plus bounds excludes Canada/Mexico, Alaska, Hawaii and territories.
   // Limit this policy to the displayed short-range forecast; history and longer
   // horizons keep the existing source until separately evaluated.
@@ -149,15 +151,18 @@ export async function fetchOpenMeteoForecast(
   // model must not add a retry chain to the required weather request.
   const [base, nbm] = await Promise.all([
     baseline,
-    requestForecast(nbmUrl, true).catch(() => null),
+    requestForecast(nbmUrl, true, options?.signal).catch(() => null),
   ]);
   return applyNbmForecastTemperatures(base, nbm);
 }
 
-async function requestForecast(url: URL, optional = false): Promise<OpenMeteoForecastResponse> {
+async function requestForecast(url: URL, optional: boolean, signal?: AbortSignal): Promise<OpenMeteoForecastResponse> {
   const response = await fetchWithTimeout(url.toString(), {
-    timeoutMs: optional ? 3000 : 8000,
-    ...(optional ? { maxRetries: 0 } : {}),
+    // Interactive requests have room for one upstream retry. Leave longer
+    // running callers (e.g. the newsletter) on the original retry policy.
+    signal,
+    timeoutMs: optional ? 3000 : signal ? 3750 : 8000,
+    maxRetries: optional ? 0 : signal ? 1 : 2,
     headers: { 'User-Agent': '16-Bit-Weather/open-meteo' },
   });
   if (!response.ok) {

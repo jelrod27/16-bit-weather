@@ -1,7 +1,7 @@
 "use client"
 
 import { useId, useRef, useState } from 'react'
-import { ChevronDown, Share2 } from 'lucide-react'
+import { Search, Share2, X } from 'lucide-react'
 import dynamic from 'next/dynamic'
 import { getTodayForecast } from '@/lib/weather/daily-forecast'
 import type { ReactNode } from 'react'
@@ -31,10 +31,10 @@ export function ForecastLocation({ location, weather, actions, children }: Forec
 
   return (
     <div className="forecast-location">
-      {location && label && <div className="flex flex-wrap items-center justify-between gap-x-3">
+      {location && label && <div className="flex flex-wrap items-center justify-between gap-x-1 sm:gap-x-3">
         <button
           type="button"
-          className="flex min-h-11 min-w-0 items-center gap-2 text-left text-[1.375rem] font-bold tracking-tight sm:text-[1.75rem]"
+          className="flex min-h-11 min-w-0 items-center gap-2 rounded-md text-left text-xl font-bold tracking-tight focus-visible:outline-2 focus-visible:outline-primary sm:gap-3 sm:text-[1.75rem]"
           ref={trigger}
           aria-expanded={open}
           title={location}
@@ -49,10 +49,16 @@ export function ForecastLocation({ location, weather, actions, children }: Forec
           }}
         >
           <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
-          <span className="sr-only">{location.slice(label.length)} Change location</span>
-          <ChevronDown aria-hidden="true" size={18} className="shrink-0 text-primary" />
+          <span className="sr-only">{location.slice(label.length)}</span>
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-primary/30 bg-card px-1.5 py-1 sm:px-2 text-sm font-semibold tracking-normal text-primary hover:bg-muted">
+            {open ? <X aria-hidden="true" size={15} /> : <Search aria-hidden="true" size={15} />}
+            <span>
+              <span>{open ? 'Close' : 'Change'}</span>
+              <span className="max-sm:sr-only">{open ? ' search' : ' location'}</span>
+            </span>
+          </span>
         </button>
-        <div className="forecast-actions flex min-w-0 flex-wrap items-center gap-2">
+        <div className="forecast-actions flex min-w-0 flex-wrap items-center gap-1 sm:gap-2">
           {actions}
           {weather && today && Number.isFinite(weather.temperature) && (
             <>
@@ -60,7 +66,7 @@ export function ForecastLocation({ location, weather, actions, children }: Forec
                 type="button"
                 aria-label="Share weather"
                 aria-haspopup="dialog"
-                className="inline-flex min-h-11 items-center gap-4 rounded-md px-2 text-sm font-semibold text-primary hover:bg-muted"
+                className="inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-sm font-semibold text-primary hover:bg-muted"
                 onClick={() => setSharing(true)}
               >
                 <Share2 size={16} aria-hidden="true" />

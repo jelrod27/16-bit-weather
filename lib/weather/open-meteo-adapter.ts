@@ -144,12 +144,23 @@ async function fetchForecastViaApi(
   });
   if (countryCode) forecastQuery.set('country_code', countryCode);
 
-  const forecastRes = await fetch(getApiUrl(`/api/open-meteo/forecast?${forecastQuery.toString()}`), {
-    priority: 'high',
-    signal: AbortSignal.timeout(10000),
-  });
-  if (!forecastRes.ok) throw new Error(`Open-Meteo proxy error: ${forecastRes.status}`);
-  return forecastRes.json();
+  const url = getApiUrl(`/api/open-meteo/forecast?${forecastQuery.toString()}`);
+  // One short recovery attempt for a cold gateway or dropped connection.
+  // Never repeat a rejected input or a rate-limited browser request.
+  for (const timeout of [9500, 4500]) {
+    const signal = AbortSignal.timeout(timeout);
+    try {
+      const response = await fetch(url, { priority: 'high', signal });
+      if (response.ok) return await response.json();
+      if (![502, 503, 504].includes(response.status) || response.headers?.has('retry-after')) {
+        throw new Error(`Open-Meteo proxy error: ${response.status}`);
+      }
+      await response.body?.cancel().catch(() => {});
+    } catch (error) {
+      if (!signal.aborted && !(error instanceof TypeError)) throw error;
+    }
+  }
+  throw new Error('The forecast is temporarily unavailable. Please try again.');
 }
 
 /** Hourly needs at most three local calendar days to fill a rolling 48-hour window. */

@@ -281,7 +281,7 @@ export default function WarningsClient() {
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div className="space-y-6 min-h-[320px]">
           {loading && (
             <p className="text-muted-foreground font-mono animate-pulse py-8 text-center">Loading…</p>
@@ -368,7 +368,7 @@ export default function WarningsClient() {
         </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div className="space-y-3">
           <p className="text-xs font-mono text-muted-foreground">
             Prefer the dedicated landing?{' '}
@@ -382,7 +382,7 @@ export default function WarningsClient() {
         <PushOptIn />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <StormReportForm initialLat={pin?.lat} initialLon={pin?.lon} />
         <div className="rounded-lg border border-border bg-card/40 p-4 font-mono text-xs text-muted-foreground space-y-2">
           <p>

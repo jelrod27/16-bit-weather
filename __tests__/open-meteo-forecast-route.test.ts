@@ -85,6 +85,7 @@ describe('GET /api/open-meteo/forecast', () => {
     const body = await res.json();
     expect(body.latitude).toBe(40.71);
     expect(mockedFetch).toHaveBeenCalledWith(40.71, -74.01, {
+      signal: expect.any(AbortSignal),
       forecastDays: 7,
       temperatureUnit: 'fahrenheit',
       windSpeedUnit: 'mph',
@@ -126,6 +127,7 @@ describe('GET /api/open-meteo/forecast', () => {
     const res = await GET(req);
     expect(res.status).toBe(200);
     expect(mockedFetch).toHaveBeenCalledWith(40.71, -74.01, {
+      signal: expect.any(AbortSignal),
       forecastDays: 16,
       temperatureUnit: 'fahrenheit',
       windSpeedUnit: 'mph',

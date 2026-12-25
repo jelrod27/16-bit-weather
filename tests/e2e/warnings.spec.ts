@@ -52,7 +52,7 @@ const elsewhereCell = {
   event: 'Flash Flood Warning',
   severity: 'Severe',
   headline: 'Flash Flood Warning for Dallas',
-  areaDesc: 'Dallas County',
+  areaDesc: 'Dallas County' + '; neighboring county'.repeat(20),
   geometry: {
     type: 'Polygon',
     coordinates: [[[-97.0, 32.6], [-96.6, 32.6], [-96.6, 32.9], [-97.0, 32.9], [-97.0, 32.6]]],
@@ -141,6 +141,20 @@ test('warning center exposes a pin setter and local lanes', async ({ page }) => 
   await expect(main.getByTestId('warning-lane-on-you')).toBeVisible({ timeout: 20000 })
   await expect(main.getByTestId('warning-lane-nearby')).toBeVisible()
   await expect(main.getByTestId('warning-lane-elsewhere-in-the-us')).toBeVisible()
+})
+
+test('long affected areas keep the legend and map inside phone screens', async ({ page }) => {
+  const map = page.getByRole('application', { name: 'NWS alerts map' })
+  const legend = page.getByText(/Polygons: NWS warnings/)
+  for (const width of [320, 390, 768]) {
+    await page.setViewportSize({ width, height: 844 })
+    for (const item of [legend, map, page.getByRole('button', { name: 'Reset overview' })]) {
+      await expect(item).toBeVisible()
+      const bounds = await item.boundingBox()
+      expect(bounds!.x).toBeGreaterThanOrEqual(0)
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width)
+    }
+  }
 })
 
 test('setting a pin ranks covering warnings on you and close cells nearby', async ({ page }) => {
