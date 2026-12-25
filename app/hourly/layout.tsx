@@ -6,6 +6,7 @@
  */
 
 import type { Metadata } from 'next'
+import PageWrapper from '@/components/page-wrapper'
 
 export const metadata: Metadata = {
   title: '48-Hour Forecast',
@@ -18,6 +19,6 @@ export default function HourlyLayout({
   children,
 }: {
   children: React.ReactNode
-}) {
-  return children
+}): React.JSX.Element {
+  return <PageWrapper showFooter={false}>{children}</PageWrapper>
 }

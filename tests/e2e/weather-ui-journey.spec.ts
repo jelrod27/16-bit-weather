@@ -5,6 +5,20 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
   test.describe(`Connected weather views at ${viewport.width}px`, () => {
     test.use({ viewport })
 
+    test('Hourly keeps the menu and a direct route home without a location', async ({ page }) => {
+      await stubWeatherApis(page)
+      await stubHomeHubApis(page)
+      await page.goto('/hourly')
+      await expect(page.getByText('Choose a location to see its hourly forecast.')).toBeVisible()
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
+      const nav = page.getByRole('navigation', { name: 'Main navigation' })
+      await expect(nav).toHaveCount(1)
+      if (viewport.width < 1280) await nav.getByRole('button', { name: 'Toggle navigation menu' }).click()
+      await expect(nav.getByRole('link', { name: 'HOME', exact: true })).toHaveAttribute('href', '/')
+      await nav.getByRole('link', { name: '16-Bit Weather home' }).click()
+      await expect(page).toHaveURL('/')
+    })
+
     test('forecast, hourly, radar and a lesson keep the viewed city on the return journey', async ({ page }) => {
       await stubWeatherApis(page, { cityName: 'London', country: 'GB', lat: 51.5, lon: -0.12 })
       await stubHomeHubApis(page)
@@ -23,6 +37,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThan(10)
       await brief.getByRole('link', { name: 'Hourly details' }).click()
       await expect(page).toHaveURL(/\/hourly\?.*lat=51.5&lon=-0.12/)
+      await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible()
       const hour = page.getByRole('button', { name: /^Details for/ }).nth(1)
       await hour.focus()
       await page.keyboard.press('Enter')
