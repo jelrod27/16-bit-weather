@@ -5,7 +5,7 @@
  */
 
 import { providerDeadline } from '@/lib/weather/open-meteo-backoff';
-import { openMeteoEndpoint } from '@/lib/weather/open-meteo-endpoint';
+import { openMeteoRequest } from '@/lib/weather/open-meteo-endpoint';
 import { openMeteoLocalTimeToEpoch } from '@/lib/pollen/open-meteo-pollen';
 import { fetchWithTimeout } from '@/lib/fetch-with-timeout';
 
@@ -221,13 +221,13 @@ export async function fetchWaypointDays(
   }
   url.searchParams.set('timezone', 'auto');
 
-  const response = await fetchWithTimeout(openMeteoEndpoint(url), {
+  const response = await fetchWithTimeout(...openMeteoRequest(url, {
     timeoutMs: WAYPOINT_FETCH_TIMEOUT_MS,
     // A rejected batch must not create two more quota-consuming requests.
     maxRetries: 0,
     signal: options.requestSignal,
     headers: { 'User-Agent': options.userAgent ?? '16-Bit-Weather/travel' },
-  });
+  }));
 
   if (!response.ok) {
     if (response.status === 429) throw new WaypointRateLimitError(response.headers.get('retry-after'));

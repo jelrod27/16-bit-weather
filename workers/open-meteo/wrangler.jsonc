@@ -1,0 +1,8 @@
+{
+  "name": "weather-forecast-preview-870e9e38",
+  "main": "index.ts",
+  "compatibility_date": "2026-05-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false }
+}

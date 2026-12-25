@@ -1,5 +1,5 @@
 import { requestWithBackoff } from '@/lib/weather/open-meteo-backoff'
-import { openMeteoEndpoint } from '@/lib/weather/open-meteo-endpoint'
+import { openMeteoRequest } from '@/lib/weather/open-meteo-endpoint'
 import { createTtlCache } from '@/lib/cache/ttl-cache'
 
 export type RadarPrecipIntensity = 'none' | 'light' | 'moderate' | 'heavy' | 'unavailable'
@@ -252,11 +252,11 @@ async function requestRadarNowcast(
 
   try {
     const url = `${OPEN_METEO_FORECAST_URL}?${params.toString()}`
-    const response = await requestWithBackoff(url, () => fetchImpl(openMeteoEndpoint(url), {
+    const response = await requestWithBackoff(url, () => fetchImpl(...openMeteoRequest(url, {
       signal: controller.signal,
       headers: { Accept: 'application/json' },
       cache: 'no-store',
-    }))
+    })))
 
     if (!response.ok) {
       throw new Error(`Open-Meteo nowcast request failed: ${response.status}`)

@@ -1,4 +1,4 @@
-import { openMeteoEndpoint } from '@/lib/weather/open-meteo-endpoint'
+import { openMeteoRequest } from '@/lib/weather/open-meteo-endpoint'
 import { fetchWithTimeout } from '@/lib/fetch-with-timeout'
 
 /**
@@ -14,7 +14,7 @@ export async function pinNowcastIsWet(lat: number, lon: number): Promise<boolean
   url.searchParams.set('precipitation_unit', 'mm')
 
   try {
-    const res = await fetchWithTimeout(openMeteoEndpoint(url), { timeoutMs: 4000, retryOnRateLimit: false })
+    const res = await fetchWithTimeout(...openMeteoRequest(url, { timeoutMs: 4000, retryOnRateLimit: false }))
     if (!res.ok) return false
     const data = (await res.json()) as { minutely_15?: { precipitation?: Array<number | null> } }
     const values = data.minutely_15?.precipitation ?? []
