@@ -108,3 +108,19 @@ it('shares concurrent AQI and pollen reads and does not retry a quota refusal', 
   await expect(fetchOpenMeteoAirQuality(30, -90)).rejects.toThrow('429');
   expect(mockFetch).toHaveBeenCalledTimes(2);
 });
+
+it('shares complete CAMS responses for five minutes only, per location', async () => {
+  jest.useFakeTimers();
+  const data = { current: { us_aqi: 0 }, hourly: { time: ['2026-12-25T12:00'] } };
+  mockFetch.mockReset().mockResolvedValue({ ok: true, json: async () => data });
+  try {
+    await fetchOpenMeteoAirQuality(33, 12);
+    jest.advanceTimersByTime(299_000);
+    expect(await fetchOpenMeteoAirQuality(33, 12)).toEqual(data);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    await fetchOpenMeteoAirQuality(34, 12);
+    jest.advanceTimersByTime(1001);
+    await fetchOpenMeteoAirQuality(33, 12);
+    expect(mockFetch).toHaveBeenCalledTimes(3);
+  } finally { jest.useRealTimers(); }
+});

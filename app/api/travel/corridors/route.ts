@@ -15,6 +15,7 @@ import {
   type WaypointWeather,
 } from '@/lib/services/travel-corridor-service';
 import { createWeatherCache } from '@/lib/cache/weather-cache';
+import { corridorDeadline } from '@/lib/weather/open-meteo-backoff';
 import interstateData from '@/public/data/us-interstates.json';
 import { logRouteError } from '@/lib/error-utils'
 import { withApiRoute } from '@/lib/api/with-api-route'
@@ -36,22 +37,27 @@ const batches = createWeatherCache<{
   days: Array<Array<WaypointWeather | null>>;
   fetchedAt: number;
 }>({ name: 'corridors', ttlMs: 30 * 60_000, maxEntries: 6 });
-let retryAt = 0;
 
 async function loadOutlook(day: number) {
-  // All corridor times are in the contiguous US. End reuse at each UTC
-  // hour so a local midnight never turns yesterday's noon into tomorrow's.
+  // The contiguous US crosses local midnight at 04–08 UTC. Split at
+  // every possible rollover, but keep a fresh 30-minute batch across other
+  // hour boundaries. Keep the CDN lifetime conservative at each hour.
   const startedAt = Date.now();
   const hour = Math.floor(startedAt / 3_600_000);
+  const midnightWindow = hour % 24 < 4 ? 8 : Math.min(8, hour % 24);
+  const dateKey = Math.floor((hour - midnightWindow) / 24) * 24 + midnightWindow;
   let fetchedAt = startedAt;
+  let retryAt = 0;
   const samples = new Map<string, WaypointWeather | null>();
   // Shared work has its own deadline, independent of any one browser disconnect.
   const deadline = AbortSignal.timeout(15_000);
   for (let index = 0; index < uniquePoints.length; index += BATCH_SIZE) {
     const points = uniquePoints.slice(index, index + BATCH_SIZE);
-    const key = `${hour}:${index}`;
+    const key = `${dateKey}:${index}`;
     try {
       const batch = await batches.load(key, async () => {
+        // Check after the weather cache, so valid samples remain available.
+        retryAt = Math.max(retryAt, await corridorDeadline());
         if (Date.now() < retryAt || deadline.aborted) return { days: [], fetchedAt: startedAt };
         const days = await fetchWaypointDays(points, [0, 1, 2], {
           requestSignal: deadline, userAgent: '16-Bit-Weather/travel-corridors',
@@ -62,7 +68,7 @@ async function loadOutlook(day: number) {
       const data = batch.days[day] ?? [];
       points.forEach((point, i) => samples.set(pointKey(point), data[i] ?? null));
     } catch (error) {
-      if (error instanceof WaypointRateLimitError) retryAt = Math.max(retryAt, error.retryAt);
+      if (error instanceof WaypointRateLimitError) retryAt = await corridorDeadline(error.retryAt);
       else logRouteError('Travel Corridors', error);
     }
   }
@@ -72,7 +78,7 @@ async function loadOutlook(day: number) {
     path,
   }));
   const expires = Math.min(fetchedAt + 30 * 60_000, (hour + 1) * 3_600_000);
-  return { results, fetchedAt, remaining: Math.floor((expires - Date.now()) / 1000) };
+  return { results, fetchedAt, retryAt, remaining: Math.floor((expires - Date.now()) / 1000) };
 }
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
@@ -82,10 +88,12 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ error: 'Invalid day parameter' }, { status: 400, headers: rateLimitHeaders });
     }
     const forecastDay = Number(dayParam);
-    const { results, fetchedAt, remaining } = await loadOutlook(forecastDay);
+    const { results, fetchedAt, retryAt, remaining } = await loadOutlook(forecastDay);
     const complete = results.every(({ coverage }) => coverage.available === coverage.total);
 
+    const retryIn = Math.ceil((retryAt - Date.now()) / 1000);
     return NextResponse.json({
+      ...(retryIn > 0 && !complete ? { retryIn } : {}),
       corridors: results,
       worstCorridors: getWorstCorridors(results, 5),
       forecastDay,
@@ -93,6 +101,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     }, {
       headers: {
         'Cache-Control': complete && remaining > 0 ? `public, s-maxage=${remaining}` : 'no-store',
+        ...(retryIn > 0 && !complete ? { 'Retry-After': String(retryIn) } : {}),
         ...rateLimitHeaders,
       },
     });

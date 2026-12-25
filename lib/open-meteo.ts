@@ -6,7 +6,8 @@
  */
 
 import { openMeteoEndpoint } from '@/lib/weather/open-meteo-endpoint';
-import { createTtlCache } from '@/lib/cache/ttl-cache';
+import { createWeatherCache } from '@/lib/cache/weather-cache';
+import { requestWithBackoff } from '@/lib/weather/open-meteo-backoff';
 import { fetchWithTimeout } from '@/lib/fetch-with-timeout';
 import { isInConus } from '@/lib/geo/point-in-polygon';
 import {
@@ -28,10 +29,10 @@ export async function fetchOpenMeteoSky(lat: number, lon: number): Promise<{ bod
     current: 'cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,is_day,precipitation,weather_code,visibility',
     hourly: 'cloud_cover', forecast_hours: '3', precipitation_unit: 'mm',
   }).toString();
-  const response = await fetchWithTimeout(openMeteoEndpoint(url), {
+  const response = await requestWithBackoff(String(url), () => fetchWithTimeout(openMeteoEndpoint(url), {
     timeoutMs: 8000, maxRetries: 0, cache: 'no-store',
     headers: { 'User-Agent': '16-Bit-Weather/read-your-sky' },
-  });
+  }));
   if (!response.ok) throw new Error(`Sky provider returned ${response.status}`);
   const date = Date.parse(response.headers.get('date') ?? '');
   return { body: await response.json(), providerReceivedAt: Number.isFinite(date) ? date : null };
@@ -53,10 +54,10 @@ export async function fetchPrecipitationHistory(lat: number, lon: number): Promi
     daily: 'temperature_2m_max,precipitation_sum', temperature_unit: 'fahrenheit',
     precipitation_unit: 'mm', past_days: '1', forecast_days: '1',
   }).toString();
-  const response = await fetchWithTimeout(openMeteoEndpoint(url), {
+  const response = await requestWithBackoff(String(url), () => fetchWithTimeout(openMeteoEndpoint(url), {
     timeoutMs: 8000, maxRetries: 0,
     headers: { 'User-Agent': '16-Bit-Weather/precipitation-history' },
-  });
+  }));
   if (!response.ok) throw new Error(`Open-Meteo Forecast API error ${response.status}: history unavailable`);
   return response.json();
 }
@@ -183,7 +184,7 @@ export async function fetchOpenMeteoForecast(
 }
 
 async function requestForecast(url: URL, optional: boolean, signal?: AbortSignal): Promise<OpenMeteoForecastResponse> {
-  const response = await fetchWithTimeout(openMeteoEndpoint(url), {
+  const response = await requestWithBackoff(String(url), () => fetchWithTimeout(openMeteoEndpoint(url), {
     // The browser owns the one retry for interactive loads. Never multiply
     // attempts at both layers or retry a provider quota refusal here.
     signal,
@@ -191,7 +192,7 @@ async function requestForecast(url: URL, optional: boolean, signal?: AbortSignal
     retryOnRateLimit: false,
     ...(optional || signal ? { maxRetries: 0 } : {}),
     headers: { 'User-Agent': '16-Bit-Weather/open-meteo' },
-  });
+  }));
   if (!response.ok) {
     const text = process.env.OPEN_METEO_API_KEY ? 'provider unavailable' : await response.text().catch(() => '');
     throw new Error(
@@ -202,16 +203,18 @@ async function requestForecast(url: URL, optional: boolean, signal?: AbortSignal
   return response.json() as Promise<OpenMeteoForecastResponse>;
 }
 
-const airQuality = createTtlCache<OpenMeteoAirQualityResponse>({ ttlMs: 0, maxEntries: 100 });
+const airQuality = createWeatherCache<OpenMeteoAirQualityResponse>({
+  name: 'cams', ttlMs: 300_000, maxEntries: 100,
+});
 
 /**
  * Fetch current air quality data from Open-Meteo.
  * Returns US EPA AQI composite plus individual pollutant concentrations.
  */
 export function fetchOpenMeteoAirQuality(lat: number, lon: number): Promise<OpenMeteoAirQualityResponse> {
-  // AQI and the CAMS pollen fallback request exactly the same payload. Share
-  // in-flight work without extending either response's own caching budget.
-  return airQuality.load(`${lat},${lon}`, () => requestAirQuality(lat, lon), undefined, true);
+  // Both routes deduct this five-minute server window from their edge TTL.
+  return airQuality.load(`${lat},${lon}`, () => requestAirQuality(lat, lon),
+    data => Number.isFinite(data.current?.us_aqi) && !!data.hourly?.time?.length);
 }
 
 async function requestAirQuality(

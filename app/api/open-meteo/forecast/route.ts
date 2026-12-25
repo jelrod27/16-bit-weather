@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { createWeatherCache } from '@/lib/cache/weather-cache';
+import { ProviderBusyError } from '@/lib/weather/open-meteo-backoff';
 import { getForecastMoonInfo } from '@/lib/weather/forecast-moon';
 import { fetchOpenMeteoForecast } from '@/lib/open-meteo';
 import { logRouteError } from '@/lib/error-utils'
@@ -93,9 +94,11 @@ export async function GET(request: NextRequest) {
       if (status) console.warn('[forecast] Provider HTTP status', Number(status));
       else logRouteError('Open-Meteo Forecast API', error);
       if (status === '429') {
+        const seconds = error instanceof ProviderBusyError
+          ? Math.max(1, Math.ceil((error.retryAt - Date.now()) / 1000)) : 60;
         return NextResponse.json(
           { error: 'Weather service busy' },
-          { status: 503, headers: { 'Cache-Control': 'no-store', 'Retry-After': '60' } }
+          { status: 503, headers: { 'Cache-Control': 'no-store', 'Retry-After': String(seconds) } }
         );
       }
       return NextResponse.json(

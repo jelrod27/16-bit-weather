@@ -1,3 +1,4 @@
+import { requestWithBackoff } from '@/lib/weather/open-meteo-backoff'
 import { openMeteoEndpoint } from '@/lib/weather/open-meteo-endpoint'
 import { createTtlCache } from '@/lib/cache/ttl-cache'
 
@@ -250,11 +251,12 @@ async function requestRadarNowcast(
   const timeout = setTimeout(() => controller.abort(), NOWCAST_TIMEOUT_MS)
 
   try {
-    const response = await fetchImpl(openMeteoEndpoint(`${OPEN_METEO_FORECAST_URL}?${params.toString()}`), {
+    const url = `${OPEN_METEO_FORECAST_URL}?${params.toString()}`
+    const response = await requestWithBackoff(url, () => fetchImpl(openMeteoEndpoint(url), {
       signal: controller.signal,
       headers: { Accept: 'application/json' },
       cache: 'no-store',
-    })
+    }))
 
     if (!response.ok) {
       throw new Error(`Open-Meteo nowcast request failed: ${response.status}`)

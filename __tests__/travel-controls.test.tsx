@@ -207,3 +207,23 @@ describe('shared travel controls', () => {
     expect(screen.getByTestId('trip-score-card')).toBeInTheDocument();
   });
 });
+
+it('retries a limited map only once, after the provider deadline', async () => {
+  jest.useFakeTimers();
+  const fetchMap = jest.fn(async () => response({
+    corridors: [], worstCorridors: [], forecastDay: 0, retryIn: 30,
+    fetchedAt: '2026-12-25T12:00:00Z',
+  }));
+  global.fetch = fetchMap as unknown as typeof fetch;
+  try {
+    render(<TravelPage />);
+    await act(async () => { await jest.advanceTimersByTimeAsync(0); });
+    await act(async () => { await jest.advanceTimersByTimeAsync(29_999); });
+    expect(screen.getByText(/Road weather is temporarily limited/)).toBeInTheDocument();
+    expect(fetchMap).toHaveBeenCalledTimes(1);
+    await act(async () => { await jest.advanceTimersByTimeAsync(1); });
+    expect(fetchMap).toHaveBeenCalledTimes(2);
+    await act(async () => { await jest.advanceTimersByTimeAsync(90_000); });
+    expect(fetchMap).toHaveBeenCalledTimes(2);
+  } finally { jest.useRealTimers(); }
+});

@@ -32,11 +32,18 @@ test('requests just the six needed measurements once for concurrent rolling tota
 })
 
 test('refuses missing totals and quota responses without caching them as dry weather', async () => {
-  provider.mockResolvedValueOnce({ ok: false, status: 429 } as Response)
+  jest.useFakeTimers()
+  provider.mockClear().mockResolvedValueOnce({ ok: false, status: 429 } as Response)
     .mockResolvedValueOnce({ ok: true, json: async () => ({ ...fixture(), daily: {} }) } as Response)
     .mockResolvedValueOnce({ ok: true, json: async () => fixture() } as Response)
-  expect((await load('11')).status).toBe(502)
-  expect((await load('11')).status).toBe(502)
-  expect((await load('11')).status).toBe(200)
-  expect((await load('200')).status).toBe(400)
+  try {
+    expect((await load('11')).status).toBe(502)
+    expect((await load('11')).status).toBe(502)
+    expect(provider).toHaveBeenCalledTimes(1)
+    jest.advanceTimersByTime(60_001)
+    expect((await load('11')).status).toBe(502)
+    expect((await load('11')).status).toBe(200)
+    expect((await load('200')).status).toBe(400)
+    expect(provider).toHaveBeenCalledTimes(3)
+  } finally { jest.useRealTimers() }
 })

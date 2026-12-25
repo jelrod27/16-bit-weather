@@ -29,7 +29,10 @@ it('shares the provider grid, respects slot boundaries and never dates a fallbac
     expect(fallback.headers.get('Cache-Control')).toBe('no-store')
     expect(provider).toHaveBeenCalledTimes(2)
     jest.advanceTimersByTime(3 * 60_000)
-    expect((await request('40.7128')).status).toBe(502)
+    const unavailable = await request('40.7128')
+    expect(unavailable.status).toBe(503)
+    expect(unavailable.headers.get('Retry-After')).toBe('60')
+    expect(unavailable.headers.get('Cache-Control')).toBe('no-store')
   } finally {
     provider.mockRestore()
     jest.useRealTimers()

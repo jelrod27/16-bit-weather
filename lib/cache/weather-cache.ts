@@ -15,7 +15,7 @@ interface WeatherCacheOptions<T> {
 }
 
 // A slow or unavailable cache must not take the weather service down with it.
-async function bestEffort<T>(operation: () => Promise<T>): Promise<T | undefined> {
+export async function bestEffort<T>(operation: () => Promise<T>): Promise<T | undefined> {
   let timer: ReturnType<typeof setTimeout> | number | undefined
   try {
     return await Promise.race([

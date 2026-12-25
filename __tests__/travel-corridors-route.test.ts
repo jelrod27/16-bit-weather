@@ -85,18 +85,27 @@ it('shares three bounded batches across all day views and preserves sample ages'
   jest.advanceTimersByTime(35 * 60_000);
   expect((await load(2)).headers).toMatchObject({ 'Cache-Control': 'public, s-maxage=300' });
   expect(provider).toHaveBeenCalledTimes(6);
+  jest.advanceTimersByTime(6 * 60_000);
+  expect((await load(0)).headers).toMatchObject({ 'Cache-Control': 'public, s-maxage=1440' });
+  expect(provider).toHaveBeenCalledTimes(6);
+  jest.setSystemTime(new Date('2026-12-26T04:59:00Z'));
+  await load(0);
+  jest.advanceTimersByTime(2 * 60_000);
+  await load(0);
+  expect(provider).toHaveBeenCalledTimes(12);
 });
 
 it('keeps available samples, respects provider cooldown and never CDN-caches a partial map', async () => {
-  jest.advanceTimersByTime(3_600_000);
+  jest.setSystemTime(new Date('2026-12-27T14:00:00Z'));
   const provider = jest.mocked(fetchWaypointDays);
   provider.mockClear().mockResolvedValueOnce(Array(3).fill(Array(80).fill(sample)))
     .mockRejectedValueOnce(new WaypointRateLimitError('90'))
     .mockImplementation(async (points, days) => days.map(() => points.map(() => sample)));
   const load = () => GET(new NextRequest('http://localhost/api/travel/corridors?day=2'));
   const partial = await load();
-  expect(partial.headers).toMatchObject({ 'Cache-Control': 'no-store' });
+  expect(partial.headers).toMatchObject({ 'Cache-Control': 'no-store', 'Retry-After': '90' });
   const body = await partial.json();
+  expect(body.retryIn).toBe(90);
   expect(body.corridors[0].coverage.available).toBeGreaterThan(0);
   jest.advanceTimersByTime(89_000);
   await load();

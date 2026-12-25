@@ -2,6 +2,7 @@ import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
 import { createWeatherCache } from '@/lib/cache/weather-cache'
 import { fetchRadarNowcast, roundCacheCoordinate, type RadarNowcastSnapshot } from '@/lib/radar/radar-nowcast'
+import { ProviderBusyError } from '@/lib/weather/open-meteo-backoff'
 import { logRouteError } from '@/lib/error-utils'
 import { withApiRoute } from '@/lib/api/with-api-route'
 
@@ -56,6 +57,13 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         },
       })
     } catch (error) {
+      if (error instanceof ProviderBusyError) {
+        const seconds = Math.max(1, Math.ceil((error.retryAt - Date.now()) / 1000))
+        return NextResponse.json({ error: 'Precipitation nowcast temporarily unavailable' }, {
+          status: 503,
+          headers: { ...rateLimitHeaders, 'Cache-Control': 'no-store', 'Retry-After': String(seconds) },
+        })
+      }
       logRouteError('radar-nowcast', error)
       return NextResponse.json(
         { error: 'Failed to load short-range precipitation nowcast' },

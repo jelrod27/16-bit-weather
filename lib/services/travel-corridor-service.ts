@@ -4,6 +4,7 @@
  * Scores weather conditions along US interstate corridors using Open-Meteo data.
  */
 
+import { providerDeadline } from '@/lib/weather/open-meteo-backoff';
 import { openMeteoEndpoint } from '@/lib/weather/open-meteo-endpoint';
 import { openMeteoLocalTimeToEpoch } from '@/lib/pollen/open-meteo-pollen';
 import { fetchWithTimeout } from '@/lib/fetch-with-timeout';
@@ -172,10 +173,7 @@ export class WaypointRateLimitError extends Error {
 
   constructor(retryAfter: string | null) {
     super('Waypoint weather rate limited');
-    const now = Date.now();
-    const delay = retryAfter && /^\d+$/.test(retryAfter)
-      ? Number(retryAfter) * 1000 : Date.parse(retryAfter ?? '') - now;
-    this.retryAt = now + (Number.isFinite(delay) && delay > 0 ? delay : 60_000);
+    this.retryAt = providerDeadline(retryAfter);
   }
 }
 
