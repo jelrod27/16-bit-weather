@@ -38,8 +38,7 @@ export function buildRadarFaqJsonLd() {
 }
 
 /**
- * Server-rendered crawlable copy for /radar. Stays in the DOM while the
- * fullscreen client map loads on top.
+ * Server-rendered crawlable copy for /radar. Keep the guide reachable below the map.
  */
 export default function RadarSeoContent() {
   return (
@@ -60,11 +59,11 @@ export default function RadarSeoContent() {
       <p className="mb-4">
         Use this page as your radar command center during active weather: zoom to your location,
         watch precipitation echoes move, then jump to the{' '}
-        <Link href="/warnings" className="text-primary underline underline-offset-2">
+        <Link href="/warnings" prefetch={false} className="text-primary underline underline-offset-2">
           Warnings command center
         </Link>{' '}
         for filtered NWS alerts or the{' '}
-        <Link href="/severe" className="text-primary underline underline-offset-2">
+        <Link href="/severe" prefetch={false} className="text-primary underline underline-offset-2">
           Severe Weather outlook
         </Link>{' '}
         for SPC convective outlook maps and live warning panels.

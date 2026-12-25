@@ -5,6 +5,8 @@
  * All functions return typed responses. No API key required.
  */
 
+import { openMeteoEndpoint } from '@/lib/weather/open-meteo-endpoint';
+import { createTtlCache } from '@/lib/cache/ttl-cache';
 import { fetchWithTimeout } from '@/lib/fetch-with-timeout';
 import { isInConus } from '@/lib/geo/point-in-polygon';
 import {
@@ -26,7 +28,7 @@ export async function fetchOpenMeteoSky(lat: number, lon: number): Promise<{ bod
     current: 'cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,is_day,precipitation,weather_code,visibility',
     hourly: 'cloud_cover', forecast_hours: '3', precipitation_unit: 'mm',
   }).toString();
-  const response = await fetchWithTimeout(url, {
+  const response = await fetchWithTimeout(openMeteoEndpoint(url), {
     timeoutMs: 8000, maxRetries: 0, cache: 'no-store',
     headers: { 'User-Agent': '16-Bit-Weather/read-your-sky' },
   });
@@ -51,7 +53,7 @@ export async function fetchPrecipitationHistory(lat: number, lon: number): Promi
     daily: 'temperature_2m_max,precipitation_sum', temperature_unit: 'fahrenheit',
     precipitation_unit: 'mm', past_days: '1', forecast_days: '1',
   }).toString();
-  const response = await fetchWithTimeout(url, {
+  const response = await fetchWithTimeout(openMeteoEndpoint(url), {
     timeoutMs: 8000, maxRetries: 0,
     headers: { 'User-Agent': '16-Bit-Weather/precipitation-history' },
   });
@@ -181,16 +183,17 @@ export async function fetchOpenMeteoForecast(
 }
 
 async function requestForecast(url: URL, optional: boolean, signal?: AbortSignal): Promise<OpenMeteoForecastResponse> {
-  const response = await fetchWithTimeout(url.toString(), {
+  const response = await fetchWithTimeout(openMeteoEndpoint(url), {
     // The browser owns the one retry for interactive loads. Never multiply
     // attempts at both layers or retry a provider quota refusal here.
     signal,
     timeoutMs: optional ? 3000 : 8000,
+    retryOnRateLimit: false,
     ...(optional || signal ? { maxRetries: 0 } : {}),
     headers: { 'User-Agent': '16-Bit-Weather/open-meteo' },
   });
   if (!response.ok) {
-    const text = await response.text().catch(() => '');
+    const text = process.env.OPEN_METEO_API_KEY ? 'provider unavailable' : await response.text().catch(() => '');
     throw new Error(
       `Open-Meteo Forecast API error ${response.status}: ${text}`
     );
@@ -199,11 +202,19 @@ async function requestForecast(url: URL, optional: boolean, signal?: AbortSignal
   return response.json() as Promise<OpenMeteoForecastResponse>;
 }
 
+const airQuality = createTtlCache<OpenMeteoAirQualityResponse>({ ttlMs: 0, maxEntries: 100 });
+
 /**
  * Fetch current air quality data from Open-Meteo.
  * Returns US EPA AQI composite plus individual pollutant concentrations.
  */
-export async function fetchOpenMeteoAirQuality(
+export function fetchOpenMeteoAirQuality(lat: number, lon: number): Promise<OpenMeteoAirQualityResponse> {
+  // AQI and the CAMS pollen fallback request exactly the same payload. Share
+  // in-flight work without extending either response's own caching budget.
+  return airQuality.load(`${lat},${lon}`, () => requestAirQuality(lat, lon), undefined, true);
+}
+
+async function requestAirQuality(
   lat: number,
   lon: number
 ): Promise<OpenMeteoAirQualityResponse> {
@@ -239,13 +250,13 @@ export async function fetchOpenMeteoAirQuality(
   url.searchParams.set('forecast_days', '1');
   url.searchParams.set('timezone', 'auto');
 
-  const response = await fetchWithTimeout(url.toString(), {
-    timeoutMs: 8000,
+  const response = await fetchWithTimeout(openMeteoEndpoint(url), {
+    timeoutMs: 8000, retryOnRateLimit: false,
     headers: { 'User-Agent': '16-Bit-Weather/open-meteo' },
   });
 
   if (!response.ok) {
-    const text = await response.text().catch(() => '');
+    const text = process.env.OPEN_METEO_API_KEY ? 'provider unavailable' : await response.text().catch(() => '');
     throw new Error(
       `Open-Meteo Air Quality API error ${response.status}: ${text}`
     );

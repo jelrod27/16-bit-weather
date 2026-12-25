@@ -9,6 +9,8 @@ interface WeatherCacheOptions<T> {
   name: string
   ttlMs: number
   maxEntries: number
+  /** Extra retention on provider failure only. Never advances storedAt. */
+  fallbackMs?: number
   usable?: (value: T) => boolean
 }
 
@@ -28,22 +30,23 @@ async function bestEffort<T>(operation: () => Promise<T>): Promise<T | undefined
 }
 
 /** Cache only public weather data. Authentication, quotas and headers stay per request. */
-export function createWeatherCache<T>({ name, ttlMs, maxEntries, usable }: WeatherCacheOptions<T>): {
+export function createWeatherCache<T>({ name, ttlMs, maxEntries, usable, fallbackMs = 0 }: WeatherCacheOptions<T>): {
   get: (key: string) => T | undefined
   load: (key: string, loader: () => Promise<T>, complete?: (value: T) => boolean) => Promise<T>
 } {
-  const local = createTtlCache<Reading<T>>({ ttlMs, maxEntries })
+  const retention = ttlMs + fallbackMs
+  const local = createTtlCache<Reading<T>>({ ttlMs: retention, maxEntries })
 
-  function fresh(entry: Reading<T> | null | undefined): entry is Reading<T> {
+  function fresh(entry: Reading<T> | null | undefined, limit = ttlMs): entry is Reading<T> {
     if (!entry || entry.value == null || !Number.isFinite(entry.storedAt)) return false
     const age = Date.now() - entry.storedAt
-    return age >= 0 && age < ttlMs && (!usable || usable(entry.value))
+    return age >= 0 && age < limit && (!usable || usable(entry.value))
   }
 
   function get(key: string): T | undefined {
     const entry = local.get(key)
     if (fresh(entry)) return entry.value
-    local.delete(key)
+    if (!fresh(entry, retention)) local.delete(key)
     return undefined
   }
 
@@ -61,17 +64,27 @@ export function createWeatherCache<T>({ name, ttlMs, maxEntries, usable }: Weath
           const { getCache } = await import('@vercel/functions')
           return getCache({ namespace: 'weather' })
         }) : null
+        let fallback = local.get(key)
         if (cache) {
           const entry = await bestEffort(() => cache.get(id)) as Reading<T> | undefined
-          if (fresh(entry) && (!complete || complete(entry.value))) return entry
+          if (fresh(entry, retention) && (!complete || complete(entry.value))) {
+            if (Date.now() - entry.storedAt < ttlMs) return entry
+            if (!fallback || entry.storedAt > fallback.storedAt) fallback = entry
+          }
         }
-        const value = await loader()
+        let value: T
+        try {
+          value = await loader()
+        } catch (error) {
+          if (fallbackMs && fresh(fallback, retention) && (!complete || complete(fallback.value))) return fallback
+          throw error
+        }
         const entry = { value, storedAt: Date.now() }
         if (cache && fresh(entry) && (!complete || complete(value))) {
-          await bestEffort(() => cache.set(id, entry, { ttl: Math.ceil(ttlMs / 1000), name }))
+          await bestEffort(() => cache.set(id, entry, { ttl: Math.ceil(retention / 1000), name }))
         }
         return entry
-      })
+      }, undefined, true) // The local tier may still hold a fallback-only value.
       if (complete && !complete(result.value)) local.delete(key)
       return result.value
     },

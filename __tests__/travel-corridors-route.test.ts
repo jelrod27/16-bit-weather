@@ -22,8 +22,8 @@ jest.mock('next/server', () => ({
   },
 }));
 
-jest.mock('@/lib/services/travel-corridor-service', () => ({ ...jest.requireActual('@/lib/services/travel-corridor-service'), fetchWeatherForWaypoints: jest.fn() }));
-import { fetchWeatherForWaypoints, WaypointRateLimitError } from '@/lib/services/travel-corridor-service';
+jest.mock('@/lib/services/travel-corridor-service', () => ({ ...jest.requireActual('@/lib/services/travel-corridor-service'), fetchWaypointDays: jest.fn() }));
+import { fetchWaypointDays, WaypointRateLimitError } from '@/lib/services/travel-corridor-service';
 import { GET } from '@/app/api/travel/corridors/route';
 import { NextRequest } from 'next/server';
 
@@ -42,7 +42,7 @@ describe('Travel Corridors API Route', () => {
 
 
 it('returns unknown coverage instead of clear conditions for missing corridor samples', async () => {
-  jest.mocked(fetchWeatherForWaypoints).mockResolvedValue([]);
+  jest.mocked(fetchWaypointDays).mockResolvedValue([]);
   const response = await GET(new NextRequest('http://localhost/api/travel/corridors?day=0'));
   const body = await response.json();
   expect(body.corridors.length).toBeGreaterThan(0);
@@ -55,42 +55,53 @@ const sample = {
   freezingLevel: 3000, sampledAt: null, timeZone: null,
 };
 
-it('shares bounded batches and maps repeated coordinates back to their original segments', async () => {
-  const provider = jest.mocked(fetchWeatherForWaypoints);
-  provider.mockClear().mockImplementation(async points =>
-    points.map(([lat]) => ({ ...sample, precipitation: lat > 40 ? 10 : 0 })));
-  const load = () => GET(new NextRequest('http://localhost/api/travel/corridors?day=1'));
-  const [first, second] = await Promise.all([load(), load()]);
+beforeEach(() => {
+  jest.useFakeTimers();
+  jest.setSystemTime(new Date('2026-12-25T10:00:00Z'));
+});
+afterEach(() => { jest.useRealTimers(); });
+
+it('shares three bounded batches across all day views and preserves sample ages', async () => {
+  const provider = jest.mocked(fetchWaypointDays);
+  provider.mockClear().mockImplementation(async (points, days) =>
+    days.map(day => points.map(([lat]) => ({ ...sample, precipitation: day === 1 && lat > 40 ? 10 : 0 }))));
+  const load = (day: number) => GET(new NextRequest('http://localhost/api/travel/corridors?day=' + day));
+  const [first, second, third] = await Promise.all([load(0), load(1), load(2)]);
   const points = provider.mock.calls.flatMap(([batch]) => batch.map(String));
   expect(new Set(points).size).toBe(points.length);
   expect(provider.mock.calls.every(([batch]) => batch.length <= 80)).toBe(true);
-  expect(provider).toHaveBeenCalledTimes(Math.ceil(points.length / 80));
-  expect(first.headers).toMatchObject({ 'Cache-Control': expect.stringContaining('s-maxage') });
+  expect(provider).toHaveBeenCalledTimes(3);
+  const current = await first.json();
+  expect(current.corridors).toEqual((await third.json()).corridors);
   for (const corridor of (await second.json()).corridors) {
     expect(corridor.coverage.available).toBe(corridor.coverage.total);
     for (const point of corridor.segments) expect(point.score).toBe(point.lat > 40 ? 25 : 0);
   }
+  jest.advanceTimersByTime(20 * 60_000);
+  const hit = await load(1);
+  expect(hit.headers).toMatchObject({ 'Cache-Control': 'public, s-maxage=600' });
+  expect((await hit.json()).fetchedAt).toBe(current.fetchedAt);
+  expect(provider).toHaveBeenCalledTimes(3);
+  jest.advanceTimersByTime(35 * 60_000);
+  expect((await load(2)).headers).toMatchObject({ 'Cache-Control': 'public, s-maxage=300' });
+  expect(provider).toHaveBeenCalledTimes(6);
 });
 
 it('keeps available samples, respects provider cooldown and never CDN-caches a partial map', async () => {
-  jest.useFakeTimers();
-  try {
-    const provider = jest.mocked(fetchWeatherForWaypoints);
-    provider.mockClear().mockResolvedValueOnce(Array(80).fill(sample))
-      .mockRejectedValueOnce(new WaypointRateLimitError('90'))
-      .mockImplementation(async points => points.map(() => sample));
-    const load = () => GET(new NextRequest('http://localhost/api/travel/corridors?day=2'));
-    const partial = await load();
-    expect(partial.headers).toMatchObject({ 'Cache-Control': 'no-store' });
-    const body = await partial.json();
-    expect(body.corridors[0].coverage.available).toBeGreaterThan(0);
-    jest.advanceTimersByTime(89_000);
-    await load();
-    expect(provider).toHaveBeenCalledTimes(2);
-    jest.advanceTimersByTime(1001);
-    expect((await load()).headers).toMatchObject({ 'Cache-Control': expect.stringContaining('s-maxage') });
-    expect(provider).toHaveBeenCalledTimes(4);
-  } finally {
-    jest.useRealTimers();
-  }
+  jest.advanceTimersByTime(3_600_000);
+  const provider = jest.mocked(fetchWaypointDays);
+  provider.mockClear().mockResolvedValueOnce(Array(3).fill(Array(80).fill(sample)))
+    .mockRejectedValueOnce(new WaypointRateLimitError('90'))
+    .mockImplementation(async (points, days) => days.map(() => points.map(() => sample)));
+  const load = () => GET(new NextRequest('http://localhost/api/travel/corridors?day=2'));
+  const partial = await load();
+  expect(partial.headers).toMatchObject({ 'Cache-Control': 'no-store' });
+  const body = await partial.json();
+  expect(body.corridors[0].coverage.available).toBeGreaterThan(0);
+  jest.advanceTimersByTime(89_000);
+  await load();
+  expect(provider).toHaveBeenCalledTimes(2);
+  jest.advanceTimersByTime(1001);
+  expect((await load()).headers).toMatchObject({ 'Cache-Control': expect.stringContaining('s-maxage') });
+  expect(provider).toHaveBeenCalledTimes(4);
 });

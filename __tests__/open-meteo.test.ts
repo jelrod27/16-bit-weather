@@ -99,3 +99,12 @@ describe('fetchOpenMeteoAirQuality', () => {
     expect(result).toEqual(mockResponse);
   });
 });
+
+it('shares concurrent AQI and pollen reads and does not retry a quota refusal', async () => {
+  mockFetch.mockReset().mockResolvedValue({ ok: false, status: 429, text: async () => 'quota' });
+  const requests = [fetchOpenMeteoAirQuality(30, -90), fetchOpenMeteoAirQuality(30, -90)];
+  await expect(Promise.all(requests)).rejects.toThrow('429');
+  expect(mockFetch).toHaveBeenCalledTimes(1);
+  await expect(fetchOpenMeteoAirQuality(30, -90)).rejects.toThrow('429');
+  expect(mockFetch).toHaveBeenCalledTimes(2);
+});

@@ -172,6 +172,9 @@ export function useRadarMapEngine({
       : DEFAULT_RADAR_ZOOM
     const map = new Map({
       target: mapRef.current,
+      // Bound the number of backing pixels repainted for every playback frame.
+      // This doesn't change the geographic extent, map zoom or radar tile grid.
+      pixelRatio: target.clientWidth < 640 ? Math.min(window.devicePixelRatio || 1, 1.25) : undefined,
       layers: [
         new TileLayer({
           className: 'radar-basemap-layer',
@@ -252,6 +255,7 @@ export function useRadarMapEngine({
       const center = view.getCenter()
       const top = header?.offsetHeight ?? 0
       const bottom = Math.min(dock?.offsetHeight ?? 0, Math.max(0, target.clientHeight - top - 80))
+      if (view.padding?.[0] === top && view.padding?.[2] === bottom) return
       target.style.setProperty('--radar-dock', bottom + 'px')
       // OpenLayers adjusts the logical center when padding changes. Retain the user's pan.
       view.padding = [top, 0, bottom, 0]

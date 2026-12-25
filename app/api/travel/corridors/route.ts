@@ -10,7 +10,7 @@ import { NextResponse } from 'next/server';
 import {
   summarizeCorridor,
   getWorstCorridors,
-  fetchWeatherForWaypoints,
+  fetchWaypointDays,
   WaypointRateLimitError,
   type WaypointWeather,
 } from '@/lib/services/travel-corridor-service';
@@ -32,23 +32,34 @@ const uniquePoints = [...new Map(corridors.flatMap(c =>
 
 // Keep each multi-location URL small and retain the original order for scoring.
 const BATCH_SIZE = 80;
-const batches = createWeatherCache<Array<WaypointWeather | null>>({ name: 'corridors', ttlMs: 10 * 60_000, maxEntries: 12 });
+const batches = createWeatherCache<{
+  days: Array<Array<WaypointWeather | null>>;
+  fetchedAt: number;
+}>({ name: 'corridors', ttlMs: 30 * 60_000, maxEntries: 6 });
 let retryAt = 0;
 
 async function loadOutlook(day: number) {
+  // All corridor times are in the contiguous US. End reuse at each UTC
+  // hour so a local midnight never turns yesterday's noon into tomorrow's.
+  const startedAt = Date.now();
+  const hour = Math.floor(startedAt / 3_600_000);
+  let fetchedAt = startedAt;
   const samples = new Map<string, WaypointWeather | null>();
   // Shared work has its own deadline, independent of any one browser disconnect.
   const deadline = AbortSignal.timeout(15_000);
   for (let index = 0; index < uniquePoints.length; index += BATCH_SIZE) {
     const points = uniquePoints.slice(index, index + BATCH_SIZE);
-    const key = `${day}:${index}`;
+    const key = `${hour}:${index}`;
     try {
-      const data = await batches.load(key, async () => {
-        if (Date.now() < retryAt || deadline.aborted) return [];
-        return fetchWeatherForWaypoints(points, day, {
+      const batch = await batches.load(key, async () => {
+        if (Date.now() < retryAt || deadline.aborted) return { days: [], fetchedAt: startedAt };
+        const days = await fetchWaypointDays(points, [0, 1, 2], {
           requestSignal: deadline, userAgent: '16-Bit-Weather/travel-corridors',
         });
-      }, data => data.length === points.length && data.every(Boolean));
+        return { days, fetchedAt: Date.now() };
+      }, ({ days }) => days.length === 3 && days.every(data => data.length === points.length && data.every(Boolean)));
+      fetchedAt = Math.min(fetchedAt, batch.fetchedAt);
+      const data = batch.days[day] ?? [];
       points.forEach((point, i) => samples.set(pointKey(point), data[i] ?? null));
     } catch (error) {
       if (error instanceof WaypointRateLimitError) retryAt = Math.max(retryAt, error.retryAt);
@@ -56,10 +67,12 @@ async function loadOutlook(day: number) {
     }
   }
 
-  return corridors.map(({ name, waypoints, path }) => ({
+  const results = corridors.map(({ name, waypoints, path }) => ({
     ...summarizeCorridor(name, waypoints, waypoints.map(point => samples.get(pointKey(point)) ?? null)),
     path,
   }));
+  const expires = Math.min(fetchedAt + 30 * 60_000, (hour + 1) * 3_600_000);
+  return { results, fetchedAt, remaining: Math.floor((expires - Date.now()) / 1000) };
 }
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
@@ -69,19 +82,17 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ error: 'Invalid day parameter' }, { status: 400, headers: rateLimitHeaders });
     }
     const forecastDay = Number(dayParam);
-    const results = await loadOutlook(forecastDay);
+    const { results, fetchedAt, remaining } = await loadOutlook(forecastDay);
     const complete = results.every(({ coverage }) => coverage.available === coverage.total);
 
     return NextResponse.json({
       corridors: results,
       worstCorridors: getWorstCorridors(results, 5),
       forecastDay,
-      fetchedAt: new Date().toISOString(),
+      fetchedAt: new Date(fetchedAt).toISOString(),
     }, {
       headers: {
-        // Never freeze an incomplete map in the CDN. Leave room for ten minutes
-        // of batch reuse within the original thirty-minute freshness budget.
-        'Cache-Control': complete ? 'public, s-maxage=1200, stale-while-revalidate=600' : 'no-store',
+        'Cache-Control': complete && remaining > 0 ? `public, s-maxage=${remaining}` : 'no-store',
         ...rateLimitHeaders,
       },
     });

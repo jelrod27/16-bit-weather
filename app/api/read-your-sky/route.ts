@@ -7,7 +7,7 @@ import { parseSingleCoordinateParams } from '@/lib/utils/coordinates'
 import type { NextRequest } from 'next/server'
 
 const estimates = createWeatherCache<SkyEstimate>({
-  name: 'sky', ttlMs: 5 * 60_000, maxEntries: 250, usable: value => isSkyFresh(value, Date.now()),
+  name: 'sky', ttlMs: 15 * 60_000, maxEntries: 250, usable: value => isSkyFresh(value, Date.now()),
 })
 
 export async function GET(request: NextRequest): Promise<NextResponse> {

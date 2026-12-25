@@ -105,10 +105,16 @@ export function useRadarGeography(
     stateLayer.current = states
     let pending = 0
     let settled = false
+    // Avoid painting a second, short-lived basemap under the vector map on phones.
+    // Slow connections still get the raster map while we wait for vector tiles.
+    const narrow = (map.getSize()?.[0] ?? 0) < 640
+    if (narrow) carto.setVisible(false)
+    const showRaster = narrow ? window.setTimeout(() => carto.setVisible(true), 1200) : undefined
     const timeout = window.setTimeout(fail, 12000)
     function fail() {
       if (controller.signal.aborted) return
       controller.abort()
+      window.clearTimeout(showRaster)
       window.clearTimeout(timeout)
       terrain.setVisible(false)
       labels.setVisible(false)
@@ -122,6 +128,7 @@ export function useRadarGeography(
       // Swap both halves together so embedded and vector place names never overlap.
       if (--pending > 0 || settled || controller.signal.aborted) return
       settled = true
+      window.clearTimeout(showRaster)
       window.clearTimeout(timeout)
       carto.setVisible(false)
       labels.setVisible(true)
@@ -142,6 +149,7 @@ export function useRadarGeography(
     }
     void start().catch(fail)
     return () => {
+      window.clearTimeout(showRaster)
       window.clearTimeout(timeout)
       controller.abort()
       source.un('tileloadstart', started)

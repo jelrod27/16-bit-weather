@@ -11,7 +11,7 @@ import { withApiRoute } from '@/lib/api/with-api-route'
 const forecasts = createWeatherCache<{
   data: Awaited<ReturnType<typeof fetchOpenMeteoForecast>>;
   fetchedAt: number;
-}>({ name: 'forecast', ttlMs: 5 * 60_000, maxEntries: 100 });
+}>({ name: 'forecast', ttlMs: 15 * 60_000, maxEntries: 100 });
 
 // GET /api/open-meteo/forecast?lat=..&lon=..&days=7
 export async function GET(request: NextRequest) {

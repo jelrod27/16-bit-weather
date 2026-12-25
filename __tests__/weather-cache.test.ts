@@ -58,3 +58,22 @@ it('continues to the provider if the runtime cache fails or hangs', async () => 
   await jest.advanceTimersByTimeAsync(155)
   expect(await result).toBe('latest')
 })
+
+it('only falls back after a failed refresh within both deadlines, even on a cold instance', async () => {
+  let valid = true
+  const cache = () => createWeatherCache<string>({
+    name: 'radar', maxEntries: 2, ttlMs: 300_000, fallbackMs: 600_000, usable: () => valid,
+  })
+  const read = jest.fn().mockResolvedValueOnce('original').mockRejectedValue(new Error('busy'))
+  await cache().load('pin', read)
+  jest.advanceTimersByTime(301_000)
+  const cold = cache()
+  expect(await cold.load('pin', read)).toBe('original')
+  expect(cold.get('pin')).toBeUndefined()
+  expect(read).toHaveBeenCalledTimes(2)
+  valid = false
+  await expect(cold.load('pin', read)).rejects.toThrow('busy')
+  valid = true
+  jest.advanceTimersByTime(599_000)
+  await expect(cache().load('pin', read)).rejects.toThrow('busy')
+})

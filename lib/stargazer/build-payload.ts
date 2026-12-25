@@ -3,6 +3,7 @@
  * Nominatim is reached only via reverseGeocodingForStargazer.
  */
 
+import { openMeteoEndpoint } from '@/lib/weather/open-meteo-endpoint';
 import { buildBeginnerNight } from '@/lib/stargazer/beginner-plan';
 import { fetchWithTimeout } from '@/lib/fetch-with-timeout';
 import { reverseGeocodingForStargazer } from '@/lib/geocoding/lookup';
@@ -43,7 +44,7 @@ export async function buildStargazerForecast(lat: number, lon: number): Promise<
   const openMeteoUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,relative_humidity_2m,dewpoint_2m,temperature_2m,wind_speed_10m,precipitation_probability,weather_code&temperature_unit=celsius&wind_speed_unit=kmh&forecast_days=2&timezone=auto&timeformat=unixtime`;
 
   const [openMeteoRes, sevenTimerData, place] = await Promise.all([
-    fetchWithTimeout(openMeteoUrl, { next: { revalidate: 900 } }),
+    fetchWithTimeout(openMeteoEndpoint(openMeteoUrl), { retryOnRateLimit: false, next: { revalidate: 900 } }),
     fetchSevenTimerData(lat, lon),
     reverseGeocodingForStargazer(lat, lon),
   ]);

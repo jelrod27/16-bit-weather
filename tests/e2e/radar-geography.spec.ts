@@ -175,3 +175,19 @@ test.describe('Recorded radar map', () => {
     }
   }
 })
+
+test('mobile keeps the raster fallback and guide available when vector geography fails', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await setupStableApp(page)
+  await stubRadarApis(page)
+  await page.route('https://tiles.openfreemap.org/planet', route => route.abort())
+  await page.goto('/radar?lat=40.7128&lon=-74.006&label=New%20York')
+  await waitForRadarToLoad(page)
+  const map = page.getByLabel('Radar map', { exact: true })
+  await expect(map.locator('.radar-basemap-layer canvas')).toBeVisible()
+  await expect(map.locator('.radar-precip-layer canvas')).toBeVisible()
+  const guide = page.getByTestId('radar-seo-content')
+  await expect(guide).not.toBeInViewport()
+  await guide.scrollIntoViewIfNeeded()
+  await expect(guide).toBeInViewport()
+})
