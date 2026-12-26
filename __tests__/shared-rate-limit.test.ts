@@ -36,9 +36,12 @@ function quota(allowed: boolean) {
 }
 
 it.each([
-  { delay: 1_700, status: 200 },
-  { delay: 3_000, status: 503 },
-])('waits for a bounded quota claim without double counting ($delay ms)', async ({ delay, status }) => {
+  { delay: 1_700, status: 200, bucket: 'tiles' as const },
+  { delay: 3_000, status: 200, bucket: 'weather' as const },
+  { delay: 4_500, status: 503, bucket: 'weather' as const },
+  { delay: 3_000, status: 503, bucket: 'tiles' as const },
+  { delay: 3_000, status: 503, bucket: 'account' as const },
+])('waits for a bounded quota claim without double counting ($bucket, $delay ms)', async ({ delay, status, bucket }) => {
   const actual = jest.requireActual<typeof ServiceRoleModule>('@/lib/supabase/service-role-client')
   jest.mocked(createServiceRoleSupabaseClient).mockImplementationOnce(actual.createServiceRoleSupabaseClient)
   process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://example.invalid'
@@ -57,10 +60,10 @@ it.each([
       setTimeout(() => resolve(Response.json(quota(true))), delay)
       started.resolve()
     }))
-    const pending = withApiRoute(request, async () => NextResponse.json({ ok: true }), { rateLimitBucket: 'tiles' })
+    const pending = withApiRoute(request, async () => NextResponse.json({ ok: true }), { rateLimitBucket: bucket })
     // Wait for the real Web Crypto digest before advancing the simulated network clock.
     await started.promise
-    await jest.advanceTimersByTimeAsync(3_100)
+    await jest.advanceTimersByTimeAsync(4_600)
     expect((await pending).status).toBe(status)
     expect(fetcher).toHaveBeenCalledTimes(1)
   } finally {

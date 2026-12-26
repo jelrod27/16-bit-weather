@@ -1,21 +1,50 @@
 import { isAbortError } from '@/lib/abort-error'
 
-/** Let a slow IEM request finish. Only an early transport failure can retry,
- * using the time left on the original deadline. Never repeat HTTP responses. */
+function isTransportFailure(error: unknown): boolean {
+  return isAbortError(error) || (
+    typeof error === 'object' && error !== null && 'name' in error &&
+    (error.name === 'TypeError' || error.name === 'TimeoutError')
+  )
+}
+
+/**
+ * Cold IEM reads get one recovery attempt. A stalled connection used to
+ * consume the whole deadline. Give it 70% of the budget alone, then let
+ * either request finish. Both must read the body before claiming success.
+ */
 export async function withHrrrTransportRetry<T>(
   timeoutMs: number,
-  attempt: (remainingMs: number) => Promise<T>,
+  attempt: (signal: AbortSignal) => Promise<T>,
 ): Promise<T> {
-  const deadline = Date.now() + timeoutMs
+  const controller = new AbortController()
+  const { signal } = controller
+  const deadline = setTimeout(() => controller.abort(), timeoutMs)
+  const stalled = Symbol('stalled')
+  const { promise: delay, resolve } = Promise.withResolvers<typeof stalled>()
+  const timer = setTimeout(() => resolve(stalled), timeoutMs * 0.7)
   try {
-    return await attempt(timeoutMs)
-  } catch (error) {
-    const remaining = deadline - Date.now()
-    const transportFailure = isAbortError(error) || (
-      typeof error === 'object' && error !== null && 'name' in error &&
-      (error.name === 'TypeError' || error.name === 'TimeoutError')
-    )
-    if (!transportFailure || remaining <= 0) throw error
-    return attempt(remaining)
+    const first = attempt(signal)
+    let result: T | typeof stalled
+    try {
+      result = await Promise.race([first, delay])
+    } catch (error) {
+      // Never start a second request in response to an HTTP rejection.
+      if (signal.aborted || !isTransportFailure(error)) throw error
+      return await attempt(signal)
+    }
+    if (result !== stalled) return result
+    try {
+      return await Promise.any([first, attempt(signal)])
+    } catch (error) {
+      // Preserve the upstream status or timeout for the route's diagnostics.
+      if (error instanceof AggregateError) {
+        throw error.errors.find(reason => !isTransportFailure(reason)) ?? error.errors[0]
+      }
+      throw error
+    }
+  } finally {
+    clearTimeout(timer)
+    clearTimeout(deadline)
+    controller.abort()
   }
 }

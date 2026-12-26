@@ -34,6 +34,7 @@ function parseEnvInt(value: string | undefined, defaultValue: number): number {
   return isNaN(parsed) || parsed <= 0 || parsed > 2147483647 ? defaultValue : parsed;
 }
 
+const WEATHER_CLAIM_TIMEOUT_MS = 4000;
 const HOURLY_WINDOW_MS = 60 * 60 * 1000;
 const DEFAULT_BURST_WINDOW_MS = Math.min(HOURLY_WINDOW_MS, parseEnvInt(
   process.env.WEATHER_RATE_LIMIT_BURST_WINDOW_MS,
@@ -225,9 +226,11 @@ const quotaSchema = z.object({
 });
 
 async function claimSharedQuota(identifier: string, bucket: RateLimitBucket): Promise<RateLimitResult> {
-  // Use the shared 2.5s deadline so bursts of tile requests can finish their
-  // serialized quota updates. Retrying a claim could count the request twice.
-  const service = createServiceRoleSupabaseClient();
+  // A slow weather claim may already have incremented both counters.
+  // Give that single write more time. Never replay it or bypass verification.
+  const service = createServiceRoleSupabaseClient(
+    bucket === 'weather' ? { timeoutMs: WEATHER_CLAIM_TIMEOUT_MS } : undefined,
+  );
   if (!service) throw new Error('Missing rate limit store');
 
   // Keep raw addresses and account IDs out of the table. Web Crypto also

@@ -82,6 +82,22 @@ describe('NOAA HRRR future radar via IEM', () => {
     }
   })
 
+  it('keeps future frames available when a cold metadata connection stalls', async () => {
+    const run = { model_init_utc: '2026-12-08T20:00:00Z' }
+    const fetcher = jest.fn().mockImplementationOnce((_url, options) => new Promise((_resolve, reject) => {
+      options.signal.addEventListener('abort', () => reject(options.signal.reason))
+    })).mockResolvedValueOnce({ ok: true, json: async () => run })
+    jest.useFakeTimers()
+    try {
+      const pending = fetchHrrrRunMetadataSafe(fetcher)
+      await jest.advanceTimersByTimeAsync(5000)
+      expect(await pending).toEqual(normalizeHrrrRunMetadata(run))
+      expect(fetcher).toHaveBeenCalledTimes(2)
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
   it('recovers a dropped cold metadata connection without retrying an HTTP rejection', async () => {
     const run = { model_init_utc: '2026-12-08T20:00:00Z' }
     const fetcher = jest.fn()

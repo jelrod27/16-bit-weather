@@ -118,37 +118,29 @@ export function buildHrrrForecastFrames(
   return frames
 }
 
-async function requestHrrrRunMetadata(fetchImpl: typeof fetch, timeoutMs: number): Promise<HrrrRunMetadata | null> {
-  const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), timeoutMs)
-
-  try {
-    const response = await fetchImpl(IEM_HRRR_METADATA_URL, {
-      signal: controller.signal,
-      headers: { Accept: 'application/json' },
-      cache: 'no-store',
-    })
-    if (!response.ok) return null
-    const payload = await response.json()
-    return normalizeHrrrRunMetadata(payload)
-  } finally {
-    clearTimeout(timeout)
-  }
+async function requestHrrrRunMetadata(fetchImpl: typeof fetch, signal: AbortSignal): Promise<HrrrRunMetadata> {
+  const response = await fetchImpl(IEM_HRRR_METADATA_URL, {
+    signal,
+    headers: { Accept: 'application/json' },
+    cache: 'no-store',
+  })
+  if (!response.ok) throw new Error('HRRR metadata unavailable')
+  const run = normalizeHrrrRunMetadata(await response.json())
+  if (!run) throw new Error('Invalid HRRR metadata')
+  return run
 }
 
 export async function fetchHrrrRunMetadataSafe(
   fetchImpl?: typeof fetch,
 ): Promise<HrrrRunMetadata | null> {
-  const request = (ms: number) => requestHrrrRunMetadata(fetchImpl ?? globalThis.fetch, ms)
+  const request = (signal: AbortSignal) => requestHrrrRunMetadata(fetchImpl ?? globalThis.fetch, signal)
   if (fetchImpl) return withHrrrTransportRetry(HRRR_TIMEOUT_MS, request).catch(() => null)
 
   try {
     return await hrrrRunCache.load(HRRR_CACHE_KEY, async () => {
-      const run = hrrrRunCache.getStale(HRRR_CACHE_KEY)
-        ? await request(HRRR_TIMEOUT_MS)
-        : await withHrrrTransportRetry(HRRR_TIMEOUT_MS, request)
-      if (!run) throw new Error('HRRR model run unavailable')
-      return run
+      return hrrrRunCache.getStale(HRRR_CACHE_KEY)
+        ? request(AbortSignal.timeout(HRRR_TIMEOUT_MS))
+        : withHrrrTransportRetry(HRRR_TIMEOUT_MS, request)
     })
   } catch {
     // Returning outside load() prevents a failed refresh from extending the TTL.
