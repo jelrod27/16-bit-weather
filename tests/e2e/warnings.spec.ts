@@ -143,6 +143,15 @@ test('warning center exposes a pin setter and local lanes', async ({ page }) => 
   await expect(main.getByTestId('warning-lane-elsewhere-in-the-us')).toBeVisible()
 })
 
+test('labels retained national warnings and keeps them readable in shadow mode', async ({ page }) => {
+  await page.route('**/api/weather/alerts**', route => route.fulfill({
+    json: { alerts: [covering], freshness: 'retained', activityMode: 'shadow' },
+  }))
+  await page.getByRole('main').getByRole('button', { name: 'Refresh now' }).click()
+  await expect(page.getByText(/National updates are delayed/)).toBeVisible()
+  await expect(page.getByTestId('warning-lane-elsewhere-in-the-us')).toContainText('Tornado Warning')
+})
+
 test('long affected areas keep the legend and map inside phone screens', async ({ page }) => {
   const map = page.getByRole('application', { name: 'NWS alerts map' })
   const legend = page.getByText(/Polygons: NWS warnings/)

@@ -33,7 +33,7 @@ export const SOURCE_MESSAGE_RETENTION_DAYS = 30
 /** Ended events stay long enough for /warnings/[id] links in sent emails to resolve. */
 export const ENDED_EVENT_RETENTION_DAYS = 60
 
-export type BitwatchFreshness = 'fresh' | 'delayed' | 'unavailable'
+export type BitwatchFreshness = 'fresh' | 'retained' | 'delayed' | 'unavailable'
 
 export type IngestRunResult = {
   ok: boolean
@@ -430,14 +430,15 @@ export async function runBitwatchIngest(
 
     // An empty, validated collection can represent zero. If the independent
     // message feed still has unexpired events, keep them and withhold totals.
-    const consistentSource = storedSurvivors || (active.length === 0 && activeEvents.length > 0) ? null : sourceAt
+    const retained = storedSurvivors || (active.length === 0 && activeEvents.length > 0)
+    const activity = publishActivity(activeEvents.flatMap(e => displaySegments(e.display)), nowIso, retained ? null : sourceAt)
 
     // Persist success before source messages. The desk only needs warning
     // events + last_success_at; a fat message upsert must not block freshness.
     const { error: doneError } = await supabase.from('bitwatch_ingest_state').upsert(
       {
         id: INGEST_ID,
-        activity: publishActivity(activeEvents.flatMap(e => displaySegments(e.display)), nowIso, consistentSource),
+        activity: { ...activity, retained },
         watermark_sent: watermark,
         last_success_at: nowIso,
         last_error: null,
@@ -516,20 +517,26 @@ export async function loadCanonicalActiveAlerts(
 ): Promise<{ alerts: NWSAlertDetail[]; freshness: BitwatchFreshness; observedAt: string | null; activity?: ActivitySnapshot } | null> {
   const { data: state, error: stateError } = await supabase
     .from('bitwatch_ingest_state')
-    .select(harmOnly ? 'last_success_at, last_error' : 'last_success_at, last_error, activity')
+    .select(harmOnly ? 'last_success_at, last_error, retained:activity->>retained' : 'last_success_at, last_error, activity')
     .eq('id', INGEST_ID)
     .maybeSingle()
 
   if (stateError) return null
 
-  const successAt = (state as { last_success_at?: string | null } | null)?.last_success_at ?? null
+  const snapshot = state as {
+    last_success_at?: string | null
+    activity?: ActivitySnapshot & { retained?: boolean }
+    retained?: string
+  } | null
+  const successAt = snapshot?.last_success_at
   if (!successAt) return null
   const observedMs = Date.parse(successAt)
   const age = nowMs - observedMs
   if (!Number.isFinite(age)) return null
 
-  const publication = harmOnly ? undefined : (state as { activity?: ActivitySnapshot } | null)?.activity
-  let hasRetainedRows = false
+  // The harm-only monitor reads one flag instead of the full national rollup.
+  const publication = harmOnly ? undefined : snapshot.activity
+  let hasRetainedRows = harmOnly ? snapshot.retained === 'true' : publication?.retained === true
   const alerts: NWSAlertDetail[] = []
   for (let from = 0; ; from += ACTIVE_EVENT_SCAN_PAGE_SIZE) {
     const query = supabase
@@ -561,8 +568,8 @@ export async function loadCanonicalActiveAlerts(
   return {
     alerts: current,
     ...(publication && !hasRetainedRows ? { activity: matchingActivity(publication, successAt, alerts, current) } : {}),
-    freshness: age <= FRESH_MS ? 'fresh' : 'delayed',
-    observedAt: successAt,
+    freshness: age > FRESH_MS ? 'delayed' : hasRetainedRows ? 'retained' : 'fresh',
+    observedAt: hasRetainedRows ? null : successAt,
   }
 }
 

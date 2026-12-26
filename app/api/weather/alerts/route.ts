@@ -67,7 +67,7 @@ async function loadDetails(input: {
   const supabase = createServiceRoleSupabaseClient()
   if (supabase) {
     const canonical = await loadCanonicalActiveAlerts(supabase, undefined, { harmOnly: input.harm })
-    if (canonical?.freshness === 'fresh') {
+    if (canonical?.freshness === 'fresh' || canonical?.freshness === 'retained') {
       const details = input.harm ? canonical.alerts.filter(isSevereMonitorAlert) : canonical.alerts
       return { details, freshness: canonical.freshness, activity: canonical.activity }
     }

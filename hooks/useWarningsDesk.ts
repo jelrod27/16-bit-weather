@@ -240,6 +240,7 @@ export function useWarningsDesk() {
     alerts,
     activity,
     activityMode: national.feed?.activityMode,
+    retained: national.feed?.freshness === 'retained',
     status,
     scope,
     scoped,

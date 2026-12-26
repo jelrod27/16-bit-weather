@@ -304,7 +304,7 @@ describe('runBitwatchIngest', () => {
       const store = createSupabase({ watermark_sent: null, last_success_at: null, lease_until: null }, [saved])
       expect((await runBitwatchIngest(store as never)).ok).toBe(true)
       const state = store.upserts.find(call => call.table === 'bitwatch_ingest_state')?.rows[0]
-      expect(state).toMatchObject({ activity: { complete: false } })
+      expect(state).toMatchObject({ activity: { complete: false, retained: true } })
       const client = createClient<Database>('https://alerts-test.supabase.co', 'test-key', {
         auth: { persistSession: false, autoRefreshToken: false },
         global: { fetch: async input => Response.json(String(input).includes('bitwatch_ingest_state')
@@ -315,6 +315,7 @@ describe('runBitwatchIngest', () => {
       const body = await response.json()
       expect(response.status).toBe(200)
       expect(body.alerts).toEqual([tornado])
+      expect(body.freshness).toBe('retained')
       expect(body.activityMode).toBe(mode)
       expect(body.activity).toBeUndefined()
       expect(fetchActiveAlertsDetail).toHaveBeenCalledTimes(1)
@@ -577,6 +578,19 @@ describe('canonical active alert reads', () => {
       const { client } = makeClient(() => Response.json([{ display: tornado, updated_at }]), { ...activity, complete })
       expect(await loadCanonicalActiveAlerts(client, now)).toBeNull()
     }
+  })
+
+  it('checks retained status for the monitor without downloading the national publication', async () => {
+    const fetch = jest.fn(async (input: RequestInfo | URL) => String(input).includes('bitwatch_ingest_state')
+      ? Response.json([{ last_success_at: observedAt, retained: 'true' }])
+      : Response.json([{ display: tornado, updated_at: '2026-04-18T21:10:00Z' }]))
+    const client = createClient<Database>('https://alerts-test.supabase.co', 'test-key', {
+      auth: { persistSession: false, autoRefreshToken: false }, global: { fetch },
+    })
+    const result = await loadCanonicalActiveAlerts(client, now, { harmOnly: true })
+    expect(result?.freshness).toBe('retained')
+    expect(result?.alerts).toEqual([tornado])
+    expect(new URL(String(fetch.mock.calls[0][0])).searchParams.get('select')).toBe('last_success_at,last_error,retained:activity->>retained')
   })
 
   it('requests only harm warnings before downloading display payloads', async () => {

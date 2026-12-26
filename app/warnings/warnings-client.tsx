@@ -38,7 +38,7 @@ export default function WarningsClient() {
     pinLabel,
     pinResolving,
     pointCoverage,
-    activity, activityMode, status, scope, scoped, changed, scopeLabel, checkedAt,
+    activity, activityMode, retained, status, scope, scoped, changed, scopeLabel, checkedAt,
     geoJson,
     loading,
     error,
@@ -134,6 +134,13 @@ export default function WarningsClient() {
       {activityMode === 'shadow'
         ? <h2 className="scroll-mt-24 text-xl font-bold" id="us-activity" tabIndex={-1}>US alerts</h2>
         : <ActivityPanel activity={activity} status={status} loading={loading} browse={browse} history={activityMode !== 'summary'} />}
+
+      {retained && (
+        <p role="status" className="text-sm font-semibold">
+          National updates are delayed. These earlier alerts have not expired. Check the latest
+          information at <a className="underline" href="https://www.weather.gov/">weather.gov</a>.
+        </p>
+      )}
 
       <div id="alert-results" tabIndex={-1} className="scroll-mt-24">
       {scope ? <div className="flex items-center justify-between gap-4 flex-wrap">

@@ -30,9 +30,12 @@ type PointKeyCache = Map<string, Promise<Set<string>>>
 
 async function loadHarmAlerts(
   supabase: SupabaseClient<Database>,
-): Promise<NWSAlertDetail[]> {
+): Promise<NWSAlertDetail[] | null> {
   try {
     const canonical = await loadCanonicalActiveAlerts(supabase, undefined, { harmOnly: true })
+    // Retained warnings can be displayed, but cannot establish a new or
+    // ended alert. Keep prior delivery state until a verified feed returns.
+    if (canonical?.freshness === 'retained') return null
     if (canonical?.freshness === 'fresh') {
       return filterSevereMonitorAlerts(canonical.alerts)
     }
@@ -115,7 +118,12 @@ export async function runSevereAlertMonitor(
 
   let nationalAlerts: NWSAlertDetail[]
   try {
-    nationalAlerts = await loadHarmAlerts(supabase)
+    const alerts = await loadHarmAlerts(supabase)
+    if (!alerts) {
+      result.errors.push('national: retained warnings awaiting verification')
+      return result
+    }
+    nationalAlerts = alerts
   } catch (error) {
     const msg = error instanceof Error ? error.message : 'NWS fetch failed'
     result.errors.push(`national: ${msg}`)

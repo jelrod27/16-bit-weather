@@ -551,6 +551,21 @@ describe('runSevereAlertMonitor', () => {
     expect(result.newAlerts).toBe(1)
   })
 
+  it('holds existing monitor state without sending from retained warnings or retrying the empty feed', async () => {
+    mockCanonical.mockResolvedValue({
+      freshness: 'retained', observedAt: null,
+      alerts: [{ id: 'other', event: 'Tornado Warning', geometry: DENVER_POLYGON }],
+    })
+    const state = { 'sub-1': ['alert-1'] }
+    const inserts: unknown[] = []
+    const result = await runSevereAlertMonitor(makeSupabaseMock(state, inserts) as never)
+    expect(mockFetchAlerts).not.toHaveBeenCalled()
+    expect(mockPointFetch).not.toHaveBeenCalled()
+    expect(result.errors).toEqual([expect.stringMatching(/retained/i)])
+    expect(inserts).toHaveLength(0)
+    expect(state['sub-1']).toEqual(['alert-1'])
+  })
+
   it('does not use delayed canonical alerts as the live national snapshot', async () => {
     mockCanonical.mockResolvedValue({
       freshness: 'delayed',
