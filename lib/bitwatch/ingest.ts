@@ -524,10 +524,12 @@ export async function loadCanonicalActiveAlerts(
 
   const successAt = (state as { last_success_at?: string | null } | null)?.last_success_at ?? null
   if (!successAt) return null
-  const age = nowMs - new Date(successAt).getTime()
+  const observedMs = Date.parse(successAt)
+  const age = nowMs - observedMs
   if (!Number.isFinite(age)) return null
 
-  const publication = !harmOnly && (state as { activity?: unknown } | null)?.activity
+  const publication = harmOnly ? undefined : (state as { activity?: ActivitySnapshot } | null)?.activity
+  let hasRetainedRows = false
   const alerts: NWSAlertDetail[] = []
   for (let from = 0; ; from += ACTIVE_EVENT_SCAN_PAGE_SIZE) {
     const query = supabase
@@ -539,7 +541,16 @@ export async function loadCanonicalActiveAlerts(
       .range(from, from + ACTIVE_EVENT_SCAN_PAGE_SIZE - 1)
     if (error || !data) return null
     for (const { display, updated_at } of data as unknown as Array<{ display: WarningDisplay; updated_at: string }>) {
-      if (publication && Date.parse(updated_at) !== Date.parse(successAt)) return null
+      if (publication) {
+        const writtenMs = Date.parse(updated_at)
+        // An incomplete ingest can intentionally retain earlier warnings.
+        // Never combine a newer write or an unknown timestamp with this read.
+        if (!Number.isFinite(writtenMs) || writtenMs > observedMs) return null
+        if (writtenMs < observedMs) {
+          if (publication.complete !== false) return null
+          hasRetainedRows = true
+        }
+      }
       if (!display?.id) return null
       alerts.push(...displaySegments(display))
     }
@@ -549,7 +560,7 @@ export async function loadCanonicalActiveAlerts(
   const current = selectActiveAlerts(alerts, nowMs)
   return {
     alerts: current,
-    ...(publication ? { activity: matchingActivity(publication, successAt, alerts, current) } : {}),
+    ...(publication && !hasRetainedRows ? { activity: matchingActivity(publication, successAt, alerts, current) } : {}),
     freshness: age <= FRESH_MS ? 'fresh' : 'delayed',
     observedAt: successAt,
   }

@@ -2,6 +2,9 @@
  * @jest-environment node
  */
 
+import { GET } from '@/app/api/weather/alerts/route'
+import { NextRequest } from 'next/server'
+import { createServiceRoleSupabaseClient } from '@/lib/supabase/service-role-client'
 import { publishActivity } from '@/lib/warnings/activity-publication'
 import { createClient } from '@supabase/supabase-js'
 import {
@@ -19,7 +22,12 @@ import {
 } from '@/lib/services/nws-alerts-service'
 import type { Database } from '@/lib/supabase/types'
 
+jest.mock('@/lib/supabase/service-role-client', () => ({ createServiceRoleSupabaseClient: jest.fn() }))
+jest.mock('@/lib/services/weather-rate-limiter', () => ({
+  rateLimitRequest: jest.fn(async () => ({ allowed: true, headers: {} })),
+}))
 jest.mock('@/lib/services/nws-alerts-service', () => ({
+  ...jest.requireActual('@/lib/services/nws-alerts-service'),
   fetchNwsAlertPages: jest.fn(),
   fetchActiveAlertsDetail: jest.fn(),
   harmWarningCollectionUrl: jest.fn(() => 'https://api.weather.gov/alerts'),
@@ -281,6 +289,44 @@ describe('runBitwatchIngest', () => {
     expect(state?.rows[0]).toMatchObject({ activity: { complete: !survivor, sourceAt: survivor ? null : time } })
   })
 
+  it.each(['shadow', 'full'])('serves retained warnings without retrying an empty upstream in %s', async mode => {
+    const env = process.env
+    process.env = { ...env, VERCEL_ENV: 'preview', US_ALERT_ACTIVITY_MODE: mode }
+    const time = '2026-04-18T21:30:00Z'
+    jest.useFakeTimers().setSystemTime(Date.parse(time))
+    try {
+      jest.mocked(fetchNwsAlertPages).mockResolvedValue([])
+      jest.mocked(fetchActiveAlertsDetail).mockImplementation(async options => {
+        options?.onCollection?.(time)
+        return []
+      })
+      const saved = { id: 'retained', status: 'active' as const, display: tornado }
+      const store = createSupabase({ watermark_sent: null, last_success_at: null, lease_until: null }, [saved])
+      expect((await runBitwatchIngest(store as never)).ok).toBe(true)
+      const state = store.upserts.find(call => call.table === 'bitwatch_ingest_state')?.rows[0]
+      expect(state).toMatchObject({ activity: { complete: false } })
+      const client = createClient<Database>('https://alerts-test.supabase.co', 'test-key', {
+        auth: { persistSession: false, autoRefreshToken: false },
+        global: { fetch: async input => Response.json(String(input).includes('bitwatch_ingest_state')
+          ? [state] : store.events.get(saved.id) === 'active' ? [{ ...saved, updated_at: tornado.sent }] : []) },
+      })
+      jest.mocked(createServiceRoleSupabaseClient).mockReturnValue(client)
+      const response = await GET(new NextRequest('http://localhost/api/weather/alerts?detail=1'))
+      const body = await response.json()
+      expect(response.status).toBe(200)
+      expect(body.alerts).toEqual([tornado])
+      expect(body.activityMode).toBe(mode)
+      expect(body.activity).toBeUndefined()
+      expect(fetchActiveAlertsDetail).toHaveBeenCalledTimes(1)
+      jest.setSystemTime(Date.parse(tornado.expires))
+      expect((await loadCanonicalActiveAlerts(client))?.alerts).toEqual([])
+    } finally {
+      process.env = env
+      jest.useRealTimers()
+      jest.mocked(createServiceRoleSupabaseClient).mockReset()
+    }
+  })
+
   it('reclaims an expired lease and writes warning events', async () => {
     const supabase = createSupabase({
       watermark_sent: null,
@@ -523,6 +569,14 @@ describe('canonical active alert reads', () => {
     expect(current?.activity).not.toHaveProperty('members')
     expect((await read([kept], true))?.activity).toBeUndefined()
     expect((await read(rows, false))?.activity?.complete).toBeFalsy()
+  })
+
+  it('rejects mismatched rows for complete publications and newer writes during incomplete ones', async () => {
+    const activity = publishActivity([tornado], observedAt, observedAt)
+    for (const [complete, updated_at] of [[true, '2026-04-18T21:13:00Z'], [false, '2026-04-18T21:14:30Z'], [false, 'invalid']]) {
+      const { client } = makeClient(() => Response.json([{ display: tornado, updated_at }]), { ...activity, complete })
+      expect(await loadCanonicalActiveAlerts(client, now)).toBeNull()
+    }
   })
 
   it('requests only harm warnings before downloading display payloads', async () => {
