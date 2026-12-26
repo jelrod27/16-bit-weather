@@ -69,6 +69,12 @@ Use `npm run lint:cached` for repeated checks while editing. ESLint reuses resul
 
 Run targeted tests for the area you touched. Use broader validation when changing shared logic, routing, weather behavior, auth, API routes, layout, or user-facing flows.
 
+### Mobile Lighthouse during development
+
+Use `npm run lighthouse:sample` in a separate worktree with Chrome installed and ports 3000 and 3499 free. It rebuilds `.next` with local settings, runs each mobile page once against the temporary quota database and checks that weather requests succeeded. The next collection replaces the raw reports in `.lighthouseci/`. Rebuild normally before using that worktree for other production checks.
+
+The sample saves preview quota during iteration. It still calls weather providers. Use the full three-run mobile check for performance comparisons and verify deployment behavior on the preview.
+
 ## Environment
 
 Required local environment variables usually live in `.env.local`:
