@@ -262,6 +262,46 @@ describe('useRadarOverlayLoader refresh behavior', () => {
     expect(overlayRequests).toBe(requestsBeforeUnmount)
   })
 
+  it('bounds recovery polling during an extended model outage', async () => {
+    let reads = 0
+    const load = jest.fn(async (input: RequestInfo | URL) => {
+      if (String(input).includes('/api/radar/metadata')) {
+        reads++
+        return jsonResponse({ ...metadata, refreshIntervalSeconds: 30 })
+      }
+      return jsonResponse({ type: 'FeatureCollection', features: [], reports: [] })
+    })
+    Object.defineProperty(globalThis, 'fetch', { configurable: true, writable: true, value: load })
+    const { unmount } = renderHook(() => useRadarOverlayLoader(props))
+    await flushPromises()
+    await act(async () => { await jest.advanceTimersByTimeAsync(89_999) })
+    expect(reads).toBe(2)
+    await act(async () => { await jest.advanceTimersByTimeAsync(MANIFEST_REFRESH_MS) })
+    expect(reads).toBe(3)
+    await act(async () => { await jest.advanceTimersByTimeAsync(1) })
+    expect(reads).toBe(4)
+    unmount()
+  })
+
+  it('recovers a missing future layer early, then resumes normal polling', async () => {
+    let reads = 0
+    const load = jest.fn(async (input: RequestInfo | URL) => {
+      if (String(input).includes('/api/radar/metadata')) {
+        reads++
+        return jsonResponse(reads === 1 ? { ...metadata, refreshIntervalSeconds: 30 } : metadata)
+      }
+      return jsonResponse({ type: 'FeatureCollection', features: [], reports: [] })
+    })
+    Object.defineProperty(globalThis, 'fetch', { configurable: true, writable: true, value: load })
+    const { unmount } = renderHook(() => useRadarOverlayLoader(props))
+    await flushPromises()
+    await act(async () => { await jest.advanceTimersByTimeAsync(30_000) })
+    expect(reads).toBe(2)
+    await act(async () => { await jest.advanceTimersByTimeAsync(60_000) })
+    expect(reads).toBe(2)
+    unmount()
+  })
+
   it('waits for a metadata refresh to settle before scheduling the next one', async () => {
     let metadataRequests = 0
     let releasePendingMetadata: (response: Response) => void = () => undefined

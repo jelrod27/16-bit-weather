@@ -31,6 +31,12 @@ export function parseCoordinatePair(
   return { lat: parsedLat, lon: parsedLon }
 }
 
+/** Undefined means a place name. Null means an invalid numeric pair. */
+export function parseCoordinateLabel(label: string): { lat: number; lon: number } | null | undefined {
+  const pair = label.trim().match(/^([+-]?\d+(?:\.\d+)?)\s*,\s*([+-]?\d+(?:\.\d+)?)$/)
+  return pair ? parseCoordinatePair(pair[1], pair[2]) : undefined
+}
+
 /**
  * Parse a single lat/lon query parameter pair, rejecting duplicate lat or lon keys.
  */

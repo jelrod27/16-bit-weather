@@ -53,3 +53,15 @@ export function usesRadarFeature(properties: Record<string, unknown>): boolean {
     default: return true
   }
 }
+
+// The map styles only read these tags. Avoid cloning all localized names,
+// identifiers and source data from the worker for every feature.
+const STYLE_FIELDS = ['layer', 'class', 'subclass', 'name', 'name:en', 'rank', 'network', 'ref', 'admin_level', 'maritime']
+
+export function radarStyleProperties(properties: Record<string, unknown>): Record<string, unknown> {
+  const tags: Record<string, unknown> = {}
+  for (const field of STYLE_FIELDS) {
+    if (properties[field] !== undefined) tags[field] = properties[field]
+  }
+  return tags
+}

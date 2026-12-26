@@ -1,5 +1,6 @@
 'use client'
 
+import { geocodingSearchParams } from '@/lib/geocoding/search-params'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactElement } from 'react'
 import type { WinterPlace } from '@/lib/winter/types'
@@ -29,7 +30,7 @@ export default function WinterPlaceSearch({ onSelect }: WinterPlaceSearchProps):
     setResults([])
     const timeout = setTimeout(() => controller.abort(), 20_000)
     try {
-      const params = /^\d{5}$/.test(value) ? new URLSearchParams({ zip: value }) : new URLSearchParams({ q: value, limit: '5' })
+      const params = /^\d{5}$/.test(value) ? new URLSearchParams({ zip: value }) : geocodingSearchParams(value, 5)
       const response = await fetch(`/api/weather/geocoding?${params}`, { signal: controller.signal })
       if (!response.ok) throw new Error('Search unavailable')
       const payload = await response.json() as GeocodingResponse | GeocodingResponse[]

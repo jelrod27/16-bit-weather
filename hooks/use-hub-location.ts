@@ -1,5 +1,6 @@
 'use client';
 
+import { parseCoordinateLabel } from '@/lib/utils/coordinates';
 import { useRemoteData } from '@/hooks/useRemoteData';
 import type { WeatherData } from '@/lib/types';
 import type { HubUserLocation } from '@/lib/home/hub-utils';
@@ -18,14 +19,15 @@ const GEOCODE_CACHE_TTL_MS = 60 * 60 * 1000;
  * with a `cancelled` flag — the request itself was never aborted.
  */
 export function useHubLocation(weather: WeatherData | null): HubUserLocation | null {
-  const label = weather?.location ?? null;
+  const label = weather?.location?.trim() ?? null;
   const lat = weather?.coordinates?.lat;
   const lon = weather?.coordinates?.lon;
   const hasCoords = lat != null && lon != null;
 
+  const point = label ? parseCoordinateLabel(label) : undefined;
   const { data: geocoded } = useRemoteData<Coords | null>({
     // Only geocode when the weather payload arrived without coordinates.
-    key: label && !hasCoords ? `geocode:${label.toLowerCase().trim()}` : null,
+    key: label && !hasCoords && point === undefined ? `geocode:${label.toLowerCase().trim()}` : null,
     cacheTtlMs: GEOCODE_CACHE_TTL_MS,
     fetcher: async (signal) => {
       const res = await fetch(
@@ -49,7 +51,7 @@ export function useHubLocation(weather: WeatherData | null): HubUserLocation | n
 
   if (!label) return null;
 
-  const coords: Coords | null = hasCoords ? { lat, lon } : geocoded ?? null;
+  const coords: Coords | null = hasCoords ? { lat, lon } : point === undefined ? geocoded : point;
   if (!coords) return null;
 
   return {

@@ -91,7 +91,6 @@ const ForecastPanels = React.memo(function ForecastPanels({
   const themeClasses = themeTokens.weather
 
   const { hourly: hourlyHref } = getWeatherJourneyLinks(weather)
-  const forecast = (weather.forecast ?? []).map(day => ({ ...day, country: weather.country || 'US' }))
 
   return (
     <>
@@ -103,18 +102,13 @@ const ForecastPanels = React.memo(function ForecastPanels({
         <ForecastBrief weather={weather} hourlyHref={hourlyHref} />
       </ForecastDiscovery>}
       <div className="weather-layout-details space-y-4">
-        {forecast.length > 0 ? (
-          <LazyForecast
-            tempUnit={weather.unit}
-            forecast={forecast}
-            onDayClick={onDayClick}
-            selectedDay={selectedDay}
-          >
-            <LazyForecastDetails forecast={forecast} tempUnit={weather.unit} selectedDay={selectedDay} />
-          </LazyForecast>
-        ) : (
-          <p className="rounded-lg bg-card p-4 text-center text-muted-foreground">No forecast data available</p>
-        )}
+        <ForecastWeek
+          days={weather.forecast}
+          country={weather.country}
+          unit={weather.unit}
+          onDayClick={onDayClick}
+          selectedDay={selectedDay}
+        />
 
       <div className="space-y-4">
         <CurrentConditions weather={weather} theme={theme} precipitation={precipitation} />
@@ -183,5 +177,26 @@ const ForecastPanels = React.memo(function ForecastPanels({
       </div>
       {!desktopDiscovery && <ForecastDiscovery weather={weather} />}
     </>
+  )
+})
+
+// Keep the week strip from rendering again when air quality or rainfall arrives.
+const ForecastWeek = React.memo(function ForecastWeek({
+  days, country, unit, onDayClick, selectedDay,
+}: Pick<WeatherDisplayProps, 'selectedDay' | 'onDayClick'> & Pick<WeatherData, 'country' | 'unit'> & {
+  days: WeatherData['forecast']
+}): React.JSX.Element {
+  const forecast = (days ?? []).map(day => ({ ...day, country: country || 'US' }))
+  return forecast.length > 0 ? (
+    <LazyForecast
+      tempUnit={unit}
+      forecast={forecast}
+      onDayClick={onDayClick}
+      selectedDay={selectedDay}
+    >
+      <LazyForecastDetails forecast={forecast} tempUnit={unit} selectedDay={selectedDay} />
+    </LazyForecast>
+  ) : (
+    <p className="rounded-lg bg-card p-4 text-center text-muted-foreground">No forecast data available</p>
   )
 })

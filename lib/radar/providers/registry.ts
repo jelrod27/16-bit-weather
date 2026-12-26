@@ -21,6 +21,8 @@ import type {
   RadarProviderSelection,
 } from '@/lib/radar/providers/types'
 
+export const HRRR_RECOVERY_SECONDS = 30
+
 export const REFLECTIVITY_LEGEND: RadarLegendBand[] = [
   ...RAINVIEWER_UNIVERSAL_BLUE_LEGEND,
 ]
@@ -89,7 +91,10 @@ export async function buildRadarMetadata(
         }
       : {}),
     frames,
-    refreshIntervalSeconds: RAINVIEWER_PROVIDER.refreshIntervalSeconds,
+    // An observed-only response is complete outside the model footprint.
+    refreshIntervalSeconds: includeHrrr && !forecastFrames.length
+      ? HRRR_RECOVERY_SECONDS
+      : RAINVIEWER_PROVIDER.refreshIntervalSeconds,
     legend: REFLECTIVITY_LEGEND,
     selectionReason: selection.reason,
     coverageRegion: getRadarCoverageRegion(latitude, longitude),

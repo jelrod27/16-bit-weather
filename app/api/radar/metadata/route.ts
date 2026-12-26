@@ -1,6 +1,6 @@
 import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
-import { buildRadarMetadata } from '@/lib/radar'
+import { buildRadarMetadata, HRRR_RECOVERY_SECONDS } from '@/lib/radar'
 import { logRouteError } from '@/lib/error-utils'
 import { withApiRoute } from '@/lib/api/with-api-route'
 
@@ -36,8 +36,11 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(metadata, {
         headers: {
-        'Cache-Control': 'public, s-maxage=120, stale-while-revalidate=60',
-        ...rateLimitHeaders,
+          // A degraded response must expire before the next recovery poll.
+          'Cache-Control': metadata.refreshIntervalSeconds === HRRR_RECOVERY_SECONDS
+            ? 'public, s-maxage=20'
+            : 'public, s-maxage=120, stale-while-revalidate=60',
+          ...rateLimitHeaders,
       },
     })
   } catch (error) {

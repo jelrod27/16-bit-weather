@@ -12,6 +12,7 @@ import type {
   RadarTilePreferences,
 } from '@/lib/radar'
 import {
+  HRRR_RECOVERY_SECONDS,
   getDefaultLayersForRegion,
   getPresetLayers,
   fetchRadarOverlaySnapshot,
@@ -233,7 +234,9 @@ export function useRadarOverlayLoader({
     dispatchMetadata({ type: 'reset' })
     let refreshTimer: number | null = null
 
+    let recoveryAttempts = 0
     async function loadMetadata() {
+      let nextRefresh = MANIFEST_REFRESH_MS
       try {
         const params = new URLSearchParams({
           lat: String(latitude),
@@ -246,6 +249,16 @@ export function useRadarOverlayLoader({
         const nextMetadata = (await response.json()) as RadarMetadata
         if (controller.signal.aborted) return
 
+        // Recover quickly after a cold HRRR timeout, but do not keep polling
+        // every 30 seconds through a prolonged outage.
+        if (nextMetadata.refreshIntervalSeconds === HRRR_RECOVERY_SECONDS) {
+          if (recoveryAttempts < 2) {
+            nextRefresh = nextMetadata.refreshIntervalSeconds * 1000 * (1 + recoveryAttempts)
+            recoveryAttempts++
+          }
+        } else {
+          recoveryAttempts = 0
+        }
         dispatchMetadata({ type: 'loaded', metadata: nextMetadata })
 
         const maxIndex = Math.max(0, nextMetadata.frames.length - 1)
@@ -301,7 +314,7 @@ export function useRadarOverlayLoader({
         if (isFullPage && !controller.signal.aborted) {
           refreshTimer = window.setTimeout(() => {
             void loadMetadata()
-          }, MANIFEST_REFRESH_MS)
+          }, nextRefresh)
         }
       }
     }

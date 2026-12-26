@@ -78,6 +78,9 @@ function WeatherApp({ children }: WeatherAppProps): React.ReactElement {
   )
 
   const [selectedDay, setSelectedDay] = React.useState<number | null>(null)
+  const toggleDay = React.useCallback((index: number) => {
+    setSelectedDay(current => current === index ? null : index)
+  }, [])
 
   // Latch: cities mount once the initial auto-location flow has settled and
   // never unmount again (manual searches must not flicker them; post-input
@@ -161,7 +164,7 @@ function WeatherApp({ children }: WeatherAppProps): React.ReactElement {
                   weather={weather}
                   theme={theme || 'nord'}
                   selectedDay={selectedDay}
-                  onDayClick={(index) => setSelectedDay(selectedDay === index ? null : index)}
+                  onDayClick={toggleDay}
                   precipitation={precipitation}
                 />
               </div>

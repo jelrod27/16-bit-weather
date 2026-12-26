@@ -54,7 +54,8 @@ describe('GET /api/radar/metadata', () => {
     expect(body.frames.length).toBe(3)
     expect(body.coverageRegion).toBe('us')
     expect(body.rainviewer.host).toContain('tilecache.rainviewer.com')
-    expect(res.headers.get('Cache-Control')).toContain('s-maxage=120')
+    expect(body.refreshIntervalSeconds).toBe(30)
+    expect(res.headers.get('Cache-Control')).toBe('public, s-maxage=20')
   })
 
   it('returns RainViewer metadata for international locations', async () => {
@@ -64,5 +65,7 @@ describe('GET /api/radar/metadata', () => {
     expect(res.status).toBe(200)
     expect(body.selectedProvider.id).toBe('rainviewer')
     expect(body.coverageRegion).toBe('global')
+    expect(body.refreshIntervalSeconds).toBe(300)
+    expect(res.headers.get('Cache-Control')).toContain('s-maxage=120')
   })
 })
