@@ -10,7 +10,7 @@
 export interface AviationAlert {
   id: string;
   type: 'SIGMET' | 'AIRMET' | 'CWA' | 'PIREP';
-  severity: 'low' | 'moderate' | 'severe' | 'extreme';
+  severity: 'low' | 'moderate' | 'severe' | 'extreme' | 'unknown';
   hazard: string;
   region: string;
   validFrom: string;

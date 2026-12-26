@@ -27,10 +27,11 @@ const severityVar: Record<AviationAlert['severity'], string> = {
   severe: '--severity-severe',
   moderate: '--severity-moderate',
   low: '--severity-light',
+  unknown: '--severity-moderate',
 };
 
 function severityStyle(severity: AviationAlert['severity']): CSSProperties {
-  const v = severityVar[severity] ?? severityVar.low;
+  const v = severityVar[severity] ?? severityVar.unknown;
   return {
     color: `var(${v})`,
     backgroundColor: `var(${v}-bg)`,
@@ -60,7 +61,8 @@ export default function AlertTicker({ alerts, isLoading = false }: AlertTickerPr
     if (alerts.length === 0 || isLoading) return;
 
     const currentAlert = alerts[currentIndex];
-    const fullText = `[${currentAlert.type}] ${currentAlert.hazard.toUpperCase()} - ${currentAlert.region} - VALID ${currentAlert.validFrom} TO ${currentAlert.validTo}`;
+    const intensity = currentAlert.severity === 'unknown' ? ' (INTENSITY UNKNOWN)' : '';
+    const fullText = `[${currentAlert.type}] ${currentAlert.hazard.toUpperCase()}${intensity} - ${currentAlert.region} - VALID ${currentAlert.validFrom} TO ${currentAlert.validTo}`;
 
     let charIndex = 0;
     setDisplayText('');

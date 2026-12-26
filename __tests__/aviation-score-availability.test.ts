@@ -80,7 +80,7 @@ it('scores an advisory beyond the ten-row display limit', async () => {
 });
 
 it('keeps the display limit separate from route scoring', async () => {
-  const areas = [...Array.from({ length: 10 }, () => area('ICE', -122)), area('TURB-HI')];
+  const areas = [...Array.from({ length: 10 }, () => area('ICE', -122)), area('TURB-HI', -105, 'UNKNOWN')];
   await scoreRoute(`${den}\n${jfk}`, [], 200, areas);
   const display = await fetchAviationAlertsFromNOAA();
   expect(display).toHaveLength(10);
@@ -181,3 +181,13 @@ it.each([['EXTRM', 'extreme'], ['MOD-SEV', 'severe']])(
     expect(brief).toMatchObject({ level: 'watch', score: 35 });
   },
 );
+
+it('retains a valid icing area for display and trip warnings when intensity is unknown', async () => {
+  const { brief, trip } = await scoreRoute(den + '\n' + jfk, [], 200, [area('ICE', -105, 'UNKNOWN')]);
+  const icing = expect.objectContaining({ hazard: 'Icing', severity: 'unknown' });
+  expect(brief.hazards).toEqual([icing]);
+  expect(brief.score).toBeNull();
+  expect(trip.score).toBeNull();
+  expect(trip.route.enroute.hazards.icingNearby).toBe(true);
+  expect(await fetchAviationAlertsFromNOAA()).toEqual([icing]);
+});

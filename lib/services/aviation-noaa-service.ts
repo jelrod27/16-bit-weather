@@ -26,7 +26,7 @@ const NOAA_HEADERS = { 'User-Agent': '16-Bit-Weather/aviation-service' } as cons
 export interface NoaaAlert {
   id: string;
   type: 'SIGMET' | 'AIRMET';
-  severity: 'low' | 'moderate' | 'severe' | 'extreme';
+  severity: 'low' | 'moderate' | 'severe' | 'extreme' | 'unknown';
   hazard: string;
   region: string;
   validFrom: string;
@@ -377,15 +377,18 @@ async function fetchAdvisoryFeeds(): Promise<AviationAdvisories> {
           const severityRequired = /^(?:TURB|ICE)/i.test(alert.hazard.trim());
           const severityMissing = alert.severity == null;
           if (!ring || alert.geometryType !== 'AREA' || alert.forecastHour !== 0 ||
-              !Number.isFinite(timed) || !Number.isFinite(expires) || expires <= Math.max(Date.now(), timed) ||
-              (severityMissing ? severityRequired : !validGairmetIntensity(alert.severity))) {
+              !Number.isFinite(timed) || !Number.isFinite(expires) || expires <= Math.max(Date.now(), timed)) {
             complete = false;
             continue;
           }
+          // Keep a verified area on the ticker and board even when its
+          // intensity is unknown. Only the route scores need to be withheld.
+          const unknownIntensity = severityMissing ? severityRequired : !validGairmetIntensity(alert.severity);
+          if (unknownIntensity) complete = false;
           alerts.push({
             id: `gairmet-${alert.hazard}-${alert.tag ?? 'area'}-${index}`,
             type,
-            severity: mapSeverity(type, alert.hazard, alert.severity),
+            severity: unknownIntensity ? 'unknown' : mapSeverity(type, alert.hazard, alert.severity),
             hazard: formattedHazard,
             region: 'CONUS',
             validFrom: formatAwcTime(alert.validTime),
@@ -424,7 +427,7 @@ async function fetchAdvisoryFeeds(): Promise<AviationAdvisories> {
   const sigmetsAvailable = await consume(sigmetRes, 'SIGMET');
   const airmetsAvailable = await consume(airmetRes, 'AIRMET');
 
-  const order = { extreme: 0, severe: 1, moderate: 2, low: 3 } as const;
+  const order = { extreme: 0, severe: 1, moderate: 2, unknown: 2, low: 3 } as const;
   alerts.sort((a, b) => order[a.severity] - order[b.severity]);
   return { alerts, complete: sigmetsAvailable && airmetsAvailable };
 }
