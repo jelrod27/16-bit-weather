@@ -1,4 +1,5 @@
 import { extractAreaStates } from '@/lib/bitwatch/coverage'
+import { pointConfirmationKeys, selectActiveAlerts } from './active-alerts'
 import { matchProtectedPlace } from '@/lib/bitwatch/match'
 import { distanceKmToNwsGeometry, pointInNwsGeometry } from '@/lib/services/nws-alert-geometry'
 import { compareWarningImportance } from './priority'
@@ -29,6 +30,28 @@ export function isNearbyWarning(
   if (!pin || isLocalWarning(alert, pin)) return false
   const km = distanceKmToNwsGeometry(pin.lat, pin.lon, alert.geometry)
   return km != null && km <= nearbyKm
+}
+
+// Keep a retained national polygon available for browsing without treating
+// it as a current local observation. A conflicting empty check is uncertain.
+export function mergePointWarnings(
+  local: NWSAlertDetail[], national: NWSAlertDetail[],
+  pin: { lat: number; lon: number } | null, retained: boolean,
+) {
+  const keys = new Set(local.flatMap(pointConfirmationKeys))
+  const current = selectActiveAlerts(retained ? local : [...local, ...national])
+  const previous = retained ? national.filter(a => !pointConfirmationKeys(a).some(key => keys.has(key))) : []
+  if (!current.length && previous.some(a => isLocalWarning(a, pin))) {
+    throw new Error('Local and retained warnings conflict')
+  }
+  // A revision can expand an event to new zones. Do not convert the loss
+  // of a previously confirmed segment into a report of zero matches.
+  const currentKeys = new Set(current.flatMap(pointConfirmationKeys))
+  if (pin && local.some(a => !pointConfirmationKeys(a).some(key => currentKeys.has(key))) &&
+      !current.some(a => matchProtectedPlace(pin.lat, pin.lon, a, keys).covered)) {
+    throw new Error('Local warning coverage changed')
+  }
+  return { records: [...current, ...previous], current, previous, keys }
 }
 
 export function splitLocalWarnings(

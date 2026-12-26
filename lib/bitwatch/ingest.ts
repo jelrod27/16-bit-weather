@@ -1,3 +1,5 @@
+import { matchingActivity, publishActivity } from '@/lib/warnings/activity-publication'
+import type { ActivitySnapshot } from '@/lib/warnings/activity'
 import { selectActiveAlerts } from '@/lib/warnings/active-alerts'
 import { createHash } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -31,7 +33,7 @@ export const SOURCE_MESSAGE_RETENTION_DAYS = 30
 /** Ended events stay long enough for /warnings/[id] links in sent emails to resolve. */
 export const ENDED_EVENT_RETENTION_DAYS = 60
 
-export type BitwatchFreshness = 'fresh' | 'delayed' | 'unavailable'
+export type BitwatchFreshness = 'fresh' | 'retained' | 'delayed' | 'unavailable'
 
 export type IngestRunResult = {
   ok: boolean
@@ -231,10 +233,44 @@ async function expireStaleActiveEvents(
   const keep = new Set(keepIds)
   const staleIds = (await listActiveWarningEventIds(supabase, pageSize)).filter((id) => !keep.has(id))
 
-  for (const chunk of chunkIdsForPostgrestInFilter(staleIds)) {
+  await endActiveEvents(supabase, staleIds, nowIso, 'reconciled')
+}
+
+// An empty feed cannot establish cancellation. Only end rows where every
+// stored segment has independently reached its end or expiry. Scan before
+// updating so pagination cannot skip rows as the active set shrinks.
+async function reconcileEmptySnapshot(
+  supabase: SupabaseClient<Database>, nowMs: number, nowIso: string,
+): Promise<boolean> {
+  const expired: string[] = []
+  let survivors = false
+  const pageSize = 100
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await supabase.from('bitwatch_warning_events')
+      .select('id,display').eq('status', 'active').order('id', { ascending: true })
+      .range(from, from + pageSize - 1)
+    if (error || !data) throw new Error(error?.message ?? 'Missing active event page')
+    for (const { id, display } of data as unknown as Array<{ id: string; display: WarningDisplay }>) {
+      if (display && displaySegments(display).every(segment =>
+        Date.parse(segment.expires) <= nowMs || Date.parse(segment.ends) <= nowMs)) {
+        expired.push(id)
+      } else {
+        survivors = true
+      }
+    }
+    if (data.length < pageSize) break
+  }
+  await endActiveEvents(supabase, expired, nowIso, 'expired')
+  return survivors
+}
+
+async function endActiveEvents(
+  supabase: SupabaseClient<Database>, ids: string[], nowIso: string, reason: 'expired' | 'reconciled',
+): Promise<void> {
+  for (const chunk of chunkIdsForPostgrestInFilter(ids)) {
     const { error: updateError } = await supabase
       .from('bitwatch_warning_events')
-      .update({ status: 'ended', ended_reason: 'reconciled', updated_at: nowIso } as never)
+      .update({ status: 'ended', ended_reason: reason, updated_at: nowIso } as never)
       .eq('status', 'active')
       .in('id', chunk)
     if (updateError) throw new Error(updateError.message)
@@ -354,7 +390,8 @@ export async function runBitwatchIngest(
   try {
     const start = overlapStartIso(state?.watermark_sent ?? null, nowMs)
     const collection = await fetchNwsAlertPages(harmWarningCollectionUrl(start))
-    const active = await fetchActiveAlertsDetail()
+    let sourceAt: string | null = null
+    const active = await fetchActiveAlertsDetail({ onCollection: time => { sourceAt = time } })
     const folded = reconcileWithActiveSnapshot(foldSourceMessages(collection), active, nowMs)
     const activeEvents = [...folded.values()].filter(event => event.status === 'active')
     const foldedIds = [...folded.keys()]
@@ -375,7 +412,10 @@ export async function runBitwatchIngest(
       if (error) throw new Error(error.message)
     }
 
-    if (active.length > 0 && foldedIds.length > 0) {
+    let storedSurvivors = false
+    if (active.length === 0) {
+      storedSurvivors = await reconcileEmptySnapshot(supabase, nowMs, nowIso)
+    } else if (foldedIds.length > 0) {
       // `id=not.in.(...)` puts every keep-alive ID on the URL. A national
       // snapshot is tens of thousands of characters, Kong returns 400, and
       // ingest never writes last_success_at. Diff active rows in JS and
@@ -388,11 +428,17 @@ export async function runBitwatchIngest(
       collection.map((item) => item.sent),
     )
 
+    // An empty, validated collection can represent zero. If the independent
+    // message feed still has unexpired events, keep them and withhold totals.
+    const retained = storedSurvivors || (active.length === 0 && activeEvents.length > 0)
+    const activity = publishActivity(activeEvents.flatMap(e => displaySegments(e.display)), nowIso, retained ? null : sourceAt)
+
     // Persist success before source messages. The desk only needs warning
     // events + last_success_at; a fat message upsert must not block freshness.
     const { error: doneError } = await supabase.from('bitwatch_ingest_state').upsert(
       {
         id: INGEST_ID,
+        activity: { ...activity, retained },
         watermark_sent: watermark,
         last_success_at: nowIso,
         last_error: null,
@@ -468,41 +514,73 @@ export async function loadCanonicalActiveAlerts(
   supabase: SupabaseClient<Database>,
   nowMs = Date.now(),
   { harmOnly = false }: { harmOnly?: boolean } = {},
-): Promise<{ alerts: NWSAlertDetail[]; freshness: BitwatchFreshness; observedAt: string | null } | null> {
+): Promise<{ alerts: NWSAlertDetail[]; freshness: BitwatchFreshness; observedAt: string | null; confirmedAlerts?: NWSAlertDetail[]; activity?: ActivitySnapshot } | null> {
   const { data: state, error: stateError } = await supabase
     .from('bitwatch_ingest_state')
-    .select('last_success_at, last_error')
+    .select(harmOnly ? 'last_success_at, last_error, retained:activity->>retained' : 'last_success_at, last_error, activity')
     .eq('id', INGEST_ID)
     .maybeSingle()
 
   if (stateError) return null
 
-  const successAt = (state as { last_success_at?: string | null } | null)?.last_success_at ?? null
+  const snapshot = state as {
+    last_success_at?: string | null
+    activity?: ActivitySnapshot & { retained?: boolean }
+    retained?: string
+  } | null
+  const successAt = snapshot?.last_success_at
   if (!successAt) return null
-  const age = nowMs - new Date(successAt).getTime()
+  const observedMs = Date.parse(successAt)
+  const age = nowMs - observedMs
   if (!Number.isFinite(age)) return null
 
+  // The harm-only monitor reads one flag instead of the full national rollup.
+  const publication = harmOnly ? undefined : snapshot.activity
+  const checkWrites = !!publication || (harmOnly && snapshot.retained != null)
+  // A concurrent write is different from an absent cache. Hold delivery
+  // state while publication finishes, even if a retry would return zero.
+  const inconsistent = harmOnly ? { alerts: [], freshness: 'unavailable' as const, observedAt: null } : null
+  const confirmed = new Set<NWSAlertDetail>()
+  let hasRetainedRows = harmOnly ? snapshot.retained === 'true' : publication?.retained === true
   const alerts: NWSAlertDetail[] = []
   for (let from = 0; ; from += ACTIVE_EVENT_SCAN_PAGE_SIZE) {
     const query = supabase
       .from('bitwatch_warning_events')
-      .select('display')
+      .select(checkWrites ? 'display,updated_at' : 'display')
       .eq('status', 'active')
     if (harmOnly) query.filter('event', 'imatch', HARM_WARNING_EVENT_PATTERN)
     const { data, error } = await query.order('id', { ascending: true })
       .range(from, from + ACTIVE_EVENT_SCAN_PAGE_SIZE - 1)
     if (error || !data) return null
-    for (const { display } of data as unknown as Array<{ display: WarningDisplay }>) {
+    for (const { display, updated_at } of data as unknown as Array<{ display: WarningDisplay; updated_at: string }>) {
       if (!display?.id) return null
-      alerts.push(...displaySegments(display))
+      const segments = displaySegments(display)
+      if (checkWrites) {
+        const writtenMs = Date.parse(updated_at)
+        // An incomplete ingest can intentionally retain earlier warnings.
+        // Never combine a newer write or an unknown timestamp with this read.
+        if (!Number.isFinite(writtenMs) || writtenMs > observedMs) return inconsistent
+        if (writtenMs < observedMs) {
+          if (!hasRetainedRows && publication?.complete !== false) return inconsistent
+          hasRetainedRows = true
+        } else if (harmOnly && hasRetainedRows) {
+          // On an empty active feed, only the independent message stream
+          // writes live rows at this ingest's timestamp.
+          for (const segment of segments) confirmed.add(segment)
+        }
+      }
+      alerts.push(...segments)
     }
     if (data.length < ACTIVE_EVENT_SCAN_PAGE_SIZE) break
   }
 
+  const current = selectActiveAlerts(alerts, nowMs)
   return {
-    alerts: selectActiveAlerts(alerts, nowMs),
-    freshness: age <= FRESH_MS ? 'fresh' : 'delayed',
-    observedAt: successAt,
+    alerts: current,
+    ...(harmOnly && hasRetainedRows ? { confirmedAlerts: current.filter(alert => confirmed.has(alert)) } : {}),
+    ...(publication && !hasRetainedRows ? { activity: matchingActivity(publication, successAt, alerts, current) } : {}),
+    freshness: age > FRESH_MS ? 'delayed' : hasRetainedRows ? 'retained' : 'fresh',
+    observedAt: hasRetainedRows ? null : successAt,
   }
 }
 

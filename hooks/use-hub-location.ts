@@ -25,7 +25,7 @@ export function useHubLocation(weather: WeatherData | null): HubUserLocation | n
   const hasCoords = lat != null && lon != null;
 
   const point = label ? parseCoordinateLabel(label) : undefined;
-  const { data: geocoded } = useRemoteData<Coords | null>({
+  const { data: geocoded } = useRemoteData<(Coords & { query: string }) | null>({
     // Only geocode when the weather payload arrived without coordinates.
     key: label && !hasCoords && point === undefined ? `geocode:${label.toLowerCase().trim()}` : null,
     cacheTtlMs: GEOCODE_CACHE_TTL_MS,
@@ -45,13 +45,16 @@ export function useHubLocation(weather: WeatherData | null): HubUserLocation | n
       const first = Array.isArray(body) ? body[0] : body;
       if (first?.lat == null || first?.lon == null) return null;
 
-      return { lat: first.lat, lon: first.lon };
+      // Warning Center uses this same cache key and checks the result's label.
+      return { lat: first.lat, lon: first.lon, query: (label ?? '').toLowerCase() };
     },
   });
 
   if (!label) return null;
 
-  const coords: Coords | null = hasCoords ? { lat, lon } : point === undefined ? geocoded : point;
+  const coords: Coords | null = hasCoords ? { lat, lon } : point === undefined
+    ? (geocoded?.query === label.toLowerCase() ? geocoded : null)
+    : point;
   if (!coords) return null;
 
   return {

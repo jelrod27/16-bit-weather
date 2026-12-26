@@ -79,6 +79,7 @@ export async function processGuestPlace(
   hooks: SevereMonitorHooks,
   nowcastWet: (lat: number, lon: number) => Promise<boolean>,
   previousIds: string[] | null,
+  partial = false,
 ): Promise<void> {
   const prefs: HazardDeliveryPrefs = hazardPrefsFrom(subscriber)
   const currentAlerts = coveringAlerts(
@@ -108,6 +109,15 @@ export async function processGuestPlace(
     if (delivered && (phase === 'new' || phase === 'upgrade')) {
       result.guestNewAlerts += 1
     }
+  }
+
+  // Partial coverage can establish a new warning, never an end or all-clear.
+  if (partial) {
+    const preserved = [...new Set([...(previousIds ?? []), ...currentIds])]
+    if (currentIds.length && shouldSaveMonitorState(previousIds, preserved)) {
+      await saveGuestMonitorState(supabase, subscriber.id, preserved)
+    }
+    return
   }
 
   for (const prevId of previousIds ?? []) {

@@ -96,6 +96,21 @@ it('decodes signed storage as unsigned offsets and ignores duplicates and low qu
   expect(() => decodeGlm(bytes, start)).toThrow('Incomplete')
 })
 
+it('retains only pilot detections in the scan cache, including its edges', () => {
+  const fields = fakeScan(start)
+  const bytes = new ArrayBuffer(1)
+  fields.flash_lon = [-125, -81, -81, -66]
+  fields.flash_lat = [24, 28, 28, 50]
+  expect(decodeGlm(bytes, start)).toEqual([[start + 11000, -125, 24], [start + 3000, -66, 50]])
+
+  // The duplicate of the first ID stays excluded even when its first location is outside.
+  fields.flash_lat[0] = 23
+  fields.flash_lon[3] = -65
+  expect(decodeGlm(bytes, start)).toEqual([])
+  fields.flash_quality_flag.fill(1)
+  expect(decodeGlm(bytes, start)).toBeNull()
+})
+
 function request(time: number, bbox = '-82,27,-80,29') {
   return GET(new NextRequest('http://localhost/api/radar/flashes?end=' + time + '&bbox=' + bbox))
 }

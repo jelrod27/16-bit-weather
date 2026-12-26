@@ -127,3 +127,54 @@ it('preserves the linked warning through initial geocoding but resets it for a n
   rerender()
   await waitFor(() => expect(result.current.selected).toEqual(local))
 })
+
+it('honors Back to a linked alert without overriding manual selections between navigations', async () => {
+  params = new URLSearchParams('alert=remote')
+  mockPin = shasta
+  global.fetch = jest.fn(async (input: RequestInfo | URL) => response(String(input).includes('point=') ? [local] : [remote]))
+  const { result, rerender } = renderHook(() => useWarningsDesk())
+  await waitFor(() => expect(result.current.selected?.id).toBe('remote'))
+  act(() => result.current.setSelectedId('local'))
+  rerender()
+  expect(result.current.selected?.id).toBe('local')
+  params = new URLSearchParams()
+  rerender()
+  params = new URLSearchParams('alert=remote')
+  rerender()
+  expect(result.current.selected?.id).toBe('remote')
+  params = new URLSearchParams('alert=local')
+  rerender()
+  expect(result.current.selected?.id).toBe('local')
+})
+
+it.each([false, true])('keeps retained national polygons out of current pin coverage (point match=%s)', async confirmed => {
+  mockPin = shasta
+  params = new URLSearchParams()
+  const retained = { ...local, id: 'earlier', instruction: 'Retained',
+    geometry: { type: 'Polygon', coordinates: [[[-123, 41], [-122, 41], [-122, 42], [-123, 42], [-123, 41]]] } }
+  global.fetch = jest.fn(async (input: RequestInfo | URL) => String(input).includes('point=')
+    ? response(confirmed ? [local] : [])
+    : { ok: true, json: async () => ({ alerts: [retained], freshness: 'retained' }) } as Response)
+  const { result } = renderHook(() => useWarningsDesk())
+  await waitFor(() => expect(result.current.retained).toBe(true))
+  await waitFor(() => expect(result.current.pointCoverage).toBe(confirmed ? 'supported' : 'unavailable'))
+  expect(result.current.onYou).toEqual(confirmed ? [local] : [])
+  expect(result.current.elsewhere).toEqual(confirmed ? [] : [retained])
+})
+
+it('reports uncertain coverage when a newer geometry-free revision changes the confirmed zone set', async () => {
+  mockPin = shasta
+  const expanded = { ...local, id: 'expanded', sent: '2026-01-01T01:10:00Z', ugc: ['CAZ082', 'CAZ083'] }
+  global.fetch = jest.fn(async input => response(String(input).includes('point=') ? [local] : [expanded]))
+  const { result } = renderHook(() => useWarningsDesk())
+  await waitFor(() => expect(result.current.pointCoverage).toBe('unavailable'))
+})
+
+it('keeps independently confirmed instructions when another event changes scope', async () => {
+  mockPin = shasta
+  const expanded = { ...local, id: 'expanded', sent: '2026-01-01T01:10:00Z', ugc: ['CAZ082', 'CAZ083'] }
+  const tornado = { ...local, id: 'tor', warningEventId: 'tor', event: 'Tornado Warning' }
+  global.fetch = jest.fn(async input => response(String(input).includes('point=') ? [local, tornado] : [expanded]))
+  const { result } = renderHook(() => useWarningsDesk())
+  await waitFor(() => expect(result.current.onYou).toEqual([tornado]))
+})

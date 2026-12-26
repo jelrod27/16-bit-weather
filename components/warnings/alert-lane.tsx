@@ -1,9 +1,9 @@
 'use client'
 
-import { memo, useEffect, useRef, useState } from 'react'
+import { Fragment, memo, useEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
 import type { NWSAlertDetail } from '@/lib/services/nws-alerts-service'
-import { warningDeskScore } from '@/lib/bitwatch/priority'
+import { AlertTiming } from './alert-timing'
 import { formatWarningTimeLeft } from '@/lib/warnings/nws-parameters'
 
 export const INITIAL_VISIBLE_ALERTS = 30
@@ -58,28 +58,38 @@ export const AlertLane = memo(function AlertLane({
       ) : (
         <>
           {visibleAlerts.map((a, index) => (
-            <button
-              ref={(el) => {
-                alertButtonRefs.current[index] = el
-              }}
-              type="button"
-              key={a.id}
-              onClick={() => onSelect(a.id)}
-              className={cn(
-                'w-full text-left rounded-lg border p-3 font-mono text-xs transition-colors',
-                a.id === selectedId
-                  ? 'border-amber-500/60 bg-amber-500/10'
-                  : 'border-border bg-card/40 hover:bg-card/70',
+            <Fragment key={a.id}>
+              <button
+                ref={(el) => {
+                  alertButtonRefs.current[index] = el
+                }}
+                type="button"
+                onClick={() => onSelect(a.id)}
+                className={cn(
+                  'w-full text-left rounded-lg border p-3 font-mono text-xs transition-colors',
+                  a.id === selectedId
+                    ? 'border-amber-500/60 bg-amber-500/10'
+                    : 'border-border bg-card/40 hover:bg-card/70',
+                )}
+              >
+                <div className="flex flex-wrap justify-between gap-2">
+                  <span className="font-bold text-sm">{a.event}</span>
+                  <span className="text-muted-foreground shrink-0">
+                    {a.expires && 'Expires · ' + formatWarningTimeLeft(a.expires)}
+                  </span>
+                </div>
+                <span className={cn('text-muted-foreground block mt-1', title === 'On you' ? 'line-clamp-3' : 'truncate')}>{a.areaDesc}</span>
+                {title === 'On you' && <AlertTiming alert={a} compact />}
+              </button>
+              {title === 'On you' && a.instruction && (
+                <details className="text-sm">
+                  <summary className="cursor-pointer min-h-11 py-3 font-semibold text-primary">
+                    Read official instructions<span className="sr-only"> for {a.event} in {a.areaDesc}</span>
+                  </summary>
+                  <p className="whitespace-pre-wrap leading-relaxed pb-3">{a.instruction}</p>
+                </details>
               )}
-            >
-              <div className="flex justify-between gap-2">
-                <span className="font-bold text-sm">{a.event}</span>
-                <span className="text-muted-foreground shrink-0">
-                  {warningDeskScore(a).toFixed(1)} · {formatWarningTimeLeft(a.expires)}
-                </span>
-              </div>
-              <p className="text-muted-foreground truncate mt-1">{a.areaDesc}</p>
-            </button>
+            </Fragment>
           ))}
           {remainingCount > 0 ? (
             <button

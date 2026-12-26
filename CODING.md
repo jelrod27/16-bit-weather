@@ -58,11 +58,14 @@ npx playwright test tests/e2e/weather-app.spec.ts
 npx playwright test --project=chromium
 
 # Linting and validation
+npm run lint:cached
 npm run lint
 npm run typecheck
 npm run validate:pr
 npm run lighthouse
 ```
+
+Use `npm run lint:cached` for repeated checks while editing. ESLint reuses results for unchanged file contents and configuration in each worktree. Run `npm run lint` before review and after route or plugin changes because rules can depend on other files. CI runs the uncached command.
 
 Run targeted tests for the area you touched. Use broader validation when changing shared logic, routing, weather behavior, auth, API routes, layout, or user-facing flows.
 

@@ -30,16 +30,20 @@ type PointKeyCache = Map<string, Promise<Set<string>>>
 
 async function loadHarmAlerts(
   supabase: SupabaseClient<Database>,
-): Promise<NWSAlertDetail[]> {
+): Promise<{ alerts: NWSAlertDetail[]; partial: boolean }> {
   try {
     const canonical = await loadCanonicalActiveAlerts(supabase, undefined, { harmOnly: true })
+    if (canonical?.freshness === 'unavailable') return { alerts: [], partial: true }
+    if (canonical?.freshness === 'retained') {
+      return { alerts: filterSevereMonitorAlerts(canonical.confirmedAlerts ?? []), partial: true }
+    }
     if (canonical?.freshness === 'fresh') {
-      return filterSevereMonitorAlerts(canonical.alerts)
+      return { alerts: filterSevereMonitorAlerts(canonical.alerts), partial: false }
     }
   } catch (error) {
     console.error('[bitwatch-monitor] canonical load failed', error)
   }
-  return filterSevereMonitorAlerts(await fetchHarmWarningAlerts())
+  return { alerts: filterSevereMonitorAlerts(await fetchHarmWarningAlerts()), partial: false }
 }
 
 async function pointActiveKeysForPin(
@@ -113,13 +117,19 @@ export async function runSevereAlertMonitor(
     ...guests.map((guest) => pointKey(guest.latitude, guest.longitude)),
   ]).size
 
-  let nationalAlerts: NWSAlertDetail[]
+  let snapshot: Awaited<ReturnType<typeof loadHarmAlerts>>
   try {
-    nationalAlerts = await loadHarmAlerts(supabase)
+    snapshot = await loadHarmAlerts(supabase)
   } catch (error) {
     const msg = error instanceof Error ? error.message : 'NWS fetch failed'
     result.errors.push(`national: ${msg}`)
     return result
+  }
+
+  const { alerts: nationalAlerts, partial } = snapshot
+  if (partial) {
+    result.errors.push('national: incomplete snapshot, retained warnings awaiting verification')
+    if (!nationalAlerts.length) return result
   }
 
   const [accountStates, guestStates] = await Promise.all([
@@ -161,6 +171,7 @@ export async function runSevereAlertMonitor(
         hooks,
         nowcastWet,
         previousIds,
+        partial,
       )
     } catch (error) {
       const msg = error instanceof Error ? error.message : 'subscription monitor failed'
@@ -189,6 +200,7 @@ export async function runSevereAlertMonitor(
         hooks,
         nowcastWet,
         previousIds,
+        partial,
       )
     } catch (error) {
       const msg = error instanceof Error ? error.message : 'guest monitor failed'
