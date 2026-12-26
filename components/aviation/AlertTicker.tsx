@@ -40,7 +40,8 @@ function severityStyle(severity: AviationAlert['severity']): CSSProperties {
 
 export default function AlertTicker({ alerts, isLoading = false }: AlertTickerProps) {
   const themeClasses = themeTokens.weather;
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const [position, setPosition] = useState(0);
+  const currentIndex = position < alerts.length ? position : 0;
   const [displayText, setDisplayText] = useState('');
   const [isTyping, setIsTyping] = useState(true);
   const advanceTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -79,7 +80,7 @@ export default function AlertTicker({ alerts, isLoading = false }: AlertTickerPr
 
         // Move to next alert after a pause
         advanceTimeoutRef.current = setTimeout(() => {
-          setCurrentIndex((prev) => (prev + 1) % alerts.length);
+          setPosition((currentIndex + 1) % alerts.length);
         }, 4000);
       }
     }, 50);
