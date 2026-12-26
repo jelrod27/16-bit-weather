@@ -16,15 +16,12 @@ async function stubStargazerRoutes(page: Page): Promise<void> {
 
 test.beforeEach(async ({ page }) => {
   await stubStargazerRoutes(page);
-  await page.goto('/stargazer', { waitUntil: 'domcontentloaded' });
 });
 
-test('renders the Stargazer Command Center shell', async ({ page }) => {
+test('renders the Stargazer Command Center and location search', async ({ page }) => {
+  await page.goto('/stargazer', { waitUntil: 'domcontentloaded' });
   await expect(page).toHaveTitle(/Stargazer/i);
   await expect(page.getByTestId('stargazer-page-title')).toBeVisible({ timeout: 30000 });
-});
-
-test('exposes the location search form', async ({ page }) => {
   const search = page.getByTestId('stargazer-location-search').first();
   await expect(search).toBeVisible({ timeout: 30000 });
   await expect(page.getByTestId('stargazer-location-go').first()).toBeVisible({ timeout: 30000 });

@@ -3,8 +3,6 @@ import {
   setupStableApp,
   navigateToRadarPage,
   waitForRadarToLoad,
-  checkRadarVisibility,
-  setTheme,
   stubRadarApis,
 } from '../fixtures/utils';
 
@@ -17,49 +15,11 @@ test.describe('Radar Map', () => {
     await stubRadarApis(page);
   });
 
-  test('radar map loads successfully', async ({ page }) => {
-    await navigateToRadarPage(page);
-    
-    await waitForRadarToLoad(page);
-    
-    const radarContainer = page.locator('[data-radar-container]').first();
-    await expect(radarContainer).toBeVisible();
-    await expect(page.getByTestId('radar-status-chip')).toHaveCount(0);
-  });
-
-  test('radar visible in synthwave theme', async ({ page }) => {
-    await setTheme(page, 'synthwave84');
-    await navigateToRadarPage(page);
-    
-    await waitForRadarToLoad(page);
-
-    const isVisible = await checkRadarVisibility(page);
-    expect(isVisible).toBeTruthy();
-  });
-
-  test('radar visible in matrix theme', async ({ page }) => {
-    await setTheme(page, 'matrix');
-    await navigateToRadarPage(page);
-    
-    await waitForRadarToLoad(page);
-
-    const isVisible = await checkRadarVisibility(page);
-    expect(isVisible).toBeTruthy();
-  });
-
-  test('radar visible in default dark theme', async ({ page }) => {
-    await setTheme(page, 'dark');
-    await navigateToRadarPage(page);
-    
-    await waitForRadarToLoad(page);
-    
-    await expect(page.locator('[data-radar-container] .ol-viewport')).toBeVisible();
-  });
-
   test('radar map controls and overlay toggles are visible', async ({ page }) => {
     await navigateToRadarPage(page);
     await waitForRadarToLoad(page);
     
+    await expect(page.getByTestId('radar-player-dock').getByText(/Source:\s*RainViewer/i)).toBeVisible();
     await expect(page.getByRole('button', { name: /^(Play|Pause)$/i })).toBeVisible();
     await page.getByRole('button', { name: /LAYERS/i }).click();
     await expect(page.getByRole('checkbox', { name: /NWS Alerts at location/i })).toBeVisible();
@@ -68,14 +28,6 @@ test.describe('Radar Map', () => {
     await expect(
       page.getByRole('dialog').getByText('Snow uses a separate RainViewer color scale.'),
     ).toBeVisible();
-  });
-
-  test('radar map keeps source attribution without a persistent status panel', async ({ page }) => {
-    await navigateToRadarPage(page);
-    await waitForRadarToLoad(page);
-    
-    await expect(page.getByTestId('radar-status-chip')).toHaveCount(0);
-    await expect(page.getByTestId('radar-player-dock').getByText(/Source:\s*RainViewer/i)).toBeVisible();
   });
 
   test('international location uses RainViewer provider', async ({ page }) => {

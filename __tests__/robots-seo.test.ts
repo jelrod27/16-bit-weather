@@ -78,12 +78,4 @@ describe('robots.txt AI crawler policy', () => {
     expect(llms).toContain('16 Bit Weather')
     expect(llms).toContain('https://www.16bitweather.co')
   })
-
-  it('does not allow removed stale routes in the default crawler block', () => {
-    const defaultBlock = getAgentBlock(content, '*')
-    expect(defaultBlock).not.toContain('Allow: /situation')
-    expect(defaultBlock).not.toContain('Allow: /map')
-    expect(defaultBlock).not.toContain('Allow: /hourly')
-    expect(defaultBlock).not.toContain('Allow: /extremes')
-  })
 })

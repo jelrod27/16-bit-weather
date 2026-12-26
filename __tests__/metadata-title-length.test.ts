@@ -69,35 +69,28 @@ describe('static route metadata fits a search result', () => {
     expect(layouts).toContain('severe/layout.tsx')
   })
 
-  it.each(layouts)('%s has a title that survives the brand suffix', async (relativePath) => {
-    const mod = (await import(`@/app/${relativePath.replace(/\.tsx$/, '')}`)) as {
-      metadata?: Metadata
+  it.each(layouts)('%s fits the title and description limits', async (relativePath) => {
+    const { metadata } = (await import(`@/app/${relativePath.replace(/\.tsx$/, '')}`)) as {
+      metadata: Metadata
     }
-    const title = mod.metadata?.title
-    if (title == null) return
+    const { title, description } = metadata
+    if (title == null && description == null) {
+      // Robots-only layouts are intentionally absent from search results.
+      expect(metadata.robots).toMatchObject({ index: false })
+      return
+    }
 
+    expect.hasAssertions()
     if (typeof title === 'string') {
       expect(title.length).toBeLessThanOrEqual(MAX_SEGMENT_TITLE)
       expect(title).not.toContain('16 Bit Weather')
       expect(title).not.toContain('16-Bit Weather')
-      return
-    }
-
-    // Only the root layout defines the template, and its default is rendered
-    // without the suffix, so it gets the full 60 characters.
-    if ('template' in title && title.template) {
+    } else if (title && 'template' in title && title.template) {
       expect(title.template).toBe(`%s${BRAND_SUFFIX}`)
-      expect(String(title.default).length).toBeLessThanOrEqual(MAX_RENDERED_TITLE)
+      expect(('default' in title ? title.default : title.absolute).length).toBeLessThanOrEqual(MAX_RENDERED_TITLE)
     }
-  })
-
-  it.each(layouts)('%s has a description Google will not truncate', async (relativePath) => {
-    const mod = (await import(`@/app/${relativePath.replace(/\.tsx$/, '')}`)) as {
-      metadata?: Metadata
+    if (typeof description === 'string') {
+      expect(description.length).toBeLessThanOrEqual(MAX_DESCRIPTION)
     }
-    const description = mod.metadata?.description
-    if (typeof description !== 'string') return
-
-    expect(description.length).toBeLessThanOrEqual(MAX_DESCRIPTION)
   })
 })

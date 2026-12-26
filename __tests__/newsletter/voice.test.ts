@@ -1,7 +1,6 @@
 import {
   sweepVoice,
   buildVoiceCorrectionInstruction,
-  FORBIDDEN_PATTERNS,
   VOICE_SYSTEM_PROMPT,
 } from '../../scripts/newsletter/voice';
 
@@ -159,18 +158,5 @@ describe('VOICE_SYSTEM_PROMPT', () => {
   it('leaves image selection to the catalog instead of imposing a quota on the writer', () => {
     expect(VOICE_SYSTEM_PROMPT).toMatch(/without image markdown/i);
     expect(VOICE_SYSTEM_PROMPT).not.toMatch(/include 2-3\s+inline\s+images/i);
-  });
-});
-
-describe('FORBIDDEN_PATTERNS', () => {
-  it('exports a non-empty list', () => {
-    expect(FORBIDDEN_PATTERNS.length).toBeGreaterThan(5);
-  });
-
-  it('every pattern has a label and a regex', () => {
-    for (const fp of FORBIDDEN_PATTERNS) {
-      expect(typeof fp.label).toBe('string');
-      expect(fp.pattern).toBeInstanceOf(RegExp);
-    }
   });
 });

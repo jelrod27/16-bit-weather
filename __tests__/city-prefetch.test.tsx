@@ -32,12 +32,21 @@ it('retains crawlable city anchors and disables prefetch on secondary links', ()
   }
 })
 
+const mockAuth = jest.fn(() => ({ isInitialized: true, user: null }))
 jest.mock('@/lib/auth', () => ({
-  useAuth: () => ({ isInitialized: true, user: null }),
+  useAuth: () => mockAuth(),
 }))
 
 it('keeps the signed-out navigation link clickable without prefetching auth', async () => {
   const { default: AuthButton } = await import('@/components/auth/auth-button')
   const doc = new DOMParser().parseFromString(renderToStaticMarkup(<AuthButton />), 'text/html')
   expect(doc.querySelector('a[href="/auth"]')?.getAttribute('data-prefetch')).toBe('false')
+})
+
+it('names the disabled account control while the session loads', async () => {
+  const { default: AuthButton } = await import('@/components/auth/auth-button')
+  mockAuth.mockReturnValueOnce({ isInitialized: false, user: null })
+  const container = document.createElement('div')
+  container.innerHTML = renderToStaticMarkup(<AuthButton />)
+  expect(container.querySelector('button:disabled')).toHaveAccessibleName('Loading account')
 })

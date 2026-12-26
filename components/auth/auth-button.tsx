@@ -36,7 +36,7 @@ export default function AuthButton() {
   // Show loading spinner only when not initialized
   if (!isInitialized) {
     return (
-      <Button variant="outline" size="sm" disabled className="min-w-[80px]">
+      <Button variant="outline" size="sm" disabled aria-label="Loading account" className="min-w-[80px]">
         <div className="animate-spin rounded-full h-3 w-3 border-b border-current" />
       </Button>
     )
