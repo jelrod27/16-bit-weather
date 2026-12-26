@@ -5,6 +5,8 @@
  * or point-based queries for the warnings command center.
  */
 
+import { activityMode } from '@/lib/warnings/activity-mode'
+import type { ActivitySnapshot } from '@/lib/warnings/activity'
 import { selectActiveAlerts } from '@/lib/warnings/active-alerts'
 import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
@@ -44,14 +46,18 @@ const OUTSIDE_NWS = {
 async function loadDetails(input: {
   harm: boolean
   point: { lat: number; lon: number } | null
-}): Promise<{ details: NWSAlertDetail[]; freshness: string; coverage?: AlertsCoverage }> {
+}): Promise<{ details: NWSAlertDetail[]; freshness: string; coverage?: AlertsCoverage; activity?: ActivitySnapshot; checkedAt?: string }> {
   if (input.point) {
     // NWS only answers for US points; anything else is a 400, not an outage.
     if (!isUSLocation(input.point.lat, input.point.lon)) return OUTSIDE_NWS
     try {
-      const live = await fetchActiveAlertsDetail({ point: input.point })
+      let checkedAt: string | undefined
+      const live = await fetchActiveAlertsDetail({
+        point: input.point,
+        onCollection: time => { checkedAt = time ?? undefined },
+      })
       const details = input.harm ? live.filter(isSevereMonitorAlert) : live
-      return { details, freshness: 'live-fallback' }
+      return { details, freshness: 'live-fallback', checkedAt }
     } catch (error) {
       if (error instanceof NwsPointOutOfBoundsError) return OUTSIDE_NWS
       throw error
@@ -61,9 +67,10 @@ async function loadDetails(input: {
   const supabase = createServiceRoleSupabaseClient()
   if (supabase) {
     const canonical = await loadCanonicalActiveAlerts(supabase, undefined, { harmOnly: input.harm })
-    if (canonical?.freshness === 'fresh') {
+    if (canonical?.freshness === 'unavailable') throw new ApiError(503, 'Warning update in progress')
+    if (canonical?.freshness === 'fresh' || canonical?.freshness === 'retained') {
       const details = input.harm ? canonical.alerts.filter(isSevereMonitorAlert) : canonical.alerts
-      return { details, freshness: canonical.freshness }
+      return { details, freshness: canonical.freshness, activity: canonical.activity }
     }
   }
 
@@ -92,7 +99,13 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    let { details, freshness, coverage } = await loadDetails({ harm, point })
+    let { details, freshness, coverage, activity, checkedAt } = await loadDetails({ harm, point })
+    // Summary and map consumers cannot label individual retained warnings.
+    if (freshness === 'retained' && (!detail || geojson)) {
+      return NextResponse.json({ error: 'Current national alerts unavailable' }, {
+        status: 503, headers: { ...rateLimitHeaders, 'Cache-Control': 'private, no-store' },
+      })
+    }
     details = selectActiveAlerts(details)
     const coverageField = coverage ? { coverage } : {}
 
@@ -131,8 +144,13 @@ export async function GET(request: NextRequest) {
     }
 
     if (detail) {
+      const national = !area && !point && !harm
+      const mode = national ? await activityMode() : 'shadow'
       return NextResponse.json(
-        { alerts: details, wis: wisMerged, total: details.length, freshness, ...coverageField },
+        { alerts: details, wis: wisMerged, total: details.length, freshness, ...coverageField,
+          checkedAt,
+          ...(national ? { activityMode: mode } : {}),
+          ...(national && mode !== 'shadow' && activity?.segments === details.length ? { activity } : {}) },
         { headers: { 'Cache-Control': cacheControl, ...rateLimitHeaders } },
       )
     }
@@ -142,6 +160,7 @@ export async function GET(request: NextRequest) {
       { headers: { 'Cache-Control': cacheControl, ...rateLimitHeaders } },
     )
   } catch (error) {
+    if (error instanceof ApiError) throw error
     if (isExpectedUpstreamHttpError(error)) {
       throw new ApiError(502, 'Failed to fetch alerts')
     }

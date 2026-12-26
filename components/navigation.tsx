@@ -24,7 +24,7 @@ import AuthButton from "@/components/auth/auth-button"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { ForecastGlyph } from "@/components/weather/forecast-icon"
-import WISBadge, { useWISScore } from "@/components/wis-badge"
+import USAlertsLink from "@/components/wis-badge"
 import AlertBell from "@/components/alerts/alert-bell"
 
 interface NavigationProps {
@@ -47,7 +47,6 @@ interface NavigationItem {
  * and three-theme support (Dark/Miami/Tron) for the expanded education platform
  */
 export default function Navigation({ weatherLocation, weatherTemperature, weatherUnit }: NavigationProps) {
-  const wis = useWISScore()
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [weatherMenuOpen, setWeatherMenuOpen] = useState(false)
   const toggleWeatherMenu = () => setWeatherMenuOpen(prev => !prev)
@@ -198,9 +197,9 @@ export default function Navigation({ weatherLocation, weatherTemperature, weathe
             })}
           </div>
 
-          {/* Auth Button + WIS Badge - TOP RIGHT */}
+          {/* US alerts and account - TOP RIGHT */}
           <div className="flex items-center space-x-3">
-            <WISBadge wis={wis} />
+            <USAlertsLink />
             <AlertBell />
             <AuthButton />
           </div>
@@ -216,6 +215,7 @@ export default function Navigation({ weatherLocation, weatherTemperature, weathe
           </div>
 
           <div className="flex items-center gap-2">
+            <USAlertsLink onClick={() => setIsMobileMenuOpen(false)} />
             <AlertBell />
           </div>
           <Button
@@ -247,9 +247,6 @@ export default function Navigation({ weatherLocation, weatherTemperature, weathe
               {weatherLocation && weatherTemperature != null && (
                 <p className="px-3 text-sm [overflow-wrap:anywhere]">{weatherLocation} · {Math.round(weatherTemperature)}{weatherUnit}</p>
               )}
-              {wis && <div className="flex items-center justify-between px-3 text-sm">
-                US weather intensity <WISBadge wis={wis} />
-              </div>}
               {/* All main nav items */}
               {allNavItems.map((item) => {
                 const Icon = item.icon
