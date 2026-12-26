@@ -37,6 +37,24 @@ describe('AuthForm', () => {
     mockSignInWithMagicLink.mockReset()
   })
 
+  it('keeps the fallback separate from credentials and toggles in place after hydration', () => {
+    render(<AuthForm mode="signin" next="/weather/london" />)
+    const toggle = screen.getByTestId('auth-more-options-toggle')
+    const fallback = toggle.closest('form')!
+    expect(fallback).toHaveAttribute('action', '/auth')
+    const email = screen.getByPlaceholderText(/enter your email/i)
+    fireEvent.change(email, { target: { value: 'person@example.com' } })
+    expect(Object.fromEntries(new FormData(fallback))).toEqual({
+      mode: 'password', next: '/weather/london',
+    })
+    fireEvent.click(toggle)
+    expect(screen.getByTestId('password-form')).toBeVisible()
+    expect(screen.getByPlaceholderText(/enter your email/i)).toHaveValue('person@example.com')
+    expect(Object.fromEntries(new FormData(fallback))).toEqual({ next: '/weather/london' })
+    fireEvent.click(toggle)
+    expect(screen.getByTestId('magic-link-form')).toBeVisible()
+  })
+
   it('sends a magic link from the default email form', async () => {
     mockSignInWithMagicLink.mockResolvedValue({ data: {}, error: null })
 

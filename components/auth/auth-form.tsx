@@ -21,18 +21,19 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 interface AuthFormProps {
   mode: 'signin' | 'signup'
   initialError?: string
+  passwordSignIn?: boolean
   /** Validated internal path to return to after auth (from ?next=). */
   next?: string
 }
 
-export default function AuthForm({ mode: initialMode, initialError, next }: AuthFormProps) {
+export default function AuthForm({ mode: initialMode, initialError, passwordSignIn = false, next }: AuthFormProps) {
   // Google (75%+ of sign-ins) and magic link are the primary paths; the
   // password form and GitHub live behind "More options". Magic link handles
   // both sign-in and sign-up, so mode only matters for the password form.
   // Deep links to ?mode=signup (and legacy /auth/signup) open the password
   // form so the Sign Up CTA is immediately reachable.
   const [mode, setMode] = useState<'signin' | 'signup'>(initialMode)
-  const [showPasswordForm, setShowPasswordForm] = useState(initialMode === 'signup')
+  const [showPasswordForm, setShowPasswordForm] = useState(initialMode === 'signup' || passwordSignIn)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -315,24 +316,36 @@ export default function AuthForm({ mode: initialMode, initialError, next }: Auth
 
           {/* More options toggle: GitHub + password */}
           <div className="space-y-3">
-            <button
-              type="button"
-              onClick={() => setShowPasswordForm(!showPasswordForm)}
-              data-testid="auth-more-options-toggle"
-              className={`w-full inline-flex items-center justify-center gap-1 text-xs font-mono uppercase tracking-wider hover:underline ${themeClasses.mutedText}`}
+            {/* Until hydration the browser can switch modes itself. Keep credentials
+                outside this GET form and carry only the validated return path. */}
+            <form
+              action="/auth"
+              method="get"
+              onSubmit={(event) => {
+                event.preventDefault()
+                setShowPasswordForm(open => !open)
+              }}
             >
-              {showPasswordForm ? (
-                <>
-                  <ChevronUp className="w-3 h-3" />
-                  Back to sign-in link
-                </>
-              ) : (
-                <>
-                  <ChevronDown className="w-3 h-3" />
-                  More options (password, GitHub)
-                </>
-              )}
-            </button>
+              {!showPasswordForm && <input type="hidden" name="mode" value="password" />}
+              {validatedNext && <input type="hidden" name="next" value={validatedNext} />}
+              <button
+                type="submit"
+                data-testid="auth-more-options-toggle"
+                className={`w-full inline-flex items-center justify-center gap-1 text-xs font-mono uppercase tracking-wider hover:underline ${themeClasses.mutedText}`}
+              >
+                {showPasswordForm ? (
+                  <>
+                    <ChevronUp className="w-3 h-3" />
+                    Back to sign-in link
+                  </>
+                ) : (
+                  <>
+                    <ChevronDown className="w-3 h-3" />
+                    More options (password, GitHub)
+                  </>
+                )}
+              </button>
+            </form>
 
             {showPasswordForm && (
               <Button

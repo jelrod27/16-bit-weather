@@ -10,6 +10,17 @@ test.describe('Auth flow', () => {
     await setupStableApp(page);
   });
 
+  test('opens password sign-in on the first click before JavaScript loads', async ({ page }) => {
+    await page.route('**/_next/static/**/*.js*', route => route.abort());
+    await page.goto('/auth?next=%2Fweather%2Flondon', { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('auth-more-options-toggle').click();
+    await expect(page.getByTestId('password-form')).toBeVisible();
+    await expect(page.locator('#auth-password')).toHaveAttribute('autocomplete', 'current-password');
+    expect(new URL(page.url()).searchParams.get('next')).toBe('/weather/london');
+    await page.getByTestId('auth-more-options-toggle').click();
+    await expect(page.getByTestId('magic-link-form')).toBeVisible();
+  });
+
   test('legacy login route redirects to unified auth page with Google and magic link', async ({ page }) => {
     await page.goto('/auth/login', { waitUntil: 'domcontentloaded' });
     await expect(page).toHaveURL(/\/auth(\?|$)/, { timeout: 15000 });
