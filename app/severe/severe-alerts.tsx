@@ -17,10 +17,10 @@ const SEVERE_KEYWORDS = ['tornado', 'thunderstorm', 'wind', 'hail', 'flood'];
 const SEVERITY_ORDER: Record<string, number> = { Extreme: 0, Severe: 1, Moderate: 2, Minor: 3 };
 
 const severityBadge: Record<string, string> = {
-  Extreme: 'bg-red-500/20 text-red-400 border-red-500/50',
-  Severe: 'bg-orange-500/20 text-orange-400 border-orange-500/50',
-  Moderate: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/50',
-  Minor: 'bg-blue-500/20 text-blue-400 border-blue-500/50',
+  Extreme: 'bg-red-500/20 text-foreground border-red-500/50',
+  Severe: 'bg-orange-500/20 text-foreground border-orange-500/50',
+  Moderate: 'bg-yellow-500/20 text-foreground border-yellow-500/50',
+  Minor: 'bg-blue-500/20 text-foreground border-blue-500/50',
 };
 
 function getTimeRemaining(expires: string): string {
@@ -88,7 +88,7 @@ export default function SevereAlerts() {
   if (alerts.length === 0) {
     return (
       <div className="min-h-[260px] flex flex-col items-center justify-center text-center py-12 border border-border rounded-lg bg-card/30">
-        <p className="text-lg font-mono status-label text-green-400 font-bold">NO MATCHING NWS ALERTS</p>
+        <p className="text-lg font-mono status-label text-foreground font-bold">NO MATCHING NWS ALERTS</p>
         <p className="text-sm font-mono text-muted-foreground mt-2">No current US severe weather alerts returned by this feed.</p>
       </div>
     );

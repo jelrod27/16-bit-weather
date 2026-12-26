@@ -5,7 +5,7 @@ import { useRemoteData } from '@/hooks/useRemoteData';
 import type { WeatherData } from '@/lib/types';
 import type { HubUserLocation } from '@/lib/home/hub-utils';
 
-type Coords = { lat: number; lon: number };
+type Coords = { lat: number; lon: number; country?: string; timezone?: string };
 
 /** Resolved labels change rarely; an hour is plenty and bounds the memory. */
 const GEOCODE_CACHE_TTL_MS = 60 * 60 * 1000;
@@ -40,13 +40,13 @@ export function useHubLocation(weather: WeatherData | null): HubUserLocation | n
       if (!res.ok) throw new Error(`geocoding failed: ${res.status}`);
 
       const body = (await res.json()) as
-        | Array<{ lat?: number; lon?: number }>
-        | { lat?: number; lon?: number };
+        | Array<Partial<Coords>>
+        | Partial<Coords>;
       const first = Array.isArray(body) ? body[0] : body;
       if (first?.lat == null || first?.lon == null) return null;
 
       // Warning Center uses this same cache key and checks the result's label.
-      return { lat: first.lat, lon: first.lon, query: (label ?? '').toLowerCase() };
+      return { lat: first.lat, lon: first.lon, country: first.country, timezone: first.timezone, query: (label ?? '').toLowerCase() };
     },
   });
 

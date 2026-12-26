@@ -310,3 +310,73 @@ test('closes an open mobile menu on same-page US alerts navigation', async ({ pa
   await expect(toggle).toHaveAttribute('aria-expanded', 'false', {timeout: 2500})
   await expect(page.locator('#us-activity')).toBeInViewport()
 })
+
+test('keeps the local warning separate from three independent SPC days and deep-links the forecast map', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 })
+  const requests: string[] = []
+  // Stay close to the live warning fixtures and at least one full minute
+  // from the next 12Z rollover, even if the run starts at 11:59:59 UTC.
+  const now = Math.ceil(Date.now() / 60_000) * 60_000
+  await page.clock.setFixedTime(now)
+  const dayMs = 86_400_000
+  const noon = Math.floor((now - dayMs / 2) / dayMs) * dayMs + dayMs / 2
+  const iso = (t: number) => new Date(t).toISOString()
+  await page.route('**/api/weather/spc-outlook**', route => {
+    const url = new URL(route.request().url())
+    requests.push(url.search)
+    const day = Number(url.searchParams.get('day'))
+    if (day === 2) return route.fulfill({ status: 404, json: { error: 'Missing' } })
+    return route.fulfill({ json: {
+      type: 'FeatureCollection',
+      forecast: {
+        day, scope: 'CONUS', complete: true, version: 1, provider: 'SPC',
+        issued: iso(now - 60000), valid: iso(noon + (day - 1) * dayMs),
+        expires: iso(noon + day * dayMs), displayUntil: iso(noon + dayMs),
+      },
+      features: day === 3 ? [] : [
+        { type: 'Feature', geometry: covering.geometry, properties: { LABEL: 'MRGL' } },
+        { type: 'Feature', geometry: elsewhereCell.geometry, properties: { LABEL: 'HIGH' } },
+      ],
+      noRiskLabel: day === 3 ? 'No Thunderstorms Forecast' : null,
+    } })
+  })
+  const main = page.getByRole('main')
+  await main.getByTestId('warning-pin-input').fill('New York, NY')
+  await main.getByRole('button', { name: 'Set pin' }).click()
+  await dismissWarningTakeoverIfPresent(page)
+  const warning = main.getByTestId('warning-lane-on-you')
+  await expect(warning).toContainText('Tornado Warning')
+  const toggle = main.getByRole('button', { name: /Thunderstorm outlook/ })
+  await toggle.press('Enter')
+  const region = (n: number) => main.getByRole('region', { name: 'Day ' + n, exact: true })
+  await expect(region(1)).toContainText('At your pinMarginal')
+  await expect(region(1)).toContainText('National maximumHigh')
+  await expect(region(2)).toContainText('Outlook unavailable')
+  await expect(region(2).getByRole('link', { name: 'Day 2 map' })).toHaveCount(0)
+  await expect(region(3)).toContainText('No Thunderstorms Forecast')
+  await expect(region(3)).toContainText('No outlined risk at this pin')
+  await expect(warning).toContainText('Tornado Warning')
+  expect(requests.sort()).toEqual([1, 2, 3].map(day => '?day=' + day + '&type=cat'))
+  for (const width of [320, 390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 844 })
+    expect(await main.locator('#spc-days').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+  }
+  let mapUnavailable = true
+  await page.route('**/api/weather/spc-outlook?day=3&type=cat', route => mapUnavailable
+    ? route.fulfill({ status: 503, json: { error: 'Unavailable' } })
+    : route.fallback())
+  await region(3).getByRole('link', { name: 'Day 3 map' }).click()
+  await expect(page).toHaveURL(/severe\?spcDay=3#spc-outlook/)
+  const map = page.locator('#spc-outlook')
+  await expect(map.getByRole('button', { name: 'Day 3' })).toHaveAttribute('aria-pressed', 'true')
+  const retry = map.getByRole('button', { name: 'Retry outlook map' })
+  await expect(retry).toBeVisible()
+  mapUnavailable = false
+  await retry.click()
+  await expect(map.getByText('No Thunderstorms Forecast')).toBeVisible()
+  await expect(retry).toHaveCount(0)
+  await map.getByRole('button', { name: 'Day 1' }).click()
+  await expect(map.getByRole('button', { name: 'Day 1' })).toHaveAttribute('aria-pressed', 'true')
+  await page.goBack()
+  await expect(map.getByRole('button', { name: 'Day 3' })).toHaveAttribute('aria-pressed', 'true')
+})

@@ -10,6 +10,8 @@ export type ActivePin = {
   lat: number
   lon: number
   label: string
+  country?: string
+  timezone?: string
 }
 
 export type ActivePinState = {
@@ -18,7 +20,7 @@ export type ActivePinState = {
   isResolving: boolean
 }
 
-type Coords = { lat: number; lon: number; query: string }
+type Coords = Omit<ActivePin, 'label'> & { query: string }
 
 const GEOCODE_CACHE_TTL_MS = 60 * 60 * 1000
 
@@ -54,16 +56,16 @@ export function useActivePinState(): ActivePinState {
       })
       if (!res.ok) throw new Error(`geocoding failed: ${res.status}`)
       const body = (await res.json()) as
-        | Array<{ lat?: number; lon?: number; name?: string }>
-        | { lat?: number; lon?: number }
+        | Array<Partial<Coords>>
+        | Partial<Coords>
       const first = Array.isArray(body) ? body[0] : body
       if (first?.lat == null || first?.lon == null) return null
-      return { lat: first.lat, lon: first.lon, query }
+      return { lat: first.lat, lon: first.lon, country: first.country, timezone: first.timezone, query }
     },
   })
 
   // A previous result can still be in state until the new lookup starts.
-  const geocoded = point === undefined ? (lookup?.query === query ? lookup : null) : point
+  const geocoded: Omit<ActivePin, 'label'> | null = point === undefined ? (lookup?.query === query ? lookup : null) : point
   const pinState = useMemo<ActivePinState>(() => {
     if (!label) {
       return { pin: null, label: '', isResolving: false }
@@ -72,7 +74,11 @@ export function useActivePinState(): ActivePinState {
       return { pin: null, label, isResolving: point === undefined && (isLoading || startedQuery !== query) }
     }
     return {
-      pin: { lat: geocoded.lat, lon: geocoded.lon, label },
+      pin: {
+        lat: geocoded.lat, lon: geocoded.lon, label,
+        ...(geocoded.country ? { country: geocoded.country } : {}),
+        ...(geocoded.timezone ? { timezone: geocoded.timezone } : {}),
+      },
       label,
       isResolving: false,
     }

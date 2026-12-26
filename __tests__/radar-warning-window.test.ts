@@ -1,5 +1,5 @@
 import { warningFrameMessage } from '@/lib/radar/warning-window'
-import { summarizeOutlook } from '@/hooks/use-spc-day1-summary'
+import { summarizeOutlook } from '@/hooks/use-spc-outlook'
 
 const alert = { effective: '2026-12-13T20:00:00-06:00', ends: '2026-12-13T21:15:00-06:00', expires: '2026-12-14T04:00Z' }
 const end = Date.parse(alert.ends)
@@ -15,11 +15,19 @@ it('hides both future and expired warnings and restores valid frames only while 
 })
 
 it('keeps national, local, no outlined risk, expired and missing responses distinct', () => {
-  const outlook = { features: [{ properties: { LABEL: 'HIGH' } }], expires: alert.expires,
-    pointRisk: { label: 'Marginal', riskCode: 'MRGL', fill: 'green' } }
-  expect(summarizeOutlook(outlook as never, true, now).riskCode).toBe('MRGL')
-  expect(summarizeOutlook(outlook as never, false, now).riskCode).toBe('HIGH')
-  expect(summarizeOutlook({ ...outlook, pointRisk: null } as never, true, now).label).toMatch(/Outside/)
-  expect(summarizeOutlook(outlook as never, true, Date.parse(alert.expires)).label).toMatch(/expired/)
-  expect(summarizeOutlook({} as never, true, now).label).toMatch(/unavailable/)
+  const area = (west: number, LABEL: string) => ({
+    properties: { LABEL }, geometry: { type: 'Polygon', coordinates: [
+      [[west, 35], [west + 5, 35], [west + 5, 40], [west, 40], [west, 35]],
+    ] },
+  })
+  const outlook = { features: [area(-100, 'HIGH'), area(-80, 'MRGL')], forecast: {
+    version: 1, provider: 'SPC', day: 1, complete: true, scope: 'CONUS',
+    issued: alert.effective, valid: alert.effective, expires: alert.expires, displayUntil: alert.expires,
+  } }
+  const pin = { lon: -78, lat: 37, label: 'Virginia' }
+  expect(summarizeOutlook(outlook as never, 1, pin, 'supported', now)).toMatchObject({ national: 'High', local: 'Marginal' })
+  expect(summarizeOutlook(outlook as never, 1, null, 'loading', now)?.local).toBeNull()
+  expect(summarizeOutlook(outlook as never, 1, { ...pin, lon: -90 }, 'supported', now)?.local).toMatch(/No outlined/)
+  expect(summarizeOutlook(outlook as never, 1, pin, 'supported', Date.parse(alert.expires))).toBeNull()
+  expect(summarizeOutlook({} as never, 1, pin, 'supported', now)).toBeNull()
 })

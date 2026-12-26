@@ -9,6 +9,7 @@
  */
 
 import React, { useEffect, useRef, useCallback, useState } from 'react';
+import { fetchWithTimeout } from '@/lib/fetch-with-timeout';
 import { safeStorage } from '@/lib/safe-storage';
 
 import 'ol/ol.css';
@@ -24,7 +25,7 @@ import { Style, Fill, Stroke } from 'ol/style';
 import type { FeatureLike } from 'ol/Feature';
 
 import { CARTO_VOYAGER_XYZ_URL } from '@/lib/maps/carto-basemap';
-import { RISK_LABELS, OUTLOOK_TYPE_LABELS } from '@/lib/services/spc-outlook-service';
+import { RISK_LABELS } from '@/lib/services/spc-outlook-service';
 import type { SPCOutlookDay, SPCOutlookType } from '@/lib/services/spc-outlook-service';
 
 const CONUS_CENTER: [number, number] = [-98.5795, 39.8283];
@@ -43,7 +44,8 @@ function getCachedOutlook(day: SPCOutlookDay, type: SPCOutlookType) {
     const cached = safeStorage.getItem(`${SPC_CACHE_PREFIX}${day}_${type}`);
     if (cached) {
       const parsed = JSON.parse(cached);
-      if (Date.now() < parsed.expiresAt) return parsed.data;
+      if (Date.now() < parsed.expiresAt &&
+        (type !== 'cat' || Date.parse(parsed.data.forecast?.displayUntil) > Date.now())) return parsed.data;
       safeStorage.removeItem(`${SPC_CACHE_PREFIX}${day}_${type}`);
     }
   } catch { /* ignore */ }
@@ -64,6 +66,7 @@ export default function SPCOutlookMap({ day, type }: SPCOutlookMapProps) {
   const mapInstanceRef = useRef<OLMap | null>(null);
   const vectorLayerRef = useRef<VectorLayer<VectorSource> | null>(null);
   const requestIdRef = useRef(0);
+  const [displayUntil, setDisplayUntil] = useState<number | null>(null);
 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -134,11 +137,12 @@ export default function SPCOutlookMap({ day, type }: SPCOutlookMapProps) {
     };
   }, []);
 
-  const fetchOutlook = useCallback(async () => {
+  const fetchOutlook = useCallback(async (retry = false) => {
     const requestId = ++requestIdRef.current;
     if (!mapInstanceRef.current) return;
 
     setIsLoading(true);
+    setDisplayUntil(null);
     setError(null);
     setNoRiskLabel(null);
     setClickedFeature(null);
@@ -149,10 +153,10 @@ export default function SPCOutlookMap({ day, type }: SPCOutlookMapProps) {
     }
 
     try {
-      let data = getCachedOutlook(day, type);
+      let data = retry ? null : getCachedOutlook(day, type);
 
       if (!data) {
-        const res = await fetch(`/api/weather/spc-outlook?day=${day}&type=${type}`);
+        const res = await fetchWithTimeout(`/api/weather/spc-outlook?day=${day}&type=${type}`, { timeoutMs: 15_000, maxRetries: 0 });
         if (!res.ok) throw new Error('Failed to fetch outlook');
         data = await res.json();
         setCachedOutlook(day, type, data);
@@ -161,11 +165,18 @@ export default function SPCOutlookMap({ day, type }: SPCOutlookMapProps) {
       if (requestId !== requestIdRef.current || !mapInstanceRef.current) return;
 
       const map = mapInstanceRef.current;
+      const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 500;
+      if (type === 'cat') {
+        const deadline = Date.parse(data.forecast?.displayUntil);
+        if (data.forecast?.day !== day || !(deadline > Date.now())) throw new Error('Outlook expired');
+        setDisplayUntil(deadline);
+      }
 
       if (!data.features || data.features.length === 0) {
         vectorLayerRef.current = null;
-        setNoRiskLabel(data.noRiskLabel || `No ${OUTLOOK_TYPE_LABELS[type]} risk in current outlook`);
-        map.getView().animate({ center: fromLonLat(CONUS_CENTER), zoom: CONUS_ZOOM, duration: 500 });
+        if (!data.noRiskLabel) throw new Error('Missing outlook geometry');
+        setNoRiskLabel(data.noRiskLabel);
+        map.getView().animate({ center: fromLonLat(CONUS_CENTER), zoom: CONUS_ZOOM, duration });
         return;
       }
 
@@ -192,10 +203,11 @@ export default function SPCOutlookMap({ day, type }: SPCOutlookMapProps) {
 
       const extent = vectorSource.getExtent();
       if (extent && isFinite(extent[0])) {
-        map.getView().fit(extent, { padding: [40, 40, 40, 40], maxZoom: 7, duration: 500 });
+        map.getView().fit(extent, { padding: [40, 40, 40, 40], maxZoom: 7, duration });
       }
     } catch (err) {
       if (requestId !== requestIdRef.current) return;
+      setDisplayUntil(null);
       console.error('[SPC Outlook Map]', err);
       setError('Unable to load SPC outlook data');
     } finally {
@@ -206,9 +218,15 @@ export default function SPCOutlookMap({ day, type }: SPCOutlookMapProps) {
   }, [day, type]);
 
   useEffect(() => {
-    const timer = setTimeout(fetchOutlook, 100);
-    return () => clearTimeout(timer);
+    void fetchOutlook();
+    return () => { requestIdRef.current += 1; };
   }, [fetchOutlook]);
+
+  useEffect(() => {
+    if (!displayUntil) return;
+    const timer = setTimeout(fetchOutlook, Math.max(0, displayUntil - Date.now()));
+    return () => clearTimeout(timer);
+  }, [displayUntil, fetchOutlook]);
 
   return (
     <div className="relative">
@@ -216,20 +234,25 @@ export default function SPCOutlookMap({ day, type }: SPCOutlookMapProps) {
 
       {isLoading && (
         <div className="absolute inset-0 flex items-center justify-center bg-black/20 rounded-lg pointer-events-none">
-          <p className="text-sm font-mono text-muted-foreground animate-pulse">LOADING SPC OUTLOOK...</p>
+          <p className="rounded-lg bg-card p-3 text-sm font-mono text-foreground">Loading SPC outlook…</p>
         </div>
       )}
 
       {error && (
         <div className="absolute inset-0 flex items-center justify-center bg-black/20 rounded-lg pointer-events-none">
-          <p className="text-sm font-mono text-orange-400">{error}</p>
+          <div className="pointer-events-auto rounded-lg bg-card p-4 text-center text-sm text-foreground">
+            <p role="status">{error}</p>
+            <button type="button" className="min-h-11 px-3 font-semibold underline" onClick={() => void fetchOutlook(true)}>
+              Retry outlook map
+            </button>
+          </div>
         </div>
       )}
 
       {noRiskLabel && !isLoading && !error && (
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-          <div className="bg-card/90 border border-green-500/30 rounded-lg p-6 text-center">
-            <p className="text-lg font-mono text-green-400 font-bold">NO SIGNIFICANT RISK</p>
+          <div className="bg-card/90 border border-border rounded-lg p-6 text-center">
+            <p className="text-lg font-mono text-foreground font-bold">NO OUTLINED AREA</p>
             <p className="text-sm font-mono text-muted-foreground mt-1">{noRiskLabel}</p>
           </div>
         </div>
@@ -247,7 +270,7 @@ export default function SPCOutlookMap({ day, type }: SPCOutlookMapProps) {
                 <span className="w-3 h-3 rounded-sm border border-white/30" style={{ backgroundColor: clickedFeature.fill }} />
                 <span className="font-mono font-bold text-sm">{clickedFeature.label}</span>
               </div>
-              <button type="button" onClick={() => setClickedFeature(null)} className="text-muted-foreground hover:text-foreground text-xs">✕</button>
+              <button type="button" onClick={() => setClickedFeature(null)} aria-label="Close outlook details" className="min-h-11 min-w-11 text-muted-foreground hover:text-foreground">✕</button>
             </div>
             <p className="text-xs font-mono text-muted-foreground">{clickedFeature.label2}</p>
           </div>

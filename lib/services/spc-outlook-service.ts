@@ -47,6 +47,18 @@ export interface SPCOutlookFeatureProperties {
   fill: string;
 }
 
+export interface SPCForecast {
+  version: 1;
+  provider: 'SPC';
+  scope: 'CONUS';
+  day: SPCOutlookDay;
+  complete: true;
+  issued: string;
+  valid: string;
+  expires: string;
+  displayUntil: string;
+}
+
 export interface SPCOutlookGeoJSON {
   type: 'FeatureCollection';
   features: Array<{
@@ -63,7 +75,7 @@ export interface SPCOutlookGeoJSON {
 export async function fetchSPCOutlook(
   day: SPCOutlookDay,
   type: SPCOutlookType
-): Promise<SPCOutlookGeoJSON> {
+): Promise<SPCOutlookGeoJSON | null> {
   const url = getSPCOutlookUrl(day, type);
 
   const controller = new AbortController();
@@ -72,6 +84,8 @@ export async function fetchSPCOutlook(
   try {
     const response = await fetch(url, {
       signal: controller.signal,
+      // Shared by the map and the desk, independent of the visitor's pin.
+      next: { revalidate: 300 },
       headers: {
         'User-Agent': '16BitWeather/1.0',
         Accept: 'application/geo+json',
@@ -79,14 +93,14 @@ export async function fetchSPCOutlook(
     });
 
     if (response.status === 404) {
-      return { type: 'FeatureCollection', features: [] } as SPCOutlookGeoJSON;
+      return null;
     }
 
     if (!response.ok) {
       throw new Error(`SPC outlook fetch failed: ${response.status}`);
     }
 
-    return response.json() as Promise<SPCOutlookGeoJSON>;
+    return await response.json() as SPCOutlookGeoJSON;
   } finally {
     clearTimeout(timeout);
   }

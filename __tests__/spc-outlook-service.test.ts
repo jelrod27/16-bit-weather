@@ -60,8 +60,8 @@ describe('SPC Outlook Service', () => {
 
       const result = await fetchSPCOutlook(1, 'cat');
 
-      expect(result.type).toBe('FeatureCollection');
-      expect(result.features[0].properties.LABEL).toBe('TSTM');
+      expect(result?.type).toBe('FeatureCollection');
+      expect(result?.features[0].properties.LABEL).toBe('TSTM');
       expect(mockFetch).toHaveBeenCalledWith(
         'https://www.spc.noaa.gov/products/outlook/day1otlk_cat.lyr.geojson',
         expect.objectContaining({ headers: expect.objectContaining({ 'User-Agent': '16BitWeather/1.0' }) })
@@ -73,11 +73,9 @@ describe('SPC Outlook Service', () => {
       await expect(fetchSPCOutlook(1, 'cat')).rejects.toThrow('SPC outlook fetch failed: 503');
     });
 
-    it('should return empty FeatureCollection on 404 instead of throwing', async () => {
+    it('distinguishes a missing product from an explicit empty forecast', async () => {
       mockFetch.mockResolvedValueOnce({ ok: false, status: 404 });
-      const result = await fetchSPCOutlook(3, 'torn');
-      expect(result.type).toBe('FeatureCollection');
-      expect(result.features).toHaveLength(0);
+      await expect(fetchSPCOutlook(3, 'cat')).resolves.toBeNull();
     });
   });
 });

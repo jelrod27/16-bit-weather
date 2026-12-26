@@ -1,52 +1,48 @@
-import { toDay1Risk } from '@/hooks/use-spc-day1-summary';
+import { nationalCategory } from '@/hooks/use-spc-outlook'
+import { categoricalForecast } from '@/lib/services/spc-categorical'
 
-/**
- * This transform used to be interleaved with the fetch inside the hook, so it
- * was only reachable by rendering. Pulling the fetch behind useRemoteData left
- * it a pure function testable in microseconds.
- */
-const feature = (props: Record<string, unknown>) => ({ properties: props }) as never;
+const now = Date.parse('2026-12-26T20:05Z')
+const geometry = { type: 'Polygon', coordinates: [[[-98, 31], [-92, 32], [-93, 37], [-98, 31]]] }
+const feature = (LABEL: string, props = {}, shape = geometry) => ({
+  type: 'Feature', properties: { LABEL, ISSUE: '202612261945', VALID: '202612262000', EXPIRE: '202612271200', ...props },
+  geometry: shape,
+})
+const collection = (...features: unknown[]) => ({ type: 'FeatureCollection', features }) as never
 
-describe('toDay1Risk', () => {
-  it('picks the highest categorical risk present', () => {
-    const risk = toDay1Risk({
-      features: [
-        feature({ LABEL: 'MRGL', LABEL2: 'Marginal Risk', fill: '#00ff00', ISSUE: 'i1' }),
-        feature({ LABEL: 'ENH', LABEL2: 'Enhanced Risk', fill: '#ff9900', ISSUE: 'i2' }),
-        feature({ LABEL: 'SLGT', LABEL2: 'Slight Risk', fill: '#ffff00', ISSUE: 'i3' }),
-      ],
-    } as never);
+it('ranks official categories and never invents a quiet day for missing data', () => {
+  expect(nationalCategory(collection(feature('MRGL'), feature('ENH'), feature('SLGT')))).toBe('Enhanced')
+  expect(nationalCategory(collection(feature('TSTM')))).toBe('General Thunderstorms')
+  expect(nationalCategory(collection(feature('TSTM'), feature('UNKNOWN')))).toBeNull()
+  expect(nationalCategory(collection())).toBeNull()
+  expect(nationalCategory({} as never)).toBeNull()
+  expect(nationalCategory({ features: [], noRiskLabel: 'No Thunderstorms Forecast' } as never)).toBe('No Thunderstorms Forecast')
+})
 
-    expect(risk.riskCode).toBe('ENH');
-    expect(risk.fill).toBe('#ff9900');
-    expect(risk.issue).toBe('i2');
-  });
+it('accepts UTC compact and ISO times and checks each feature for consistency', () => {
+  const iso = feature('HIGH', { ISSUE_ISO: '2026-12-26T14:45:00-05:00' })
+  expect(categoricalForecast(collection(iso), 1, now)?.issued).toBe('2026-12-26T19:45:00.000Z')
+  for (const bad of [
+    feature('UNKNOWN'), feature('HIGH', { ISSUE_ISO: '2026-12-26T19:46:00Z' }),
+    feature('HIGH', { ISSUE: '202612262006' }), feature('HIGH', { VALID: '' }),
+    feature('HIGH', { ISSUE: '202602300200' }), feature('HIGH', { VALID: '202612271201' }),
+    feature('HIGH', { EXPIRE: '202612261200' }), feature('HIGH', { EXPIRE: '202612301200' }),
+    feature('HIGH', {}, { type: 'Polygon', coordinates: [] }),
+    feature('HIGH', {}, { type: 'Polygon', coordinates: [[[1, 1], [2, 3], [4, 5], [6, 7]]] }),
+    feature('HIGH', {}, { type: 'GeometryCollection', coordinates: [] }), null,
+  ]) {
+    expect(categoricalForecast(collection(bad), 1, now)).toBeNull()
+  }
+  expect(categoricalForecast(collection(iso, feature('MRGL', { ISSUE: '202612261944' })), 1, now)).toBeNull()
+})
 
-  it('ignores features whose label is not a known risk level', () => {
-    const risk = toDay1Risk({
-      features: [
-        feature({ LABEL: 'TSTM', LABEL2: 'Thunderstorm', fill: '#c1e9c1' }),
-        feature({ LABEL: 'NOT_A_RISK', fill: '#000' }),
-      ],
-    } as never);
-
-    expect(risk.riskCode).toBe('TSTM');
-  });
-
-  it('falls back to the API no-risk label when nothing qualifies', () => {
-    const risk = toDay1Risk({ features: [], noRiskLabel: 'Quiet today' } as never);
-    expect(risk.riskCode).toBeNull();
-    expect(risk.label).toBe('Quiet today');
-    expect(risk.fill).toBe('#22c55e');
-  });
-
-  it('synthesizes a no-risk label when the API omits one', () => {
-    const risk = toDay1Risk({ features: [] } as never);
-    expect(risk.label).toMatch(/No .* risk in current outlook/);
-  });
-
-  it('tolerates a payload with no features array at all', () => {
-    const risk = toDay1Risk({} as never);
-    expect(risk.riskCode).toBeNull();
-  });
-});
+it('respects 12Z forecast boundaries even before a future period begins', () => {
+  const day2 = collection(feature('SLGT', { VALID: '202612271200', EXPIRE: '202612281200' }))
+  const day3 = collection(feature('MDT', { VALID: '202612281200', EXPIRE: '202612291200' }))
+  expect(categoricalForecast(day2, 2, now)?.day).toBe(2)
+  expect(categoricalForecast(day3, 3, now)?.day).toBe(3)
+  expect(categoricalForecast(day2, 1, now)).toBeNull()
+  expect(categoricalForecast(day3, 2, now)).toBeNull()
+  expect(categoricalForecast(day2, 3, now)).toBeNull()
+  expect(categoricalForecast(day2, 2, Date.parse('2026-12-27T12:00Z'))).toBeNull()
+  expect(categoricalForecast(day3, 3, Date.parse('2026-12-27T12:00Z'))).toBeNull()
+})

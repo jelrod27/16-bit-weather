@@ -23,6 +23,7 @@ jest.mock('next/server', () => ({
 }));
 
 jest.mock('@/lib/services/spc-outlook-service', () => ({
+  ...jest.requireActual('@/lib/services/spc-outlook-service'),
   fetchSPCOutlook: jest.fn(),
 }));
 
@@ -32,10 +33,45 @@ import { fetchSPCOutlook } from '@/lib/services/spc-outlook-service';
 const mockFetchSPCOutlook = fetchSPCOutlook as jest.MockedFunction<typeof fetchSPCOutlook>;
 
 describe('SPC Outlook API Route', () => {
-  beforeEach(() => jest.clearAllMocks());
+  const properties = { LABEL: 'SLGT', VALID: '202612262000', ISSUE: '202612261945', EXPIRE: '202612271200' };
+  const geometry = { type: 'Polygon', coordinates: [[[-100, 30], [-92, 30], [-92, 37], [-100, 37], [-100, 30]]] };
+  const product = { type: 'FeatureCollection', features: [{ type: 'Feature', geometry, properties }] };
+  const request = (params: string) => GET(new NextRequest('http://localhost:3000/api/weather/spc-outlook?' + params));
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-26T20:01Z'));
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('keeps a 404, bare collection and explicitly empty outlook distinct', async () => {
+    mockFetchSPCOutlook.mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ type: 'FeatureCollection', features: [] })
+      .mockResolvedValueOnce({ ...product, features: [{
+        type: 'Feature', geometry: { type: 'GeometryCollection', geometries: [] },
+        properties: { ...properties, LABEL: 'No Thunderstorms Forecast', DN: 0 },
+      }] } as never);
+    expect((await request('')).status).toBe(404);
+    expect((await request('')).status).toBe(502);
+    expect(await (await request('')).json()).toMatchObject({
+      features: [], noRiskLabel: 'No Thunderstorms Forecast',
+      forecast: { complete: true, day: 1, valid: '2026-12-26T20:00:00.000Z' },
+    });
+  });
+
+  it('keeps point results private and rejects ambiguous input', async () => {
+    mockFetchSPCOutlook.mockResolvedValueOnce(product as never);
+    const res = await request('point=33,-97');
+    expect(await res.json()).toMatchObject({ pointRisk: { label: 'Slight' } });
+    expect(res.headers).toMatchObject({ 'Cache-Control': 'private, no-store' });
+    for (const bad of ['point=33,-97bad', 'point=33,-97&point=1,2', 'point=']) {
+      expect((await request(bad)).status).toBe(400);
+    }
+    expect(mockFetchSPCOutlook).toHaveBeenCalledTimes(1);
+  });
+
 
   it('should return GeoJSON for valid day and type params', async () => {
-    const mockGeoJSON = { type: 'FeatureCollection', features: [] };
+    const mockGeoJSON = product;
     mockFetchSPCOutlook.mockResolvedValueOnce(mockGeoJSON as never);
 
     const req = new NextRequest('http://localhost:3000/api/weather/spc-outlook?day=1&type=cat');
