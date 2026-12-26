@@ -80,6 +80,7 @@ describe('getLocationByIP', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
     for (const call of fetchMock.mock.calls) {
+      expect(call[0]).not.toContain('ipgeolocation.io');
       expect(call[1]?.signal).toBeInstanceOf(AbortSignal);
     }
   });

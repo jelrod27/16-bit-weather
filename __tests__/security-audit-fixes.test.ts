@@ -23,6 +23,9 @@ describe('Fix 5: CSP unsafe-eval removed from production', () => {
 
 describe('CSP connect-src allows aviation MapLibre basemap hosts', () => {
   const src = buildCspHeader(true);
+  it('keeps the retired geolocation provider out of production CSP', () => {
+    expect(src).not.toContain('api.ipgeolocation.io');
+  });
   it('allowlists Carto Voyager tiles (radar-matching basemap)', () => {
     expect(src).toContain('https://*.basemaps.cartocdn.com');
   });
