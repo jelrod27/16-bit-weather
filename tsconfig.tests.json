@@ -93,6 +93,7 @@
     "__tests__/pollen-rate-limit-boundary.test.ts",
     "__tests__/pollen-fetch.test.ts",
     "__tests__/production-smoke-workflow.test.ts",
+    "__tests__/playwright-cache.test.ts",
     "__tests__/weather-city-page-metadata.test.ts",
     "__tests__/sitemap-seo.test.ts",
     "__tests__/tool-page-seo.test.tsx",
