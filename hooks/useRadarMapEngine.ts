@@ -172,6 +172,9 @@ export function useRadarMapEngine({
       : DEFAULT_RADAR_ZOOM
     const map = new Map({
       target: mapRef.current,
+      // Pace bursts of cold HRRR tiles. Keep OpenLayers in charge of
+      // prioritizing the visible extent and discarding obsolete queued work.
+      maxTilesLoading: 6,
       // Bound the number of backing pixels repainted for every playback frame.
       // This doesn't change the geographic extent, map zoom or radar tile grid.
       pixelRatio: target.clientWidth < 640 ? Math.min(window.devicePixelRatio || 1, 1.25) : undefined,

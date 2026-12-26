@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useLocationContext } from '@/components/location-context';
 import { getStargazerHref, parseStargazerCoordinates, readStargazerContext } from '@/lib/stargazer/context';
-import { formatCoordinateParam } from '@/lib/utils/coordinates';
+import { formatCoordinateParam, parseCoordinateLabel } from '@/lib/utils/coordinates';
 import type { Dispatch, FormEvent, SetStateAction } from 'react';
 import type { StargazerContext, StargazerCoordinates } from '@/lib/stargazer/context';
 import type { StargazerForecast } from '@/lib/stargazer/types';
@@ -17,6 +17,8 @@ function getTabFromHash(): StargazerTabId {
 }
 
 async function geocodeLabel(label: string, signal: AbortSignal): Promise<StargazerCoordinates | null> {
+  const point = parseCoordinateLabel(label);
+  if (point !== undefined) return point;
   const res = await fetch(`/api/weather/geocoding?q=${encodeURIComponent(label)}&limit=1`, { signal });
   if (!res.ok) return null;
   const body = await res.json();

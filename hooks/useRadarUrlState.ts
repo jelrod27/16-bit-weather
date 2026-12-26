@@ -11,6 +11,7 @@ import {
   URL_SYNC_DEBOUNCE_MS,
 } from '@/components/radar-v2/radar-constants'
 
+import { TILE_FETCH_TIMEOUT_MS } from '@/lib/radar/hrrr/transport'
 import type { RadarCamera } from '@/lib/radar/radar-camera'
 
 const FRAME_LOAD_POLL_MS = 150
@@ -88,7 +89,12 @@ export function useRadarUrlState({
       if (cancelled) return
       timerRef.current = window.setTimeout(() => {
         if (cancelled) return
-        if (isFrameLoadingRef?.current && waitedMs < MAX_FRAME_LOAD_WAIT_MS) {
+        // A forecast tile may still be in its recovery attempt after the
+        // normal observation wait. Keep the frame visible until its deadline.
+        const maxWait = isRadarForecastFrame(frames[frameIndexRef.current])
+          ? TILE_FETCH_TIMEOUT_MS
+          : MAX_FRAME_LOAD_WAIT_MS
+        if (isFrameLoadingRef?.current && waitedMs < maxWait) {
           waitedMs += FRAME_LOAD_POLL_MS
           scheduleNext(FRAME_LOAD_POLL_MS)
           return
@@ -108,7 +114,7 @@ export function useRadarUrlState({
       if (timerRef.current != null) window.clearTimeout(timerRef.current)
       timerRef.current = null
     }
-  }, [frames.length, isPlaying, speed, frameIndexRef, isFrameLoadingRef, setFrameIndex])
+  }, [frames, isPlaying, speed, frameIndexRef, isFrameLoadingRef, setFrameIndex])
 
   const suspendUrlSync = useCallback(() => {
     // Playback must not replace a pending navigation back with another radar URL.

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import type { Page } from '@playwright/test'
+import type { Frame, Page } from '@playwright/test'
 import { GeoJSONVT } from '@maplibre/geojson-vt'
 import { fromGeojsonVt } from '@maplibre/vt-pbf'
 import { test, expect } from './fixtures'
@@ -151,8 +151,8 @@ test('national radar supports measurement without inventing a local pin', async 
 // Local benchmark. Never rely on changing public data in CI.
 const sampleFile = process.env.RADAR_SAMPLE_FILE
 const scenes = [
-  { city: 'Seattle', lat: 47.6062, lon: -122.3321, zoom: 9.75 },
-  { city: 'San Ramon', lat: 37.779, lon: -121.978, zoom: 10.75 },
+  { city: 'Seattle', lat: 47.6062, lon: -122.3321, zoom: 9.75, mobileTiles: 4 },
+  { city: 'San Ramon', lat: 37.779, lon: -121.978, zoom: 10.75, mobileTiles: 2 },
 ]
 test.describe('Recorded radar map', () => {
   test.skip(!sampleFile, 'Requires an offline sample file')
@@ -202,18 +202,36 @@ test.describe('Recorded radar map', () => {
         await expect(page.locator('.radar-labels canvas')).toBeVisible()
         await expect(page.locator('.radar-counties canvas')).toBeVisible()
         await expect(page.locator('.radar-precip-layer canvas')).toBeVisible()
+        // Visible canvases can precede the last batch of tiles. The viewport
+        // may also need extra edge tiles while layout settles.
+        const waitForExtent = async (): Promise<void> => {
+          await expect.poll(() => requested.size).toBeGreaterThanOrEqual(width === 960 ? 8 : scene.mobileTiles)
+          await expect.poll(() => countyRequests).toBeGreaterThan(0)
+        }
+        await waitForExtent()
         const elapsed = Date.now() - start
-        const initialCount = mapRequests
-        expect(initialCount).toEqual(requested.size)
-        mapRequests = 0
-        requested.clear()
-        countyRequests = 0
+        let initialCount = 0
+        let initialUnique = 0
+        // Attribute late requests to the old document until the reload commits.
+        const onNavigation = (frame: Frame): void => {
+          if (frame !== page.mainFrame()) return
+          page.off('framenavigated', onNavigation)
+          initialCount = mapRequests
+          initialUnique = requested.size
+          mapRequests = 0
+          requested.clear()
+          countyRequests = 0
+        }
+        page.on('framenavigated', onNavigation)
         const reloadStart = Date.now()
         await page.reload()
+        expect(initialCount).toBeGreaterThan(0)
+        expect(initialCount).toEqual(initialUnique)
         await waitForRadarToLoad(page)
         await expect(page.locator('.radar-labels canvas')).toBeVisible()
         await expect(page.locator('.radar-counties canvas')).toBeVisible()
         await expect(page.locator('.radar-precip-layer canvas')).toBeVisible()
+        await waitForExtent()
         const reloadMs = Date.now() - reloadStart
         await page.screenshot({ path: testInfo.outputPath('map.png') })
         const before = mapRequests + countyRequests

@@ -28,7 +28,7 @@ interface MetricInfoTooltipProps {
   timeZone?: string
 }
 
-export function MetricInfoTooltip({ metricId, timeZone }: MetricInfoTooltipProps): React.ReactNode {
+export const MetricInfoTooltip = React.memo(function MetricInfoTooltip({ metricId, timeZone }: MetricInfoTooltipProps): React.ReactNode {
   const metric = getMetricDefinition(metricId)
   if (!metric) return null
 
@@ -63,4 +63,4 @@ export function MetricInfoTooltip({ metricId, timeZone }: MetricInfoTooltipProps
       </PopoverContent>
     </Popover>
   )
-}
+})

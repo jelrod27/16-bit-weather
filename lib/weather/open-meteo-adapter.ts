@@ -270,6 +270,7 @@ export async function buildWeatherDataFromOpenMeteo(
   // Build 7-day forecast
   const forecastDays: WeatherData['forecast'] = [];
   if (daily?.time) {
+    const weekday = new Intl.DateTimeFormat('en-US', { weekday: 'long' });
     const count = Math.min(daily.time.length, 7);
     for (let i = 0; i < count; i++) {
       const high = daily.temperature_2m_max?.[i];
@@ -279,7 +280,7 @@ export async function buildWeatherDataFromOpenMeteo(
           typeof low !== 'number' || !Number.isFinite(low) ||
           typeof code !== 'number' || !Number.isFinite(code)) continue;
       const dayDate = new Date(daily.time[i] + 'T12:00:00');
-      const dayName = dayDate.toLocaleDateString('en-US', { weekday: 'long' });
+      const dayName = Number.isNaN(dayDate.getTime()) ? 'Invalid Date' : weekday.format(dayDate);
       const dayWeatherCode = daily.weather_code?.[i] ?? 0;
       // Keep the provider's local-day boundaries and original index after skipped dates.
       const humidity = daily.relative_humidity_2m_mean?.[i];

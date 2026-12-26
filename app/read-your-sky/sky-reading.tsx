@@ -1,5 +1,6 @@
 'use client'
 
+import { geocodingSearchParams } from '@/lib/geocoding/search-params'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -102,7 +103,7 @@ export default function SkyReading({ context, children }: SkyReadingProps): Reac
     setSearching(true)
     setSearchError('')
     try {
-      const response = await fetchWithTimeout(`/api/weather/geocoding?${new URLSearchParams({ q: query, limit: '1' })}`, { signal: controller.signal, timeoutMs: 12_000, maxRetries: 0 })
+      const response = await fetchWithTimeout(`/api/weather/geocoding?${geocodingSearchParams(query)}`, { signal: controller.signal, timeoutMs: 12_000, maxRetries: 0 })
       if (!response.ok) {
         if (!controller.signal.aborted) setSearchError(PLACE_ERROR)
         return

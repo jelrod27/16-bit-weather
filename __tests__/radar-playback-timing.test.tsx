@@ -182,6 +182,21 @@ describe('useRadarUrlState playback timing and URL sync', () => {
     expect(setFrameIndex).toHaveBeenCalledWith(1)
   })
 
+  it('gives forecast tiles their transport deadline before skipping a stalled frame', () => {
+    const setFrameIndex = jest.fn()
+    const forecast = [...frames, { ...frames[2], isForecast: true, isLive: false }]
+    renderHook(() => useRadarUrlState({
+      isFullPage: true, metadata: stubMetadata, frames: forecast, activeLayers: DEFAULT_RADAR_LAYERS,
+      tilePreferences: DEFAULT_RADAR_TILE_PREFERENCES, camera: null, frameIndex: 3, setFrameIndex,
+      isPlaying: true, setIsPlaying: jest.fn(), frameIndexRef: { current: 3 },
+      isFrameLoadingRef: { current: true },
+    }))
+    act(() => { jest.advanceTimersByTime(7900) })
+    expect(setFrameIndex).not.toHaveBeenCalled()
+    act(() => { jest.advanceTimersByTime(2000) })
+    expect(setFrameIndex).toHaveBeenCalledWith(0)
+  })
+
   it('advances after the max load-wait timeout so stalled tiles never strand playback', () => {
     const frameIndexRef = { current: 0 }
     const isFrameLoadingRef = { current: true }

@@ -1,5 +1,6 @@
 'use client';
 
+import { geocodingSearchParams } from '@/lib/geocoding/search-params';
 import { useEffect, useRef, useState } from 'react';
 import { isStargazerTimeZone, parseStargazerCoordinates } from '@/lib/stargazer/context';
 import type { FormEvent, ReactNode } from 'react';
@@ -37,7 +38,7 @@ export default function ObjectGuideCitySearch({ initialLabel, onSelect }: Object
     setSearch({ status: 'loading' });
 
     try {
-      const params = new URLSearchParams({ q: label, limit: '5' });
+      const params = geocodingSearchParams(label, 5);
       const response = await fetch(`/api/weather/geocoding?${params}`, {
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
       });

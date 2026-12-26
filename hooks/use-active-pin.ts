@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useLocationContext } from '@/components/location-context'
+import { parseCoordinateLabel } from '@/lib/utils/coordinates'
 import { useRemoteData } from '@/hooks/useRemoteData'
 import { PIN_CHANGE_EVENT, readPersistedPinLabel } from '@/lib/warnings/persist-pin'
 
@@ -23,8 +24,7 @@ const GEOCODE_CACHE_TTL_MS = 60 * 60 * 1000
 
 /**
  * Resolve the current pin from LocationContext or the last displayed city,
- * then geocode the label. Weather cache strips coordinates, so this always
- * goes through geocoding unless the caller already has a lat/lon.
+ * resolve a numeric pair locally. Only place names need geocoding.
  */
 export function useActivePinState(): ActivePinState {
   const { currentLocation, locationInput } = useLocationContext()
@@ -39,8 +39,9 @@ export function useActivePinState(): ActivePinState {
 
   const label = (currentLocation || locationInput || storedLabel || '').trim()
 
-  const { data: geocoded, isLoading } = useRemoteData<Coords | null>({
-    key: label ? `geocode:${label.toLowerCase()}` : null,
+  const point = useMemo(() => parseCoordinateLabel(label), [label])
+  const { data: lookup, isLoading } = useRemoteData<Coords | null>({
+    key: label && point === undefined ? `geocode:${label.toLowerCase()}` : null,
     cacheTtlMs: GEOCODE_CACHE_TTL_MS,
     fetcher: async (signal) => {
       const res = await fetch(`/api/weather/geocoding?q=${encodeURIComponent(label)}&limit=1`, {
@@ -56,19 +57,20 @@ export function useActivePinState(): ActivePinState {
     },
   })
 
+  const geocoded = point === undefined ? lookup : point
   const pinState = useMemo<ActivePinState>(() => {
     if (!label) {
       return { pin: null, label: '', isResolving: false }
     }
     if (!geocoded) {
-      return { pin: null, label, isResolving: isLoading }
+      return { pin: null, label, isResolving: point === undefined && isLoading }
     }
     return {
       pin: { lat: geocoded.lat, lon: geocoded.lon, label },
       label,
       isResolving: false,
     }
-  }, [label, geocoded, isLoading])
+  }, [label, point, geocoded, isLoading])
 
   return pinState
 }

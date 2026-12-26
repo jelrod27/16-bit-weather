@@ -58,9 +58,10 @@ export function RadarLayerSheet({
   onLayersChange,
   onTilePreferencesChange,
   onOpacityChange,
-}: RadarLayerSheetProps): React.JSX.Element {
+}: RadarLayerSheetProps): React.JSX.Element | null {
   const unavailable = geography?.fallback || tilePreferences.detail === false || process.env.NEXT_PUBLIC_RADAR_VECTOR_MAP === '0'
   const openerRef = useRef<HTMLElement | null>(null)
+  if (!open) return null
   const overviewParams = serializeRadarUrlParams({
     layers, tilePreferences, preserveLayers: true, frameIndex: 0, frameCount: 0, zoom: null,
   })

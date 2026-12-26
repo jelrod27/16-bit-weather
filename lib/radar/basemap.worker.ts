@@ -1,3 +1,4 @@
+import { radarStyleProperties } from './radar-geography'
 import { RadarBasemapFormat, type BasemapFeature } from './basemap-format'
 import type { Extent } from 'ol/extent'
 
@@ -16,7 +17,7 @@ self.onmessage = (event: MessageEvent<{ bytes: ArrayBuffer; extent: Extent }>) =
     // geometry parts and label properties used when panning or zooming.
     port.postMessage(features.map((feature): BasemapFeature => [
       feature.getType(), feature.getFlatCoordinates(), feature.getEnds() ?? [],
-      feature.getStride(), feature.getProperties(), feature.getId(),
+      feature.getStride(), radarStyleProperties(feature.getProperties()), feature.getId(),
     ]))
   } catch {
     port.postMessage(null)

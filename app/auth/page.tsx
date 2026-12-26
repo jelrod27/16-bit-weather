@@ -23,5 +23,5 @@ export default async function AuthPage({ searchParams }: AuthPageProps) {
       : undefined
   const mode = params.mode === 'signup' ? 'signup' : 'signin'
 
-  return <AuthForm mode={mode} initialError={initialError} next={next} />
+  return <AuthForm mode={mode} passwordSignIn={params.mode === 'password'} initialError={initialError} next={next} />
 }

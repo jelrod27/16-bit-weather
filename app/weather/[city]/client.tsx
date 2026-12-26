@@ -12,7 +12,7 @@
 
 
 import type { JSX, ReactNode } from 'react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import PageWrapper from '@/components/page-wrapper'
 import WeatherSearch from '@/components/weather-search'
@@ -92,6 +92,9 @@ export default function CityWeatherClient({ city, citySlug, catalogLocation, hea
     })
   }, [])
   const [selectedDay, setSelectedDay] = useState<number | null>(null)
+  const toggleDay = useCallback((index: number) => {
+    setSelectedDay(current => current === index ? null : index)
+  }, [])
 
   useEffect(() => {
     setSelectedDay(null)
@@ -170,7 +173,7 @@ export default function CityWeatherClient({ city, citySlug, catalogLocation, hea
                   weather={weather}
                   theme={theme || 'nord'}
                   selectedDay={selectedDay}
-                  onDayClick={(index) => setSelectedDay(selectedDay === index ? null : index)}
+                  onDayClick={toggleDay}
                   precipitation={precipitation}
                 />
               </div>

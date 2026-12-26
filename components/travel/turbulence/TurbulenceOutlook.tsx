@@ -1,5 +1,6 @@
 'use client';
 
+import { geocodingSearchParams } from '@/lib/geocoding/search-params';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
@@ -69,7 +70,7 @@ export default function TurbulenceOutlook(): React.JSX.Element {
     searchAbort.current = controller;
     setSearching(true); setSearchStatus('');
     try {
-      const response = await fetch(`/api/weather/geocoding?q=${encodeURIComponent(query.trim())}&limit=1`, { signal: controller.signal });
+      const response = await fetch(`/api/weather/geocoding?${geocodingSearchParams(query)}`, { signal: controller.signal });
       const results = await response.json();
       if (!response.ok || !Array.isArray(results) || !results[0]) throw new Error();
       const place = results[0];

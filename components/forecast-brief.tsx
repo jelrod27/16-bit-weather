@@ -1,10 +1,10 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
 import ForecastIcon from '@/components/weather-icon-modern'
-import { formatLocationTime, formatLocationTimeWithZone } from '@/lib/format-location-time'
+import { formatLocationTimeWithZone } from '@/lib/format-location-time'
 import { getForecastBrief } from '@/lib/weather/forecast-brief'
 import type { WeatherData } from '@/lib/types'
 
@@ -22,8 +22,13 @@ export function ForecastBrief({ weather, hourlyHref }: ForecastBriefProps): Reac
     return () => window.clearInterval(timer)
   }, [])
   const brief = getForecastBrief(weather.hourlyForecast ?? [], now)
-  let timeZone = weather.timezone || 'UTC'
-  try { new Intl.DateTimeFormat('en-US', { timeZone }) } catch { timeZone = 'UTC' }
+  const { timeZone, hourFormat } = useMemo(() => {
+    const zone = weather.timezone || 'UTC'
+    const forZone = (timeZone: string) => ({
+      timeZone, hourFormat: new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric' }),
+    })
+    try { return forZone(zone) } catch { return forZone('UTC') }
+  }, [weather.timezone])
   const range = (low: number, high: number): string => Math.round(low) === Math.round(high)
     ? String(Math.round(low)) : `${Math.round(low)}–${Math.round(high)}`
 
@@ -42,7 +47,7 @@ export function ForecastBrief({ weather, hourlyHref }: ForecastBriefProps): Reac
           {brief.hours.map(hour => (
             <li key={hour.dt}>
               <time dateTime={new Date(hour.dt * 1000).toISOString()}>
-                {formatLocationTime(hour.dt * 1000, timeZone, { hour: 'numeric' })}
+                {hourFormat.format(hour.dt * 1000)}
               </time>
               <span className="flex h-6 items-center">
                 {hour.condition && !/unknown|unavailable/i.test(hour.condition)
