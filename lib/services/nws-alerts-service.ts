@@ -263,7 +263,8 @@ async function fetchNwsFeatureCollection(url: string, timeoutMs = NWS_FETCH_TIME
   }>
   paginationNext: string | null
   invalidPagination: boolean
-  sourceAt: string | null
+  updatedAt: string | null
+  observedAt: string | null
   generatedAt: string
 }> {
   const controller = new AbortController()
@@ -283,6 +284,7 @@ async function fetchNwsFeatureCollection(url: string, timeoutMs = NWS_FETCH_TIME
     }
     throw new Error(`NWS alerts HTTP ${response.status}`)
   }
+  const received = Date.now()
   if (noStore && Number(response.headers?.get('age') ?? 0) > 300) throw new Error('NWS snapshot is stale')
   const data = (await response.json()) as {
     type?: string
@@ -294,6 +296,15 @@ async function fetchNwsFeatureCollection(url: string, timeoutMs = NWS_FETCH_TIME
     throw new Error('Malformed NWS alert collection')
   }
   const next = nwsContinuationUrl(data.pagination?.next)
+  const age = response.headers?.get('age')
+  const date = Date.parse(response.headers?.get('date') ?? '')
+  const generatedAt = new Date(received - Math.max(0, Number(age) || 0) * 1000).toISOString()
+  const updatedAt = data.updated && Number.isFinite(Date.parse(data.updated)) ? new Date(data.updated).toISOString() : null
+  // A quiet point can have unchanged content for hours. Use HTTP freshness
+  // when supplied, falling back to the content time without either header.
+  const observedAt = age != null ? (/^\d+$/.test(age) ? generatedAt : null)
+    : Number.isFinite(date) ? new Date(Math.min(date, received)).toISOString()
+    : updatedAt && updatedAt <= generatedAt ? updatedAt : null
   return {
     type: 'FeatureCollection',
     features: data.features as Array<{
@@ -301,12 +312,11 @@ async function fetchNwsFeatureCollection(url: string, timeoutMs = NWS_FETCH_TIME
       properties?: Record<string, unknown> | null
       geometry?: NwsGeometry | null
     }>,
-    sourceAt: data.updated && Number.isFinite(Date.parse(data.updated))
-      ? new Date(Math.min(Date.parse(data.updated), Date.now() - Math.max(0, Number(response.headers?.get('age')) || 0) * 1000)).toISOString()
-      : null,
+    updatedAt,
+    observedAt,
     paginationNext: next,
     invalidPagination: data.pagination?.next != null && !next,
-    generatedAt: new Date(Date.now() - Math.max(0, Number(response.headers?.get('age')) || 0) * 1000).toISOString(),
+    generatedAt,
   }
   } finally {
     clearTimeout(timer)
@@ -467,7 +477,9 @@ export async function fetchActiveAlertsDetail(options?: {
     received += page.features.length
     if (received > NWS_SNAPSHOT_MAX_RECORDS) throw new Error('Incomplete NWS active collection')
     if (page.invalidPagination) throw new Error('Invalid NWS active continuation')
-    oldest = Math.min(oldest, Date.parse(page.sourceAt ?? ''))
+    oldest = Math.min(oldest, Date.parse(page.observedAt ?? ''))
+    // National samples additionally require a recent collection watermark.
+    if (!options?.point) oldest = Math.min(oldest, Date.parse(page.updatedAt ?? ''))
     for (const feature of page.features) {
       const p = feature.properties
       const id = asString(p?.id)

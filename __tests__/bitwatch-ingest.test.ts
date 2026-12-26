@@ -71,7 +71,7 @@ function createSupabase(
     last_success_at: string | null
     lease_until: string | null
   } | null,
-  seedEvents: Array<{ id: string; status: EventStatus }> = [],
+  seedEvents: Array<{ id: string; status: EventStatus; display?: NWSAlertDetail & { additionalSegments?: NWSAlertDetail[] } }> = [],
   options?: { failSourceMessages?: boolean; failPrune?: boolean },
 ) {
   const orFilters: string[] = []
@@ -82,6 +82,7 @@ function createSupabase(
   const ranges: Array<[number, number]> = []
   const events = new Map(seedEvents.map((row) => [row.id, row.status]))
 
+  const displays = new Map(seedEvents.map(row => [row.id, row.display]))
   const from = (table: string) => {
     let orFilter: string | undefined
     let selected: string | undefined
@@ -119,7 +120,7 @@ function createSupabase(
       if (table === 'bitwatch_warning_events' && op === 'select') {
         let rows = [...events.entries()]
           .filter(([, status]) => status === 'active')
-          .map(([id]) => ({ id }))
+          .map(([id]) => selected?.includes('display') ? { id, display: displays.get(id) } : { id })
           .sort((a, b) => a.id.localeCompare(b.id))
         if (rangeFrom !== undefined && rangeTo !== undefined) {
           rows = rows.slice(rangeFrom, rangeTo + 1)
@@ -256,6 +257,28 @@ describe('runBitwatchIngest', () => {
     expect(state?.rows[0]).toMatchObject({ activity: { complete: true, sourceAt: time, segments: 0, counts: { warning: 0 } } })
     expect(publishActivity([], time, null).complete).toBe(false)
     expect(publishActivity([], time, 'malformed').complete).toBe(false)
+  })
+
+  it.each([true, false])('ends only fully expired stored events on empty runs (survivor=%s)', async survivor => {
+    const time = '2026-04-18T21:30:00Z'
+    jest.mocked(fetchNwsAlertPages).mockResolvedValue([])
+    jest.mocked(fetchActiveAlertsDetail).mockImplementation(async options => {
+      options?.onCollection?.(time)
+      return []
+    })
+    const expired = { ...tornado, expires: time }
+    const second = survivor ? tornado : { ...tornado, ends: time }
+    const supabase = createSupabase({ watermark_sent: null, last_success_at: null, lease_until: null }, [
+      ...Array.from({ length: 100 }, (_, i) => ({ id: 'expired-' + i, status: 'active' as const, display: expired })),
+      { id: 'multi', status: 'active', display: { ...expired, additionalSegments: [second] } },
+    ])
+    const result = await runBitwatchIngest(supabase as never, Date.parse(time))
+    expect(result.ok).toBe(true)
+    expect(supabase.ranges).toEqual([[0, 99], [100, 199]])
+    expect([...supabase.events.values()].filter(s => s === 'ended')).toHaveLength(survivor ? 100 : 101)
+    expect(supabase.events.get('multi')).toBe(survivor ? 'active' : 'ended')
+    const state = supabase.upserts.find(call => call.table === 'bitwatch_ingest_state')
+    expect(state?.rows[0]).toMatchObject({ activity: { complete: !survivor, sourceAt: survivor ? null : time } })
   })
 
   it('reclaims an expired lease and writes warning events', async () => {

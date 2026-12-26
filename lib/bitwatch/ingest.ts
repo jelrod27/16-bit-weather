@@ -233,10 +233,44 @@ async function expireStaleActiveEvents(
   const keep = new Set(keepIds)
   const staleIds = (await listActiveWarningEventIds(supabase, pageSize)).filter((id) => !keep.has(id))
 
-  for (const chunk of chunkIdsForPostgrestInFilter(staleIds)) {
+  await endActiveEvents(supabase, staleIds, nowIso, 'reconciled')
+}
+
+// An empty feed cannot establish cancellation. Only end rows where every
+// stored segment has independently reached its end or expiry. Scan before
+// updating so pagination cannot skip rows as the active set shrinks.
+async function reconcileEmptySnapshot(
+  supabase: SupabaseClient<Database>, nowMs: number, nowIso: string,
+): Promise<boolean> {
+  const expired: string[] = []
+  let survivors = false
+  const pageSize = 100
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await supabase.from('bitwatch_warning_events')
+      .select('id,display').eq('status', 'active').order('id', { ascending: true })
+      .range(from, from + pageSize - 1)
+    if (error || !data) throw new Error(error?.message ?? 'Missing active event page')
+    for (const { id, display } of data as unknown as Array<{ id: string; display: WarningDisplay }>) {
+      if (display && displaySegments(display).every(segment =>
+        Date.parse(segment.expires) <= nowMs || Date.parse(segment.ends) <= nowMs)) {
+        expired.push(id)
+      } else {
+        survivors = true
+      }
+    }
+    if (data.length < pageSize) break
+  }
+  await endActiveEvents(supabase, expired, nowIso, 'expired')
+  return survivors
+}
+
+async function endActiveEvents(
+  supabase: SupabaseClient<Database>, ids: string[], nowIso: string, reason: 'expired' | 'reconciled',
+): Promise<void> {
+  for (const chunk of chunkIdsForPostgrestInFilter(ids)) {
     const { error: updateError } = await supabase
       .from('bitwatch_warning_events')
-      .update({ status: 'ended', ended_reason: 'reconciled', updated_at: nowIso } as never)
+      .update({ status: 'ended', ended_reason: reason, updated_at: nowIso } as never)
       .eq('status', 'active')
       .in('id', chunk)
     if (updateError) throw new Error(updateError.message)
@@ -378,7 +412,10 @@ export async function runBitwatchIngest(
       if (error) throw new Error(error.message)
     }
 
-    if (active.length > 0 && foldedIds.length > 0) {
+    let storedSurvivors = false
+    if (active.length === 0) {
+      storedSurvivors = await reconcileEmptySnapshot(supabase, nowMs, nowIso)
+    } else if (foldedIds.length > 0) {
       // `id=not.in.(...)` puts every keep-alive ID on the URL. A national
       // snapshot is tens of thousands of characters, Kong returns 400, and
       // ingest never writes last_success_at. Diff active rows in JS and
@@ -393,7 +430,7 @@ export async function runBitwatchIngest(
 
     // An empty, validated collection can represent zero. If the independent
     // message feed still has unexpired events, keep them and withhold totals.
-    const consistentSource = active.length === 0 && activeEvents.length > 0 ? null : sourceAt
+    const consistentSource = storedSurvivors || (active.length === 0 && activeEvents.length > 0) ? null : sourceAt
 
     // Persist success before source messages. The desk only needs warning
     // events + last_success_at; a fat message upsert must not block freshness.

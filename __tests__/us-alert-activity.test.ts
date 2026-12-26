@@ -78,6 +78,34 @@ it('reads all national pages and keeps the oldest source time, including pages a
   expect(onCollection).toHaveBeenCalledTimes(1)
 })
 
+it('checks a quiet point using the oldest response age independently of the last change', async () => {
+  jest.useFakeTimers().setSystemTime(now)
+  const point = { lat: 41, lon: -122 }
+  const onCollection = jest.fn()
+  const page = (age: number, next?: string) => Response.json({
+    type: 'FeatureCollection', updated: new Date(now - 3_600_000).toISOString(), features: [], pagination: { next },
+  }, { headers: { Age: String(age) } })
+  const next = 'https://api.weather.gov/alerts/active?cursor=second&point=41,-122'
+  global.fetch = jest.fn().mockResolvedValueOnce(page(0, next)).mockResolvedValueOnce(page(25))
+  await expect(fetchActiveAlertsDetail({ point, onCollection })).resolves.toEqual([])
+  expect(onCollection).toHaveBeenCalledWith(new Date(now - 25_000).toISOString())
+  global.fetch = jest.fn().mockResolvedValueOnce(page(181, next)).mockResolvedValueOnce(page(0))
+  await expect(fetchActiveAlertsDetail({ point, onCollection })).rejects.toThrow(/Unverified point/)
+  expect(onCollection).toHaveBeenCalledTimes(1)
+})
+
+it('uses the response date without Age and keeps the stricter national watermark', async () => {
+  jest.useFakeTimers().setSystemTime(now)
+  const updated = new Date(now - 3_600_000).toISOString()
+  const date = new Date(now - 5_000).toUTCString()
+  global.fetch = jest.fn(async () => Response.json({ type: 'FeatureCollection', updated, features: [] }, { headers: { date } }))
+  const onCollection = jest.fn()
+  await fetchActiveAlertsDetail({ point: { lat: 41, lon: -122 }, onCollection })
+  expect(onCollection).toHaveBeenLastCalledWith(new Date(date).toISOString())
+  await fetchActiveAlertsDetail({ onCollection })
+  expect(onCollection).toHaveBeenLastCalledWith(updated)
+})
+
 it.each([undefined, new Date(now - 181_000).toISOString()])('rejects empty point results with unverified source time %s', async updated => {
   jest.useFakeTimers().setSystemTime(now)
   global.fetch = jest.fn().mockResolvedValue(Response.json({ type:'FeatureCollection', updated, features:[] }))
