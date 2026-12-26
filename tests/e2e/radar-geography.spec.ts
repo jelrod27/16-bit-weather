@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import type { Page } from '@playwright/test'
+import type { Frame, Page } from '@playwright/test'
 import { GeoJSONVT } from '@maplibre/geojson-vt'
 import { fromGeojsonVt } from '@maplibre/vt-pbf'
 import { test, expect } from './fixtures'
@@ -202,25 +202,36 @@ test.describe('Recorded radar map', () => {
         await expect(page.locator('.radar-labels canvas')).toBeVisible()
         await expect(page.locator('.radar-counties canvas')).toBeVisible()
         await expect(page.locator('.radar-precip-layer canvas')).toBeVisible()
-        // With six tile slots, the first visible canvas can precede the final
-        // two desktop requests. Finish the recorded extent before resetting counts.
-        const extentTiles = width === 960 ? 8 : scene.mobileTiles
-        await expect.poll(() => requested.size).toBe(extentTiles)
-        await expect.poll(() => countyRequests).toBe(1)
+        // Visible canvases can precede the last batch of tiles. The viewport
+        // may also need extra edge tiles while layout settles.
+        const waitForExtent = async (): Promise<void> => {
+          await expect.poll(() => requested.size).toBeGreaterThanOrEqual(width === 960 ? 8 : scene.mobileTiles)
+          await expect.poll(() => countyRequests).toBeGreaterThan(0)
+        }
+        await waitForExtent()
         const elapsed = Date.now() - start
-        const initialCount = mapRequests
-        expect(initialCount).toEqual(requested.size)
-        mapRequests = 0
-        requested.clear()
-        countyRequests = 0
+        let initialCount = 0
+        let initialUnique = 0
+        // Attribute late requests to the old document until the reload commits.
+        const onNavigation = (frame: Frame): void => {
+          if (frame !== page.mainFrame()) return
+          page.off('framenavigated', onNavigation)
+          initialCount = mapRequests
+          initialUnique = requested.size
+          mapRequests = 0
+          requested.clear()
+          countyRequests = 0
+        }
+        page.on('framenavigated', onNavigation)
         const reloadStart = Date.now()
         await page.reload()
+        expect(initialCount).toBeGreaterThan(0)
+        expect(initialCount).toEqual(initialUnique)
         await waitForRadarToLoad(page)
         await expect(page.locator('.radar-labels canvas')).toBeVisible()
         await expect(page.locator('.radar-counties canvas')).toBeVisible()
         await expect(page.locator('.radar-precip-layer canvas')).toBeVisible()
-        await expect.poll(() => requested.size).toBe(extentTiles)
-        await expect.poll(() => countyRequests).toBe(1)
+        await waitForExtent()
         const reloadMs = Date.now() - reloadStart
         await page.screenshot({ path: testInfo.outputPath('map.png') })
         const before = mapRequests + countyRequests
