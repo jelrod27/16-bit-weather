@@ -63,6 +63,22 @@ function severity(raw: string): TurbulenceSeverity {
   return 'unknown';
 }
 
+export function parseGairmetRing(coords: unknown): number[][] | null {
+  if (!Array.isArray(coords)) return null;
+  const ring: number[][] = [];
+  for (const point of coords) {
+    const coord = record(point);
+    const lat = finite(coord?.lat);
+    const lon = finite(coord?.lon);
+    if (lat === null || lon === null || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+    ring.push([lon, lat]);
+  }
+  if (new Set(ring.map(point => point.join(','))).size < 3) return null;
+  const last = ring[ring.length - 1];
+  if (last[0] !== ring[0][0] || last[1] !== ring[0][1]) ring.push([...ring[0]]);
+  return ring;
+}
+
 /** Accept only the documented flat JSON contract requested by the service. */
 export function parseGairmetJson(raw: unknown): { polygons: TurbulencePolygon[]; rejectedRecords: number } {
   if (!Array.isArray(raw)) throw new Error('Unrecognized G-AIRMET response');
@@ -72,28 +88,17 @@ export function parseGairmetJson(raw: unknown): { polygons: TurbulencePolygon[];
     const item = record(value);
     // TANGO also contains wind shear/surface winds; they are separate hazards.
     if (typeof item?.hazard === 'string' && ['LLWS', 'SFC_WIND'].includes(item.hazard)) continue;
-    const ring: number[][] = [];
-    if (item && Array.isArray(item.coords)) {
-      for (const point of item.coords) {
-        const coord = record(point);
-        const lat = finite(coord?.lat);
-        const lon = finite(coord?.lon);
-        if (lat === null || lon === null || Math.abs(lat) > 90 || Math.abs(lon) > 180) break;
-        ring.push([lon, lat]);
-      }
-    }
+    const ring = parseGairmetRing(item?.coords);
     const validFrom = timestamp(item?.validTime);
     const validTo = timestamp(item?.expireTime);
     const forecastHour = finite(item?.forecastHour);
-    const distinct = new Set(ring.map(point => point.join(','))).size;
-    if (!item || !Array.isArray(item.coords) || ring.length !== item.coords.length || distinct < 3
+    if (!item || !ring
       || !validFrom || !validTo
       || forecastHour === null || forecastHour < 0 || forecastHour > 12 || forecastHour % 3 !== 0
       || typeof item.hazard !== 'string' || !item.hazard.startsWith('TURB')) {
       rejectedRecords++;
       continue;
     }
-    if (ring[0][0] !== ring[ring.length - 1][0] || ring[0][1] !== ring[ring.length - 1][1]) ring.push([...ring[0]]);
     const rawSeverity = typeof item.severity === 'string' ? item.severity : '';
     polygons.push({
       id: `gairmet-${String(item.tag ?? 'area')}-${validFrom}-${polygons.length}`,

@@ -10,6 +10,10 @@
  * The existing /api/aviation/{metar,alerts} HTTP routes are unchanged; they
  * still serve other callers (FlightConditionsTerminal, AI context, etc.).
  */
+import type { NwsGeometry } from '@/lib/services/nws-alerts-service';
+import { parseGairmetRing } from '@/lib/aviation/turbulence';
+import type { LatLon } from '@/lib/aviation/route-corridor';
+import { distanceKmToNwsGeometry } from '@/lib/services/nws-alert-geometry';
 import type { MetarObservation } from '@/lib/aviation/metar'
 import { captureError, captureUpstreamTimeout, isAbortError } from '@/lib/error-utils';
 
@@ -22,13 +26,14 @@ const NOAA_HEADERS = { 'User-Agent': '16-Bit-Weather/aviation-service' } as cons
 export interface NoaaAlert {
   id: string;
   type: 'SIGMET' | 'AIRMET';
-  severity: 'low' | 'moderate' | 'severe' | 'extreme';
+  severity: 'low' | 'moderate' | 'severe' | 'extreme' | 'unknown';
   hazard: string;
   region: string;
   validFrom: string;
   validTo: string;
   text: string;
   rawText: string;
+  geometry?: NwsGeometry;
 }
 
 interface AWCAlert {
@@ -219,21 +224,34 @@ export async function fetchMetarsBulk(icaos: string[]): Promise<Map<string, Meta
   return results;
 }
 
-function mapSeverity(hazard: unknown, severity: unknown): NoaaAlert['severity'] {
+function mapSeverity(type: NoaaAlert['type'], hazard: unknown, severity: unknown): NoaaAlert['severity'] {
   // NOAA AWC has been seen to return non-string values (or omit the field
   // entirely) for these. The TS signature said `string` but at runtime the
   // `??` guard alone wasn't enough — `(123 ?? '').toLowerCase()` still
   // throws. Coerce both to string explicitly before lowercasing.
   const h = (typeof hazard === 'string' ? hazard : '').toLowerCase();
   const s = (typeof severity === 'string' ? severity : '').toLowerCase();
-  if (h.includes('extreme') || s.includes('extreme')) return 'extreme';
-  if (h.includes('severe') || s.includes('sev')) return 'severe';
+  if (h.includes('extreme') || s.includes('extreme') || s.includes('extrm')) return 'extreme';
+  // Flight briefs count every domestic SIGMET as severe. Preserve that priority
+  // when NOAA supplies a numeric severity instead of a description.
+  if (type === 'SIGMET' || h.includes('severe') || s.includes('sev')) return 'severe';
   if (h.includes('moderate') || s.includes('mod')) return 'moderate';
   return 'low';
 }
 
+// Accept single ratings and ranges such as MOD-SEV. Unknown text must
+// never fall through to the low rating used for light intensity.
+function validGairmetIntensity(value: unknown): boolean {
+  if (typeof value !== 'string') return false;
+  const ratings = value.split(/-|\/| TO /i);
+  return ratings.length <= 2 && ratings.every(rating =>
+    /^(?:LGT|LIGHT|MOD|MODERATE|SEV|SEVERE|EXTRM|EXTREME)$/i.test(rating.trim()));
+}
+
 const HAZARD_MAP: Record<string, string> = {
   TURB: 'Turbulence',
+  'TURB-HI': 'Turbulence',
+  'TURB-LO': 'Turbulence',
   ICE: 'Icing',
   CONVECTIVE: 'Convective Activity',
   IFR: 'Instrument Flight Rules',
@@ -282,14 +300,33 @@ export function awcAlertId(type: 'SIGMET' | 'AIRMET', alert: AWCAlert): string {
   return `${type.toLowerCase()}-${alert.icaoId || 'na'}-${from}`;
 }
 
-/**
- * Fetch active SIGMET + AIRMET advisories from NOAA. Mirrors the parsing in
- * /api/aviation/alerts/route.ts so the shape stays compatible.
- */
-export async function fetchAviationAlertsFromNOAA(): Promise<NoaaAlert[]> {
+export async function fetchAviationAlertsFromNOAA(scope: 'display' | 'board' = 'display'): Promise<NoaaAlert[]> {
+  const { alerts } = await fetchAdvisoryFeeds();
+  if (scope === 'board') return alerts;
+  const counts = { SIGMET: 0, AIRMET: 0 };
+  return alerts.filter(alert => ++counts[alert.type] <= 10).map(alert => ({ ...alert, geometry: undefined }));
+}
+
+export interface AviationAdvisories {
+  alerts: NoaaAlert[];
+  complete: boolean;
+}
+
+/** G-AIRMETs have polygons instead of station text. Use the flight brief's 150-mile buffer. */
+export async function fetchAviationAdvisories(corridor: LatLon[]): Promise<AviationAdvisories> {
+  const feeds = await fetchAdvisoryFeeds();
+  const alerts = feeds.alerts.filter(alert => !alert.geometry || corridor.some(({ lat, lon }) => {
+    const distance = distanceKmToNwsGeometry(lat, lon, alert.geometry);
+    return distance !== null && distance <= 150 * 1.60934;
+  }));
+  return { alerts, complete: feeds.complete && corridor.length > 0 };
+}
+
+async function fetchAdvisoryFeeds(): Promise<AviationAdvisories> {
+  // The domestic airsigmet endpoint only returns SIGMETs, even with type=airmet.
   const [sigmetRes, airmetRes] = await Promise.allSettled([
-    fetchWithTimeout(`${NOAA_AIRSIGMET}?format=json&type=sigmet`),
-    fetchWithTimeout(`${NOAA_AIRSIGMET}?format=json&type=airmet`),
+    fetchWithTimeout(`${NOAA_AIRSIGMET}?format=json`),
+    fetchWithTimeout('https://aviationweather.gov/api/data/gairmet?format=json&fore=0'),
   ]);
 
   const alerts: NoaaAlert[] = [];
@@ -297,8 +334,7 @@ export async function fetchAviationAlertsFromNOAA(): Promise<NoaaAlert[]> {
   async function consume(
     settled: PromiseSettledResult<Response>,
     type: 'SIGMET' | 'AIRMET',
-    fallbackHi: number,
-  ) {
+  ): Promise<boolean> {
     if (settled.status !== 'fulfilled' || !settled.value.ok) {
       // Our own fetchWithTimeout aborting a slow NOAA endpoint is expected
       // transient upstream noise, not a defect — the panel still degrades to
@@ -308,7 +344,7 @@ export async function fetchAviationAlertsFromNOAA(): Promise<NoaaAlert[]> {
       if (settled.status === 'rejected' && isAbortError(settled.reason)) {
         console.warn('[aviation-noaa-service]', `${type} fetch timed out after ${DEFAULT_TIMEOUT_MS}ms`);
         captureUpstreamTimeout(`NOAA ${type} fetch timed out`, { type, timeoutMs: DEFAULT_TIMEOUT_MS });
-        return;
+        return false;
       }
       // A dead/erroring AWC endpoint here means an all-clear aviation panel.
       // Surface it instead of dropping the result silently.
@@ -317,38 +353,81 @@ export async function fetchAviationAlertsFromNOAA(): Promise<NoaaAlert[]> {
         : `HTTP ${settled.value.status}`;
       console.error('[aviation-noaa-service]', `${type} fetch failed`, reason);
       captureError(new Error(`NOAA ${type} fetch failed: ${reason}`), 'aviation-noaa:fetchAviationAlerts', { type });
-      return;
+      return false;
     }
+    if (settled.value.status === 204) return true;
     try {
-      const data = (await settled.value.json()) as AWCAlert[];
-      if (!Array.isArray(data)) return;
-      for (const alert of data.slice(0, 10)) {
-        // AWC has returned non-string hazard values; coerce before formatHazard.
-        const safeHazard = String(alert.hazard ?? 'Unknown');
-        const formattedHazard = formatHazard(safeHazard);
+      const data = await settled.value.json();
+      if (!Array.isArray(data)) return false;
+      let complete = true;
+      for (const [index, alert] of data.entries()) {
+        if (typeof alert?.hazard !== 'string' || !alert.hazard.trim()) {
+          complete = false;
+          continue;
+        }
+        const formattedHazard = formatHazard(alert.hazard);
+        if (type === 'AIRMET') {
+          // Freezing-level contours describe altitude, not an icing advisory.
+          if (alert.hazard === 'FZLVL' || alert.hazard === 'M_FZLVL') continue;
+          const ring = parseGairmetRing(alert.coords);
+          // Some hazards (e.g. IFR) have no intensity field. For turbulence
+          // and icing a malformed or absent intensity must not become "low".
+          const timed = typeof alert.validTime === 'string' ? Date.parse(alert.validTime) : NaN;
+          const expires = typeof alert.expireTime === 'number' ? alert.expireTime * 1000 : NaN;
+          const severityRequired = /^(?:TURB|ICE)/i.test(alert.hazard.trim());
+          const severityMissing = alert.severity == null;
+          if (!ring || alert.geometryType !== 'AREA' || alert.forecastHour !== 0 ||
+              !Number.isFinite(timed) || !Number.isFinite(expires) || expires <= Math.max(Date.now(), timed)) {
+            complete = false;
+            continue;
+          }
+          // Keep a verified area on the ticker and board even when its
+          // intensity is unknown. Only the route scores need to be withheld.
+          const unknownIntensity = severityMissing ? severityRequired : !validGairmetIntensity(alert.severity);
+          if (unknownIntensity) complete = false;
+          alerts.push({
+            id: `gairmet-${alert.hazard}-${alert.tag ?? 'area'}-${index}`,
+            type,
+            severity: unknownIntensity ? 'unknown' : mapSeverity(type, alert.hazard, alert.severity),
+            hazard: formattedHazard,
+            region: 'CONUS',
+            validFrom: formatAwcTime(alert.validTime),
+            validTo: formatAwcTime(alert.expireTime),
+            text: formattedHazard,
+            rawText: '',
+            geometry: { type: 'Polygon', coordinates: [ring] },
+          });
+          continue;
+        }
+        if (typeof alert.icaoId !== 'string' || !alert.icaoId.trim()) {
+          complete = false;
+          continue;
+        }
         alerts.push({
           id: awcAlertId(type, alert),
           type,
-          severity: mapSeverity(safeHazard, String(alert.severity ?? '')),
+          severity: mapSeverity(type, alert.hazard, alert.severity),
           hazard: formattedHazard,
-          region: alert.icaoId ?? 'CONUS',
+          region: alert.icaoId,
           validFrom: formatAwcTime(alert.validTimeFrom),
           validTo: formatAwcTime(alert.validTimeTo),
-          text: `${formattedHazard} from FL${alert.altitudeLow1 || 0} to FL${alert.altitudeHi1 || fallbackHi}`,
+          text: `${formattedHazard} from FL${alert.altitudeLow1 || 0} to FL${alert.altitudeHi1 || 450}`,
           rawText: alert.rawAirSigmet ?? '',
         });
       }
+      return complete;
     } catch (error) {
       console.error('[aviation-noaa-service]', `${type} parse failed`, error);
       // A parse failure usually means NOAA changed the AWC response shape.
       captureError(error, 'aviation-noaa:parseAviationAlerts', { type });
+      return false;
     }
   }
 
-  await consume(sigmetRes, 'SIGMET', 450);
-  await consume(airmetRes, 'AIRMET', 180);
+  const sigmetsAvailable = await consume(sigmetRes, 'SIGMET');
+  const airmetsAvailable = await consume(airmetRes, 'AIRMET');
 
-  const order = { extreme: 0, severe: 1, moderate: 2, low: 3 } as const;
+  const order = { extreme: 0, severe: 1, moderate: 2, unknown: 2, low: 3 } as const;
   alerts.sort((a, b) => order[a.severity] - order[b.severity]);
-  return alerts;
+  return { alerts, complete: sigmetsAvailable && airmetsAvailable };
 }

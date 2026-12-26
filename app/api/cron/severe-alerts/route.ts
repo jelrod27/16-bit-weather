@@ -5,6 +5,8 @@ import { verifyCronBearer } from '@/lib/cron/verify-cron-auth'
 import { deliverSevereAlertEmail } from '@/lib/services/severe-alert-email-delivery'
 import { deliverGuestSevereAlertEmail } from '@/lib/services/guest-alert-email-delivery'
 import { runSevereAlertMonitor } from '@/lib/services/severe-alert-monitor'
+import { deliverPhaseChannel } from '@/lib/services/severe-alert-monitor-shared'
+import type { MonitorNewAlert, MonitorNewGuestAlert } from '@/lib/services/severe-alert-types'
 import { sendSeverePushNotifications } from '@/lib/push/send'
 import { createServiceRoleSupabaseClient } from '@/lib/supabase/service-role-client'
 import { logRouteError } from '@/lib/error-utils'
@@ -33,30 +35,43 @@ export async function GET(request: NextRequest) {
         let emailsSkipped = 0
         let pushesFailed = 0
         let pushesRetired = 0
+        let pushPartial = 0
+
+        const notify = async (item: MonitorNewAlert | MonitorNewGuestAlert) => {
+          let failedDevices = 0
+          const [email, push] = await Promise.all([
+            deliverPhaseChannel(supabase, item, {
+              channel: 'email',
+              send: () => 'subscription' in item
+                ? deliverSevereAlertEmail(supabase, item)
+                : deliverGuestSevereAlertEmail(supabase, item),
+            }),
+            deliverPhaseChannel(supabase, item, {
+              channel: 'push',
+              send: async () => {
+                const result = await sendSeverePushNotifications(
+                  supabase,
+                  'subscription' in item
+                    ? { userId: item.subscription.user_id }
+                    : { guestSubscriberId: item.subscriber.id },
+                  item.payload,
+                )
+                failedDevices = result.failed
+                pushesRetired += result.retired
+                return result
+              },
+            }),
+          ])
+          if (email === 'sent') emailsSent += 1
+          if (email === 'skipped') emailsSkipped += 1
+          if (email === 'failed') emailsFailed += 1
+          if (push === 'partial') pushPartial += 1
+          pushesFailed += push === 'failed' ? Math.max(1, failedDevices) : failedDevices
+        }
 
         const result = await runSevereAlertMonitor(supabase, {
-          onNewAlert: async (item) => {
-            const emailResult = await deliverSevereAlertEmail(supabase, item)
-            if (emailResult.sent) emailsSent += 1
-            else if (emailResult.skipped) emailsSkipped += 1
-            else emailsFailed += 1
-            const pushResult = await sendSeverePushNotifications(supabase, { userId: item.subscription.user_id }, item.payload)
-            pushesFailed += pushResult.failed
-            pushesRetired += pushResult.retired
-          },
-          onNewGuestAlert: async (item) => {
-            const emailResult = await deliverGuestSevereAlertEmail(supabase, item)
-            if (emailResult.sent) emailsSent += 1
-            else if (emailResult.skipped) emailsSkipped += 1
-            else emailsFailed += 1
-            const pushResult = await sendSeverePushNotifications(
-              supabase,
-              { guestSubscriberId: item.subscriber.id },
-              item.payload,
-            )
-            pushesFailed += pushResult.failed
-            pushesRetired += pushResult.retired
-          },
+          onNewAlert: notify,
+          onNewGuestAlert: notify,
         })
 
         const success = result.errors.length === 0 && emailsFailed === 0 && pushesFailed === 0
@@ -68,6 +83,7 @@ export async function GET(request: NextRequest) {
           emailsFailed,
           pushesFailed,
           pushesRetired,
+          pushPartial,
           ...result,
         }, { status: success ? 200 : 503 })
       } catch (error) {

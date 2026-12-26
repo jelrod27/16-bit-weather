@@ -62,11 +62,12 @@ export interface FlyAirportInfo {
 
 export interface FlyTripScore {
   mode: 'fly';
-  score: MiseryScore;
+  score: MiseryScore | null;
+  knownDrivers?: string[];
   route: {
-    origin: { airport: FlyAirportInfo; score: MiseryScore };
-    destination: { airport: FlyAirportInfo; score: MiseryScore };
-    enroute: { score: MiseryScore; midpoint: { lat: number; lon: number } };
+    origin: { airport: FlyAirportInfo; score: MiseryScore | null };
+    destination: { airport: FlyAirportInfo; score: MiseryScore | null };
+    enroute: { score: MiseryScore | null; midpoint: { lat: number; lon: number } };
   };
 }
 

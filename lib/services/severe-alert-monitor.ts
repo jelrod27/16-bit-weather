@@ -26,7 +26,7 @@ import { loadMonitorStates } from './severe-alert-monitor-state'
 
 export type { SevereMonitorHooks, SevereMonitorRunResult }
 
-type PointKeyCache = Map<string, Promise<Set<string>>>
+type PointKeyCache = Map<string, Promise<Set<string> | undefined>>
 
 async function loadHarmAlerts(
   supabase: SupabaseClient<Database>,
@@ -53,7 +53,7 @@ async function pointActiveKeysForPin(
   cache: PointKeyCache,
   errors: string[],
 ): Promise<Set<string> | undefined> {
-  if (!needsPointFallback) return undefined
+  if (!needsPointFallback) return new Set()
   const key = pointKey(lat, lon)
   const cached = cache.get(key)
   if (cached) return cached
@@ -64,7 +64,7 @@ async function pointActiveKeysForPin(
     } catch (error) {
       const msg = error instanceof Error ? error.message : 'point fetch failed'
       errors.push(`point:${key}: ${msg}`)
-      return new Set<string>()
+      return undefined
     }
   })()
   cache.set(key, pending)

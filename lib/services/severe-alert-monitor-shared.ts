@@ -11,9 +11,11 @@ import { getHubAlertsHref } from '@/lib/home/hub-links'
 import type { Database, Json } from '@/lib/supabase/types'
 import type { NWSAlertDetail } from '@/lib/services/nws-alerts-service'
 import { classifySevereAlertTier } from '@/lib/services/severe-alert-classifier'
-import type { SevereWeatherAlertPayload } from '@/lib/services/severe-alert-types'
-
-const CHANNELS = ['in_app', 'email', 'push'] as const
+import type {
+  MonitorNewAlert,
+  MonitorNewGuestAlert,
+  SevereWeatherAlertPayload,
+} from '@/lib/services/severe-alert-types'
 
 export function pointKey(lat: number, lon: number): string {
   return `${lat.toFixed(4)},${lon.toFixed(4)}`
@@ -32,6 +34,11 @@ export function buildWarningPayload(
   scout?: { minutesAhead: number; nowcastWet: boolean },
 ): SevereWeatherAlertPayload {
   const key = eventKey(alert)
+  const end = Date.parse(alert.ends)
+  const expiry = Date.parse(alert.expires)
+  const expires = phase !== 'ended' && Number.isFinite(end) && (!Number.isFinite(expiry) || end < expiry)
+    ? alert.ends
+    : alert.expires
   if (phase === 'scout' && scout) {
     const rain = scout.nowcastWet
       ? ' Nowcast rain is also increasing at the pin.'
@@ -43,7 +50,7 @@ export function buildWarningPayload(
       instruction: SCOUT_INSTRUCTION,
       severity: alert.severity,
       urgency: alert.urgency,
-      expires: alert.expires,
+      expires,
       areaDesc: alert.areaDesc,
       locationName,
       savedLocationId,
@@ -65,7 +72,7 @@ export function buildWarningPayload(
     instruction: phase === 'ended' ? WARNING_ENDED_INSTRUCTION : alert.instruction,
     severity: alert.severity,
     urgency: alert.urgency,
-    expires: alert.expires,
+    expires,
     areaDesc: alert.areaDesc,
     locationName,
     savedLocationId,
@@ -106,53 +113,56 @@ function endedStub(eventId: string): NWSAlertDetail {
   }
 }
 
-export async function claimPhaseChannels(
-  supabase: SupabaseClient<Database>,
-  input: {
-    warningEventId: string
-    phase: DeliveryPhase
-    subscriberKind: 'account' | 'guest'
-    subscriberId: string
-    protectedPlaceKey: string
-    payload: SevereWeatherAlertPayload
-    method: string
-  },
-): Promise<'claimed' | 'duplicate' | 'unavailable'> {
-  const payload = {
-    ...input.payload,
-    matchMethod: input.method,
-  } as unknown as Json
-
-  try {
-    const inApp = await claimDelivery(supabase, {
-      warningEventId: input.warningEventId,
-      lifecyclePhase: input.phase,
-      channel: 'in_app',
-      subscriberKind: input.subscriberKind,
-      subscriberId: input.subscriberId,
-      protectedPlaceKey: input.protectedPlaceKey,
-      payload,
-    })
-    if (inApp === null) return 'duplicate'
-    await markDeliveryAccepted(supabase, inApp)
-    for (const channel of CHANNELS) {
-      if (channel === 'in_app') continue
-      const claimedId = await claimDelivery(supabase, {
-        warningEventId: input.warningEventId,
-        lifecyclePhase: input.phase,
-        channel,
-        subscriberKind: input.subscriberKind,
-        subscriberId: input.subscriberId,
-        protectedPlaceKey: input.protectedPlaceKey,
-        payload,
-      })
-      if (claimedId) await markDeliveryAccepted(supabase, claimedId)
+type PhaseDelivery =
+  | { channel: 'in_app' }
+  | {
+      channel: 'email' | 'push'
+      send: () => Promise<{ sent: boolean | number; skipped?: boolean; failed?: number; retired?: number }>
     }
-    return 'claimed'
+
+export async function deliverPhaseChannel(
+  supabase: SupabaseClient<Database>,
+  item: MonitorNewAlert | MonitorNewGuestAlert,
+  delivery: PhaseDelivery,
+): Promise<'sent' | 'partial' | 'skipped' | 'failed' | 'duplicate'> {
+  const { alert, payload } = item
+  const account = 'subscription' in item
+  let id: string | null | undefined
+  try {
+    id = await claimDelivery(supabase, {
+      warningEventId: eventKey(alert),
+      lifecyclePhase: payload.phase ?? 'new',
+      channel: delivery.channel,
+      subscriberKind: account ? 'account' : 'guest',
+      subscriberId: account ? item.subscription.user_id : item.subscriber.id,
+      protectedPlaceKey: account
+        ? item.subscription.saved_location_id
+        : pointKey(item.subscriber.latitude, item.subscriber.longitude),
+      payload: { ...payload, matchMethod: alert.geometry ? 'polygon' : 'point-active' } as Json,
+    })
+    if (id === null) return 'duplicate'
   } catch (error) {
+    // The unique inbox or guest delivery insert already guards this fallback.
     console.error('[bitwatch-outbox] claim failed', error)
-    return 'unavailable'
   }
+
+  let partial = false
+  if (delivery.channel !== 'in_app') {
+    try {
+      const result = await delivery.send()
+      if (result.skipped || (result.retired && !result.sent && !result.failed)) return 'skipped'
+      if (!result.sent) return 'failed'
+      // A recipient can have several devices. One accepted request confirms the
+      // channel, while the cron still reports any failed devices separately.
+      partial = Boolean(result.failed)
+    } catch {
+      return 'failed'
+    }
+  }
+
+  // Account inbox insertion is complete before this call. Guest rows only dedupe.
+  if (id) await markDeliveryAccepted(supabase, id)
+  return partial ? 'partial' : 'sent'
 }
 
 export async function resolveEndedAlert(
@@ -208,6 +218,35 @@ export function rememberEndedKeys(endedSeen: Set<string>, resolved: NWSAlertDeta
   return false
 }
 
-export function trackingIds(alerts: NWSAlertDetail[]): string[] {
-  return [...coveringKeys(alerts)]
+function isEventId(id: string): boolean {
+  return id.startsWith('provisional:') || /^[A-Z]{4}\.[A-Z]{2}\.[A-Z]\.\d{4}\.\d{4}$/.test(id)
+}
+
+export function trackedWarnings(
+  matches: NWSAlertDetail[],
+  nationalAlerts: NWSAlertDetail[],
+  previous: Set<string>,
+  pointActiveKeys: Set<string> | undefined,
+): { currentIds: string[]; liveKeys: Set<string>; endedCandidates: string[] } {
+  // CAP ids change on continuation. Recognize them in old state, but persist
+  // only the event key so a superseded message cannot trigger an end notice.
+  const liveKeys = coveringKeys(matches)
+  const tracked = new Set(matches.map(eventKey))
+  if (pointActiveKeys === undefined) {
+    for (const alert of nationalAlerts) {
+      if (!alert.geometry && alreadyTracked(previous, alert)) {
+        tracked.add(eventKey(alert))
+        liveKeys.add(eventKey(alert))
+        liveKeys.add(alert.id)
+      }
+    }
+  }
+  // Older rows stored both event and CAP ids. A superseded CAP id is absent
+  // from the current feed, but its event id still governs the end decision.
+  const ids = [...previous]
+  const paired = ids.some(isEventId)
+  const endedCandidates = ids.filter(id =>
+    !liveKeys.has(id) && (!paired || isEventId(id) || nationalAlerts.some(alert => alert.id === id)),
+  )
+  return { currentIds: [...tracked], liveKeys, endedCandidates }
 }

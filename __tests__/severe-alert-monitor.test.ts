@@ -202,6 +202,19 @@ describe('runSevereAlertMonitor', () => {
     expect(state['sub-1']).toEqual(['alert-1'])
   })
 
+  it.each(['2099-07-04T00:00:00Z', ''])('uses a valid earlier event end with message expiry "%s"', async expires => {
+    mockFetchAlerts.mockResolvedValue([{
+      id: 'warning', event: 'Tornado Warning', headline: 'Tornado Warning for Denver',
+      severity: 'Extreme', urgency: 'Immediate', areaDesc: 'Denver CO', geometry: DENVER_POLYGON,
+      ends: '2099-07-03T23:45:00Z', expires,
+    }])
+    const onNewAlert = jest.fn()
+    await runSevereAlertMonitor(makeSupabaseMock({}, []) as never, { onNewAlert })
+    expect(onNewAlert).toHaveBeenCalledWith(expect.objectContaining({
+      payload: expect.objectContaining({ expires: '2099-07-03T23:45:00Z' }),
+    }))
+  })
+
   it('does not page a pin outside the warning polygon', async () => {
     mockFetchAlerts.mockResolvedValue([
       {
@@ -286,6 +299,99 @@ describe('runSevereAlertMonitor', () => {
         warningEventId: 'KLWX.TO.W.0023.2026',
       }),
     })
+  })
+
+  it('keeps account and guest matches through a point outage while delivering confirmed polygons', async () => {
+    fetchEnabledGuestSubscribers.mockResolvedValue([{ ...denverSub, id: 'guest-1' }])
+    const tracked = {
+      id: 'nws-1', warningEventId: 'KBOU.TO.W.0023.2026', event: 'Tornado Warning',
+      headline: 'Tornado Warning', severity: 'Extreme', urgency: 'Immediate',
+      expires: '2099-07-04T00:00:00Z', areaDesc: 'Denver CO', geometry: null,
+    }
+    const polygon = { ...tracked, id: 'polygon', warningEventId: undefined, geometry: DENVER_POLYGON }
+    mockFetchAlerts.mockResolvedValue([
+      tracked, polygon, { ...tracked, id: 'unknown', warningEventId: undefined },
+    ])
+    mockPointFetch.mockRejectedValueOnce(new Error('point unavailable'))
+    // Before event-only tracking, state also included the previous CAP revision.
+    const prior = [tracked.warningEventId, 'nws-before-outage']
+    const state = { 'sub-1': [...prior], 'guest-1': [...prior] }
+    const supabase = makeSupabaseMock(state, []) as never
+    const hooks = { onNewAlert: jest.fn(), onNewGuestAlert: jest.fn() }
+
+    const outage = await runSevereAlertMonitor(supabase, hooks)
+    expect(mockPointFetch).toHaveBeenCalledTimes(1)
+    expect(outage.errors).toEqual(['point:39.7400,-104.9900: point unavailable'])
+    expect(outage).toMatchObject({ endedAlerts: 0, guestEndedAlerts: 0, newAlerts: 1, guestNewAlerts: 1 })
+    for (const ids of Object.values(state)) {
+      expect([...ids].sort()).toEqual([tracked.warningEventId, polygon.id].sort())
+    }
+    for (const notify of Object.values(hooks)) {
+      expect(notify).toHaveBeenCalledTimes(1)
+      expect(notify).toHaveBeenCalledWith(expect.objectContaining({
+        payload: expect.objectContaining({ alertId: polygon.id, phase: 'new' }),
+      }))
+    }
+
+    const continuation = { ...tracked, id: 'nws-continued' }
+    mockFetchAlerts.mockResolvedValue([continuation, polygon])
+    mockPointFetch.mockResolvedValueOnce([continuation])
+    const recovered = await runSevereAlertMonitor(supabase, hooks)
+    expect(recovered).toMatchObject({
+      errors: [], newAlerts: 0, guestNewAlerts: 0, endedAlerts: 0, guestEndedAlerts: 0,
+    })
+
+    mockPointFetch.mockResolvedValueOnce([])
+    const ended = await runSevereAlertMonitor(supabase, hooks)
+    expect(ended).toMatchObject({ errors: [], endedAlerts: 1, guestEndedAlerts: 1 })
+    expect(state).toEqual({ 'sub-1': [polygon.id], 'guest-1': [polygon.id] })
+  })
+
+  it.each([
+    { age: '181', features: [] },
+    { age: '0', features: [{ properties: {} }] },
+  ])('preserves account and guest tracking when HTTP 200 point coverage is unverified (%j)', async ({ age, features }) => {
+    const warningEventId = 'KBOU.TO.W.0023.2026'
+    fetchEnabledGuestSubscribers.mockResolvedValue([{ ...denverSub, id: 'guest-1' }])
+    mockFetchAlerts.mockResolvedValue([{
+      id: 'nws-1', warningEventId, event: 'Tornado Warning', geometry: null,
+      expires: '2099-07-04T00:00:00Z', areaDesc: 'Denver CO', severity: 'Extreme', urgency: 'Immediate',
+    }])
+    const actual = jest.requireActual<{ fetchActiveAlertsDetail: typeof fetchActiveAlertsDetail }>(
+      '@/lib/services/nws-alerts-service',
+    )
+    mockPointFetch.mockImplementationOnce(actual.fetchActiveAlertsDetail)
+    const request = jest.spyOn(global, 'fetch').mockResolvedValue(Response.json(
+      { type: 'FeatureCollection', features }, { headers: { Age: age } },
+    ))
+    try {
+      const state = { 'sub-1': [warningEventId], 'guest-1': [warningEventId] }
+      const result = await runSevereAlertMonitor(makeSupabaseMock(state, []) as never)
+      expect(result).toMatchObject({ endedAlerts: 0, guestEndedAlerts: 0 })
+      expect(result.errors).toEqual(['point:39.7400,-104.9900: Unverified point coverage'])
+      expect(state).toEqual({ 'sub-1': [warningEventId], 'guest-1': [warningEventId] })
+      expect(request).toHaveBeenCalledTimes(1)
+    } finally {
+      request.mockRestore()
+    }
+  })
+
+  it('ends a confirmed polygon match independently of an unrelated failed point lookup', async () => {
+    fetchEnabledGuestSubscribers.mockResolvedValue([{ ...denverSub, id: 'guest-1' }])
+    const alert = {
+      id: 'pending', event: 'Tornado Warning', severity: 'Extreme', headline: 'Warning',
+      urgency: 'Immediate', expires: '2099-07-04T00:00:00Z', areaDesc: 'Denver CO', geometry: null,
+    }
+    mockFetchAlerts.mockResolvedValue([alert, {
+      ...alert, id: 'moved', geometry: {
+        type: 'Polygon', coordinates: [[[-97, 32], [-96, 32], [-96, 33], [-97, 33], [-97, 32]]],
+      },
+    }])
+    mockPointFetch.mockRejectedValueOnce(new Error('point unavailable'))
+    const state = { 'sub-1': ['moved', 'pending'], 'guest-1': ['moved', 'pending'] }
+    const result = await runSevereAlertMonitor(makeSupabaseMock(state, []) as never)
+    expect(result).toMatchObject({ endedAlerts: 1, guestEndedAlerts: 1 })
+    expect(state).toEqual({ 'sub-1': ['pending'], 'guest-1': ['pending'] })
   })
 
   it('only delivers the confirmed segment when two areas share a Warning Event', async () => {

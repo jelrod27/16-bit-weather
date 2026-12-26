@@ -29,11 +29,9 @@ export async function deliverSevereAlertEmail(
 
   try {
     await markSevereAlertEmailSent(supabase, item.userAlertId)
-  } catch (error) {
-    return {
-      sent: false,
-      reason: error instanceof Error ? error.message : 'Failed to persist email_sent_at',
-    }
+  } catch {
+    // The receipt write cannot revoke the provider's acceptance.
+    return { sent: true, reason: 'Failed to persist email_sent_at' }
   }
 
   return { sent: true }

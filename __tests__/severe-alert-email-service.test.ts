@@ -6,7 +6,35 @@ jest.mock('@/lib/services/resend-client', () => ({
   getResendFromConfig: jest.fn(),
 }))
 
-import { buildSevereAlertEmailContent } from '@/lib/services/severe-alert-email-service'
+import { getResendFromConfig } from '@/lib/services/resend-client'
+import { buildSevereAlertEmailContent, sendSevereAlertEmail } from '@/lib/services/severe-alert-email-service'
+
+describe('sendSevereAlertEmail', () => {
+  it.each([
+    { data: null, error: null, sent: false },
+    { data: {}, error: null, sent: false },
+    { data: { id: '  ' }, error: null, sent: false },
+    { data: { id: 'message-1' }, error: { message: 'Rejected' }, sent: false },
+    { data: { id: 'message-1' }, error: null, sent: true },
+  ])('requires a Resend message ID and no error for %j', async ({ data, error, sent }) => {
+    const send = jest.fn().mockResolvedValue({ data, error })
+    jest.mocked(getResendFromConfig).mockReturnValueOnce({
+      resend: { emails: { send } } as never,
+      fromEmail: 'alerts@example.org',
+    })
+    const result = await sendSevereAlertEmail({
+      email: 'user@example.org',
+      payload: {
+        alertId: 'warning', event: 'Tornado Warning', headline: 'Tornado Warning for Denver',
+        severity: 'Extreme', urgency: 'Immediate', expires: '2099-01-01T00:00:00Z',
+        areaDesc: 'Denver CO', locationName: 'Denver', savedLocationId: 'place',
+        warningsHref: '/warnings/warning',
+      },
+    })
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(result.sent).toBe(sent)
+  })
+})
 
 describe('severe-alert-email-service', () => {
   it('builds subject and warnings deep link from payload', () => {

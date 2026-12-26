@@ -5,6 +5,8 @@ import { isAllowedPushEndpoint } from '@/lib/push/endpoint'
 import { requestPublicHttps } from '@/lib/security/public-https'
 import type { SevereWeatherAlertPayload } from '@/lib/services/severe-alert-types'
 
+const ENDED_NOTICE_TTL_SECONDS = 60
+
 export type PushOwner =
   | { userId: string }
   | { guestSubscriberId: string }
@@ -53,6 +55,11 @@ export async function sendSeverePushNotifications(
   const vapid = getVapidConfig()
   if (!vapid) return { sent: 0, failed: 0, retired: 0, skipped: true }
 
+  const expiresAt = payload.phase === 'ended' ? null : Date.parse(payload.expires)
+  if (expiresAt !== null && (!Number.isFinite(expiresAt) || expiresAt <= Date.now())) {
+    return { sent: 0, failed: 0, retired: 0, skipped: true }
+  }
+
   // Includes subscription lookup, provider requests, and expired-row cleanup.
   const signal = AbortSignal.timeout(3_000)
   let subscriptions: PushRow[]
@@ -68,10 +75,6 @@ export async function sendSeverePushNotifications(
 
   const webpush = await import('web-push')
 
-  const ttlSeconds = Math.max(
-    60,
-    Math.min(3_600, Math.floor((new Date(payload.expires).getTime() - Date.now()) / 1000) || 1_800),
-  )
   const body = JSON.stringify({
     title: payload.event,
     body: (payload.instruction || payload.headline).slice(0, 180),
@@ -85,6 +88,10 @@ export async function sendSeverePushNotifications(
   // One budget for the entire recipient, regardless of stored device count.
 
   for (const [index, row] of subscriptions.entries()) {
+    const remainingMs = expiresAt === null ? ENDED_NOTICE_TTL_SECONDS * 1000 : expiresAt - Date.now()
+    if (remainingMs <= 0) break
+    // TTL zero requests immediate delivery only for the final fraction of a second.
+    const ttlSeconds = Math.min(3_600, Math.floor(remainingMs / 1000))
     if (signal.aborted) {
       failed += subscriptions.length - index
       break
@@ -127,5 +134,5 @@ export async function sendSeverePushNotifications(
     }
   }
 
-  return { sent, failed, retired, skipped: false }
+  return { sent, failed, retired, skipped: sent === 0 && failed === 0 && retired === 0 }
 }

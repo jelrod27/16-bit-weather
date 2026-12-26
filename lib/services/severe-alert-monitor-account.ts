@@ -18,12 +18,11 @@ import type {
 import {
   alreadyTracked,
   buildWarningPayload,
-  claimPhaseChannels,
-  coveringKeys,
+  deliverPhaseChannel,
   rememberEndedKeys,
   resolveEndedAlert,
   stillCoveredByCurrent,
-  trackingIds,
+  trackedWarnings,
 } from './severe-alert-monitor-shared'
 import { shouldSaveMonitorState } from './severe-alert-monitor-state'
 
@@ -95,9 +94,10 @@ export async function processAccountPlace(
     nationalAlerts,
     pointActiveKeys,
   )
-  const currentIds = trackingIds(currentAlerts)
   const previousSet = new Set(previousIds)
-  const liveKeys = coveringKeys(currentAlerts)
+  const { currentIds, liveKeys, endedCandidates } = trackedWarnings(
+    currentAlerts, nationalAlerts, previousSet, pointActiveKeys,
+  )
   const endedSeen = new Set<string>()
 
   for (const alert of currentAlerts) {
@@ -125,8 +125,7 @@ export async function processAccountPlace(
     return
   }
 
-  for (const prevId of previousIds ?? []) {
-    if (liveKeys.has(prevId)) continue
+  for (const prevId of endedCandidates) {
     const resolved = await resolveEndedAlert(supabase, prevId, nationalAlerts)
     if (liveKeys.has(eventKey(resolved)) || liveKeys.has(resolved.id)) continue
     if (rememberEndedKeys(endedSeen, resolved, prevId)) continue
@@ -153,7 +152,7 @@ export async function processAccountPlace(
     if (delivered) result.endedAlerts += 1
   }
 
-  if (currentAlerts.length === 0) {
+  if (currentIds.length === 0) {
     const hit = scoutApproachingPlace(subscription.latitude, subscription.longitude, nationalAlerts)
     if (hit && wantsHazard(hit.source.event, prefs)) {
       const delivered = await deliverAccountPhase({
@@ -202,18 +201,9 @@ async function deliverAccountPhase(input: {
   })
   if (!userAlertId) return false
 
-  const claimed = await claimPhaseChannels(supabase, {
-    warningEventId: eventKey(alert),
-    phase,
-    subscriberKind: 'account',
-    subscriberId: subscription.user_id,
-    protectedPlaceKey: subscription.saved_location_id,
-    payload,
-    method: alert.geometry ? 'polygon' : 'point-active',
-  })
-  if (claimed === 'duplicate') return true
-
+  const item = { subscription, alert, userAlertId, payload }
+  await deliverPhaseChannel(supabase, item, { channel: 'in_app' })
   if (phase === 'new' || phase === 'upgrade') result.newAlerts += 1
-  await hooks.onNewAlert?.({ subscription, alert, userAlertId, payload })
+  await hooks.onNewAlert?.(item)
   return true
 }

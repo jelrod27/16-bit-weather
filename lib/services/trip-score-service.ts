@@ -32,10 +32,12 @@ import {
   haversineMeters,
   matchCorridor,
 } from '@/lib/services/trip-routing-service';
+import { sampleGreatCircle } from '@/lib/aviation/route-corridor';
 import type { MetarObservation } from '@/lib/aviation/metar';
 import {
   fetchMetarsBulk,
-  fetchAviationAlertsFromNOAA,
+  fetchAviationAdvisories,
+  type AviationAdvisories,
   type NoaaAlert,
 } from '@/lib/services/aviation-noaa-service';
 import { resolveGeocodingQuery } from '@/lib/geocoding/lookup';
@@ -152,17 +154,17 @@ async function fetchMetarsForAirports(
   }
 }
 
-async function fetchAlerts(): Promise<NoaaAlert[]> {
+async function fetchAlerts(origin: MajorAirport, destination: MajorAirport): Promise<AviationAdvisories> {
   try {
-    return await fetchAviationAlertsFromNOAA();
+    return await fetchAviationAdvisories(sampleGreatCircle(origin, destination, 20));
   } catch (error) {
     logRouteError('trip-score', error, { stage: 'alerts' });
-    return [];
+    return { alerts: [], complete: false };
   }
 }
 
 /**
- * Determine whether a SIGMET/AIRMET applies to a flight midpoint. The alerts
+ * Determine whether a SIGMET applies to a flight midpoint. The alerts
  * endpoint exposes ICAO region codes / free text rather than coordinates, so
  * we approximate "near the midpoint" by matching the ICAO/IATA/state of the
  * nearest hub airports to that midpoint. For our use case (US domestic flights
@@ -218,7 +220,7 @@ function deriveEnrouteHazards(
   };
 
   for (const alert of alerts) {
-    if (!alertAppliesToFlight(alert, origin, dest, nearby)) continue;
+    if (alert.type === 'SIGMET' && !alertAppliesToFlight(alert, origin, dest, nearby)) continue;
     const hazard = (alert.hazard ?? '').toLowerCase();
     if (
       hazard.includes('convect') ||
@@ -341,12 +343,14 @@ export async function computeFlyTripScore(
   const originAirport = origin.airport;
   const destAirport = destination.airport;
 
-  const [metars, alerts] = await Promise.all([
+  const [metars, { alerts, complete: advisoriesComplete }] = await Promise.all([
     fetchMetarsForAirports([originAirport, destAirport]),
-    fetchAlerts(),
+    fetchAlerts(originAirport, destAirport),
   ]);
   const originMetar = metars.get(originAirport.icao);
   const destMetar = metars.get(destAirport.icao);
+  const originAvailable = originMetar && originMetar.flightCategory !== 'UNKNOWN';
+  const destAvailable = destMetar && destMetar.flightCategory !== 'UNKNOWN';
 
   const originInput: AirportMiseryInput = originMetar
     ? {
@@ -377,28 +381,29 @@ export async function computeFlyTripScore(
   const enrouteHazards = deriveEnrouteHazards(alerts, originAirport, destAirport, midpoint);
   const enrouteScore = scoreAirportMisery(enrouteHazards);
 
-  const tripScore = combineMiseryScores(
-    [originScore, enrouteScore, destScore],
-    'flight',
-  );
+  const scores = [originScore, enrouteScore, destScore];
+  const tripScore = originAvailable && destAvailable && advisoriesComplete
+    ? combineMiseryScores(scores, 'flight')
+    : null;
 
   return NextResponse.json(
     {
       mode: 'fly',
       score: tripScore,
+      knownDrivers: tripScore ? undefined : [...new Set(scores.flatMap(s => s.drivers.map(d => d.label)))],
       route: {
         origin: {
           airport: originAirport,
-          score: originScore,
+          score: originAvailable ? originScore : null,
           metar: originMetar,
         },
         destination: {
           airport: destAirport,
-          score: destScore,
+          score: destAvailable ? destScore : null,
           metar: destMetar,
         },
         enroute: {
-          score: enrouteScore,
+          score: advisoriesComplete ? enrouteScore : null,
           midpoint,
           hazards: enrouteHazards,
         },
@@ -407,7 +412,7 @@ export async function computeFlyTripScore(
     },
     {
       headers: {
-        'Cache-Control': TRIP_SCORE_CACHE_CONTROL,
+        'Cache-Control': tripScore ? TRIP_SCORE_CACHE_CONTROL : 'no-store',
       },
     },
   );

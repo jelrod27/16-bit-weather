@@ -11,6 +11,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { getWarningDetailHref } from '@/lib/warnings/alert-links';
 import { cn } from '@/lib/utils';
+import { readAlertFeed } from '@/lib/warnings/alert-feed';
 import type { NWSAlert } from '@/lib/services/nws-alerts-service';
 
 const SEVERE_KEYWORDS = ['tornado', 'thunderstorm', 'wind', 'hail', 'flood'];
@@ -43,8 +44,9 @@ export default function SevereAlerts() {
       if (!res.ok) {
         throw new Error(`Severe alerts unavailable: ${res.status}`);
       }
-      const data = await res.json();
-      const filtered = (data.alerts ?? []).filter((a: NWSAlert) =>
+      const feed = readAlertFeed(await res.json());
+      if (!feed) throw new Error('Invalid alert feed');
+      const filtered = feed.filter((a) =>
         SEVERE_KEYWORDS.some(kw => a.event.toLowerCase().includes(kw))
       );
       filtered.sort((a: NWSAlert, b: NWSAlert) =>

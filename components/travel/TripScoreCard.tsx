@@ -161,15 +161,24 @@ function FlyBody({ result }: { result: FlyTripScore }) {
             </p>
           </div>
         </div>
-        <MiseryBadge score={score} size="lg" />
+        {score ? <MiseryBadge score={score} size="lg" /> : (
+          <p role="status" className="text-sm font-bold">Flight score unavailable</p>
+        )}
       </header>
 
-      <div>
-        <p className="text-xs font-mono uppercase tracking-wider text-muted-foreground mb-2">
-          Top drivers
-        </p>
-        <MiseryDriverList score={score} />
-      </div>
+      {score ? (
+        <div>
+          <p className="text-xs font-mono uppercase tracking-wider text-muted-foreground mb-2">
+            Top drivers
+          </p>
+          <MiseryDriverList score={score} />
+        </div>
+      ) : (
+        <div className="text-sm">
+          <p>Some airport observations or en-route advisories are missing.</p>
+          {result.knownDrivers?.length ? <p>{result.knownDrivers.join(' · ')}</p> : null}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
         <FlyLegCard
@@ -225,7 +234,9 @@ function FlyLegCard({
           {secondary}
         </p>
       </div>
-      <MiseryBadge score={score} size="sm" />
+      {score ? <MiseryBadge score={score} size="sm" /> : (
+        <span className="text-xs font-mono text-muted-foreground">Data unavailable</span>
+      )}
     </div>
   );
 }

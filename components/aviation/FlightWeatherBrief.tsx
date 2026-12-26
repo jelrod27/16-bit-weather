@@ -2,11 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
+import type { BriefScore } from '@/lib/aviation/brief-score';
 
-type BriefResponse = {
-  level: 'low' | 'watch' | 'elevated';
-  summary: string;
-  score: number;
+type BriefResponse = BriefScore & {
   origin: { iata: string; category: string; metar: string | null };
   destination: { iata: string; category: string; metar: string | null };
   drivers: Array<{ id: string; title: string; detail: string }>;
@@ -26,6 +24,7 @@ const LEVEL_STYLES: Record<BriefResponse['level'], string> = {
   low: 'border-green-500/50 bg-green-500/10 text-green-300',
   watch: 'border-yellow-500/50 bg-yellow-500/10 text-yellow-200',
   elevated: 'border-orange-500/50 bg-orange-500/10 text-orange-200',
+  unavailable: 'border-border bg-muted/50 text-foreground',
 };
 
 export default function FlightWeatherBrief({

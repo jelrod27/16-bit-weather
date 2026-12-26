@@ -11,9 +11,28 @@ export function buildWeatherDrivers(input: {
   destIata: string;
   originCategory: FlightCategory;
   destCategory: FlightCategory;
-  hazards: Array<{ type: string; hazard: string; severity: string }>;
+  advisoriesComplete?: boolean;
+  hazards: Array<{ id: string; type: string; hazard: string; severity: string }>;
 }): WeatherDriver[] {
   const drivers: WeatherDriver[] = [];
+
+  const missing = [];
+  if (input.originCategory === 'UNKNOWN') missing.push(input.originIata);
+  if (input.destCategory === 'UNKNOWN') missing.push(input.destIata);
+  if (missing.length) {
+    drivers.push({
+      id: 'missing-metar',
+      title: 'Airport conditions unavailable',
+      detail: `No usable flight category for ${missing.join(' or ')}.`,
+    });
+  }
+  if (input.advisoriesComplete === false) {
+    drivers.push({
+      id: 'missing-advisories',
+      title: 'Advisory coverage incomplete',
+      detail: 'Some SIGMET or AIRMET reports may be missing.',
+    });
+  }
 
   if (input.originCategory !== 'VFR' && input.originCategory !== 'UNKNOWN') {
     drivers.push({
@@ -32,7 +51,7 @@ export function buildWeatherDrivers(input: {
 
   for (const h of input.hazards.slice(0, 4)) {
     drivers.push({
-      id: `haz-${h.type}-${h.hazard}`,
+      id: `haz-${h.id}`,
       title: `${h.type}: ${h.hazard}`,
       detail: `Severity ${h.severity}. Advisory intersects the approximate great-circle corridor.`,
     });
@@ -42,7 +61,7 @@ export function buildWeatherDrivers(input: {
     drivers.push({
       id: 'clear',
       title: 'No major weather drivers flagged',
-      detail: 'Both ends look VFR/unknown and no corridor advisories matched the buffer.',
+      detail: 'Both ends report VFR and no corridor advisories matched the buffer.',
     });
   }
 
