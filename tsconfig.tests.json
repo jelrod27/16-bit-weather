@@ -60,6 +60,8 @@
     "__tests__/cron-semantic-monitoring.test.ts",
     "__tests__/severe-alert-monitor.test.ts",
     "__tests__/severe-alert-monitor-state.test.ts",
+    "__tests__/warning-segments.test.ts",
+    "__tests__/warnings-desk-coverage.test.tsx",
     "__tests__/warning-detail-loading.test.tsx",
     "__tests__/warning-detail-recovery.test.tsx",
     "__tests__/auth-result.test.tsx",

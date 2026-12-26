@@ -1,7 +1,7 @@
 import { selectActiveAlerts } from '@/lib/warnings/active-alerts'
 import { createHash } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { activeWarningDetails, applySourceMessage, type WarningEventRecord } from '@/lib/bitwatch/lifecycle'
+import { applySourceMessage, displaySegments, type WarningDisplay, type WarningEventRecord } from '@/lib/bitwatch/lifecycle'
 import { parseVtecFromParameters } from '@/lib/bitwatch/vtec'
 import type { Database, Json } from '@/lib/supabase/types'
 import {
@@ -135,16 +135,34 @@ export function reconcileWithActiveSnapshot(
     }
     next.set(id, { ...event, status: 'ended', endedReason: event.endedReason ?? 'reconciled' })
   }
+  // The active endpoint already resolved revisions per geographic area. Keep
+  // these independent messages together under a single lifecycle identity.
+  const groups = new Map<string, NWSAlertDetail[]>()
   for (const alert of active) {
     const id = alert.warningEventId || alert.id
+    const group = groups.get(id) ?? []
+    group.push(alert)
+    groups.set(id, group)
+  }
+  for (const [id, group] of groups) {
     const existing = next.get(id)
-    if (existing?.status === 'ended') continue
+    const terminals = existing?.terminalActions ?? []
+    // Without area identifiers a terminal revision cannot be narrowed to one segment.
+    if (existing?.status === 'ended' && (!terminals.length ||
+        terminals.some(a => !a.ugc?.length && !a.affectedZones?.length))) continue
+    const surviving = terminals.length ? selectActiveAlerts([...group, ...terminals], nowMs) : group
+    const [alert, ...additionalSegments] = surviving.sort((a, b) =>
+      Date.parse(b.sent) - Date.parse(a.sent) || a.id.localeCompare(b.id))
+    if (!alert) {
+      if (existing) next.set(id, { ...existing, status: 'ended', endedReason: existing.endedReason ?? 'reconciled' })
+      continue
+    }
     next.set(id, {
       id,
       status: 'active',
       nwsId: alert.id,
       event: alert.event,
-      display: { ...alert, warningEventId: id },
+      display: { ...alert, warningEventId: id, ...(additionalSegments.length ? { additionalSegments } : {}) },
       endedReason: null,
     })
   }
@@ -338,7 +356,7 @@ export async function runBitwatchIngest(
     const collection = await fetchNwsAlertPages(harmWarningCollectionUrl(start))
     const active = await fetchActiveAlertsDetail()
     const folded = reconcileWithActiveSnapshot(foldSourceMessages(collection), active, nowMs)
-    const activeEvents = activeWarningDetails(folded)
+    const activeEvents = [...folded.values()].filter(event => event.status === 'active')
     const foldedIds = [...folded.keys()]
 
     const eventRows = [...folded.values()].map((event) => ({
@@ -464,19 +482,22 @@ export async function loadCanonicalActiveAlerts(
   const age = nowMs - new Date(successAt).getTime()
   if (!Number.isFinite(age)) return null
 
-  const query = supabase
-    .from('bitwatch_warning_events')
-    .select('display')
-    .eq('status', 'active')
-  // Ingestion stores display.event in the event column on every revision.
-  if (harmOnly) query.filter('event', 'imatch', HARM_WARNING_EVENT_PATTERN)
-
-  const { data, error } = await query
-  if (error) return null
-
-  const alerts = ((data ?? []) as Array<{ display: NWSAlertDetail }>)
-    .map((row) => row.display)
-    .filter((alert) => alert && typeof alert.id === 'string')
+  const alerts: NWSAlertDetail[] = []
+  for (let from = 0; ; from += ACTIVE_EVENT_SCAN_PAGE_SIZE) {
+    const query = supabase
+      .from('bitwatch_warning_events')
+      .select('display')
+      .eq('status', 'active')
+    if (harmOnly) query.filter('event', 'imatch', HARM_WARNING_EVENT_PATTERN)
+    const { data, error } = await query.order('id', { ascending: true })
+      .range(from, from + ACTIVE_EVENT_SCAN_PAGE_SIZE - 1)
+    if (error || !data) return null
+    for (const { display } of data as unknown as Array<{ display: WarningDisplay }>) {
+      if (!display?.id) return null
+      alerts.push(...displaySegments(display))
+    }
+    if (data.length < ACTIVE_EVENT_SCAN_PAGE_SIZE) break
+  }
 
   return {
     alerts: selectActiveAlerts(alerts, nowMs),
@@ -503,8 +524,8 @@ export async function loadCanonicalAlertBySlug(
     .eq('id', decoded)
     .maybeSingle()
 
-  const fromEvent = (byEventId as { display?: NWSAlertDetail } | null)?.display
-  if (fromEvent?.id) return fromEvent
+  const fromEvent = (byEventId as { display?: WarningDisplay } | null)?.display
+  if (fromEvent?.id) return displaySegments(fromEvent)[0]
 
   const nwsCandidates = decoded.startsWith('https://api.weather.gov/alerts/')
     ? [decoded]
@@ -518,8 +539,23 @@ export async function loadCanonicalAlertBySlug(
     .limit(1)
     .maybeSingle()
 
-  const fromNwsId = (byNwsId as { display?: NWSAlertDetail } | null)?.display
-  if (fromNwsId?.id) return fromNwsId
+  const fromNwsId = (byNwsId as { display?: WarningDisplay } | null)?.display
+  if (fromNwsId?.id) return displaySegments(fromNwsId)[0]
+
+  // Independent CAP messages share a lifecycle row. Look up the exact
+  // secondary message before trying the legacy abbreviated-id fallback.
+  for (const id of nwsCandidates) {
+    const { data } = await supabase
+      .from('bitwatch_warning_events')
+      .select('display')
+      .contains('display', { additionalSegments: [{ id }] })
+      .order('updated_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    const row = (data as { display?: WarningDisplay } | null)?.display
+    const match = row?.additionalSegments?.find(segment => segment.id === id)
+    if (match) return match
+  }
 
   const { data: rows } = await supabase
     .from('bitwatch_warning_events')
@@ -539,6 +575,6 @@ export async function loadCanonicalAlertBySlug(
     .eq('id', match.id)
     .maybeSingle()
 
-  const fromMatch = (matchedRow as { display?: NWSAlertDetail } | null)?.display
-  return fromMatch?.id ? fromMatch : null
+  const fromMatch = (matchedRow as { display?: WarningDisplay } | null)?.display
+  return fromMatch?.id ? displaySegments(fromMatch)[0] : null
 }

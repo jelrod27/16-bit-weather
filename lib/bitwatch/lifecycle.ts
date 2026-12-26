@@ -3,12 +3,22 @@ import type { NWSAlertDetail } from '@/lib/services/nws-alerts-service'
 
 export type WarningEventStatus = 'active' | 'ended'
 
+// Preserve the original JSONB shape for single-area rows and older readers.
+export type WarningDisplay = NWSAlertDetail & { additionalSegments?: NWSAlertDetail[] }
+
+export function displaySegments(display: WarningDisplay): NWSAlertDetail[] {
+  const { additionalSegments = [], ...primary } = display
+  return [primary, ...additionalSegments]
+}
+
 export type WarningEventRecord = {
   id: string
   status: WarningEventStatus
   nwsId: string
   event: string
-  display: NWSAlertDetail
+  display: WarningDisplay
+  /** Terminal actions in this ingest window, including those followed by another area's CON. */
+  terminalActions?: NWSAlertDetail[]
   endedReason: string | null
 }
 
@@ -84,15 +94,17 @@ function applyVtec(
     warningEventId: id,
     vtecAction: vtec.action,
   }
-  if (isTerminalVtecAction(vtec.action)) {
+  const terminalActions = events.get(id)?.terminalActions
+  if (isTerminalVtecAction(vtec.action) || message.capMessageType.toLowerCase() === 'cancel') {
     events.set(id, {
       id,
       status: 'ended',
       nwsId: message.nwsId,
       event: message.display.event,
       display,
+      terminalActions: [...(terminalActions ?? []), display],
       endedReason:
-        vtec.action === 'UPG' ? 'upgraded' : vtec.action === 'CAN' ? 'cancelled' : 'expired',
+        vtec.action === 'UPG' ? 'upgraded' : vtec.action === 'EXP' ? 'expired' : 'cancelled',
     })
     return
   }
@@ -102,6 +114,7 @@ function applyVtec(
     nwsId: message.nwsId,
     event: message.display.event,
     display,
+    terminalActions,
     endedReason: null,
   })
 }
@@ -109,5 +122,5 @@ function applyVtec(
 export function activeWarningDetails(events: Map<string, WarningEventRecord>): NWSAlertDetail[] {
   return [...events.values()]
     .filter((event) => event.status === 'active')
-    .map((event) => event.display)
+    .flatMap((event) => displaySegments(event.display))
 }

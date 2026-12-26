@@ -1,4 +1,5 @@
 import { pointInNwsGeometry } from '@/lib/services/nws-alert-geometry'
+import { pointConfirmationKeys } from '@/lib/warnings/active-alerts'
 import type { NWSAlertDetail } from '@/lib/services/nws-alerts-service'
 
 export type PlaceMatchMethod = 'polygon' | 'point-active' | 'unresolved'
@@ -20,11 +21,7 @@ export function matchProtectedPlace(
   if (alert.geometry) {
     return { covered: false, method: 'polygon' }
   }
-  if (
-    pointActiveKeys &&
-    (pointActiveKeys.has(alert.id) ||
-      (alert.warningEventId ? pointActiveKeys.has(alert.warningEventId) : false))
-  ) {
+  if (pointActiveKeys && pointConfirmationKeys(alert).some(key => pointActiveKeys.has(key))) {
     return { covered: true, method: 'point-active' }
   }
   return { covered: false, method: 'unresolved' }

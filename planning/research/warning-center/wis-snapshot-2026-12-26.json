@@ -1,0 +1,416 @@
+{
+  "study": "Historical audit only. All times UTC. Public city test pin. No subscriber data.",
+  "baseline": "10835649",
+  "clock": "2026-12-26T01:27:02Z",
+  "nwsUpdated": "2026-12-26T01:25:59+00:00",
+  "nwsUrl": "https://api.weather.gov/alerts/active?status=actual",
+  "nwsFeatures": 718,
+  "badgeAt": "2026-12-26T01:27:06Z",
+  "badge": {
+    "score": 100,
+    "level": "red",
+    "label": "EXTREME",
+    "activeWarnings": 178,
+    "activeWatches": 163,
+    "activeAdvisories": 254,
+    "totalAlerts": 602,
+    "nwsWarnings": 252,
+    "nwsWatches": 27,
+    "nwsAdvisories": 323
+  },
+  "deskAt": "2026-12-26T01:27:02Z",
+  "desk": {
+    "score": 100,
+    "level": "red",
+    "label": "EXTREME",
+    "activeWarnings": 157,
+    "activeWatches": 84,
+    "activeAdvisories": 171,
+    "totalAlerts": 419,
+    "nwsWarnings": 197,
+    "nwsWatches": 8,
+    "nwsAdvisories": 214
+  },
+  "deskByEventAndSeverity": [
+    {
+      "event": "Air Quality Alert",
+      "severity": "Unknown",
+      "count": 6
+    },
+    {
+      "event": "Avalanche Watch",
+      "severity": "Unknown",
+      "count": 1
+    },
+    {
+      "event": "Beach Hazards Statement",
+      "severity": "Moderate",
+      "count": 2
+    },
+    {
+      "event": "Brisk Wind Advisory",
+      "severity": "Minor",
+      "count": 12
+    },
+    {
+      "event": "Coastal Flood Advisory",
+      "severity": "Minor",
+      "count": 7
+    },
+    {
+      "event": "Coastal Flood Statement",
+      "severity": "Minor",
+      "count": 2
+    },
+    {
+      "event": "Coastal Flood Warning",
+      "severity": "Severe",
+      "count": 3
+    },
+    {
+      "event": "Cold Weather Advisory",
+      "severity": "Moderate",
+      "count": 1
+    },
+    {
+      "event": "Dense Fog Advisory",
+      "severity": "Moderate",
+      "count": 1
+    },
+    {
+      "event": "Flood Advisory",
+      "severity": "Minor",
+      "count": 4
+    },
+    {
+      "event": "Flood Warning",
+      "severity": "Severe",
+      "count": 123
+    },
+    {
+      "event": "Freeze Warning",
+      "severity": "Severe",
+      "count": 3
+    },
+    {
+      "event": "Freezing Fog Advisory",
+      "severity": "Moderate",
+      "count": 1
+    },
+    {
+      "event": "Frost Advisory",
+      "severity": "Minor",
+      "count": 3
+    },
+    {
+      "event": "Gale Warning",
+      "severity": "Moderate",
+      "count": 39
+    },
+    {
+      "event": "Gale Watch",
+      "severity": "Moderate",
+      "count": 3
+    },
+    {
+      "event": "Hazardous Seas Warning",
+      "severity": "Moderate",
+      "count": 2
+    },
+    {
+      "event": "Heavy Freezing Spray Warning",
+      "severity": "Severe",
+      "count": 10
+    },
+    {
+      "event": "High Surf Advisory",
+      "severity": "Minor",
+      "count": 8
+    },
+    {
+      "event": "High Surf Warning",
+      "severity": "Moderate",
+      "count": 3
+    },
+    {
+      "event": "High Wind Warning",
+      "severity": "Severe",
+      "count": 3
+    },
+    {
+      "event": "High Wind Watch",
+      "severity": "Severe",
+      "count": 2
+    },
+    {
+      "event": "Lake Effect Snow Warning",
+      "severity": "Extreme",
+      "count": 1
+    },
+    {
+      "event": "Lakeshore Flood Advisory",
+      "severity": "Minor",
+      "count": 1
+    },
+    {
+      "event": "Low Water Advisory",
+      "severity": "Minor",
+      "count": 5
+    },
+    {
+      "event": "Rip Current Statement",
+      "severity": "Moderate",
+      "count": 5
+    },
+    {
+      "event": "Small Craft Advisory",
+      "severity": "Minor",
+      "count": 129
+    },
+    {
+      "event": "Special Weather Statement",
+      "severity": "Moderate",
+      "count": 5
+    },
+    {
+      "event": "Storm Warning",
+      "severity": "Severe",
+      "count": 6
+    },
+    {
+      "event": "Storm Watch",
+      "severity": "Severe",
+      "count": 1
+    },
+    {
+      "event": "Wind Advisory",
+      "severity": "Moderate",
+      "count": 9
+    },
+    {
+      "event": "Winter Storm Warning",
+      "severity": "Severe",
+      "count": 4
+    },
+    {
+      "event": "Winter Storm Watch",
+      "severity": "Severe",
+      "count": 1
+    },
+    {
+      "event": "Winter Weather Advisory",
+      "severity": "Moderate",
+      "count": 13
+    }
+  ],
+  "testPin": {
+    "lat": 41.40932,
+    "lon": -122.19501,
+    "pointMessage": "urn:oid:2.49.0.1.840.0.849a765857d19ef8d8670a235a8a8e8b810ce498.001.1",
+    "retainedMessage": "urn:oid:2.49.0.1.840.0.849a765857d19ef8d8670a235a8a8e8b810ce498.002.1",
+    "observations": [
+      {
+        "pointResponseTime": "2026-12-26T01:28:20Z",
+        "pointWarnings": 1,
+        "renderedOnYou": 0
+      },
+      {
+        "pointResponseTime": "2026-12-26T01:29:21Z",
+        "pointWarnings": 1,
+        "renderedOnYou": 1
+      }
+    ]
+  },
+  "replaySubset": {
+    "type": "FeatureCollection",
+    "features": [
+      {
+        "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.849a765857d19ef8d8670a235a8a8e8b810ce498.001.1",
+        "type": "Feature",
+        "geometry": null,
+        "properties": {
+          "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.849a765857d19ef8d8670a235a8a8e8b810ce498.001.1",
+          "@type": "wx:Alert",
+          "id": "urn:oid:2.49.0.1.840.0.849a765857d19ef8d8670a235a8a8e8b810ce498.001.1",
+          "areaDesc": "Western Siskiyou County; South Central Siskiyou County; North Central and Southeast Siskiyou County",
+          "geocode": {
+            "SAME": [
+              "006093"
+            ],
+            "UGC": [
+              "CAZ080",
+              "CAZ082",
+              "CAZ083"
+            ]
+          },
+          "affectedZones": [
+            "https://api.weather.gov/zones/forecast/CAZ080",
+            "https://api.weather.gov/zones/forecast/CAZ082",
+            "https://api.weather.gov/zones/forecast/CAZ083"
+          ],
+          "references": [
+            {
+              "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.9f05d14c926937d8fc9f13d24a0f58e98524d5bc.001.2",
+              "identifier": "urn:oid:2.49.0.1.840.0.9f05d14c926937d8fc9f13d24a0f58e98524d5bc.001.2",
+              "sender": "w-nws.webmaster@noaa.gov",
+              "sent": "2026-12-25T03:50:00-08:00"
+            }
+          ],
+          "sent": "2026-12-25T14:36:00-08:00",
+          "effective": "2026-12-25T14:36:00-08:00",
+          "onset": "2026-12-26T01:00:00-08:00",
+          "expires": "2026-12-26T04:00:00-08:00",
+          "ends": "2026-12-26T22:00:00-08:00",
+          "status": "Actual",
+          "messageType": "Update",
+          "category": "Met",
+          "severity": "Severe",
+          "certainty": "Likely",
+          "urgency": "Expected",
+          "event": "Winter Storm Warning",
+          "sender": "w-nws.webmaster@noaa.gov",
+          "senderName": "NWS Medford OR",
+          "headline": "Winter Storm Warning issued December 25 at 2:36PM PST until December 26 at 10:00PM PST by NWS Medford OR",
+          "description": "* WHAT...Heavy snow expected above 3000 feet. Total snow\naccumulations 6 to 16 inches. Winds gusting as high as 50 mph.\n\n* WHERE...Areas above 3000 feet in western and central Siskiyou\nCounty. In addition to area peaks and ridgelines, this includes\nInterstate 5 south of Weed, Highway 89, and Sawyers Bar Road west\nof Etna. This includes the communities of Mount Shasta City,\nDunsmuir, and McCloud.\n\n* WHEN...From 1 AM to 10 PM PST Saturday.\n\n* IMPACTS...Travel could be very difficult to impossible. Gusty winds\ncould bring down tree branches.\n\n* ADDITIONAL DETAILS...The heaviest snowfall will occur during\nSaturday morning. Snow levels will vary between 3000 and 4000 feet\nduring the day, with some warming from the heating of the day.",
+          "instruction": "If you must travel, keep an extra flashlight, food, and water in your\nvehicle in case of an emergency. The latest road conditions for the\nstate you are calling from can be obtained by calling 5 1 1.",
+          "response": "Prepare",
+          "note": null,
+          "parameters": {
+            "AWIPSidentifier": [
+              "WSWMFR"
+            ],
+            "WMOidentifier": [
+              "WWUS46 KMFR 252236"
+            ],
+            "NWSheadline": [
+              "WINTER STORM WARNING REMAINS IN EFFECT FROM 1 AM TO 10 PM PST SATURDAY"
+            ],
+            "BLOCKCHANNEL": [
+              "EAS",
+              "NWEM",
+              "CMAS"
+            ],
+            "EAS-ORG": [
+              "WXR"
+            ],
+            "VTEC": [
+              "/O.CON.KMFR.WS.W.0009.261226T0900Z-261227T0600Z/"
+            ],
+            "eventEndingTime": [
+              "2026-12-26T22:00:00-08:00"
+            ],
+            "expiredReferences": [
+              "w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.fd8cf6f18f627a00b67eed146ef9890b51c6dec7.003.2,2026-12-24T22:12:00-08:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.e6e4a391278f25282934acab276ca21b1bf58c75.001.2,2026-12-24T19:49:00-08:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.4a8217f38b740b38ea02d242151af0feb47b16e8.001.1,2026-12-24T14:49:00-08:00"
+            ]
+          },
+          "scope": "Public",
+          "code": "IPAWSv1.0",
+          "language": "en-US",
+          "web": "http://www.weather.gov",
+          "eventCode": {
+            "SAME": [
+              "WSW"
+            ],
+            "NationalWeatherService": [
+              "WSW"
+            ]
+          }
+        }
+      },
+      {
+        "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.849a765857d19ef8d8670a235a8a8e8b810ce498.002.1",
+        "type": "Feature",
+        "geometry": null,
+        "properties": {
+          "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.849a765857d19ef8d8670a235a8a8e8b810ce498.002.1",
+          "@type": "wx:Alert",
+          "id": "urn:oid:2.49.0.1.840.0.849a765857d19ef8d8670a235a8a8e8b810ce498.002.1",
+          "areaDesc": "South Central Oregon Cascades; Siskiyou Mountains and Southern Oregon Cascades",
+          "geocode": {
+            "SAME": [
+              "041019",
+              "041029",
+              "041035",
+              "041033"
+            ],
+            "UGC": [
+              "ORZ027",
+              "ORZ028"
+            ]
+          },
+          "affectedZones": [
+            "https://api.weather.gov/zones/forecast/ORZ027",
+            "https://api.weather.gov/zones/forecast/ORZ028"
+          ],
+          "references": [
+            {
+              "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.9f05d14c926937d8fc9f13d24a0f58e98524d5bc.002.1",
+              "identifier": "urn:oid:2.49.0.1.840.0.9f05d14c926937d8fc9f13d24a0f58e98524d5bc.002.1",
+              "sender": "w-nws.webmaster@noaa.gov",
+              "sent": "2026-12-25T03:50:00-08:00"
+            }
+          ],
+          "sent": "2026-12-25T14:36:00-08:00",
+          "effective": "2026-12-25T14:36:00-08:00",
+          "onset": "2026-12-26T01:00:00-08:00",
+          "expires": "2026-12-26T04:00:00-08:00",
+          "ends": "2026-12-26T22:00:00-08:00",
+          "status": "Actual",
+          "messageType": "Update",
+          "category": "Met",
+          "severity": "Severe",
+          "certainty": "Likely",
+          "urgency": "Expected",
+          "event": "Winter Storm Warning",
+          "sender": "w-nws.webmaster@noaa.gov",
+          "senderName": "NWS Medford OR",
+          "headline": "Winter Storm Warning issued December 25 at 2:36PM PST until December 26 at 10:00PM PST by NWS Medford OR",
+          "description": "* WHAT...Heavy snow expected. Total snow accumulations 6 to 12 inches\nexcept around 15 inches in Crater Lake National Park and Mount\nAshland ski park. Winds gusting as high as 50 mph.\n\n* WHERE...Along the Cascades, including areas around Crater Lake and\nDiamond Lake. This included highways 230, 138, 62, 140, and 66.\nThis also includes Highway 58 towards Willamette Pass and Mount\nAshland.\n\n* WHEN...From 1 AM to 10 PM PST Saturday.\n\n* IMPACTS...Travel could be very difficult to impossible. Gusty winds\ncould bring down tree branches.\n\n* ADDITIONAL DETAILS...The heaviest snow will occur during Saturday\nmorning and afternoon.",
+          "instruction": "If you must travel, keep an extra flashlight, food, and water in your\nvehicle in case of an emergency. The latest road conditions for the\nstate you are calling from can be obtained by calling 5 1 1.",
+          "response": "Prepare",
+          "note": null,
+          "parameters": {
+            "AWIPSidentifier": [
+              "WSWMFR"
+            ],
+            "WMOidentifier": [
+              "WWUS46 KMFR 252236"
+            ],
+            "NWSheadline": [
+              "WINTER STORM WARNING REMAINS IN EFFECT FROM 1 AM TO 10 PM PST SATURDAY"
+            ],
+            "BLOCKCHANNEL": [
+              "EAS",
+              "NWEM",
+              "CMAS"
+            ],
+            "EAS-ORG": [
+              "WXR"
+            ],
+            "VTEC": [
+              "/O.CON.KMFR.WS.W.0009.261226T0900Z-261227T0600Z/"
+            ],
+            "eventEndingTime": [
+              "2026-12-26T22:00:00-08:00"
+            ],
+            "expiredReferences": [
+              "w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.fd8cf6f18f627a00b67eed146ef9890b51c6dec7.001.2,2026-12-24T22:12:00-08:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.e6e4a391278f25282934acab276ca21b1bf58c75.002.2,2026-12-24T19:49:00-08:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.4a8217f38b740b38ea02d242151af0feb47b16e8.002.1,2026-12-24T14:49:00-08:00"
+            ]
+          },
+          "scope": "Public",
+          "code": "IPAWSv1.0",
+          "language": "en-US",
+          "web": "http://www.weather.gov",
+          "eventCode": {
+            "SAME": [
+              "WSW"
+            ],
+            "NationalWeatherService": [
+              "WSW"
+            ]
+          }
+        }
+      }
+    ]
+  }
+}
