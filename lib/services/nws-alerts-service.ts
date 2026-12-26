@@ -69,6 +69,7 @@ export interface NWSAlertDetail extends NWSAlert {
   referenceIds?: string[]
   sent: string
   effective: string
+  onset?: string
   ends: string
   description: string
   instruction: string
@@ -176,6 +177,7 @@ export function mapNwsFeatureToDetail(feature: {
     areaDesc: asString(p.areaDesc),
     sent,
     effective: asString(p.effective),
+    onset: asString(p.onset),
     ends: asString(p.ends),
     description,
     instruction: asString(p.instruction),
@@ -261,6 +263,7 @@ async function fetchNwsFeatureCollection(url: string, timeoutMs = NWS_FETCH_TIME
   }>
   paginationNext: string | null
   invalidPagination: boolean
+  sourceAt: string | null
   generatedAt: string
 }> {
   const controller = new AbortController()
@@ -284,6 +287,7 @@ async function fetchNwsFeatureCollection(url: string, timeoutMs = NWS_FETCH_TIME
   const data = (await response.json()) as {
     type?: string
     features?: unknown[]
+    updated?: string
     pagination?: { next?: string }
   }
   if (!data || data.type !== 'FeatureCollection' || !Array.isArray(data.features)) {
@@ -297,6 +301,9 @@ async function fetchNwsFeatureCollection(url: string, timeoutMs = NWS_FETCH_TIME
       properties?: Record<string, unknown> | null
       geometry?: NwsGeometry | null
     }>,
+    sourceAt: data.updated && Number.isFinite(Date.parse(data.updated))
+      ? new Date(Math.min(Date.parse(data.updated), Date.now() - Math.max(0, Number(response.headers?.get('age')) || 0) * 1000)).toISOString()
+      : null,
     paginationNext: next,
     invalidPagination: data.pagination?.next != null && !next,
     generatedAt: new Date(Date.now() - Math.max(0, Number(response.headers?.get('age')) || 0) * 1000).toISOString(),
@@ -440,12 +447,56 @@ function activeFeatureDetails(features: Parameters<typeof mapNwsFeatureToDetail>
 
 export async function fetchActiveAlertsDetail(options?: {
   point?: { lat: number; lon: number }
+  onCollection?: (sourceAt: string | null) => void
 }): Promise<NWSAlertDetail[]> {
   const url = options?.point
     ? pointActiveAlertsUrl(options.point.lat, options.point.lon)
     : nationalActiveAlertsUrl()
-  const fc = await fetchNwsFeatureCollection(url)
-  return activeFeatureDetails(fc.features)
+  const deadline = Date.now() + NWS_FETCH_TIMEOUT_MS
+  const visited = new Set<string>()
+  const seen = new Map<string, string>()
+  const features: Parameters<typeof activeFeatureDetails>[0] = []
+  let next: string | null = url
+  let oldest = Infinity
+  let received = 0
+  let valid = true
+  do {
+    if (visited.has(next) || visited.size >= 8 || Date.now() >= deadline) throw new Error('Incomplete NWS active collection')
+    visited.add(next)
+    const page = await fetchNwsFeatureCollection(next, deadline - Date.now())
+    received += page.features.length
+    if (received > NWS_SNAPSHOT_MAX_RECORDS) throw new Error('Incomplete NWS active collection')
+    if (page.invalidPagination) throw new Error('Invalid NWS active continuation')
+    oldest = Math.min(oldest, Date.parse(page.sourceAt ?? ''))
+    for (const feature of page.features) {
+      const p = feature.properties
+      const id = asString(p?.id)
+      if (options?.onCollection && (!id || !p?.event || !p.areaDesc || p.status !== 'Actual' ||
+          !['Alert','Update','Cancel'].includes(asString(p.messageType)) ||
+          ![p.sent,p.effective,p.expires].every(t => Number.isFinite(Date.parse(asString(t)))))) valid = false
+      const signature = JSON.stringify(feature)
+      if (id && seen.has(id)) {
+        if (seen.get(id) !== signature) throw new Error('Conflicting active message')
+        continue
+      }
+      seen.set(id, signature)
+      features.push(feature)
+    }
+    next = page.paginationNext
+    if (next) {
+      const continuation = new URL(next)
+      const point = continuation.searchParams.get('point')
+      if (continuation.pathname !== '/alerts/active' ||
+        (point !== null && point !== new URL(url).searchParams.get('point')) ||
+        [...continuation.searchParams.keys()].some(key => !['status', 'point', 'cursor', 'limit'].includes(key))) {
+        throw new Error('Unexpected active collection scope')
+      }
+    }
+  } while (next)
+  if (options?.point && options.onCollection && (!valid || !Number.isFinite(oldest) || Date.now() - oldest > 180_000)) throw new Error('Unverified point coverage')
+  const alerts = activeFeatureDetails(features)
+  options?.onCollection?.(valid && Number.isFinite(oldest) ? new Date(oldest).toISOString() : null)
+  return alerts
 }
 
 export async function fetchHarmWarningAlerts(): Promise<NWSAlertDetail[]> {

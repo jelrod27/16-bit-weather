@@ -5,17 +5,21 @@ export const WARNINGS_FAQS = [
   {
     question: 'What warnings does the warning desk show?',
     answer:
-      'Every active National Weather Service warning, watch, and advisory for the United States — Tornado, Severe Thunderstorm, Flash Flood, winter, marine, and heat products — each with its official headline, hazard, impacts, instruction, and alert polygon.',
+      'Active National Weather Service warnings, watches and advisories for the United States — Tornado, Severe Thunderstorm, Flash Flood, winter, marine, and heat products — each with its official headline, hazard, impacts, instruction, and alert polygon.',
   },
   {
     question: 'How does the desk decide which warnings are local to me?',
     answer:
-      'Set a pin and the local lane lists only Warning Events whose polygon covers it, ranked by event type and then CAP severity, urgency, and certainty. Events that sit close to the pin without covering it appear in a nearby strip, and geometry that cannot be resolved is never treated as local.',
+      'We check the NWS warning polygon first. When a polygon is missing, the NWS point feed can confirm a matching area. Nearby alerts are listed separately.',
+  },
+  {
+    question: 'What does US alert activity measure?',
+    answer: 'When national totals are available, each identified NWS event counts once, even when different areas have their own messages. History compares five-minute observations of warnings. Missing observations leave gaps. The totals describe issued alerts across the US and its waters. They cannot tell you the danger at your pin.',
   },
   {
     question: 'How fresh is the warning data?',
     answer:
-      'Source Messages are pulled from the NWS CAP feed every minute, and the desk reports its Freshness State as fresh, delayed, or unavailable so you can tell whether you are looking at current data or a stale snapshot.',
+      'We check the national NWS feed every minute. We hide current totals when checks are delayed and show gaps in the five-minute history. Local checks run separately.',
   },
   {
     question: 'Can I be notified when a warning covers my location?',
@@ -59,18 +63,15 @@ export default function WarningsSeoContent() {
         About the NWS warning desk
       </h2>
       <p className="mb-4 text-foreground">
-        This is a live desk for United States National Weather Service warnings, built around one
-        question: does this warning cover the place you care about? Drop a pin and the local lane
-        lists the Warning Events whose polygon contains it, ordered by event type first — Tornado,
-        then Flash Flood, then Severe Thunderstorm — and then by the CAP severity, urgency, and
-        certainty the forecaster assigned. A nearby strip catches events that come close without
-        covering you, and everything else stays in the national stream.
+        Check a place to read the official warning for that area. Tornado, Flash Flood and
+        Severe Thunderstorm Warnings lead the list. Nearby alerts within about 50 miles appear
+        separately. Browse the national list to see hazards across the US.
       </p>
       <p className="mb-4 text-foreground">
         Open any Warning Event for the full official text — hazard, source, impacts, and the NWS
         instruction — beside the alert polygon on a map, Storm Prediction Center Day 1 risk context,
         and recent storm reports. Ended, expired, and cancelled events drop out of the ranked lists
-        rather than sorting to the bottom; an expiry is never an all clear.
+        when the feed refreshes. Expiry alone cannot confirm an all clear.
       </p>
       <p className="mb-6 text-foreground">
         The desk is free and needs no account. To be told about a warning instead of checking for

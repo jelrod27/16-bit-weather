@@ -74,15 +74,9 @@
 /* Keep small labels fully opaque on pale forecast cards and severity badge fills. */
 [data-theme="clear-sky"] :is(.hourly-forecast-card,.forecast-day-card) .text-muted-foreground\/90 { color:hsl(var(--muted-foreground)); }
 [data-theme="clear-sky"] :is(.hourly-forecast-card,.forecast-day-card) :is(.text-primary\/85,.text-primary\/90) { color:hsl(var(--primary)); }
-:is([data-theme="clear-sky"],[data-theme="daybreak"]) .wis-badge.text-green-400 { color:#166534; }
-:is([data-theme="clear-sky"],[data-theme="daybreak"]) .wis-badge.text-yellow-400 { color:#713f12; }
-:is([data-theme="clear-sky"],[data-theme="daybreak"]) .wis-badge.text-orange-400 { color:#7c2d12; }
-:is([data-theme="clear-sky"],[data-theme="daybreak"]) .wis-badge.text-red-400 { color:#881337; }
-/* Keep the severe nationwide badge readable on dark navigation surfaces. */
-:root:not([data-theme="clear-sky"]):not([data-theme="daybreak"]) .wis-badge.text-red-400 { color:#fecaca; }
 
 /* Match the forecast masthead and current reading. Keep popovers, account
-   menus and the national warning badge on their own theme surfaces. */
+   menus and national alerts on their own theme surfaces. */
 .forecast-nav .nav-desktop { max-width:73rem; padding-block:.625rem; gap:.75rem; }
 .forecast-nav .nav-desktop > div:first-child { min-width:0; }
 .forecast-nav .nav-desktop > div:first-child > div { min-width:0; }
@@ -105,17 +99,13 @@
 .forecast-nav .nav-pages > a > span { display:block; text-transform:lowercase; }
 .forecast-nav .nav-pages > a > span::first-letter { text-transform:uppercase; }
 [data-theme="clear-sky"] .forecast-nav { background:#0c1f3e; border-color:#19365f; box-shadow:none; }
+[data-theme="clear-sky"] .forecast-nav a[href="/warnings#us-activity"],
 [data-theme="clear-sky"] .forecast-nav :is(a[aria-label="16-Bit Weather home"],button[aria-controls="mobile-menu"],.nav-place span),
 [data-theme="clear-sky"] .forecast-nav .nav-pages > a,
 [data-theme="clear-sky"] .forecast-nav .nav-pages > div > button { color:white; }
 [data-theme="clear-sky"] .forecast-nav .nav-place { color:#ccdef9; border-color:#3f5474; }
 [data-theme="clear-sky"] .forecast-nav .nav-pages > a:is(:hover,.bg-secondary),
 [data-theme="clear-sky"] .forecast-nav .nav-pages > div > button:is(:hover,[aria-expanded="true"]) { background:#213e64; }
-[data-theme="clear-sky"] .forecast-nav .nav-desktop .wis-badge { transform:none; }
-[data-theme="clear-sky"] .forecast-nav .nav-desktop .wis-badge.text-green-400 { background:#d2f6e5; }
-[data-theme="clear-sky"] .forecast-nav .nav-desktop .wis-badge.text-yellow-400 { background:#fff1c8; }
-[data-theme="clear-sky"] .forecast-nav .nav-desktop .wis-badge.text-orange-400 { background:#ffdfc4; }
-[data-theme="clear-sky"] .forecast-nav .nav-desktop .wis-badge.text-red-400 { background:#ffe4e7; }
 [data-theme="clear-sky"] .forecast-nav .nav-desktop a[href="/auth"] { background:#b3e6ff; color:#0c1f3e; box-shadow:none; }
 [data-theme="clear-sky"] .forecast-nav .nav-desktop a[href="/auth"]:hover { background:white; }
 [data-theme="clear-sky"] .forecast-nav :is(a,button):focus-visible { outline-color:#6cd6ff; }

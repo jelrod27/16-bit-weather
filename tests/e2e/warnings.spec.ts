@@ -172,7 +172,7 @@ test('setting a pin ranks covering warnings on you and close cells nearby', asyn
   await expect(main.getByTestId('warning-pin-status')).toContainText(/^Viewing warnings for: New York, NY/i, {
     timeout: 15000,
   })
-  await expect(main.getByTestId('warning-lane-on-you').getByText('Tornado Warning')).toBeVisible()
+  await expect(main.getByTestId('warning-lane-on-you').getByText('Tornado Warning', { exact: true })).toBeVisible()
   await expect(main.getByTestId('warning-lane-nearby').getByText('Severe Thunderstorm Warning')).toBeVisible()
   await expect(main.getByTestId('warning-lane-elsewhere-in-the-us').getByText('Flash Flood Warning')).toBeVisible()
 })
@@ -237,8 +237,12 @@ test('keeps the point warning and its detail when national data lacks that area'
   await main.getByTestId('warning-pin-input').fill('New York, NY')
   await main.getByRole('button', { name: 'Set pin', exact: true }).click()
   const lane = main.getByTestId('warning-lane-on-you')
-  await expect(lane.getByText('Winter Storm Warning')).toBeVisible()
+  await expect(lane.getByText('Winter Storm Warning', { exact: true })).toBeVisible()
   await expect(lane).toContainText('New York County')
+  const instructions = lane.getByText('Read official instructions', { exact: false })
+  await expect(instructions).toBeInViewport()
+  await instructions.click()
+  await expect(lane.getByText('Local winter instructions.')).toBeVisible()
   await expect(main.getByRole('link', { name: 'Official NWS alert' })).toHaveAttribute('href', /local-winter$/)
   await expect(main.getByTestId('warning-event-filter')).toHaveValue('Tornado Warning')
   await expect(main.getByTestId('warning-lane-elsewhere-in-the-us')).not.toContainText('Other county')
@@ -250,4 +254,31 @@ test('keeps the point warning and its detail when national data lacks that area'
   await expect(lane).toContainText('Current local alert status is unknown.')
   await expect(lane.getByText('0', { exact: true })).toHaveCount(0)
   await expect(main.getByRole('link', { name: 'Check this location at the National Weather Service' })).toBeVisible()
+})
+
+test('US activity links the verified areas and history without disturbing the pin or filters', async ({page}) => {
+  const now = Date.now()
+  const id = 'KOKX.TO.W.0001.2026'
+  const matched = { ...covering, warningEventId:id, senderName:'NWS New York' }
+  const other = { ...matched, id:'other-area', ugc:['NYC119'], areaDesc:'Second area', geometry: nearbyCell.geometry }
+  const activity = { id:'snapshot', sourceAt:new Date(now).toISOString(), publishedAt:new Date(now).toISOString(),
+    version:1, segments:2, counts:{warning:1,watch:0,advisory:0,other:0}, complete:true, marine:0,
+    drivers:[{key:id,label:matched.event,detail:matched.areaDesc,ids:[matched.id,other.id]}] }
+  await page.route('**/api/weather/alerts?detail=1', route=>route.fulfill({json:{alerts:[matched,other],activity}}))
+  await page.route('**/api/weather/alerts/history', route=>route.fulfill({json:{history:{
+    trace:[{at:now-300000,value:2},{at:now,value:1}],end:now,changes:null,high:null,hour:null,halfHour:null,
+  }}}))
+  await page.goto('/warnings?event=Flash+Flood+Warning')
+  const panel = page.locator('#us-activity')
+  await expect(panel.getByText('Warning history')).toBeVisible()
+  await expect(panel.getByText('1 in the latest sample')).toBeVisible()
+  await panel.getByRole('button',{name:/Tornado Warning/}).click()
+  await expect(page.getByRole('button',{name:'Second area'})).toBeVisible()
+  await page.getByRole('button',{name:'Second area'}).click()
+  await expect(page.getByRole('link',{name:'Official NWS alert'})).toHaveAttribute('href',/other-area$/)
+  await page.goBack()
+  await expect(page.getByTestId('warning-event-filter')).toHaveValue('Flash Flood Warning')
+  await page.getByRole('button',{name:'Clear filters'}).click()
+  await expect(page.getByTestId('warning-event-filter')).toHaveValue('all')
+  await expect(page.getByText('Weather Intensity Score')).toHaveCount(0)
 })

@@ -5,7 +5,9 @@ import type { AlertCoverage } from '@/lib/warnings/coverage-status'
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { findAlertByQueryParam } from '@/lib/home/hub-links'
-import type { NWSAlertDetail, WISScore } from '@/lib/services/nws-alerts-service'
+import { activityStatus, family, isVerifiedEvent } from '@/lib/warnings/activity'
+import type { ActivitySnapshot } from '@/lib/warnings/activity'
+import type { NWSAlertDetail } from '@/lib/services/nws-alerts-service'
 import type { SpcReport } from '@/lib/services/spc-storm-reports-service'
 import type { AlertsFeatureCollection, MapPoint } from '@/components/warnings/warnings-alert-map'
 import { fetchWithTimeout } from '@/lib/fetch-with-timeout'
@@ -23,7 +25,9 @@ type CommunityReport = {
 
 interface AlertFeed {
   alerts: NWSAlertDetail[]
-  wis?: WISScore
+  activity?: ActivitySnapshot
+  activityMode?: 'shadow' | 'summary' | 'full'
+  checkedAt?: string
   freshness?: string
   coverage?: 'outside-nws'
 }
@@ -34,7 +38,7 @@ const DESK_POLLING = { refreshMs: 15_000, pollAfterLoad: true, keepPreviousData:
 const DESK_REQUEST = { timeoutMs: 30_000, maxRetries: 0 }
 
 function useAlertFeed(url: string | null) {
-  const { data, refresh } = useRemoteData({
+  const { data, refresh, isLoading } = useRemoteData({
     key: url,
     ...DESK_POLLING,
     fetcher: async (signal) => {
@@ -43,14 +47,26 @@ function useAlertFeed(url: string | null) {
         if (!response.ok) throw new Error('Alert request failed')
         const feed = await response.json() as AlertFeed
         if (!Array.isArray(feed.alerts)) throw new Error('Invalid alert feed')
-        return { url, feed }
+        return { url, feed, received: Date.now() }
       } catch {
         // Never reuse the previous successful result as a current coverage check.
         return { url, feed: null }
       }
     },
   })
-  return { feed: data?.url === url ? data.feed : undefined, refresh }
+  const [expired, setExpired] = useState<typeof data>(null)
+  useEffect(() => {
+    if (!data?.feed || data.url !== url) return
+    const checked = Date.parse(data.feed.checkedAt ?? '')
+    const deadline = Math.min((Number.isFinite(checked) ? Math.min(data.received, checked) : data.received) + 180_000, ...data.feed.alerts.flatMap(a =>
+      [Date.parse(a.expires), Date.parse(a.ends)].filter(Number.isFinite)))
+    const timer = setTimeout(() => {
+      setExpired(data)
+      if (!isLoading && deadline > data.received) refresh()
+    }, Math.max(0, deadline - Date.now()))
+    return () => clearTimeout(timer)
+  }, [data, refresh, isLoading, url])
+  return { feed: data?.url !== url ? undefined : data === expired ? null : data.feed, refresh }
 }
 
 function useReports<T>(url: string) {
@@ -81,8 +97,17 @@ export function useWarningsDesk() {
   const spcReports = spc.error ? null : spc.data
   const community = communityFeed.error ? null : communityFeed.data
   const alerts = national.feed?.alerts ?? EMPTY_ALERTS
-  const wis = national.feed?.wis ?? null
-  const freshness = national.feed?.freshness ?? null
+  const activity = national.feed?.activity
+  const status = activityStatus(activity, Date.now())
+  const scope = alertFromUrl ? null : searchParams.get('scope')
+  const driver = activity?.drivers.find(d => d.key === scope)
+  const changed = !!scope && (status !== 'current' || searchParams.get('snapshot') !== activity?.id ||
+    (!driver && scope !== 'marine'))
+  const scoped = useMemo(() => {
+    if (!scope || changed) return []
+    const ids = new Set(driver?.ids)
+    return alerts.filter(a => scope === 'marine' ? family(a) === 'Marine' && isVerifiedEvent(a.warningEventId) : ids.has(a.id))
+  }, [alerts, scope, changed, driver])
   const loading = national.feed === undefined
   const error = national.feed === null ? 'Could not load national warnings. Nationwide alert status is unavailable.' : null
   function load(): void {
@@ -140,25 +165,15 @@ export function useWarningsDesk() {
     return { nearby, elsewhere, filtered: [...lanes.onYou, ...nearby, ...elsewhere] }
   }, [lanes, deferredSearch, deferredEventFilter, deferredStateFilter])
 
+  const displayed = scope ? scoped : filtered
+
   // Draw and select the same revisions that supplied the warning text.
   const geoJson = useMemo<AlertsFeatureCollection>(() => ({
     type: 'FeatureCollection',
-    features: filtered.filter(a => a.geometry).map(({ geometry, ...properties }) => ({
+    features: displayed.filter(a => a.geometry).map(({ geometry, ...properties }) => ({
       type: 'Feature', geometry, properties,
     })),
-  }), [filtered])
-
-  const tickerAlerts = useMemo(
-    () => [...onYou, ...nearby, ...elsewhere].slice(0, 12),
-    [onYou, nearby, elsewhere],
-  )
-
-  const severityCounts = useMemo(() => {
-    return alerts.reduce<Record<string, number>>((acc, a) => {
-      acc[a.severity] = (acc[a.severity] ?? 0) + 1
-      return acc
-    }, {})
-  }, [alerts])
+  }), [displayed])
 
   const mapPoints: MapPoint[] = useMemo(() => {
     const pts: MapPoint[] = []
@@ -189,8 +204,9 @@ export function useWarningsDesk() {
   }, [spcReports, community])
 
   const selected = useMemo(
-    () => filtered.find((a) => a.id === selectedId) ?? onYou[0] ?? nearby[0] ?? null,
-    [filtered, selectedId, onYou, nearby],
+    () => scope ? scoped.find(a => a.id === selectedId) ?? null
+      : (alertFromUrl ? records : filtered).find((a) => a.id === selectedId) ?? onYou[0] ?? nearby[0] ?? null,
+    [scope, scoped, filtered, records, alertFromUrl, selectedId, onYou, nearby],
   )
 
   useEffect(() => {
@@ -205,7 +221,7 @@ export function useWarningsDesk() {
   useEffect(() => {
     if (!selected || !initialAlertAppliedRef.current || initialScrollAppliedRef.current) return
     initialScrollAppliedRef.current = true
-    detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    detailRef.current?.focus()
   }, [selected])
 
   return {
@@ -214,11 +230,17 @@ export function useWarningsDesk() {
     pinResolving,
     pointCoverage,
     alerts,
-    wis,
+    activity,
+    activityMode: national.feed?.activityMode,
+    status,
+    scope,
+    scoped,
+    changed,
+    scopeLabel: driver?.label ?? 'Marine alerts',
+    checkedAt: point.feed?.checkedAt,
     geoJson,
     loading,
     error,
-    freshness,
     search,
     setSearch,
     eventFilter,
@@ -230,8 +252,6 @@ export function useWarningsDesk() {
     onYou,
     nearby,
     elsewhere,
-    tickerAlerts,
-    severityCounts,
     mapPoints,
     selected,
     setSelectedId,

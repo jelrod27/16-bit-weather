@@ -18,7 +18,7 @@ export type ActivePinState = {
   isResolving: boolean
 }
 
-type Coords = { lat: number; lon: number }
+type Coords = { lat: number; lon: number; query: string }
 
 const GEOCODE_CACHE_TTL_MS = 60 * 60 * 1000
 
@@ -53,11 +53,12 @@ export function useActivePinState(): ActivePinState {
         | { lat?: number; lon?: number }
       const first = Array.isArray(body) ? body[0] : body
       if (first?.lat == null || first?.lon == null) return null
-      return { lat: first.lat, lon: first.lon }
+      return { lat: first.lat, lon: first.lon, query: label.toLowerCase() }
     },
   })
 
-  const geocoded = point === undefined ? lookup : point
+  // A previous result can still be in state until the new lookup starts.
+  const geocoded = point === undefined ? (lookup?.query === label.toLowerCase() ? lookup : null) : point
   const pinState = useMemo<ActivePinState>(() => {
     if (!label) {
       return { pin: null, label: '', isResolving: false }

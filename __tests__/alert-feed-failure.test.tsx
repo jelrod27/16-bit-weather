@@ -1,10 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import SevereAlerts from '@/app/severe/severe-alerts'
-import WISBadge, { useWISScore } from '@/components/wis-badge'
-
-function LiveBadge() {
-  return <WISBadge wis={useWISScore()} />
-}
+import USAlertsLink from '@/components/wis-badge'
 
 const realFetch = global.fetch
 beforeEach(() => jest.useFakeTimers())
@@ -31,10 +27,10 @@ it('shows unavailable instead of all clear after a failed severe feed', async ()
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Retry severe alerts' })) })
   expect(screen.getByText('NO MATCHING NWS ALERTS')).toBeInTheDocument()
 })
-it('removes a previously displayed intensity score when its refresh fails', async () => {
-  global.fetch = jest.fn().mockResolvedValueOnce({ ok: true, json: async () => ({ score: 25, level: 'yellow', label: 'MODERATE', totalAlerts: 30 }) }).mockResolvedValue({ ok: false })
-  await act(async () => { render(<LiveBadge />) })
-  expect(screen.getByText('25')).toBeInTheDocument()
+it('keeps US alerts available without requesting or exposing a stale intensity score', async () => {
+  global.fetch = jest.fn().mockResolvedValue({ ok: false })
+  await act(async () => { render(<USAlertsLink />) })
   await act(async () => { jest.advanceTimersByTime(300000) })
-  expect(screen.queryByText('25')).not.toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'US alerts' })).toHaveAttribute('href', '/warnings#us-activity')
+  expect(global.fetch).not.toHaveBeenCalled()
 })
