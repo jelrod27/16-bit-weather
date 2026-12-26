@@ -10,7 +10,11 @@ const required = new Map([
   ['/read-your-sky', ['/api/read-your-sky']],
 ])
 const counts = new Map()
-for (const file of readdirSync(dir).filter(name => name.endsWith('.report.json'))) {
+// Local collect writes lhr-*.json. CI uploads named *.report.json files.
+const isReport = dir === '.lighthouseci'
+  ? name => /^lhr-\d+(-\d+)?\.json$/.test(name)
+  : name => name.endsWith('.report.json')
+for (const file of readdirSync(dir).filter(isReport)) {
   const report = JSON.parse(readFileSync(join(dir, file), 'utf8'))
   const page = new URL(report.finalUrl)
   const paths = required.get(page.pathname)

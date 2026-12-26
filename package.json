@@ -25,6 +25,7 @@
     "test:e2e:ci": "playwright test --reporter=github,html",
     "lighthouse": "lhci autorun",
     "lighthouse:mobile": "lhci autorun --config=lighthouserc.mobile.js",
+    "lighthouse:sample": "node scripts/lighthouse-sample.mjs",
     "validate:pr": "npm run build && npm run test:e2e && npm run lighthouse && npm run lighthouse:mobile",
     "knip": "knip",
     "knip:fix": "knip --fix",
