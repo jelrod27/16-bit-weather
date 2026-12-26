@@ -551,6 +551,46 @@ describe('runSevereAlertMonitor', () => {
     expect(result.newAlerts).toBe(1)
   })
 
+  it('holds existing monitor state without sending from retained warnings or retrying the empty feed', async () => {
+    mockCanonical.mockResolvedValue({
+      freshness: 'retained', observedAt: null,
+      alerts: [{ id: 'other', event: 'Tornado Warning', geometry: DENVER_POLYGON }],
+    })
+    const state = { 'sub-1': ['alert-1'] }
+    const inserts: unknown[] = []
+    const result = await runSevereAlertMonitor(makeSupabaseMock(state, inserts) as never)
+    expect(mockFetchAlerts).not.toHaveBeenCalled()
+    expect(mockPointFetch).not.toHaveBeenCalled()
+    expect(result.errors).toEqual([expect.stringMatching(/retained/i)])
+    expect(inserts).toHaveLength(0)
+    expect(state['sub-1']).toEqual(['alert-1'])
+  })
+
+  it('holds previous IDs across a concurrent write without inferring ended alerts from an empty fallback', async () => {
+    fetchEnabledGuestSubscribers.mockResolvedValue([{ ...denverSub, id: 'guest-1', email: 'guest@example.com' }])
+    mockCanonical.mockResolvedValue({ freshness: 'unavailable', alerts: [], observedAt: null })
+    mockFetchAlerts.mockResolvedValue([])
+    const state = { 'sub-1': ['prior'], 'guest-1': ['prior'] }
+    const result = await runSevereAlertMonitor(makeSupabaseMock(state, []) as never)
+    expect(result).toMatchObject({ newAlerts: 0, guestNewAlerts: 0, endedAlerts: 0, guestEndedAlerts: 0 })
+    expect(state).toEqual({ 'sub-1': ['prior'], 'guest-1': ['prior'] })
+    expect(mockFetchAlerts).not.toHaveBeenCalled()
+  })
+
+  it('delivers independent fresh messages while preserving earlier account and guest IDs', async () => {
+    fetchEnabledGuestSubscribers.mockResolvedValue([{ ...denverSub, id: 'guest-1', email: 'guest@example.com' }])
+    const confirmed = { id: 'new', event: 'Tornado Warning', headline: 'Tornado', severity: 'Extreme',
+      urgency: 'Immediate', expires: '2099-01-01', areaDesc: 'Denver', geometry: DENVER_POLYGON }
+    mockCanonical.mockResolvedValue({ freshness: 'retained', alerts: [confirmed, { ...confirmed, id: 'old' }],
+      confirmedAlerts: [confirmed], observedAt: null })
+    const state = { 'sub-1': ['prior'], 'guest-1': ['prior'] }
+    const result = await runSevereAlertMonitor(makeSupabaseMock(state, []) as never)
+    expect(result).toMatchObject({ newAlerts: 1, guestNewAlerts: 1, endedAlerts: 0, guestEndedAlerts: 0 })
+    expect(state['sub-1'].sort()).toEqual(['new', 'prior'])
+    expect(state['guest-1'].sort()).toEqual(['new', 'prior'])
+    expect(mockFetchAlerts).not.toHaveBeenCalled()
+  })
+
   it('does not use delayed canonical alerts as the live national snapshot', async () => {
     mockCanonical.mockResolvedValue({
       freshness: 'delayed',

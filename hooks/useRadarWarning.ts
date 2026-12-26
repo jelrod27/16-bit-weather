@@ -37,8 +37,9 @@ export function useRadarWarning(id: string | null): RadarWarningResult {
       try {
         const res = await fetchWithTimeout('/api/weather/alerts?detail=1', { signal: controller.signal, cache: 'no-store', timeoutMs: 15000, maxRetries: 0 })
         if (!res.ok) throw new Error('Warning feed unavailable')
-        const data = await res.json() as { alerts: NWSAlertDetail[] }
+        const data = await res.json() as { alerts: NWSAlertDetail[]; freshness?: string }
         if (controller.signal.aborted) return
+        if (data.freshness === 'retained') throw new Error('Current polygons unavailable')
         const active = selectActiveAlerts(data.alerts)
         const match = findAlertByQueryParam(active, id)
         const selected = active.find((alert) => alert.id === match) ?? null

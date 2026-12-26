@@ -1,7 +1,7 @@
 import { XMLParser } from 'fast-xml-parser'
 import { File } from 'jsfive'
 import { createTtlCache } from '@/lib/cache/ttl-cache'
-import { FLASH_PILOT, FLASH_WINDOW, visibleFlashes, type Flash, type FlashReport } from './flashes'
+import { FLASH_PILOT, FLASH_WINDOW, flashBand, inFlashBounds, type Flash, type FlashReport } from './flashes'
 
 const ROOT = 'https://noaa-goes19.s3.amazonaws.com/'
 const STEP = 20000
@@ -74,9 +74,11 @@ export function decodeGlm(buffer: ArrayBuffer, start: number): Flash[] | null {
     // start in an earlier file. Date its centroid by its last event.
     const time = start + Math.round(((ticks[i] & 0xffff) * scale[0] + offset[0]) * 1000)
     if (time < start - 5000 || time > start + STEP + 1) throw new Error('Invalid flash time')
-    flashes.push([time, lon[i], lat[i]])
+    // Every viewport is clipped to the pilot. Keep all playback times for adjacent frames.
+    if (inFlashBounds(lon[i], lat[i], FLASH_PILOT)) flashes.push([time, lon[i], lat[i]])
   }
-  return count > 0 && !flashes.length ? null : flashes
+  // Valid flashes outside the pilot still count toward scan quality.
+  return count > 0 && !seen.size ? null : flashes
 }
 
 async function read(url: string, limit: number) {
@@ -109,8 +111,13 @@ export async function glmReport(end: number, signal: AbortSignal): Promise<Flash
     const group = await Promise.all(slots.slice(i, i + 3).map(({ time, key }) =>
       scans.load(key, async () => decodeGlm(await read(key, 4_000_000), time))))
     for (const batch of group) {
-      if (batch === null) partial = true
-      else flashes.push(...visibleFlashes(batch, end, FLASH_PILOT))
+      if (batch === null) {
+        partial = true
+        continue
+      }
+      for (const flash of batch) {
+        if (flashBand(flash[0], end) !== null) flashes.push(flash)
+      }
     }
   }
   return { status: partial ? 'partial' : status, through, flashes }

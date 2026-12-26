@@ -44,9 +44,13 @@ export function flashBand(time: number, frame: number): number | null {
   return age < 60000 ? 0 : age < 180000 ? 1 : 2
 }
 
-export function visibleFlashes(flashes: Flash[], frame: number, [w, s, e, n]: Bounds): Flash[] {
+export function inFlashBounds(lon: number, lat: number, [w, s, e, n]: Bounds): boolean {
+  return lon >= w && lon <= e && lat >= s && lat <= n
+}
+
+export function visibleFlashes(flashes: Flash[], frame: number, bounds: Bounds): Flash[] {
   return flashes.filter(([time, lon, lat]) =>
-    flashBand(time, frame) !== null && lon >= w && lon <= e && lat >= s && lat <= n)
+    flashBand(time, frame) !== null && inFlashBounds(lon, lat, bounds))
 }
 
 export function flashMessage(report: FlashReport): string {

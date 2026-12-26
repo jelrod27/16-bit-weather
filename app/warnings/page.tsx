@@ -9,9 +9,9 @@ const BASE_URL = 'https://www.16bitweather.co'
 const OG_IMAGE = '/api/og?title=Warnings+Command+Center&subtitle=NWS+Alerts+%2B+SPC+Outlook'
 
 export const metadata: Metadata = {
-  title: 'NWS Warnings, SPC Outlook & Storm Reports',
+  title: 'Local NWS Warnings and US Alert Activity',
   description:
-    'Live NOAA/NWS active warnings with full instructions, SPC Day 1 outlook context, alert polygons on a map, SPC storm reports, and moderated community observations.',
+    'Check NWS warnings at your pin, read official instructions, and explore nationwide alerts, radar and SPC outlooks.',
   openGraph: {
     title: 'Warnings Command Center | 16 Bit Weather',
     description:
@@ -44,7 +44,7 @@ export default function WarningsPage() {
     <PageWrapper>
       {/* Server-rendered page H1: WarningsClient reads search params, so it and
           its heading are excluded from the prerendered HTML. */}
-      <div className="max-w-7xl mx-auto px-4 pt-8 space-y-2">
+      <div className="max-w-6xl mx-auto px-4 pt-4 space-y-2">
         <SectionTitle scene="storm">
           <h1>Warning center</h1>
         </SectionTitle>
@@ -60,7 +60,7 @@ export default function WarningsPage() {
              0.667 layout shift, most of this route's CLS. Holding a viewport
              here puts that copy below the fold at first paint, so its move
              happens where the user cannot see it and CLS does not count it. */
-          <div className="max-w-7xl mx-auto min-h-screen px-4 py-8 text-center font-mono text-muted-foreground animate-pulse">
+          <div className="max-w-6xl mx-auto min-h-screen px-4 py-8 text-center font-mono text-muted-foreground animate-pulse">
             Loading warnings…
           </div>
         }

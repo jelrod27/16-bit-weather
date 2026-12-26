@@ -48,7 +48,7 @@ function Accordion({ title, icon: Icon, children, defaultOpen = false }: {
 
 const modules = [
   { href: "/radar", label: "Radar", desc: "RainViewer precipitation composites where coverage is available, with US NWS/SPC overlays", icon: Map },
-  { href: "/warnings", label: "Warnings Command Center", desc: "Live NWS alerts with WIS score, SPC outlook, alert polygons, and storm reports", icon: AlertTriangle },
+  { href: "/warnings", label: "Warnings Command Center", desc: "Local NWS warnings, nationwide alerts, SPC outlook, alert polygons, and storm reports", icon: AlertTriangle },
   { href: "/severe", label: "Severe Weather", desc: "Active tornado, thunderstorm, and flood warnings", icon: CloudLightning },
   { href: "/travel", label: "Travel Hub", desc: "US interstate weather overview and airport conditions for planning ahead", icon: Route },
   { href: "/education", label: "Education", desc: "Cloud atlas, weather systems, glossary and shareable learning guides", icon: BookOpen },
@@ -116,13 +116,11 @@ export default function AboutPage() {
                   NATIONAL ALERT OVERVIEW
                 </h3>
                 <p className="font-mono text-sm text-muted-foreground">
-                  The platform features a{' '}
-                  <Link href="/warnings" className="text-primary underline underline-offset-4 hover:text-primary/80">
-                    Weather Intensity Score (WIS)
-                  </Link>
-                  {' '}— the site&apos;s summary of active NWS alerts across the United States.
-                  It is an app-generated overview, not an official severity scale or a measure of
-                  conditions at your exact location. Read the underlying alert for local impacts.
+                  <Link href="/warnings#us-activity" className="text-primary underline underline-offset-4">
+                    US alerts
+                  </Link>{' '}
+                  replaces the Weather Intensity Score with a link to NWS messages and affected areas. One event can have several local messages.
+                  Check your pin for the official instructions that apply to your location.
                 </p>
               </div>
 

@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { formatCoverageLabel } from '@/lib/bitwatch/coverage'
-import { warningDeskScore } from '@/lib/bitwatch/priority'
+import { AlertTiming } from './alert-timing'
 import { warningRadarCropSrc } from '@/lib/bitwatch/radar-crop'
 import { getOfficialWarningHref, getWarningRadarHref, getWarningDetailHref, nwsGeometryBBox } from '@/lib/warnings/alert-links'
 import { formatWarningTimeLeft } from '@/lib/warnings/nws-parameters'
@@ -36,7 +36,6 @@ export function WarningDetailBody({
   }
   const hasHazards = Boolean(maxHail || maxWind || source || damageThreat)
   const coverage = formatCoverageLabel(alert.geometry)
-  const priority = warningDeskScore(alert)
   const cropSrc = warningRadarCropSrc(alert.geometry)
   const zones = alert.ugc?.length ? alert.ugc : alert.affectedZones
   const motion = alert.motion
@@ -60,22 +59,16 @@ export function WarningDetailBody({
             {alert.severity} · {alert.urgency}
           </span>
           <span className="text-xs text-muted-foreground">
-            {formatWarningTimeLeft(alert.expires)} left
+            Message expiry · {formatWarningTimeLeft(alert.expires)}
           </span>
         </div>
       </div>
 
-      <p className="text-xs text-muted-foreground">
-        Issued {alert.sent || alert.effective || 'unknown'} · Expires {alert.expires}
-        {alert.warningEventId ? ` · VTEC ${alert.warningEventId}` : ''}
-        {alert.vtecAction ? ` · ${alert.vtecAction}` : ''}
-      </p>
-
+      {alert.warningEventId && <p className="text-xs break-all text-muted-foreground">
+        Event ID {alert.warningEventId}{alert.vtecAction ? ' · ' + alert.vtecAction : ''}
+      </p>}
+      <AlertTiming alert={alert} />
       <dl className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
-        <div>
-          <dt className="uppercase text-muted-foreground">Priority</dt>
-          <dd className="font-bold">{priority.toFixed(1)}</dd>
-        </div>
         {coverage ? (
           <>
             <div>

@@ -12,7 +12,7 @@ afterEach(() => {
   jest.useRealTimers()
 })
 
-it('shares one poll, skips hidden tabs, resumes when due and stops on unmount', async () => {
+it('never polls the retired national badge on mobile, desktop or visibility changes', async () => {
   jest.useFakeTimers()
   const hidden = jest.spyOn(document, 'hidden', 'get').mockReturnValue(false)
   global.fetch = jest.fn().mockResolvedValue({
@@ -20,10 +20,10 @@ it('shares one poll, skips hidden tabs, resumes when due and stops on unmount', 
   })
   const view = render(<Navigation />)
   await act(async () => { await jest.advanceTimersByTimeAsync(0) })
-  expect(screen.getByText('25')).toBeInTheDocument()
+  expect(screen.queryByText('25')).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Toggle navigation menu' }))
-  expect(screen.getAllByText('25')).toHaveLength(2)
-  expect(global.fetch).toHaveBeenCalledTimes(1)
+  expect(screen.getAllByRole('link', { name: 'US alerts' })).toHaveLength(2)
+  expect(global.fetch).not.toHaveBeenCalled()
 
   async function visibility(value: boolean) {
     hidden.mockReturnValue(value)
@@ -31,16 +31,16 @@ it('shares one poll, skips hidden tabs, resumes when due and stops on unmount', 
   }
   await visibility(true)
   await visibility(false)
-  expect(global.fetch).toHaveBeenCalledTimes(1)
+  expect(global.fetch).not.toHaveBeenCalled()
   await act(async () => { await jest.advanceTimersByTimeAsync(300000) })
-  expect(global.fetch).toHaveBeenCalledTimes(2)
+  expect(global.fetch).not.toHaveBeenCalled()
   await visibility(true)
   await act(async () => { await jest.advanceTimersByTimeAsync(600000) })
-  expect(global.fetch).toHaveBeenCalledTimes(2)
+  expect(global.fetch).not.toHaveBeenCalled()
   await visibility(false)
-  expect(global.fetch).toHaveBeenCalledTimes(3)
+  expect(global.fetch).not.toHaveBeenCalled()
   view.unmount()
   await visibility(false)
   await jest.advanceTimersByTimeAsync(300000)
-  expect(global.fetch).toHaveBeenCalledTimes(3)
+  expect(global.fetch).not.toHaveBeenCalled()
 })

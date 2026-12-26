@@ -52,25 +52,25 @@ export default function WarningPinSearch({ label }: WarningPinSearchProps) {
 
   return (
     <form onSubmit={onSubmit} data-testid="warning-pin-search" className="mx-auto max-w-xl space-y-2 font-mono">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-2 sm:flex-row md:flex-col xl:flex-row">
         <Input
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="City, state, or ZIP for this pin"
           aria-label="Set warning pin location"
           data-testid="warning-pin-input"
-          className="font-mono"
+          className="min-h-11 font-mono"
           disabled={busy}
         />
-        <div className="flex gap-2 shrink-0">
-          <Button type="submit" size="sm" className="font-mono" disabled={busy || query.trim().length < 2}>
+        <div className="flex flex-wrap gap-2 shrink-0">
+          <Button type="submit" size="sm" className="min-h-11 font-mono" disabled={busy || query.trim().length < 2}>
             Set pin
           </Button>
           <Button
             type="button"
             size="sm"
             variant="outline"
-            className="font-mono"
+            className="min-h-11 font-mono"
             disabled={busy}
             onClick={() => void locateDevice()}
           >
