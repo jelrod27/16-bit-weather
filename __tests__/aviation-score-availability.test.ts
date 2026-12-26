@@ -1,6 +1,7 @@
 /** @jest-environment node */
 import { NextRequest } from 'next/server';
 import { GET as getBrief } from '@/app/api/aviation/flight-brief/route';
+import { GET as getBoard } from '@/app/api/aviation/airport-misery/route';
 import { GET as getTrip } from '@/app/api/travel/trip-score/route';
 import { fetchAviationAlertsFromNOAA } from '@/lib/services/aviation-noaa-service';
 
@@ -12,11 +13,26 @@ jest.mock('@/lib/error-utils', () => ({ captureError: jest.fn(), logRouteError: 
 const den = 'KDEN 011200Z 18008KT 10SM SCT050 21/12 A2992';
 const jfk = 'KJFK 011200Z 18008KT 10SM SCT050 21/12 A2992';
 
+function area(hazard: string, lon = -105, severity = 'MOD') {
+  return {
+    hazard, tag: '1C', severity, geometryType: 'AREA', validTime: '2026-12-26T21:00:00.000Z', expireTime: 1798340400,
+    coords: [
+      { lat: '39', lon: String(lon - 1) }, { lat: '39', lon: String(lon + 1) },
+      { lat: '41', lon: String(lon + 1) }, { lat: '41', lon: String(lon - 1) },
+    ],
+  };
+}
+
 async function scoreRoute(metars: string, sigmets: unknown = [], airmetStatus = 200, airmets: unknown = []) {
   jest.spyOn(global, 'fetch').mockImplementation(async (url) => {
     if (String(url).includes('/metar?')) return new Response(metars);
-    if (String(url).includes('type=sigmet')) return Response.json(sigmets);
-    return Response.json(airmets, { status: airmetStatus });
+    // NOAA's domestic airsigmet endpoint returns SIGMETs even with type=airmet.
+    const request = new URL(String(url));
+    if (request.pathname.endsWith('/airsigmet')) return Response.json(sigmets);
+    if (request.pathname.endsWith('/gairmet') && request.searchParams.get('fore') === '0') {
+      return Response.json(airmets, { status: airmetStatus });
+    }
+    throw new Error('Unexpected advisory endpoint');
   });
   const brief = await getBrief(new NextRequest('http://localhost/api/aviation/flight-brief?origin=DEN&dest=JFK'));
   const trip = await getTrip(new NextRequest('http://localhost/api/travel/trip-score?origin=DEN&destination=JFK&mode=fly'));
@@ -53,16 +69,25 @@ it('distinguishes a malformed advisory response from a successful empty list', a
 
 it('scores an advisory beyond the ten-row display limit', async () => {
   const airmets = [
-    ...Array.from({ length: 10 }, () => ({ hazard: 'IFR', icaoId: 'KSEA', severity: 'MOD' })),
-    { hazard: 'TURB', icaoId: 'KDEN', severity: 'SEV' },
+    ...Array.from({ length: 10 }, () => area('IFR', -122)),
+    area('TURB-HI', -105, 'SEV'),
   ];
   const { brief, trip } = await scoreRoute(`${den}\n${jfk}`, [], 200, airmets);
   expect(brief.level).toBe('watch');
   expect(brief.drivers).toContainEqual(expect.objectContaining({ title: 'AIRMET: Turbulence' }));
   expect(trip.route.enroute.hazards.turbulenceNearby).toBe(true);
+});
+
+it('keeps the display limit separate from route scoring', async () => {
+  const areas = [...Array.from({ length: 10 }, () => area('ICE', -122)), area('TURB-HI')];
+  await scoreRoute(`${den}\n${jfk}`, [], 200, areas);
   const display = await fetchAviationAlertsFromNOAA();
   expect(display).toHaveLength(10);
-  expect(display.every(alert => alert.region === 'KSEA')).toBe(true);
+  expect(display.every(alert => alert.type === 'AIRMET' && alert.hazard === 'Icing' && alert.validTo)).toBe(true);
+  const response = await getBoard(new NextRequest('http://localhost/api/aviation/airport-misery'));
+  const { airports } = await response.json();
+  const denver = airports.find((row: { airport: { iata: string } }) => row.airport.iata === 'DEN');
+  expect(denver.score.drivers.map((driver: { label: string }) => driver.label)).toEqual(['Turbulence advisory']);
 });
 
 it('rejects malformed rows without losing a valid hazard later in the same feed', async () => {
@@ -83,4 +108,38 @@ it('keeps low scores when both VFR observations and empty advisory lists are ava
   const { brief, trip } = await scoreRoute(`${den}\n${jfk}`);
   expect(brief).toMatchObject({ level: 'low', score: 0 });
   expect(trip.score).toMatchObject({ level: 'green', label: 'SMOOTH', score: 0 });
+});
+
+it('matches G-AIRMET areas along the route even when domestic SIGMETs are empty', async () => {
+  const { brief, trip } = await scoreRoute(`${den}\n${jfk}`, [], 200, [
+    area('TURB-LO'), area('ICE', -122), { hazard: 'FZLVL', geometryType: 'LINE' },
+  ]);
+  expect(brief.hazards).toEqual([expect.objectContaining({ type: 'AIRMET', hazard: 'Turbulence' })]);
+  expect(trip.score).not.toBeNull();
+  expect(trip.route.enroute.hazards).toMatchObject({ turbulenceNearby: true, icingNearby: false });
+});
+
+it('withholds scores for malformed coverage while retaining verified G-AIRMET hazards', async () => {
+  const { brief, trip } = await scoreRoute(`${den}\n${jfk}`, [], 200, [
+    { ...area('TURB-HI'), coords: null }, area('ICE'),
+  ]);
+  expect(brief.level).toBe('unavailable');
+  expect(brief.drivers).toContainEqual(expect.objectContaining({ title: 'AIRMET: Icing' }));
+  expect(trip.score).toBeNull();
+  expect(trip.route.enroute.hazards.icingNearby).toBe(true);
+});
+
+it('keeps separate G-AIRMET polygons with the same NOAA tag distinct in the brief', async () => {
+  const { brief } = await scoreRoute(`${den}\n${jfk}`, [], 200, [area('ICE'), area('ICE', -90)]);
+  expect(brief.hazards).toHaveLength(2);
+  expect(brief.hazards[0].id).not.toBe(brief.hazards[1].id);
+  expect(brief.drivers[0].id).not.toBe(brief.drivers[1].id);
+});
+
+it('rejects partially numeric G-AIRMET coordinates', async () => {
+  const invalid = area('ICE');
+  invalid.coords[0].lat = '39 invalid';
+  const { brief, trip } = await scoreRoute(`${den}\n${jfk}`, [], 200, [invalid]);
+  expect(brief.score).toBeNull();
+  expect(trip.score).toBeNull();
 });

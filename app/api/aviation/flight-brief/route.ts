@@ -62,16 +62,6 @@ export async function GET(request: NextRequest) {
         );
       }
 
-      const [metars, { alerts, complete: advisoriesComplete }] = await Promise.all([
-        fetchMetarsBulk([origin.icao, dest.icao]),
-        fetchAviationAdvisories(),
-      ]);
-
-      const originMetar = metars.get(origin.icao) ?? null;
-      const destMetar = metars.get(dest.icao) ?? null;
-      const originCategory = normalizeCategory(originMetar?.flightCategory);
-      const destCategory = normalizeCategory(destMetar?.flightCategory);
-
       const hasCoords =
         Number.isFinite(origin.lat)
         && Number.isFinite(origin.lon)
@@ -86,17 +76,19 @@ export async function GET(request: NextRequest) {
           )
         : [];
 
-      // Alerts lack reliable polygons here — use midpoint heuristic via region text + count
-      // Prefer intersecting when we can parse coords from raw text (rare). Otherwise count active SIGMETs.
-      const intersecting = alerts.filter((a) => {
-        if (!hasCoords || corridor.length === 0) return a.type === 'SIGMET';
-        // Without geometry, treat SIGMETs as corridor-relevant; AIRMETs only if severe-ish
-        if (a.type === 'SIGMET') return true;
-        return a.severity === 'severe' || a.severity === 'extreme';
-      });
+      const [metars, { alerts, complete: advisoriesComplete }] = await Promise.all([
+        fetchMetarsBulk([origin.icao, dest.icao]),
+        fetchAviationAdvisories(corridor),
+      ]);
 
-      // If we somehow have lat/lon tokens in region, filter tighter
-      const refined = intersecting.filter((a) => {
+      const originMetar = metars.get(origin.icao) ?? null;
+      const destMetar = metars.get(dest.icao) ?? null;
+      const originCategory = normalizeCategory(originMetar?.flightCategory);
+      const destCategory = normalizeCategory(destMetar?.flightCategory);
+
+      // G-AIRMET polygons are already matched. Refine SIGMETs with region coordinates.
+      const refined = alerts.filter((a) => {
+        if (a.type === 'AIRMET') return true;
         const m = a.region.match(/(-?\d+\.?\d*)[,\s]+(-?\d+\.?\d*)/);
         if (!m || !hasCoords) return true;
         const lat = Number(m[1]);
@@ -123,11 +115,7 @@ export async function GET(request: NextRequest) {
         advisoriesComplete,
         originCategory,
         destCategory,
-        hazards: refined.slice(0, 5).map((a) => ({
-          type: a.type,
-          hazard: a.hazard,
-          severity: a.severity,
-        })),
+        hazards: refined,
       });
 
       return NextResponse.json(

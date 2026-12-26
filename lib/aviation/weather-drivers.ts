@@ -12,7 +12,7 @@ export function buildWeatherDrivers(input: {
   originCategory: FlightCategory;
   destCategory: FlightCategory;
   advisoriesComplete?: boolean;
-  hazards: Array<{ type: string; hazard: string; severity: string }>;
+  hazards: Array<{ id: string; type: string; hazard: string; severity: string }>;
 }): WeatherDriver[] {
   const drivers: WeatherDriver[] = [];
 
@@ -51,7 +51,7 @@ export function buildWeatherDrivers(input: {
 
   for (const h of input.hazards.slice(0, 4)) {
     drivers.push({
-      id: `haz-${h.type}-${h.hazard}`,
+      id: `haz-${h.id}`,
       title: `${h.type}: ${h.hazard}`,
       detail: `Severity ${h.severity}. Advisory intersects the approximate great-circle corridor.`,
     });

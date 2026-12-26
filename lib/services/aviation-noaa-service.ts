@@ -10,6 +10,10 @@
  * The existing /api/aviation/{metar,alerts} HTTP routes are unchanged; they
  * still serve other callers (FlightConditionsTerminal, AI context, etc.).
  */
+import type { NwsGeometry } from '@/lib/services/nws-alerts-service';
+import { parseGairmetRing } from '@/lib/aviation/turbulence';
+import type { LatLon } from '@/lib/aviation/route-corridor';
+import { distanceKmToNwsGeometry } from '@/lib/services/nws-alert-geometry';
 import type { MetarObservation } from '@/lib/aviation/metar'
 import { captureError, captureUpstreamTimeout, isAbortError } from '@/lib/error-utils';
 
@@ -29,6 +33,7 @@ export interface NoaaAlert {
   validTo: string;
   text: string;
   rawText: string;
+  geometry?: NwsGeometry;
 }
 
 interface AWCAlert {
@@ -234,6 +239,8 @@ function mapSeverity(hazard: unknown, severity: unknown): NoaaAlert['severity'] 
 
 const HAZARD_MAP: Record<string, string> = {
   TURB: 'Turbulence',
+  'TURB-HI': 'Turbulence',
+  'TURB-LO': 'Turbulence',
   ICE: 'Icing',
   CONVECTIVE: 'Convective Activity',
   IFR: 'Instrument Flight Rules',
@@ -282,12 +289,11 @@ export function awcAlertId(type: 'SIGMET' | 'AIRMET', alert: AWCAlert): string {
   return `${type.toLowerCase()}-${alert.icaoId || 'na'}-${from}`;
 }
 
-/**
- * Fetch active SIGMET + AIRMET advisories from NOAA. Mirrors the parsing in
- * /api/aviation/alerts/route.ts so the shape stays compatible.
- */
-export async function fetchAviationAlertsFromNOAA(): Promise<NoaaAlert[]> {
-  return (await fetchAdvisoryFeeds('display')).alerts;
+export async function fetchAviationAlertsFromNOAA(scope: 'display' | 'board' = 'display'): Promise<NoaaAlert[]> {
+  const { alerts } = await fetchAdvisoryFeeds();
+  if (scope === 'board') return alerts;
+  const counts = { SIGMET: 0, AIRMET: 0 };
+  return alerts.filter(alert => ++counts[alert.type] <= 10).map(alert => ({ ...alert, geometry: undefined }));
 }
 
 export interface AviationAdvisories {
@@ -295,15 +301,21 @@ export interface AviationAdvisories {
   complete: boolean;
 }
 
-/** Scorers need to distinguish a confirmed empty list from missing advisory coverage. */
-export async function fetchAviationAdvisories(): Promise<AviationAdvisories> {
-  return fetchAdvisoryFeeds('score');
+/** G-AIRMETs have polygons instead of station text. Use the flight brief's 150-mile buffer. */
+export async function fetchAviationAdvisories(corridor: LatLon[]): Promise<AviationAdvisories> {
+  const feeds = await fetchAdvisoryFeeds();
+  const alerts = feeds.alerts.filter(alert => !alert.geometry || corridor.some(({ lat, lon }) => {
+    const distance = distanceKmToNwsGeometry(lat, lon, alert.geometry);
+    return distance !== null && distance <= 150 * 1.60934;
+  }));
+  return { alerts, complete: feeds.complete && corridor.length > 0 };
 }
 
-async function fetchAdvisoryFeeds(purpose: 'display' | 'score'): Promise<AviationAdvisories> {
+async function fetchAdvisoryFeeds(): Promise<AviationAdvisories> {
+  // The domestic airsigmet endpoint only returns SIGMETs, even with type=airmet.
   const [sigmetRes, airmetRes] = await Promise.allSettled([
-    fetchWithTimeout(`${NOAA_AIRSIGMET}?format=json&type=sigmet`),
-    fetchWithTimeout(`${NOAA_AIRSIGMET}?format=json&type=airmet`),
+    fetchWithTimeout(`${NOAA_AIRSIGMET}?format=json`),
+    fetchWithTimeout('https://aviationweather.gov/api/data/gairmet?format=json&fore=0'),
   ]);
 
   const alerts: NoaaAlert[] = [];
@@ -311,7 +323,6 @@ async function fetchAdvisoryFeeds(purpose: 'display' | 'score'): Promise<Aviatio
   async function consume(
     settled: PromiseSettledResult<Response>,
     type: 'SIGMET' | 'AIRMET',
-    fallbackHi: number,
   ): Promise<boolean> {
     if (settled.status !== 'fulfilled' || !settled.value.ok) {
       // Our own fetchWithTimeout aborting a slow NOAA endpoint is expected
@@ -335,30 +346,50 @@ async function fetchAdvisoryFeeds(purpose: 'display' | 'score'): Promise<Aviatio
     }
     if (settled.value.status === 204) return true;
     try {
-      const data = (await settled.value.json()) as AWCAlert[];
+      const data = await settled.value.json();
       if (!Array.isArray(data)) return false;
       let complete = true;
-      const rows = purpose === 'display' ? data.slice(0, 10) : data;
-      for (const alert of rows) {
-        if (purpose === 'score' && (
-          typeof alert?.hazard !== 'string' || !alert.hazard.trim()
-          || typeof alert.icaoId !== 'string' || !alert.icaoId.trim()
-        )) {
+      for (const [index, alert] of data.entries()) {
+        if (typeof alert?.hazard !== 'string' || !alert.hazard.trim()) {
           complete = false;
           continue;
         }
-        // AWC has returned non-string hazard values; coerce before formatHazard.
-        const safeHazard = String(alert.hazard ?? 'Unknown');
-        const formattedHazard = formatHazard(safeHazard);
+        const formattedHazard = formatHazard(alert.hazard);
+        if (type === 'AIRMET') {
+          // Freezing-level contours describe altitude, not an icing advisory.
+          if (alert.hazard === 'FZLVL' || alert.hazard === 'M_FZLVL') continue;
+          const ring = parseGairmetRing(alert.coords);
+          if (!ring) {
+            complete = false;
+            continue;
+          }
+          alerts.push({
+            id: `gairmet-${alert.hazard}-${alert.tag ?? 'area'}-${index}`,
+            type,
+            severity: mapSeverity(alert.hazard, alert.severity),
+            hazard: formattedHazard,
+            region: 'CONUS',
+            validFrom: formatAwcTime(alert.validTime),
+            validTo: formatAwcTime(alert.expireTime),
+            text: formattedHazard,
+            rawText: '',
+            geometry: { type: 'Polygon', coordinates: [ring] },
+          });
+          continue;
+        }
+        if (typeof alert.icaoId !== 'string' || !alert.icaoId.trim()) {
+          complete = false;
+          continue;
+        }
         alerts.push({
           id: awcAlertId(type, alert),
           type,
-          severity: mapSeverity(safeHazard, String(alert.severity ?? '')),
+          severity: mapSeverity(alert.hazard, alert.severity),
           hazard: formattedHazard,
-          region: alert.icaoId ?? 'CONUS',
+          region: alert.icaoId,
           validFrom: formatAwcTime(alert.validTimeFrom),
           validTo: formatAwcTime(alert.validTimeTo),
-          text: `${formattedHazard} from FL${alert.altitudeLow1 || 0} to FL${alert.altitudeHi1 || fallbackHi}`,
+          text: `${formattedHazard} from FL${alert.altitudeLow1 || 0} to FL${alert.altitudeHi1 || 450}`,
           rawText: alert.rawAirSigmet ?? '',
         });
       }
@@ -371,8 +402,8 @@ async function fetchAdvisoryFeeds(purpose: 'display' | 'score'): Promise<Aviatio
     }
   }
 
-  const sigmetsAvailable = await consume(sigmetRes, 'SIGMET', 450);
-  const airmetsAvailable = await consume(airmetRes, 'AIRMET', 180);
+  const sigmetsAvailable = await consume(sigmetRes, 'SIGMET');
+  const airmetsAvailable = await consume(airmetRes, 'AIRMET');
 
   const order = { extreme: 0, severe: 1, moderate: 2, low: 3 } as const;
   alerts.sort((a, b) => order[a.severity] - order[b.severity]);

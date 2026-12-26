@@ -29,6 +29,7 @@ import {
   fetchAviationAlertsFromNOAA,
   type NoaaAlert,
 } from '@/lib/services/aviation-noaa-service';
+import { pointInNwsGeometry } from '@/lib/services/nws-alert-geometry';
 import type { MetarObservation } from '@/lib/aviation/metar'
 import { logRouteError } from '@/lib/error-utils'
 import { withApiRoute } from '@/lib/api/with-api-route'
@@ -73,6 +74,7 @@ function computeCeilingFt(
  * Heuristic: text mentions the airport's ICAO, IATA, or state code.
  */
 function alertAppliesToAirport(alert: NoaaAlert, airport: MajorAirport): boolean {
+  if (alert.geometry) return pointInNwsGeometry(airport.lat, airport.lon, alert.geometry);
   const haystack = `${alert.region ?? ''} ${alert.text ?? ''} ${alert.rawText ?? ''}`.toUpperCase();
   if (!haystack.trim()) return false;
 
@@ -158,7 +160,7 @@ async function buildBoard(): Promise<AirportMiseryResponse> {
 
   const [metarMap, alerts] = await Promise.all([
     fetchMetarsBulk(icaos),
-    fetchAviationAlertsFromNOAA(),
+    fetchAviationAlertsFromNOAA('board'),
   ]);
 
   if (icaos.length > 0 && metarMap.size === 0) {

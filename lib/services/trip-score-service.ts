@@ -32,6 +32,7 @@ import {
   haversineMeters,
   matchCorridor,
 } from '@/lib/services/trip-routing-service';
+import { sampleGreatCircle } from '@/lib/aviation/route-corridor';
 import type { MetarObservation } from '@/lib/aviation/metar';
 import {
   fetchMetarsBulk,
@@ -153,9 +154,9 @@ async function fetchMetarsForAirports(
   }
 }
 
-async function fetchAlerts(): Promise<AviationAdvisories> {
+async function fetchAlerts(origin: MajorAirport, destination: MajorAirport): Promise<AviationAdvisories> {
   try {
-    return await fetchAviationAdvisories();
+    return await fetchAviationAdvisories(sampleGreatCircle(origin, destination, 20));
   } catch (error) {
     logRouteError('trip-score', error, { stage: 'alerts' });
     return { alerts: [], complete: false };
@@ -163,7 +164,7 @@ async function fetchAlerts(): Promise<AviationAdvisories> {
 }
 
 /**
- * Determine whether a SIGMET/AIRMET applies to a flight midpoint. The alerts
+ * Determine whether a SIGMET applies to a flight midpoint. The alerts
  * endpoint exposes ICAO region codes / free text rather than coordinates, so
  * we approximate "near the midpoint" by matching the ICAO/IATA/state of the
  * nearest hub airports to that midpoint. For our use case (US domestic flights
@@ -219,7 +220,7 @@ function deriveEnrouteHazards(
   };
 
   for (const alert of alerts) {
-    if (!alertAppliesToFlight(alert, origin, dest, nearby)) continue;
+    if (alert.type === 'SIGMET' && !alertAppliesToFlight(alert, origin, dest, nearby)) continue;
     const hazard = (alert.hazard ?? '').toLowerCase();
     if (
       hazard.includes('convect') ||
@@ -344,7 +345,7 @@ export async function computeFlyTripScore(
 
   const [metars, { alerts, complete: advisoriesComplete }] = await Promise.all([
     fetchMetarsForAirports([originAirport, destAirport]),
-    fetchAlerts(),
+    fetchAlerts(originAirport, destAirport),
   ]);
   const originMetar = metars.get(originAirport.icao);
   const destMetar = metars.get(destAirport.icao);
