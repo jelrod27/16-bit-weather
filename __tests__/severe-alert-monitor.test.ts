@@ -347,6 +347,35 @@ describe('runSevereAlertMonitor', () => {
     expect(state).toEqual({ 'sub-1': [polygon.id], 'guest-1': [polygon.id] })
   })
 
+  it.each([
+    { age: '181', features: [] },
+    { age: '0', features: [{ properties: {} }] },
+  ])('preserves account and guest tracking when HTTP 200 point coverage is unverified (%j)', async ({ age, features }) => {
+    const warningEventId = 'KBOU.TO.W.0023.2026'
+    fetchEnabledGuestSubscribers.mockResolvedValue([{ ...denverSub, id: 'guest-1' }])
+    mockFetchAlerts.mockResolvedValue([{
+      id: 'nws-1', warningEventId, event: 'Tornado Warning', geometry: null,
+      expires: '2099-07-04T00:00:00Z', areaDesc: 'Denver CO', severity: 'Extreme', urgency: 'Immediate',
+    }])
+    const actual = jest.requireActual<{ fetchActiveAlertsDetail: typeof fetchActiveAlertsDetail }>(
+      '@/lib/services/nws-alerts-service',
+    )
+    mockPointFetch.mockImplementationOnce(actual.fetchActiveAlertsDetail)
+    const request = jest.spyOn(global, 'fetch').mockResolvedValue(Response.json(
+      { type: 'FeatureCollection', features }, { headers: { Age: age } },
+    ))
+    try {
+      const state = { 'sub-1': [warningEventId], 'guest-1': [warningEventId] }
+      const result = await runSevereAlertMonitor(makeSupabaseMock(state, []) as never)
+      expect(result).toMatchObject({ endedAlerts: 0, guestEndedAlerts: 0 })
+      expect(result.errors).toEqual(['point:39.7400,-104.9900: Unverified point coverage'])
+      expect(state).toEqual({ 'sub-1': [warningEventId], 'guest-1': [warningEventId] })
+      expect(request).toHaveBeenCalledTimes(1)
+    } finally {
+      request.mockRestore()
+    }
+  })
+
   it('ends a confirmed polygon match independently of an unrelated failed point lookup', async () => {
     fetchEnabledGuestSubscribers.mockResolvedValue([{ ...denverSub, id: 'guest-1' }])
     const alert = {

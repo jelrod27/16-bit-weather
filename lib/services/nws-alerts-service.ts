@@ -488,7 +488,7 @@ export async function fetchActiveAlertsDetail(options?: {
     for (const feature of page.features) {
       const p = feature.properties
       const id = asString(p?.id)
-      if (options?.onCollection && (!id || !p?.event || !p.areaDesc || p.status !== 'Actual' ||
+      if ((options?.point || options?.onCollection) && (!id || !p?.event || !p.areaDesc || p.status !== 'Actual' ||
           !['Alert','Update','Cancel'].includes(asString(p.messageType)) ||
           ![p.sent,p.effective,p.expires].every(t => Number.isFinite(Date.parse(asString(t)))))) valid = false
       const signature = JSON.stringify(feature)
@@ -513,7 +513,8 @@ export async function fetchActiveAlertsDetail(options?: {
       }
     }
   } while (next)
-  if (options?.point && options.onCollection && (!valid || !Number.isFinite(oldest) || Date.now() - oldest > 180_000)) throw new Error('Unverified point coverage')
+  // Monitor callers also need trustworthy coverage, even without a timestamp callback.
+  if (options?.point && (!valid || !Number.isFinite(oldest) || Date.now() - oldest > 180_000)) throw new Error('Unverified point coverage')
   const alerts = activeFeatureDetails(features, () => { if (!options?.point) valid = false })
   options?.onCollection?.(valid && Number.isFinite(oldest) ? new Date(oldest).toISOString() : null)
   return alerts

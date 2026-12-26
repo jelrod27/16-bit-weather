@@ -361,7 +361,15 @@ async function fetchAdvisoryFeeds(): Promise<AviationAdvisories> {
           // Freezing-level contours describe altitude, not an icing advisory.
           if (alert.hazard === 'FZLVL' || alert.hazard === 'M_FZLVL') continue;
           const ring = parseGairmetRing(alert.coords);
-          if (!ring) {
+          // Some hazards (e.g. IFR) have no intensity field. For turbulence
+          // and icing a malformed or absent intensity must not become "low".
+          const timed = typeof alert.validTime === 'string' ? Date.parse(alert.validTime) : NaN;
+          const expires = typeof alert.expireTime === 'number' ? alert.expireTime * 1000 : NaN;
+          const severityRequired = alert.hazard.startsWith('TURB') || alert.hazard === 'ICE';
+          const severityMissing = alert.severity == null;
+          if (!ring || alert.geometryType !== 'AREA' || alert.forecastHour !== 0 ||
+              !Number.isFinite(timed) || !Number.isFinite(expires) || expires <= Math.max(Date.now(), timed) ||
+              (severityMissing ? severityRequired : typeof alert.severity !== 'string' || !alert.severity.trim())) {
             complete = false;
             continue;
           }

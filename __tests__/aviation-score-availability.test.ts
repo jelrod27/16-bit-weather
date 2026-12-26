@@ -15,7 +15,8 @@ const jfk = 'KJFK 011200Z 18008KT 10SM SCT050 21/12 A2992';
 
 function area(hazard: string, lon = -105, severity = 'MOD') {
   return {
-    hazard, tag: '1C', severity, geometryType: 'AREA', validTime: '2026-12-26T21:00:00.000Z', expireTime: 1798340400,
+    hazard, tag: '1C', severity, geometryType: 'AREA', forecastHour: 0,
+    validTime: new Date(Date.now() - 60_000).toISOString(), expireTime: Math.floor(Date.now() / 1000) + 3600,
     coords: [
       { lat: '39', lon: String(lon - 1) }, { lat: '39', lon: String(lon + 1) },
       { lat: '41', lon: String(lon + 1) }, { lat: '41', lon: String(lon - 1) },
@@ -150,4 +151,24 @@ it('keeps a SIGMET visible ahead of moderate advisories when NOAA uses numeric s
   ], 200, Array.from({ length: 8 }, () => area('ICE')));
   expect(brief.hazards[0]).toMatchObject({ type: 'SIGMET', severity: 'severe' });
   expect(brief.drivers[0].title).toBe('SIGMET: Convective Activity');
+});
+
+it.each([
+  { severity: {} },
+  { severity: null },
+  { geometryType: 'LINE' },
+  { forecastHour: 6 },
+  { expireTime: 1 },
+  { validTime: 'unknown' },
+])('withholds scores for unusable graphical advisory metadata %j', async overrides => {
+  const { brief, trip } = await scoreRoute(den + '\n' + jfk, [], 200, [{ ...area('ICE'), ...overrides }]);
+  expect(brief.score).toBeNull();
+  expect(brief.drivers).not.toContainEqual(expect.objectContaining({ id: 'clear' }));
+  expect(trip.score).toBeNull();
+});
+
+it('allows a valid IFR area with no severity field', async () => {
+  const { brief } = await scoreRoute(den + '\n' + jfk, [], 200, [{ ...area('IFR'), severity: null }]);
+  expect(brief.score).not.toBeNull();
+  expect(brief.hazards).toContainEqual(expect.objectContaining({ type: 'AIRMET' }));
 });
