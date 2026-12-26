@@ -514,7 +514,7 @@ export async function loadCanonicalActiveAlerts(
   supabase: SupabaseClient<Database>,
   nowMs = Date.now(),
   { harmOnly = false }: { harmOnly?: boolean } = {},
-): Promise<{ alerts: NWSAlertDetail[]; freshness: BitwatchFreshness; observedAt: string | null; activity?: ActivitySnapshot } | null> {
+): Promise<{ alerts: NWSAlertDetail[]; freshness: BitwatchFreshness; observedAt: string | null; confirmedAlerts?: NWSAlertDetail[]; activity?: ActivitySnapshot } | null> {
   const { data: state, error: stateError } = await supabase
     .from('bitwatch_ingest_state')
     .select(harmOnly ? 'last_success_at, last_error, retained:activity->>retained' : 'last_success_at, last_error, activity')
@@ -536,30 +536,40 @@ export async function loadCanonicalActiveAlerts(
 
   // The harm-only monitor reads one flag instead of the full national rollup.
   const publication = harmOnly ? undefined : snapshot.activity
+  const checkWrites = !!publication || (harmOnly && snapshot.retained != null)
+  // A concurrent write is different from an absent cache. Hold delivery
+  // state while publication finishes, even if a retry would return zero.
+  const inconsistent = harmOnly ? { alerts: [], freshness: 'unavailable' as const, observedAt: null } : null
+  const confirmed = new Set<NWSAlertDetail>()
   let hasRetainedRows = harmOnly ? snapshot.retained === 'true' : publication?.retained === true
   const alerts: NWSAlertDetail[] = []
   for (let from = 0; ; from += ACTIVE_EVENT_SCAN_PAGE_SIZE) {
     const query = supabase
       .from('bitwatch_warning_events')
-      .select(publication ? 'display,updated_at' : 'display')
+      .select(checkWrites ? 'display,updated_at' : 'display')
       .eq('status', 'active')
     if (harmOnly) query.filter('event', 'imatch', HARM_WARNING_EVENT_PATTERN)
     const { data, error } = await query.order('id', { ascending: true })
       .range(from, from + ACTIVE_EVENT_SCAN_PAGE_SIZE - 1)
     if (error || !data) return null
     for (const { display, updated_at } of data as unknown as Array<{ display: WarningDisplay; updated_at: string }>) {
-      if (publication) {
+      if (!display?.id) return null
+      const segments = displaySegments(display)
+      if (checkWrites) {
         const writtenMs = Date.parse(updated_at)
         // An incomplete ingest can intentionally retain earlier warnings.
         // Never combine a newer write or an unknown timestamp with this read.
-        if (!Number.isFinite(writtenMs) || writtenMs > observedMs) return null
+        if (!Number.isFinite(writtenMs) || writtenMs > observedMs) return inconsistent
         if (writtenMs < observedMs) {
-          if (publication.complete !== false) return null
+          if (!hasRetainedRows && publication?.complete !== false) return inconsistent
           hasRetainedRows = true
+        } else if (harmOnly && hasRetainedRows) {
+          // On an empty active feed, only the independent message stream
+          // writes live rows at this ingest's timestamp.
+          for (const segment of segments) confirmed.add(segment)
         }
       }
-      if (!display?.id) return null
-      alerts.push(...displaySegments(display))
+      alerts.push(...segments)
     }
     if (data.length < ACTIVE_EVENT_SCAN_PAGE_SIZE) break
   }
@@ -567,6 +577,7 @@ export async function loadCanonicalActiveAlerts(
   const current = selectActiveAlerts(alerts, nowMs)
   return {
     alerts: current,
+    ...(harmOnly && hasRetainedRows ? { confirmedAlerts: current.filter(alert => confirmed.has(alert)) } : {}),
     ...(publication && !hasRetainedRows ? { activity: matchingActivity(publication, successAt, alerts, current) } : {}),
     freshness: age > FRESH_MS ? 'delayed' : hasRetainedRows ? 'retained' : 'fresh',
     observedAt: hasRetainedRows ? null : successAt,

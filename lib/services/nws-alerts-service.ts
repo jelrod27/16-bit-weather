@@ -444,7 +444,7 @@ export function harmWarningCollectionUrl(startIso?: string): string {
 
 /** One CAP message may end a watch and start its replacement warning. Resolve
  * all event actions first, then return each surviving source product once. */
-function activeFeatureDetails(features: Parameters<typeof mapNwsFeatureToDetail>[0][]): NWSAlertDetail[] {
+function activeFeatureDetails(features: Parameters<typeof mapNwsFeatureToDetail>[0][], onAmbiguous?: () => void): NWSAlertDetail[] {
   const messages = features.flatMap((feature) => {
     const detail = mapNwsFeatureToDetail(feature)
     const vtecs = parseVtecFromParameters({ VTEC: detail.vtecRaw }, detail.description, detail.sent)
@@ -452,7 +452,12 @@ function activeFeatureDetails(features: Parameters<typeof mapNwsFeatureToDetail>
       ...detail, warningEventId: vtec.eventId, vtecAction: vtec.action,
     })) : [detail]
   })
-  return [...new Map(selectActiveAlerts(messages).map((alert) => [alert.id, alert])).values()]
+  const surviving = selectActiveAlerts(messages)
+  const products = new Map(surviving.map(alert => [alert.id, alert]))
+  // The desk displays a CAP message once. It cannot certify a one-to-one
+  // national count if several live event identities share that message.
+  if (products.size !== surviving.length) onAmbiguous?.()
+  return [...products.values()]
 }
 
 export async function fetchActiveAlertsDetail(options?: {
@@ -497,16 +502,19 @@ export async function fetchActiveAlertsDetail(options?: {
     next = page.paginationNext
     if (next) {
       const continuation = new URL(next)
-      const point = continuation.searchParams.get('point')
+      const params = continuation.searchParams
+      const fields = [...params.keys()]
       if (continuation.pathname !== '/alerts/active' ||
-        (point !== null && point !== new URL(url).searchParams.get('point')) ||
-        [...continuation.searchParams.keys()].some(key => !['status', 'point', 'cursor', 'limit'].includes(key))) {
+        params.get('point') !== new URL(url).searchParams.get('point') ||
+        (params.has('status') && params.get('status') !== 'actual') ||
+        new Set(fields).size !== fields.length ||
+        fields.some(key => !['status', 'point', 'cursor', 'limit'].includes(key))) {
         throw new Error('Unexpected active collection scope')
       }
     }
   } while (next)
   if (options?.point && options.onCollection && (!valid || !Number.isFinite(oldest) || Date.now() - oldest > 180_000)) throw new Error('Unverified point coverage')
-  const alerts = activeFeatureDetails(features)
+  const alerts = activeFeatureDetails(features, () => { if (!options?.point) valid = false })
   options?.onCollection?.(valid && Number.isFinite(oldest) ? new Date(oldest).toISOString() : null)
   return alerts
 }

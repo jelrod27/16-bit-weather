@@ -67,6 +67,7 @@ async function loadDetails(input: {
   const supabase = createServiceRoleSupabaseClient()
   if (supabase) {
     const canonical = await loadCanonicalActiveAlerts(supabase, undefined, { harmOnly: input.harm })
+    if (canonical?.freshness === 'unavailable') throw new ApiError(503, 'Warning update in progress')
     if (canonical?.freshness === 'fresh' || canonical?.freshness === 'retained') {
       const details = input.harm ? canonical.alerts.filter(isSevereMonitorAlert) : canonical.alerts
       return { details, freshness: canonical.freshness, activity: canonical.activity }
@@ -99,6 +100,12 @@ export async function GET(request: NextRequest) {
     }
 
     let { details, freshness, coverage, activity, checkedAt } = await loadDetails({ harm, point })
+    // Summary and map consumers cannot label individual retained warnings.
+    if (freshness === 'retained' && (!detail || geojson)) {
+      return NextResponse.json({ error: 'Current national alerts unavailable' }, {
+        status: 503, headers: { ...rateLimitHeaders, 'Cache-Control': 'private, no-store' },
+      })
+    }
     details = selectActiveAlerts(details)
     const coverageField = coverage ? { coverage } : {}
 
@@ -153,6 +160,7 @@ export async function GET(request: NextRequest) {
       { headers: { 'Cache-Control': cacheControl, ...rateLimitHeaders } },
     )
   } catch (error) {
+    if (error instanceof ApiError) throw error
     if (isExpectedUpstreamHttpError(error)) {
       throw new ApiError(502, 'Failed to fetch alerts')
     }

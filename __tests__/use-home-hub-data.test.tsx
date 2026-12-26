@@ -137,3 +137,15 @@ it('does not promote another segment when the point feed confirms only one segme
     expect(result.current.alerts.topAlertId).toBe('a')
   } finally { global.fetch = realFetch }
 })
+
+it('does not count a retained polygon as current coverage after an empty point check', async () => {
+  const realFetch = global.fetch
+  const polygon = { id: 'old', event: 'Tornado Warning', expires: '2099-01-01',
+    geometry: { type: 'Polygon', coordinates: [[[-122, 37], [-121, 37], [-121, 38], [-122, 38], [-122, 37]]] } }
+  global.fetch = jest.fn(async url => okJson({ freshness: 'retained', alerts: String(url).includes('point=') ? [] : [polygon], happeningNow: [] }))
+  try {
+    const { result } = renderHook(() => useHomeHubData(PLEASANTON))
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(result.current.alerts.count).toBeNull()
+  } finally { global.fetch = realFetch }
+})

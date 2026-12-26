@@ -593,6 +593,22 @@ describe('canonical active alert reads', () => {
     expect(new URL(String(fetch.mock.calls[0][0])).searchParams.get('select')).toBe('last_success_at,last_error,retained:activity->>retained')
   })
 
+  it('separates fresh harm messages from retained rows and rejects writes ahead of publication', async () => {
+    const read = (retained: string, updated_at: string) => {
+      const fetch = async (input: RequestInfo | URL) => String(input).includes('bitwatch_ingest_state')
+        ? Response.json([{ last_success_at: observedAt, retained }])
+        : Response.json([{ display: tornado, updated_at }, { display: winter, updated_at: '2026-04-18T21:10:00Z' }])
+      const client = createClient<Database>('https://alerts-test.supabase.co', 'test-key', {
+        auth: { persistSession: false, autoRefreshToken: false }, global: { fetch },
+      })
+      return loadCanonicalActiveAlerts(client, now, { harmOnly: true })
+    }
+    expect(await read('true', observedAt)).toMatchObject({
+      freshness: 'retained', alerts: [tornado, winter], confirmedAlerts: [tornado],
+    })
+    expect(await read('false', '2026-04-18T21:14:30Z')).toMatchObject({ freshness: 'unavailable', alerts: [] })
+  })
+
   it('requests only harm warnings before downloading display payloads', async () => {
     const { client, warningQuery } = makeClient(params => Response.json(
       (params.has('event') ? [tornado] : [tornado, winter]).map(display => ({ display })),

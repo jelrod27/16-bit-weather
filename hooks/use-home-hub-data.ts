@@ -1,6 +1,5 @@
 'use client';
 
-import { selectActiveAlerts, pointConfirmationKeys } from '@/lib/warnings/active-alerts';
 import type { AlertCoverage } from '@/lib/warnings/coverage-status';
 import { useCallback, useEffect, useState } from 'react';
 import type { NWSAlertDetail } from '@/lib/services/nws-alerts-service';
@@ -15,7 +14,7 @@ import {
 } from '@/lib/home/hub-utils';
 import { isSpcOutlookRegion } from '@/lib/home/hub-location';
 import { runHubRequest } from '@/lib/home/hub-request';
-import { splitLocalWarnings } from '@/lib/warnings/local-ranking';
+import { mergePointWarnings, splitLocalWarnings } from '@/lib/warnings/local-ranking';
 
 export interface LocalSpcOutlook {
   label: string | null;
@@ -131,7 +130,7 @@ export function useHomeHubData(userLocation?: HubUserLocation | null): HomeHubDa
             ]);
             if (signal?.aborted) return;
             if (!alertsRes.ok || !pointRes.ok) throw new Error('alerts');
-            const data = (await alertsRes.json()) as { alerts?: NWSAlertDetail[] };
+            const data = (await alertsRes.json()) as { alerts?: NWSAlertDetail[]; freshness?: string };
             const local = (await pointRes.json()) as { alerts?: NWSAlertDetail[]; coverage?: string };
             if (signal?.aborted) return;
             if (local.coverage === 'outside-nws') {
@@ -140,8 +139,9 @@ export function useHomeHubData(userLocation?: HubUserLocation | null): HomeHubDa
               return;
             }
             setCoverage('supported');
-            const localIds = new Set((local.alerts ?? []).flatMap(pointConfirmationKeys));
-            const candidates = selectActiveAlerts([...(data.alerts ?? []), ...(local.alerts ?? [])]);
+            const { current: candidates, keys: localIds } = mergePointWarnings(
+              local.alerts ?? [], data.alerts ?? [], user, data.freshness === 'retained',
+            );
             const { onYou, nearby } = splitLocalWarnings(candidates, {
               lat: user.lat, lon: user.lon,
             }, localIds);

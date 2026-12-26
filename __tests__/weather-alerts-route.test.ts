@@ -216,6 +216,13 @@ describe('production shadow period', () => {
     jest.mocked(createServiceRoleSupabaseClient).mockReturnValue(null)
   })
 
+  it.each(['', '?geojson=1', '?detail=1&geojson=1'])('returns unavailable to consumers without retained status labels %s', async queryString => {
+    mockCanonical.mockResolvedValueOnce({ freshness: 'retained', alerts: [activeAlert], observedAt: null })
+    const response = await GET(new NextRequest('http://localhost/api/weather/alerts' + queryString))
+    expect(response.status).toBe(503)
+    expect(mockFetchDetail).not.toHaveBeenCalled()
+  })
+
   it('keeps both endpoints private through the first 168 hours even with an early opt-in', async () => {
     const body = await detail()
     expect(body.activityMode).toBe('shadow')

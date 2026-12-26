@@ -135,3 +135,31 @@ it('rejects a continuation that would narrow national coverage', async () => {
   await expect(fetchActiveAlertsDetail({onCollection})).rejects.toThrow(/scope/)
   expect(onCollection).not.toHaveBeenCalled()
 })
+
+it.each([
+  'status=actual', 'cursor=more', 'point=41,-122&point=42,-122', 'point=42,-122',
+  'point=41,-122&status=test', 'point=41,-122&status=actual&status=test',
+])('rejects a continuation that changes or drops point scope (%s)', async query => {
+  jest.useFakeTimers().setSystemTime(now)
+  const onCollection = jest.fn()
+  global.fetch = jest.fn().mockResolvedValueOnce(Response.json({
+    type: 'FeatureCollection', updated: sample.clock, features: [],
+    pagination: { next: 'https://api.weather.gov/alerts/active?' + query },
+  }))
+  await expect(fetchActiveAlertsDetail({ point: { lat: 41, lon: -122 }, onCollection })).rejects.toThrow(/scope/)
+  expect(global.fetch).toHaveBeenCalledTimes(1)
+  expect(onCollection).not.toHaveBeenCalled()
+})
+
+it('withholds certification if several active VTEC events share a CAP message', async () => {
+  jest.useFakeTimers().setSystemTime(now)
+  const [row] = sample.replaySubset.features
+  const parameters = { VTEC: ['0001', '0002'].map(id => '/O.NEW.KFWD.FL.W.' + id + '.261226T0000Z-261228T0000Z/') }
+  global.fetch = jest.fn().mockResolvedValue(Response.json({
+    type: 'FeatureCollection', updated: sample.clock,
+    features: [{ ...row, properties: { ...row.properties, event: 'Flood Warning', parameters } }],
+  }))
+  const onCollection = jest.fn()
+  expect(await fetchActiveAlertsDetail({ onCollection })).toHaveLength(1)
+  expect(onCollection).toHaveBeenCalledWith(null)
+})

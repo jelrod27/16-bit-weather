@@ -1,6 +1,5 @@
 'use client'
 
-import { pointConfirmationKeys, selectActiveAlerts } from '@/lib/warnings/active-alerts'
 import type { AlertCoverage } from '@/lib/warnings/coverage-status'
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
@@ -13,7 +12,7 @@ import type { AlertsFeatureCollection, MapPoint } from '@/components/warnings/wa
 import { fetchWithTimeout } from '@/lib/fetch-with-timeout'
 import { useRemoteData } from '@/hooks/useRemoteData'
 import { useActivePinState } from '@/hooks/use-active-pin'
-import { filterDeskAlerts, splitLocalWarnings, uniqueAlertStates, type DeskEventFilter } from '@/lib/warnings/local-ranking'
+import { filterDeskAlerts, mergePointWarnings, splitLocalWarnings, uniqueAlertStates, type DeskEventFilter } from '@/lib/warnings/local-ranking'
 
 type CommunityReport = {
   id: string
@@ -129,20 +128,20 @@ export function useWarningsDesk() {
 
   // A point response can contain an area absent from a lagging national snapshot.
   // Resolve revisions before matching, without changing national totals.
-  const { records, pointCoverage, keys } = useMemo(() => {
+  const retained = national.feed?.freshness === 'retained'
+  const { records, pointCoverage, keys, current, previous } = useMemo(() => {
     const feed = point.feed
+    const nationalOnly = { records: alerts, current: alerts, previous: EMPTY_ALERTS, keys: undefined }
     if (!feed || feed.coverage === 'outside-nws') {
       const coverage: AlertCoverage = feed === undefined ? 'loading' : feed === null ? 'unavailable' : 'outside-nws'
-      return { records: alerts, pointCoverage: coverage }
+      return { ...nationalOnly, pointCoverage: coverage }
     }
     try {
-      const records = selectActiveAlerts([...feed.alerts, ...alerts])
-      const keys = new Set(feed.alerts.flatMap(pointConfirmationKeys))
-      return { records, pointCoverage: 'supported' as const, keys }
+      return { ...mergePointWarnings(feed.alerts, alerts, pin, retained), pointCoverage: 'supported' as const }
     } catch {
-      return { records: alerts, pointCoverage: 'unavailable' as const }
+      return { ...nationalOnly, pointCoverage: 'unavailable' as const }
     }
-  }, [alerts, point.feed])
+  }, [alerts, point.feed, pin, retained])
 
   const stateOptions = useMemo(() => uniqueAlertStates(records), [records])
   const deferredSearch = useDeferredValue(search)
@@ -154,8 +153,12 @@ export function useWarningsDesk() {
     stateFilter !== deferredStateFilter
 
   const lanes = useMemo(
-    () => splitLocalWarnings(records, pointCoverage === 'supported' ? pin : null, keys),
-    [records, pin, pointCoverage, keys],
+    () => {
+      const lanes = splitLocalWarnings(current ?? records, pointCoverage === 'supported' ? pin : null, keys)
+      if (previous?.length) lanes.elsewhere.push(...previous)
+      return lanes
+    },
+    [current, records, previous, pin, pointCoverage, keys],
   )
   const { onYou } = lanes
   const { nearby, elsewhere, filtered } = useMemo(() => {
@@ -240,7 +243,7 @@ export function useWarningsDesk() {
     alerts,
     activity,
     activityMode: national.feed?.activityMode,
-    retained: national.feed?.freshness === 'retained',
+    retained,
     status,
     scope,
     scoped,
