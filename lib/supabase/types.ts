@@ -418,9 +418,34 @@ export interface Database {
           created_at?: string
         }
       }
+      us_alert_activity_start: {
+        Row: { version: number; captured_at: string }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      us_alert_activity: {
+        Row: {
+          bucket: string
+          observed_at: string
+          captured_at: string
+          version: number
+          quality: string
+          warnings: number
+          segments: number
+          unresolved: number
+          legacy_wis: number
+          products: Json
+          metrics: Json | null
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       bitwatch_ingest_state: {
         Row: {
           id: string
+          activity: Json | null
           watermark_sent: string | null
           last_success_at: string | null
           last_error: string | null
@@ -429,6 +454,7 @@ export interface Database {
         }
         Insert: {
           id: string
+          activity?: Json | null
           watermark_sent?: string | null
           last_success_at?: string | null
           last_error?: string | null
@@ -437,6 +463,7 @@ export interface Database {
         }
         Update: {
           id?: string
+          activity?: Json | null
           watermark_sent?: string | null
           last_success_at?: string | null
           last_error?: string | null

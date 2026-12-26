@@ -86,6 +86,7 @@ export async function processAccountPlace(
   hooks: SevereMonitorHooks,
   nowcastWet: (lat: number, lon: number) => Promise<boolean>,
   previousIds: string[] | null,
+  partial = false,
 ): Promise<void> {
   const prefs = hazardPrefsFrom(subscription)
   const currentAlerts = coveringAlerts(
@@ -113,6 +114,15 @@ export async function processAccountPlace(
       result,
       hooks,
     })
+  }
+
+  // Partial coverage can establish a new warning, never an end or all-clear.
+  if (partial) {
+    const preserved = [...new Set([...(previousIds ?? []), ...currentIds])]
+    if (currentIds.length && shouldSaveMonitorState(previousIds, preserved)) {
+      await saveMonitorState(supabase, subscription.id, preserved)
+    }
+    return
   }
 
   for (const prevId of previousIds ?? []) {

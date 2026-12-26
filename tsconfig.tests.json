@@ -23,6 +23,11 @@
     "tests/e2e/themes.spec.ts",
     "tests/e2e/travel.spec.ts",
     "tests/e2e/weather-app.spec.ts",
+    "__tests__/us-alert-activity.test.ts",
+    "__tests__/coordinate-labels.test.tsx",
+    "__tests__/activity-panel.test.tsx",
+    "__tests__/alert-timing.test.tsx",
+    "__tests__/bitwatch-ingest.test.ts",
     "__tests__/blog-index-metadata.test.ts",
     "__tests__/blog-date-hydration.test.tsx",
     "tests/e2e/blog.spec.ts",
@@ -107,6 +112,7 @@
     "__tests__/pollen-rate-limit-boundary.test.ts",
     "__tests__/pollen-fetch.test.ts",
     "__tests__/production-smoke-workflow.test.ts",
+    "__tests__/playwright-cache.test.ts",
     "__tests__/weather-city-page-metadata.test.ts",
     "__tests__/sitemap-seo.test.ts",
     "__tests__/tool-page-seo.test.tsx",
@@ -201,6 +207,7 @@
     "__tests__/winter-*.test.ts",
     "__tests__/winter-*.test.tsx",
     "tests/e2e/winter.spec.ts",
+    "__tests__/lighthouse-weather.test.ts",
     "__tests__/gfs-model-viewer.test.tsx"
   ],
   "exclude": [

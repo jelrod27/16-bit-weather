@@ -33,6 +33,13 @@ describe('Warning navigation and lifecycle', () => {
     expect(warningReturnHref(href)).toBe('/warnings');
     expect(radarWarningReturnHref(warning.id, href)).toBe('/warnings/urn%3Aoid%3Atest-warning');
   });
+  it('withholds the radar polygon when only retained warnings are available', async () => {
+    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ alerts: [warning], freshness: 'retained' }) } as Response);
+    const { result } = renderHook(() => useRadarWarning(warning.id));
+    await waitFor(() => expect(result.current.error).toMatch(/unavailable/));
+    expect(result.current.warning).toBeNull();
+  });
+
   it('recovers a failed warning load and reports missing geometry and expired selections', async () => {
     fetchMock.mockResolvedValueOnce({ ok: false } as Response).mockResolvedValueOnce(response([warning]));
     const { result } = renderHook(() => useRadarWarning('urn:oid:test-warning'));
