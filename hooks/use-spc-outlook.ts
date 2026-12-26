@@ -55,6 +55,9 @@ export function useSPCOutlook(day: SPCOutlookDay, pin: ActivePin | null, coverag
     keepPreviousData: true,
     clearDataOnError: true,
     fetcher: async signal => {
+      // Let Strict Mode clean up its first mount before fetchWithTimeout
+      // checks the abort signal and starts a provider request.
+      await Promise.resolve()
       const res = await fetchWithTimeout(url, { signal, timeoutMs: 15_000, maxRetries: 0 })
       if (!res.ok) throw new Error('Outlook unavailable')
       const result = await res.json() as OutlookApi

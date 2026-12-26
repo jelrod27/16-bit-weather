@@ -314,7 +314,10 @@ test('closes an open mobile menu on same-page US alerts navigation', async ({ pa
 test('keeps the local warning separate from three independent SPC days and deep-links the forecast map', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 })
   const requests: string[] = []
-  const now = Date.now()
+  // Stay close to the live warning fixtures and at least one full minute
+  // from the next 12Z rollover, even if the run starts at 11:59:59 UTC.
+  const now = Math.ceil(Date.now() / 60_000) * 60_000
+  await page.clock.setFixedTime(now)
   const dayMs = 86_400_000
   const noon = Math.floor((now - dayMs / 2) / dayMs) * dayMs + dayMs / 2
   const iso = (t: number) => new Date(t).toISOString()
@@ -358,11 +361,20 @@ test('keeps the local warning separate from three independent SPC days and deep-
     await page.setViewportSize({ width, height: 844 })
     expect(await main.locator('#spc-days').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
   }
+  let mapUnavailable = true
+  await page.route('**/api/weather/spc-outlook?day=3&type=cat', route => mapUnavailable
+    ? route.fulfill({ status: 503, json: { error: 'Unavailable' } })
+    : route.fallback())
   await region(3).getByRole('link', { name: 'Day 3 map' }).click()
   await expect(page).toHaveURL(/severe\?spcDay=3#spc-outlook/)
   const map = page.locator('#spc-outlook')
   await expect(map.getByRole('button', { name: 'Day 3' })).toHaveAttribute('aria-pressed', 'true')
+  const retry = map.getByRole('button', { name: 'Retry outlook map' })
+  await expect(retry).toBeVisible()
+  mapUnavailable = false
+  await retry.click()
   await expect(map.getByText('No Thunderstorms Forecast')).toBeVisible()
+  await expect(retry).toHaveCount(0)
   await map.getByRole('button', { name: 'Day 1' }).click()
   await expect(map.getByRole('button', { name: 'Day 1' })).toHaveAttribute('aria-pressed', 'true')
   await page.goBack()

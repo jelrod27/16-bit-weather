@@ -28,7 +28,7 @@ afterEach(() => {
 })
 
 it('loads only on demand, changes scope without refetching and formats both DST offsets at the pin', async () => {
-  const { rerender } = render(<ThunderstormOutlook pin={pin} coverage="supported" />)
+  const { rerender } = render(<ThunderstormOutlook pin={pin} coverage="supported" />, { reactStrictMode: true })
   expect(global.fetch).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: /Thunderstorm outlook/ }))
   const day = within(screen.getByRole('region', { name: 'Day 1' }))

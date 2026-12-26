@@ -137,7 +137,7 @@ export default function SPCOutlookMap({ day, type }: SPCOutlookMapProps) {
     };
   }, []);
 
-  const fetchOutlook = useCallback(async () => {
+  const fetchOutlook = useCallback(async (retry = false) => {
     const requestId = ++requestIdRef.current;
     if (!mapInstanceRef.current) return;
 
@@ -153,7 +153,7 @@ export default function SPCOutlookMap({ day, type }: SPCOutlookMapProps) {
     }
 
     try {
-      let data = getCachedOutlook(day, type);
+      let data = retry ? null : getCachedOutlook(day, type);
 
       if (!data) {
         const res = await fetchWithTimeout(`/api/weather/spc-outlook?day=${day}&type=${type}`, { timeoutMs: 15_000, maxRetries: 0 });
@@ -207,6 +207,7 @@ export default function SPCOutlookMap({ day, type }: SPCOutlookMapProps) {
       }
     } catch (err) {
       if (requestId !== requestIdRef.current) return;
+      setDisplayUntil(null);
       console.error('[SPC Outlook Map]', err);
       setError('Unable to load SPC outlook data');
     } finally {
@@ -239,7 +240,12 @@ export default function SPCOutlookMap({ day, type }: SPCOutlookMapProps) {
 
       {error && (
         <div className="absolute inset-0 flex items-center justify-center bg-black/20 rounded-lg pointer-events-none">
-          <p role="status" className="rounded-lg bg-card p-3 text-sm font-mono text-foreground">{error}</p>
+          <div className="pointer-events-auto rounded-lg bg-card p-4 text-center text-sm text-foreground">
+            <p role="status">{error}</p>
+            <button type="button" className="min-h-11 px-3 font-semibold underline" onClick={() => void fetchOutlook(true)}>
+              Retry outlook map
+            </button>
+          </div>
         </div>
       )}
 
