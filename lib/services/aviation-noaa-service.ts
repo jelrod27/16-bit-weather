@@ -231,12 +231,21 @@ function mapSeverity(type: NoaaAlert['type'], hazard: unknown, severity: unknown
   // throws. Coerce both to string explicitly before lowercasing.
   const h = (typeof hazard === 'string' ? hazard : '').toLowerCase();
   const s = (typeof severity === 'string' ? severity : '').toLowerCase();
-  if (h.includes('extreme') || s.includes('extreme')) return 'extreme';
+  if (h.includes('extreme') || s.includes('extreme') || s.includes('extrm')) return 'extreme';
   // Flight briefs count every domestic SIGMET as severe. Preserve that priority
   // when NOAA supplies a numeric severity instead of a description.
   if (type === 'SIGMET' || h.includes('severe') || s.includes('sev')) return 'severe';
   if (h.includes('moderate') || s.includes('mod')) return 'moderate';
   return 'low';
+}
+
+// Accept single ratings and ranges such as MOD-SEV. Unknown text must
+// never fall through to the low rating used for light intensity.
+function validGairmetIntensity(value: unknown): boolean {
+  if (typeof value !== 'string') return false;
+  const ratings = value.split(/-|\/| TO /i);
+  return ratings.length <= 2 && ratings.every(rating =>
+    /^(?:LGT|LIGHT|MOD|MODERATE|SEV|SEVERE|EXTRM|EXTREME)$/i.test(rating.trim()));
 }
 
 const HAZARD_MAP: Record<string, string> = {
@@ -365,11 +374,11 @@ async function fetchAdvisoryFeeds(): Promise<AviationAdvisories> {
           // and icing a malformed or absent intensity must not become "low".
           const timed = typeof alert.validTime === 'string' ? Date.parse(alert.validTime) : NaN;
           const expires = typeof alert.expireTime === 'number' ? alert.expireTime * 1000 : NaN;
-          const severityRequired = alert.hazard.startsWith('TURB') || alert.hazard === 'ICE';
+          const severityRequired = /^(?:TURB|ICE)/i.test(alert.hazard.trim());
           const severityMissing = alert.severity == null;
           if (!ring || alert.geometryType !== 'AREA' || alert.forecastHour !== 0 ||
               !Number.isFinite(timed) || !Number.isFinite(expires) || expires <= Math.max(Date.now(), timed) ||
-              (severityMissing ? severityRequired : typeof alert.severity !== 'string' || !alert.severity.trim())) {
+              (severityMissing ? severityRequired : !validGairmetIntensity(alert.severity))) {
             complete = false;
             continue;
           }

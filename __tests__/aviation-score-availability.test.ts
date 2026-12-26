@@ -155,6 +155,7 @@ it('keeps a SIGMET visible ahead of moderate advisories when NOAA uses numeric s
 
 it.each([
   { severity: {} },
+  { severity: 'UNKNOWN' },
   { severity: null },
   { geometryType: 'LINE' },
   { forecastHour: 6 },
@@ -172,3 +173,11 @@ it('allows a valid IFR area with no severity field', async () => {
   expect(brief.score).not.toBeNull();
   expect(brief.hazards).toContainEqual(expect.objectContaining({ type: 'AIRMET' }));
 });
+
+it.each([['EXTRM', 'extreme'], ['MOD-SEV', 'severe']])(
+  'scores the highest intensity in a %s turbulence advisory', async (rating, expected) => {
+    const { brief } = await scoreRoute(den + '\n' + jfk, [], 200, [area('TURB-HI', -105, rating)]);
+    expect(brief.hazards[0].severity).toBe(expected);
+    expect(brief).toMatchObject({ level: 'watch', score: 35 });
+  },
+);
