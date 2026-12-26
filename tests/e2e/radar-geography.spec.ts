@@ -151,8 +151,8 @@ test('national radar supports measurement without inventing a local pin', async 
 // Local benchmark. Never rely on changing public data in CI.
 const sampleFile = process.env.RADAR_SAMPLE_FILE
 const scenes = [
-  { city: 'Seattle', lat: 47.6062, lon: -122.3321, zoom: 9.75 },
-  { city: 'San Ramon', lat: 37.779, lon: -121.978, zoom: 10.75 },
+  { city: 'Seattle', lat: 47.6062, lon: -122.3321, zoom: 9.75, mobileTiles: 4 },
+  { city: 'San Ramon', lat: 37.779, lon: -121.978, zoom: 10.75, mobileTiles: 2 },
 ]
 test.describe('Recorded radar map', () => {
   test.skip(!sampleFile, 'Requires an offline sample file')
@@ -202,6 +202,11 @@ test.describe('Recorded radar map', () => {
         await expect(page.locator('.radar-labels canvas')).toBeVisible()
         await expect(page.locator('.radar-counties canvas')).toBeVisible()
         await expect(page.locator('.radar-precip-layer canvas')).toBeVisible()
+        // With six tile slots, the first visible canvas can precede the final
+        // two desktop requests. Finish the recorded extent before resetting counts.
+        const extentTiles = width === 960 ? 8 : scene.mobileTiles
+        await expect.poll(() => requested.size).toBe(extentTiles)
+        await expect.poll(() => countyRequests).toBe(1)
         const elapsed = Date.now() - start
         const initialCount = mapRequests
         expect(initialCount).toEqual(requested.size)
@@ -214,6 +219,8 @@ test.describe('Recorded radar map', () => {
         await expect(page.locator('.radar-labels canvas')).toBeVisible()
         await expect(page.locator('.radar-counties canvas')).toBeVisible()
         await expect(page.locator('.radar-precip-layer canvas')).toBeVisible()
+        await expect.poll(() => requested.size).toBe(extentTiles)
+        await expect.poll(() => countyRequests).toBe(1)
         const reloadMs = Date.now() - reloadStart
         await page.screenshot({ path: testInfo.outputPath('map.png') })
         const before = mapRequests + countyRequests
