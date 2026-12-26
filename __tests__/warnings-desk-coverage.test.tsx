@@ -127,3 +127,22 @@ it('preserves the linked warning through initial geocoding but resets it for a n
   rerender()
   await waitFor(() => expect(result.current.selected).toEqual(local))
 })
+
+it('honors Back to a linked alert without overriding manual selections between navigations', async () => {
+  params = new URLSearchParams('alert=remote')
+  mockPin = shasta
+  global.fetch = jest.fn(async (input: RequestInfo | URL) => response(String(input).includes('point=') ? [local] : [remote]))
+  const { result, rerender } = renderHook(() => useWarningsDesk())
+  await waitFor(() => expect(result.current.selected?.id).toBe('remote'))
+  act(() => result.current.setSelectedId('local'))
+  rerender()
+  expect(result.current.selected?.id).toBe('local')
+  params = new URLSearchParams()
+  rerender()
+  params = new URLSearchParams('alert=remote')
+  rerender()
+  expect(result.current.selected?.id).toBe('remote')
+  params = new URLSearchParams('alert=local')
+  rerender()
+  expect(result.current.selected?.id).toBe('local')
+})

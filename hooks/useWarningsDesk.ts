@@ -87,8 +87,8 @@ export function useWarningsDesk() {
   const alertFromUrl = searchParams.get('alert')
   const { pin, label: pinLabel, isResolving: pinResolving } = useActivePinState()
   const detailRef = useRef<HTMLDivElement | null>(null)
-  const initialAlertAppliedRef = useRef(false)
-  const initialScrollAppliedRef = useRef(false)
+  const appliedAlertRef = useRef<string | null>(null)
+  const pendingFocusRef = useRef<string | null>(null)
   const national = useAlertFeed('/api/weather/alerts?detail=1')
   const pointUrl = pin ? `/api/weather/alerts?detail=1&point=${encodeURIComponent(`${pin.lat},${pin.lon}`)}` : null
   const point = useAlertFeed(pointUrl)
@@ -209,20 +209,28 @@ export function useWarningsDesk() {
     [scope, scoped, filtered, records, alertFromUrl, selectedId, onYou, nearby],
   )
 
+  // History navigation can change or remove the link without remounting the
+  // desk. Apply each link once so polling cannot undo a manual selection.
   useEffect(() => {
-    if (!alertFromUrl || initialAlertAppliedRef.current) return
+    appliedAlertRef.current = null
+    pendingFocusRef.current = null
+  }, [alertFromUrl])
+
+  useEffect(() => {
+    if (!alertFromUrl || appliedAlertRef.current === alertFromUrl) return
     const matchedId = findAlertByQueryParam(scope ? scoped : records, alertFromUrl)
     if (matchedId) {
+      appliedAlertRef.current = alertFromUrl
+      pendingFocusRef.current = matchedId
       setSelectedId(matchedId)
-      initialAlertAppliedRef.current = true
     }
   }, [alertFromUrl, scope, scoped, records, setSelectedId])
 
   useEffect(() => {
-    if (!selected || !initialAlertAppliedRef.current || initialScrollAppliedRef.current) return
-    initialScrollAppliedRef.current = true
+    if (!selected || selected.id !== pendingFocusRef.current) return
+    pendingFocusRef.current = null
     detailRef.current?.focus()
-  }, [selected])
+  }, [selected, alertFromUrl])
 
   return {
     pin,

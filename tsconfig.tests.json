@@ -12,6 +12,8 @@
     "__tests__/us-alert-activity.test.ts",
     "__tests__/coordinate-labels.test.tsx",
     "__tests__/activity-panel.test.tsx",
+    "__tests__/alert-timing.test.tsx",
+    "__tests__/bitwatch-ingest.test.ts",
     "__tests__/blog-index-metadata.test.ts",
     "__tests__/blog-date-hydration.test.tsx",
     "tests/e2e/blog.spec.ts",

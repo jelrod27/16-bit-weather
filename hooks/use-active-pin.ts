@@ -40,8 +40,13 @@ export function useActivePinState(): ActivePinState {
   const label = (currentLocation || locationInput || storedLabel || '').trim()
 
   const point = useMemo(() => parseCoordinateLabel(label), [label])
+  const query = point === undefined ? label.toLowerCase() : ''
+  // During a key change the remote hook still reports the previous load until
+  // its effect runs. Treat that render as pending, including after a failed pin.
+  const [startedQuery, setStartedQuery] = useState('')
+  useEffect(() => { setStartedQuery(query) }, [query])
   const { data: lookup, isLoading } = useRemoteData<Coords | null>({
-    key: label && point === undefined ? `geocode:${label.toLowerCase()}` : null,
+    key: query ? `geocode:${query}` : null,
     cacheTtlMs: GEOCODE_CACHE_TTL_MS,
     fetcher: async (signal) => {
       const res = await fetch(`/api/weather/geocoding?q=${encodeURIComponent(label)}&limit=1`, {
@@ -53,25 +58,25 @@ export function useActivePinState(): ActivePinState {
         | { lat?: number; lon?: number }
       const first = Array.isArray(body) ? body[0] : body
       if (first?.lat == null || first?.lon == null) return null
-      return { lat: first.lat, lon: first.lon, query: label.toLowerCase() }
+      return { lat: first.lat, lon: first.lon, query }
     },
   })
 
   // A previous result can still be in state until the new lookup starts.
-  const geocoded = point === undefined ? (lookup?.query === label.toLowerCase() ? lookup : null) : point
+  const geocoded = point === undefined ? (lookup?.query === query ? lookup : null) : point
   const pinState = useMemo<ActivePinState>(() => {
     if (!label) {
       return { pin: null, label: '', isResolving: false }
     }
     if (!geocoded) {
-      return { pin: null, label, isResolving: point === undefined && isLoading }
+      return { pin: null, label, isResolving: point === undefined && (isLoading || startedQuery !== query) }
     }
     return {
       pin: { lat: geocoded.lat, lon: geocoded.lon, label },
       label,
       isResolving: false,
     }
-  }, [label, point, geocoded, isLoading])
+  }, [label, point, geocoded, isLoading, startedQuery, query])
 
   return pinState
 }

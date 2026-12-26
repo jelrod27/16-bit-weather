@@ -391,12 +391,16 @@ export async function runBitwatchIngest(
       collection.map((item) => item.sent),
     )
 
+    // An empty, validated collection can represent zero. If the independent
+    // message feed still has unexpired events, keep them and withhold totals.
+    const consistentSource = active.length === 0 && activeEvents.length > 0 ? null : sourceAt
+
     // Persist success before source messages. The desk only needs warning
     // events + last_success_at; a fat message upsert must not block freshness.
     const { error: doneError } = await supabase.from('bitwatch_ingest_state').upsert(
       {
         id: INGEST_ID,
-        activity: publishActivity(activeEvents.flatMap(e => displaySegments(e.display)), nowIso, active.length ? sourceAt : null),
+        activity: publishActivity(activeEvents.flatMap(e => displaySegments(e.display)), nowIso, consistentSource),
         watermark_sent: watermark,
         last_success_at: nowIso,
         last_error: null,
@@ -508,7 +512,7 @@ export async function loadCanonicalActiveAlerts(
   const current = selectActiveAlerts(alerts, nowMs)
   return {
     alerts: current,
-    ...(publication ? { activity: matchingActivity(publication, successAt, current) } : {}),
+    ...(publication ? { activity: matchingActivity(publication, successAt, alerts, current) } : {}),
     freshness: age <= FRESH_MS ? 'fresh' : 'delayed',
     observedAt: successAt,
   }

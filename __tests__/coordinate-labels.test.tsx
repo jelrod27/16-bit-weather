@@ -45,3 +45,24 @@ it('reuses the home geocode cache for the same warning pin', async () => {
   expect(desk.result.current.pin).toEqual({ ...coords, label: mockLocation })
   expect(global.fetch).toHaveBeenCalledTimes(1)
 })
+
+it.each([true, false])('keeps a changed named pin pending until the lookup settles (ok=%s)', async ok => {
+  mockLocation = ok ? 'Medford, OR' : 'Phoenix, OR'
+  let finish!: (result: Response) => void
+  global.fetch = jest.fn().mockResolvedValueOnce({ ok: true, json: async () => [{ lat: 42.3, lon: -122.9 }] })
+    .mockImplementationOnce(() => new Promise<Response>(resolve => { finish = resolve }))
+  const renders: boolean[] = []
+  const { result, rerender } = renderHook(() => {
+    const state = useActivePinState()
+    if (state.label.startsWith('Unknown')) renders.push(state.isResolving)
+    return state
+  })
+  await waitFor(() => expect(result.current.pin?.label).toBe(mockLocation))
+  mockLocation = 'Unknown town ' + ok
+  rerender()
+  expect(result.current.pin).toBeNull()
+  expect(renders[0]).toBe(true)
+  finish({ ok, json: async () => [] } as unknown as Response)
+  await waitFor(() => expect(result.current.isResolving).toBe(false))
+  expect(result.current.pin).toBeNull()
+})
