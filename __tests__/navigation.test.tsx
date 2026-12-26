@@ -15,7 +15,6 @@ jest.mock('next/link', () => function TestLink({
   return <a {...props} data-prefetch={String(prefetch)} />;
 });
 jest.mock('@/components/auth/auth-button', () => ({ __esModule: true, default: () => null }));
-jest.mock('@/components/wis-badge', () => ({ useWISScore: () => null, __esModule: true, default: () => null }));
 jest.mock('@/components/alerts/alert-bell', () => ({ __esModule: true, default: () => null }));
 
 import Navigation from '@/components/navigation';
@@ -23,6 +22,13 @@ import Navigation from '@/components/navigation';
 afterEach(() => { mockPathname = '/'; });
 
 describe('Navigation', () => {
+  it('offers the same national destination on both layouts', () => {
+    render(<Navigation />)
+    const links = screen.getAllByRole('link', { name: 'US alerts' })
+    expect(links).toHaveLength(2)
+    links.forEach(link => expect(link).toHaveAttribute('href', '/warnings#us-activity'))
+  })
+
   it('links both wordmarks home, even with the mobile menu closed', () => {
     mockPathname = '/hourly';
     render(<Navigation />);

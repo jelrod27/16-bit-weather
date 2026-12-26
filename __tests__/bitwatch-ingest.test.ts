@@ -2,6 +2,7 @@
  * @jest-environment node
  */
 
+import { publishActivity } from '@/lib/warnings/activity-publication'
 import { createClient } from '@supabase/supabase-js'
 import {
   chunkIdsForPostgrestInFilter,
@@ -241,6 +242,22 @@ describe('runBitwatchIngest', () => {
     jest.mocked(fetchActiveAlertsDetail).mockReset().mockResolvedValue([tornado])
   })
 
+  it('publishes a timestamped empty national collection when there are no surviving events', async () => {
+    const time = '2026-04-18T21:00:00Z'
+    jest.mocked(fetchNwsAlertPages).mockResolvedValue([])
+    jest.mocked(fetchActiveAlertsDetail).mockImplementation(async options => {
+      options?.onCollection?.(time)
+      return []
+    })
+    const supabase = createSupabase({ watermark_sent: null, last_success_at: null, lease_until: null })
+    const result = await runBitwatchIngest(supabase as never, Date.parse(time))
+    expect(result.ok).toBe(true)
+    const state = supabase.upserts.find(call => call.table === 'bitwatch_ingest_state')
+    expect(state?.rows[0]).toMatchObject({ activity: { complete: true, sourceAt: time, segments: 0, counts: { warning: 0 } } })
+    expect(publishActivity([], time, null).complete).toBe(false)
+    expect(publishActivity([], time, 'malformed').complete).toBe(false)
+  })
+
   it('reclaims an expired lease and writes warning events', async () => {
     const supabase = createSupabase({
       watermark_sent: null,
@@ -448,11 +465,11 @@ describe('canonical active alert reads', () => {
   const tornado = alert({ id: 'tornado', event: 'Tornado Warning', sent: observedAt })
   const winter = alert({ id: 'winter', event: 'Winter Storm Warning', sent: observedAt })
 
-  function makeClient(respond: (query: URLSearchParams) => Response) {
+  function makeClient(respond: (query: URLSearchParams) => Response, activity?: unknown) {
     const fetch = jest.fn(async (input: RequestInfo | URL) => {
       const url = new URL(String(input))
       return url.pathname.endsWith('/bitwatch_ingest_state')
-        ? Response.json([{ last_success_at: observedAt }])
+        ? Response.json([{ last_success_at: observedAt, activity }])
         : respond(url.searchParams)
     })
     const client = createClient<Database>('https://alerts-test.supabase.co', 'test-key', {
@@ -463,6 +480,27 @@ describe('canonical active alert reads', () => {
     const warningQuery = () => new URL(String(fetch.mock.calls[1][0])).searchParams
     return { client, warningQuery }
   }
+
+  it('verifies the complete store before projecting the still-active segments', async () => {
+    const expired = { ...tornado, warningEventId: 'KLWX.TO.W.0023.2026', expires: '2026-04-18T21:14:30Z' }
+    const kept = { ...winter, warningEventId: 'KLWX.WS.W.0011.2026' }
+    const rows = [expired, kept]
+    const activity = publishActivity(rows, observedAt, observedAt)
+    const read = (stored: NWSAlertDetail[], complete: boolean) => {
+      const { client } = makeClient(() => Response.json(stored.map(display => ({ display, updated_at: observedAt }))),
+        { ...activity, complete })
+      return loadCanonicalActiveAlerts(client, now)
+    }
+    const current = await read(rows, true)
+    expect(current?.alerts).toEqual([kept])
+    expect(current?.activity).toMatchObject({
+      segments: 1, counts: { warning: 1 }, drivers: [{ ids: [kept.id] }], complete: true,
+      sourceAt: observedAt, publishedAt: observedAt, id: publishActivity([kept], observedAt, observedAt).id,
+    })
+    expect(current?.activity).not.toHaveProperty('members')
+    expect((await read([kept], true))?.activity).toBeUndefined()
+    expect((await read(rows, false))?.activity?.complete).toBeFalsy()
+  })
 
   it('requests only harm warnings before downloading display payloads', async () => {
     const { client, warningQuery } = makeClient(params => Response.json(

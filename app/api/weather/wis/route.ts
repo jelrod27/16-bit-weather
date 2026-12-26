@@ -2,7 +2,7 @@
  * 16-Bit Weather Platform - WIS API Route
  *
  * Lightweight endpoint returning the current Weather Intensity Score.
- * Polled by the navbar WIS badge every 5 minutes.
+ * Legacy compatibility only. The Warning Center reports distinct events.
  */
 
 import type { NextRequest } from 'next/server'

@@ -1,3 +1,5 @@
+import { matchingActivity, publishActivity } from '@/lib/warnings/activity-publication'
+import type { ActivitySnapshot } from '@/lib/warnings/activity'
 import { selectActiveAlerts } from '@/lib/warnings/active-alerts'
 import { createHash } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -354,7 +356,8 @@ export async function runBitwatchIngest(
   try {
     const start = overlapStartIso(state?.watermark_sent ?? null, nowMs)
     const collection = await fetchNwsAlertPages(harmWarningCollectionUrl(start))
-    const active = await fetchActiveAlertsDetail()
+    let sourceAt: string | null = null
+    const active = await fetchActiveAlertsDetail({ onCollection: time => { sourceAt = time } })
     const folded = reconcileWithActiveSnapshot(foldSourceMessages(collection), active, nowMs)
     const activeEvents = [...folded.values()].filter(event => event.status === 'active')
     const foldedIds = [...folded.keys()]
@@ -388,11 +391,16 @@ export async function runBitwatchIngest(
       collection.map((item) => item.sent),
     )
 
+    // An empty, validated collection can represent zero. If the independent
+    // message feed still has unexpired events, keep them and withhold totals.
+    const consistentSource = active.length === 0 && activeEvents.length > 0 ? null : sourceAt
+
     // Persist success before source messages. The desk only needs warning
     // events + last_success_at; a fat message upsert must not block freshness.
     const { error: doneError } = await supabase.from('bitwatch_ingest_state').upsert(
       {
         id: INGEST_ID,
+        activity: publishActivity(activeEvents.flatMap(e => displaySegments(e.display)), nowIso, consistentSource),
         watermark_sent: watermark,
         last_success_at: nowIso,
         last_error: null,
@@ -468,10 +476,10 @@ export async function loadCanonicalActiveAlerts(
   supabase: SupabaseClient<Database>,
   nowMs = Date.now(),
   { harmOnly = false }: { harmOnly?: boolean } = {},
-): Promise<{ alerts: NWSAlertDetail[]; freshness: BitwatchFreshness; observedAt: string | null } | null> {
+): Promise<{ alerts: NWSAlertDetail[]; freshness: BitwatchFreshness; observedAt: string | null; activity?: ActivitySnapshot } | null> {
   const { data: state, error: stateError } = await supabase
     .from('bitwatch_ingest_state')
-    .select('last_success_at, last_error')
+    .select(harmOnly ? 'last_success_at, last_error' : 'last_success_at, last_error, activity')
     .eq('id', INGEST_ID)
     .maybeSingle()
 
@@ -482,25 +490,29 @@ export async function loadCanonicalActiveAlerts(
   const age = nowMs - new Date(successAt).getTime()
   if (!Number.isFinite(age)) return null
 
+  const publication = !harmOnly && (state as { activity?: unknown } | null)?.activity
   const alerts: NWSAlertDetail[] = []
   for (let from = 0; ; from += ACTIVE_EVENT_SCAN_PAGE_SIZE) {
     const query = supabase
       .from('bitwatch_warning_events')
-      .select('display')
+      .select(publication ? 'display,updated_at' : 'display')
       .eq('status', 'active')
     if (harmOnly) query.filter('event', 'imatch', HARM_WARNING_EVENT_PATTERN)
     const { data, error } = await query.order('id', { ascending: true })
       .range(from, from + ACTIVE_EVENT_SCAN_PAGE_SIZE - 1)
     if (error || !data) return null
-    for (const { display } of data as unknown as Array<{ display: WarningDisplay }>) {
+    for (const { display, updated_at } of data as unknown as Array<{ display: WarningDisplay; updated_at: string }>) {
+      if (publication && Date.parse(updated_at) !== Date.parse(successAt)) return null
       if (!display?.id) return null
       alerts.push(...displaySegments(display))
     }
     if (data.length < ACTIVE_EVENT_SCAN_PAGE_SIZE) break
   }
 
+  const current = selectActiveAlerts(alerts, nowMs)
   return {
-    alerts: selectActiveAlerts(alerts, nowMs),
+    alerts: current,
+    ...(publication ? { activity: matchingActivity(publication, successAt, alerts, current) } : {}),
     freshness: age <= FRESH_MS ? 'fresh' : 'delayed',
     observedAt: successAt,
   }

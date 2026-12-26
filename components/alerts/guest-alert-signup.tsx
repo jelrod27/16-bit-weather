@@ -87,33 +87,37 @@ export function GuestAlertSignup({ pin }: { pin: ActivePin | null }) {
       </label>
       <fieldset className="space-y-1 text-xs">
         <legend className="uppercase text-muted-foreground mb-1">Hazards</legend>
-        <label className="flex items-center gap-2">
+        <label className="flex min-h-11 items-center gap-2">
           <input
             type="checkbox"
+            className="size-6"
             checked={notifyTornado}
             onChange={(e) => setNotifyTornado(e.target.checked)}
           />
           Tornado Warning
         </label>
-        <label className="flex items-center gap-2">
+        <label className="flex min-h-11 items-center gap-2">
           <input
             type="checkbox"
+            className="size-6"
             checked={notifySevereThunderstorm}
             onChange={(e) => setNotifySevereThunderstorm(e.target.checked)}
           />
           Severe Thunderstorm Warning
         </label>
-        <label className="flex items-center gap-2">
+        <label className="flex min-h-11 items-center gap-2">
           <input
             type="checkbox"
+            className="size-6"
             checked={notifyFlashFlood}
             onChange={(e) => setNotifyFlashFlood(e.target.checked)}
           />
           Flash Flood Warning
         </label>
-        <label className="flex items-center gap-2">
+        <label className="flex min-h-11 items-center gap-2">
           <input
             type="checkbox"
+            className="size-6"
             checked={notifyUpgrades}
             onChange={(e) => setNotifyUpgrades(e.target.checked)}
           />

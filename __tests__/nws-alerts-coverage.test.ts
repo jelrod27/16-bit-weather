@@ -161,6 +161,7 @@ describe('GET /api/weather/alerts with a pin outside NWS coverage', () => {
     expect(body.coverage).toBeUndefined()
     expect(mockFetchActiveAlertsDetail).toHaveBeenCalledWith({
       point: { lat: 37.662544, lon: -121.874919 },
+      onCollection: expect.any(Function),
     })
   })
 })
