@@ -75,6 +75,25 @@ function fillTrip(): void {
 }
 
 describe('shared travel controls', () => {
+  it('shows incomplete flight data and any confirmed hazards instead of a smooth trip', async () => {
+    render(<TravelPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Fly' }));
+    tripFetch.mockResolvedValue(response({
+      ...flyResult, score: null, knownDrivers: ['Turbulence advisory'],
+      route: {
+        origin: { ...flyResult.route.origin, score: null },
+        destination: { ...flyResult.route.destination, score: null },
+        enroute: { ...flyResult.route.enroute, score: null },
+      },
+    }));
+    fillTrip();
+    fireEvent.click(screen.getByRole('button', { name: 'Plan trip' }));
+    const card = await screen.findByTestId('trip-score-card');
+    expect(card).toHaveTextContent(/flight score unavailable/i);
+    expect(card).toHaveTextContent('Turbulence advisory');
+    expect(card).not.toHaveTextContent(/smooth|no significant weather impacts/i);
+  });
+
   it('uses one mode and day choice for the trip request, result and national outlook', async () => {
     render(<TravelPage />);
     const map = await screen.findByTestId('corridor-map');

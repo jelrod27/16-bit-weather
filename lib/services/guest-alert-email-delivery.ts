@@ -19,13 +19,15 @@ export async function deliverGuestSevereAlertEmail(
   })
   if (!result.sent) return result
 
-  const { error } = await supabase
-    .from('guest_alert_deliveries')
-    .update({ email_sent_at: new Date().toISOString() } as never)
-    .eq('id', item.deliveryId)
-
-  if (error) {
-    return { sent: false, reason: `Failed to persist guest email_sent_at: ${error.message}` }
+  try {
+    const { error } = await supabase
+      .from('guest_alert_deliveries')
+      .update({ email_sent_at: new Date().toISOString() } as never)
+      .eq('id', item.deliveryId)
+    if (error) throw error
+  } catch (error) {
+    console.error('[guest-alert-email] failed to mark sent', error)
+    return { sent: true, reason: 'Failed to persist guest email_sent_at' }
   }
 
   return { sent: true }

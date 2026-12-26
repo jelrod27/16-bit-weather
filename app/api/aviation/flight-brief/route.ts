@@ -6,7 +6,7 @@ import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { findAirportByCode } from '@/lib/data/major-us-airports';
 import {
-  fetchAviationAlertsFromNOAA,
+  fetchAviationAdvisories,
   fetchMetarsBulk,
 } from '@/lib/services/aviation-noaa-service';
 import { scoreFlightBrief, type FlightCategory } from '@/lib/aviation/brief-score';
@@ -62,9 +62,9 @@ export async function GET(request: NextRequest) {
         );
       }
 
-      const [metars, alerts] = await Promise.all([
+      const [metars, { alerts, complete: advisoriesComplete }] = await Promise.all([
         fetchMetarsBulk([origin.icao, dest.icao]),
-        fetchAviationAlertsFromNOAA(),
+        fetchAviationAdvisories(),
       ]);
 
       const originMetar = metars.get(origin.icao) ?? null;
@@ -114,11 +114,13 @@ export async function GET(request: NextRequest) {
         destCategory,
         intersectingHazardCount: refined.length,
         hasSevereHazard: hasSevere,
+        advisoriesComplete,
       });
 
       const drivers = buildWeatherDrivers({
         originIata: origin.iata,
         destIata: dest.iata,
+        advisoriesComplete,
         originCategory,
         destCategory,
         hazards: refined.slice(0, 5).map((a) => ({
@@ -160,7 +162,7 @@ export async function GET(request: NextRequest) {
         {
           headers: {
             ...rateLimitHeaders,
-            'Cache-Control': 'public, s-maxage=120, stale-while-revalidate=60',
+            'Cache-Control': brief.score === null ? 'no-store' : 'public, s-maxage=120, stale-while-revalidate=60',
           },
         },
       );

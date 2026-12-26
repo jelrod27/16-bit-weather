@@ -287,6 +287,20 @@ export function awcAlertId(type: 'SIGMET' | 'AIRMET', alert: AWCAlert): string {
  * /api/aviation/alerts/route.ts so the shape stays compatible.
  */
 export async function fetchAviationAlertsFromNOAA(): Promise<NoaaAlert[]> {
+  return (await fetchAdvisoryFeeds('display')).alerts;
+}
+
+export interface AviationAdvisories {
+  alerts: NoaaAlert[];
+  complete: boolean;
+}
+
+/** Scorers need to distinguish a confirmed empty list from missing advisory coverage. */
+export async function fetchAviationAdvisories(): Promise<AviationAdvisories> {
+  return fetchAdvisoryFeeds('score');
+}
+
+async function fetchAdvisoryFeeds(purpose: 'display' | 'score'): Promise<AviationAdvisories> {
   const [sigmetRes, airmetRes] = await Promise.allSettled([
     fetchWithTimeout(`${NOAA_AIRSIGMET}?format=json&type=sigmet`),
     fetchWithTimeout(`${NOAA_AIRSIGMET}?format=json&type=airmet`),
@@ -298,7 +312,7 @@ export async function fetchAviationAlertsFromNOAA(): Promise<NoaaAlert[]> {
     settled: PromiseSettledResult<Response>,
     type: 'SIGMET' | 'AIRMET',
     fallbackHi: number,
-  ) {
+  ): Promise<boolean> {
     if (settled.status !== 'fulfilled' || !settled.value.ok) {
       // Our own fetchWithTimeout aborting a slow NOAA endpoint is expected
       // transient upstream noise, not a defect — the panel still degrades to
@@ -308,7 +322,7 @@ export async function fetchAviationAlertsFromNOAA(): Promise<NoaaAlert[]> {
       if (settled.status === 'rejected' && isAbortError(settled.reason)) {
         console.warn('[aviation-noaa-service]', `${type} fetch timed out after ${DEFAULT_TIMEOUT_MS}ms`);
         captureUpstreamTimeout(`NOAA ${type} fetch timed out`, { type, timeoutMs: DEFAULT_TIMEOUT_MS });
-        return;
+        return false;
       }
       // A dead/erroring AWC endpoint here means an all-clear aviation panel.
       // Surface it instead of dropping the result silently.
@@ -317,12 +331,22 @@ export async function fetchAviationAlertsFromNOAA(): Promise<NoaaAlert[]> {
         : `HTTP ${settled.value.status}`;
       console.error('[aviation-noaa-service]', `${type} fetch failed`, reason);
       captureError(new Error(`NOAA ${type} fetch failed: ${reason}`), 'aviation-noaa:fetchAviationAlerts', { type });
-      return;
+      return false;
     }
+    if (settled.value.status === 204) return true;
     try {
       const data = (await settled.value.json()) as AWCAlert[];
-      if (!Array.isArray(data)) return;
-      for (const alert of data.slice(0, 10)) {
+      if (!Array.isArray(data)) return false;
+      let complete = true;
+      const rows = purpose === 'display' ? data.slice(0, 10) : data;
+      for (const alert of rows) {
+        if (purpose === 'score' && (
+          typeof alert?.hazard !== 'string' || !alert.hazard.trim()
+          || typeof alert.icaoId !== 'string' || !alert.icaoId.trim()
+        )) {
+          complete = false;
+          continue;
+        }
         // AWC has returned non-string hazard values; coerce before formatHazard.
         const safeHazard = String(alert.hazard ?? 'Unknown');
         const formattedHazard = formatHazard(safeHazard);
@@ -338,17 +362,19 @@ export async function fetchAviationAlertsFromNOAA(): Promise<NoaaAlert[]> {
           rawText: alert.rawAirSigmet ?? '',
         });
       }
+      return complete;
     } catch (error) {
       console.error('[aviation-noaa-service]', `${type} parse failed`, error);
       // A parse failure usually means NOAA changed the AWC response shape.
       captureError(error, 'aviation-noaa:parseAviationAlerts', { type });
+      return false;
     }
   }
 
-  await consume(sigmetRes, 'SIGMET', 450);
-  await consume(airmetRes, 'AIRMET', 180);
+  const sigmetsAvailable = await consume(sigmetRes, 'SIGMET', 450);
+  const airmetsAvailable = await consume(airmetRes, 'AIRMET', 180);
 
   const order = { extreme: 0, severe: 1, moderate: 2, low: 3 } as const;
   alerts.sort((a, b) => order[a.severity] - order[b.severity]);
-  return alerts;
+  return { alerts, complete: sigmetsAvailable && airmetsAvailable };
 }

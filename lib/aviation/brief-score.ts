@@ -1,4 +1,4 @@
-export type BriefLevel = 'low' | 'watch' | 'elevated';
+export type BriefLevel = 'low' | 'watch' | 'elevated' | 'unavailable';
 
 export type FlightCategory = 'VFR' | 'MVFR' | 'IFR' | 'LIFR' | 'UNKNOWN';
 
@@ -7,12 +7,13 @@ export type BriefScoreInput = {
   destCategory: FlightCategory;
   intersectingHazardCount: number;
   hasSevereHazard: boolean;
+  advisoriesComplete?: boolean;
 };
 
 export type BriefScore = {
   level: BriefLevel;
   summary: string;
-  score: number;
+  score: number | null;
 };
 
 function categoryWeight(cat: FlightCategory): number {
@@ -31,6 +32,15 @@ function categoryWeight(cat: FlightCategory): number {
 }
 
 export function scoreFlightBrief(input: BriefScoreInput): BriefScore {
+  const missingMetar = input.originCategory === 'UNKNOWN' || input.destCategory === 'UNKNOWN';
+  if (missingMetar || input.advisoriesComplete === false) {
+    return {
+      level: 'unavailable',
+      summary: 'Flight score unavailable because weather reports are incomplete. Check current observations and advisories.',
+      score: null,
+    };
+  }
+
   let score =
     categoryWeight(input.originCategory)
     + categoryWeight(input.destCategory)

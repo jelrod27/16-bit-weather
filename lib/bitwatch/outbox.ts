@@ -41,11 +41,13 @@ export async function markDeliveryAccepted(
   supabase: SupabaseClient<Database>,
   deliveryId: string,
 ): Promise<void> {
-  const { error } = await supabase
-    .from('bitwatch_deliveries')
-    .update({ provider_accepted_at: new Date().toISOString() } as never)
-    .eq('id', deliveryId)
-  if (error) {
+  try {
+    const { error } = await supabase
+      .from('bitwatch_deliveries')
+      .update({ provider_accepted_at: new Date().toISOString() } as never)
+      .eq('id', deliveryId)
+    if (error) throw error
+  } catch (error) {
     console.error('[bitwatch-outbox] accept update failed', error)
   }
 }

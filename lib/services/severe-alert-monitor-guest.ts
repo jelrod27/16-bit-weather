@@ -16,13 +16,10 @@ import type { SevereMonitorHooks, SevereMonitorRunResult } from '@/lib/services/
 import {
   alreadyTracked,
   buildWarningPayload,
-  claimPhaseChannels,
-  coveringKeys,
-  pointKey,
   rememberEndedKeys,
   resolveEndedAlert,
   stillCoveredByCurrent,
-  trackingIds,
+  trackedWarnings,
 } from './severe-alert-monitor-shared'
 import { shouldSaveMonitorState } from './severe-alert-monitor-state'
 
@@ -88,9 +85,10 @@ export async function processGuestPlace(
     nationalAlerts,
     pointActiveKeys,
   )
-  const currentIds = trackingIds(currentAlerts)
   const previousSet = new Set(previousIds)
-  const liveKeys = coveringKeys(currentAlerts)
+  const { currentIds, liveKeys, endedCandidates } = trackedWarnings(
+    currentAlerts, nationalAlerts, previousSet, pointActiveKeys,
+  )
   const endedSeen = new Set<string>()
 
   for (const alert of currentAlerts) {
@@ -120,8 +118,7 @@ export async function processGuestPlace(
     return
   }
 
-  for (const prevId of previousIds ?? []) {
-    if (liveKeys.has(prevId)) continue
+  for (const prevId of endedCandidates) {
     const resolved = await resolveEndedAlert(supabase, prevId, nationalAlerts)
     if (liveKeys.has(eventKey(resolved)) || liveKeys.has(resolved.id)) continue
     if (rememberEndedKeys(endedSeen, resolved, prevId)) continue
@@ -148,7 +145,7 @@ export async function processGuestPlace(
     if (delivered) result.guestEndedAlerts += 1
   }
 
-  if (currentAlerts.length === 0) {
+  if (currentIds.length === 0) {
     const hit = scoutApproachingPlace(subscriber.latitude, subscriber.longitude, nationalAlerts)
     if (hit && wantsHazard(hit.source.event, prefs)) {
       const delivered = await deliverGuestPhase({
@@ -195,17 +192,6 @@ async function deliverGuestPhase(input: {
     alertId: payload.alertId,
   })
   if (!deliveryId) return false
-
-  const claimed = await claimPhaseChannels(supabase, {
-    warningEventId: eventKey(alert),
-    phase,
-    subscriberKind: 'guest',
-    subscriberId: subscriber.id,
-    protectedPlaceKey: pointKey(subscriber.latitude, subscriber.longitude),
-    payload,
-    method: alert.geometry ? 'polygon' : 'point-active',
-  })
-  if (claimed === 'duplicate') return true
 
   await hooks.onNewGuestAlert?.({ subscriber, alert, deliveryId, payload })
   return true

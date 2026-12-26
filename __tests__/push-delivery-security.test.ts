@@ -1,13 +1,14 @@
 /** @jest-environment node */
 
 import { Readable } from 'node:stream'
+import { generateRequestDetails } from 'web-push'
 import { sendSeverePushNotifications } from '@/lib/push/send'
 import { requestPublicHttps } from '@/lib/security/public-https'
 import type { SevereWeatherAlertPayload } from '@/lib/services/severe-alert-types'
 
 jest.mock('@/lib/push/vapid', () => ({ getVapidConfig: () => ({ subject: 'mailto:test@example.com', publicKey: 'test', privateKey: 'test' }) }))
 jest.mock('@/lib/security/public-https', () => ({ requestPublicHttps: jest.fn() }))
-jest.mock('web-push', () => ({ generateRequestDetails: (subscription: { endpoint: string }) => ({ endpoint: subscription.endpoint, headers: {}, body: Buffer.from('encrypted') }) }))
+jest.mock('web-push', () => ({ generateRequestDetails: jest.fn((subscription: { endpoint: string }) => ({ endpoint: subscription.endpoint, headers: {}, body: Buffer.from('encrypted') })) }))
 
 const payload: SevereWeatherAlertPayload = {
   alertId: 'alert', event: 'Tornado Warning', headline: 'Take shelter', severity: 'Extreme', urgency: 'Immediate',
@@ -28,7 +29,73 @@ function client(endpoints: string[]) {
   }
 }
 
-beforeEach(() => { jest.clearAllMocks() })
+beforeEach(() => {
+  jest.clearAllMocks()
+  jest.mocked(requestPublicHttps).mockReset()
+})
+
+it.each([
+  [500, 0],
+  [30_000, 30],
+  [7_200_000, 3600],
+])('bounds the provider TTL with %i ms left in the warning', async (remaining, seconds) => {
+  const { supabase } = client(['https://web.push.apple.com/push'])
+  const now = jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-10-01T12:00:00Z'))
+  try {
+    const expires = new Date(Date.now() + remaining).toISOString()
+    jest.mocked(requestPublicHttps).mockResolvedValue(Object.assign(Readable.from([]), { statusCode: 201 }) as never)
+    await sendSeverePushNotifications(supabase as never, { userId: 'u1' }, { ...payload, expires })
+    expect(generateRequestDetails).toHaveBeenCalledWith(
+      expect.anything(), expect.any(String), expect.objectContaining({ TTL: seconds }),
+    )
+  } finally { now.mockRestore() }
+})
+
+it.each(['invalid', '2026-10-01T11:59:59Z', '2026-10-01T12:00:00Z'])(
+  'skips an active warning whose expiry is invalid or elapsed (%s)',
+  async (expires) => {
+    const { supabase } = client(['https://web.push.apple.com/push'])
+    const now = jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-10-01T12:00:00Z'))
+    try {
+      const result = await sendSeverePushNotifications(supabase as never, { userId: 'u1' }, {
+        ...payload, phase: 'new', expires,
+      })
+      expect(result).toEqual({ sent: 0, failed: 0, retired: 0, skipped: true })
+      expect(requestPublicHttps).not.toHaveBeenCalled()
+    } finally { now.mockRestore() }
+  },
+)
+
+it('uses a short lifetime for explicit ended notices even after the warning expires', async () => {
+  const { supabase } = client(['https://web.push.apple.com/push'])
+  jest.mocked(requestPublicHttps).mockResolvedValueOnce(Object.assign(Readable.from([]), { statusCode: 201 }) as never)
+  const result = await sendSeverePushNotifications(supabase as never, { userId: 'u1' }, {
+    ...payload, phase: 'ended', expires: '2000-01-01T00:00:00Z',
+  })
+  expect(result.sent).toBe(1)
+  expect(generateRequestDetails).toHaveBeenCalledWith(
+    expect.anything(), expect.any(String), expect.objectContaining({ TTL: 60 }),
+  )
+})
+
+it('recomputes the lifetime for each device and stops when the warning expires', async () => {
+  const { supabase } = client([1, 2, 3].map(id => `https://web.push.apple.com/push/${id}`))
+  const start = Date.parse('2026-10-01T12:00:00Z')
+  const now = jest.spyOn(Date, 'now').mockReturnValue(start)
+  let elapsed = 0
+  jest.mocked(requestPublicHttps).mockImplementation(async () => {
+    elapsed += 1_000
+    now.mockReturnValue(start + elapsed)
+    return Object.assign(Readable.from([]), { statusCode: 201 }) as never
+  })
+  try {
+    const result = await sendSeverePushNotifications(supabase as never, { userId: 'u1' }, {
+      ...payload, expires: new Date(start + 1_800).toISOString(),
+    })
+    expect(result).toEqual({ sent: 2, failed: 0, retired: 0, skipped: false })
+    expect(jest.mocked(generateRequestDetails).mock.calls.map(call => call[2]?.TTL)).toEqual([1, 0])
+  } finally { now.mockRestore() }
+})
 
 it('retires previously stored untrusted endpoints without sending to them', async () => {
   const { supabase, remove } = client(['https://127.0.0.1/internal', 'https://attacker.example/push'])

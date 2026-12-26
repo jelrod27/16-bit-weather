@@ -38,7 +38,7 @@ jest.mock('@/lib/services/travel-corridor-service', () => {
 
 jest.mock('@/lib/services/aviation-noaa-service', () => ({
   fetchMetarsBulk: jest.fn(),
-  fetchAviationAlertsFromNOAA: jest.fn(),
+  fetchAviationAdvisories: jest.fn(),
 }));
 
 jest.mock('@/lib/error-utils', () => ({
@@ -56,7 +56,7 @@ import { matchCorridor } from '@/lib/services/trip-routing-service';
 import { fetchWeatherForWaypoints } from '@/lib/services/travel-corridor-service';
 import {
   fetchMetarsBulk,
-  fetchAviationAlertsFromNOAA,
+  fetchAviationAdvisories,
 } from '@/lib/services/aviation-noaa-service';
 import { findAirportByCode } from '@/lib/data/major-us-airports';
 import type { MetarObservation } from '@/lib/aviation/metar';
@@ -69,8 +69,8 @@ const mockFetchWeather = fetchWeatherForWaypoints as jest.MockedFunction<
   typeof fetchWeatherForWaypoints
 >;
 const mockFetchMetars = fetchMetarsBulk as jest.MockedFunction<typeof fetchMetarsBulk>;
-const mockFetchAlerts = fetchAviationAlertsFromNOAA as jest.MockedFunction<
-  typeof fetchAviationAlertsFromNOAA
+const mockFetchAlerts = fetchAviationAdvisories as jest.MockedFunction<
+  typeof fetchAviationAdvisories
 >;
 
 const hawaii: ResolvedEndpoint = {
@@ -196,6 +196,17 @@ describe('computeDriveTripScore', () => {
 });
 
 describe('computeFlyTripScore', () => {
+  it('withholds all scores when both providers fail', async () => {
+    mockFetchMetars.mockRejectedValueOnce(new Error('METAR unavailable'));
+    mockFetchAlerts.mockRejectedValueOnce(new Error('Advisories unavailable'));
+    const res = await computeFlyTripScore(airportEndpoint('DEN'), airportEndpoint('JFK'));
+    expect(await res.json()).toMatchObject({
+      score: null,
+      route: { origin: { score: null }, destination: { score: null }, enroute: { score: null } },
+    });
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+  });
+
   it('returns 422 when either endpoint is not a major hub', async () => {
     const res = await computeFlyTripScore(hawaii, airportEndpoint('DEN'));
     expect(res.status).toBe(422);
@@ -215,7 +226,7 @@ describe('computeFlyTripScore', () => {
       ['KJFK', sampleMetar('KJFK')],
     ]);
     mockFetchMetars.mockResolvedValueOnce(metars);
-    mockFetchAlerts.mockResolvedValueOnce([]);
+    mockFetchAlerts.mockResolvedValueOnce({ alerts: [], complete: true });
 
     const res = await computeFlyTripScore(origin, destination);
     expect(res.status).toBe(200);

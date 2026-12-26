@@ -110,7 +110,7 @@ export async function sendSevereAlertEmail(input: {
   const manageUrl = absoluteWarningsHref(input.payload.manageHref || '/dashboard')
 
   try {
-    const { error } = await config.resend.emails.send({
+    const { data, error } = await config.resend.emails.send({
       from: config.fromEmail,
       to: input.email,
       subject,
@@ -124,6 +124,9 @@ export async function sendSevereAlertEmail(input: {
     if (error) {
       console.error('[severe-alert-email] Resend error:', error)
       return { sent: false, reason: error.message }
+    }
+    if (typeof data?.id !== 'string' || !data.id.trim()) {
+      return { sent: false, reason: 'Resend did not return a message ID' }
     }
 
     return { sent: true }
