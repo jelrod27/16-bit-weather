@@ -224,7 +224,7 @@ export async function fetchMetarsBulk(icaos: string[]): Promise<Map<string, Meta
   return results;
 }
 
-function mapSeverity(hazard: unknown, severity: unknown): NoaaAlert['severity'] {
+function mapSeverity(type: NoaaAlert['type'], hazard: unknown, severity: unknown): NoaaAlert['severity'] {
   // NOAA AWC has been seen to return non-string values (or omit the field
   // entirely) for these. The TS signature said `string` but at runtime the
   // `??` guard alone wasn't enough — `(123 ?? '').toLowerCase()` still
@@ -232,7 +232,9 @@ function mapSeverity(hazard: unknown, severity: unknown): NoaaAlert['severity'] 
   const h = (typeof hazard === 'string' ? hazard : '').toLowerCase();
   const s = (typeof severity === 'string' ? severity : '').toLowerCase();
   if (h.includes('extreme') || s.includes('extreme')) return 'extreme';
-  if (h.includes('severe') || s.includes('sev')) return 'severe';
+  // Flight briefs count every domestic SIGMET as severe. Preserve that priority
+  // when NOAA supplies a numeric severity instead of a description.
+  if (type === 'SIGMET' || h.includes('severe') || s.includes('sev')) return 'severe';
   if (h.includes('moderate') || s.includes('mod')) return 'moderate';
   return 'low';
 }
@@ -366,7 +368,7 @@ async function fetchAdvisoryFeeds(): Promise<AviationAdvisories> {
           alerts.push({
             id: `gairmet-${alert.hazard}-${alert.tag ?? 'area'}-${index}`,
             type,
-            severity: mapSeverity(alert.hazard, alert.severity),
+            severity: mapSeverity(type, alert.hazard, alert.severity),
             hazard: formattedHazard,
             region: 'CONUS',
             validFrom: formatAwcTime(alert.validTime),
@@ -384,7 +386,7 @@ async function fetchAdvisoryFeeds(): Promise<AviationAdvisories> {
         alerts.push({
           id: awcAlertId(type, alert),
           type,
-          severity: mapSeverity(alert.hazard, alert.severity),
+          severity: mapSeverity(type, alert.hazard, alert.severity),
           hazard: formattedHazard,
           region: alert.icaoId,
           validFrom: formatAwcTime(alert.validTimeFrom),

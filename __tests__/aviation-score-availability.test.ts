@@ -143,3 +143,11 @@ it('rejects partially numeric G-AIRMET coordinates', async () => {
   expect(brief.score).toBeNull();
   expect(trip.score).toBeNull();
 });
+
+it('keeps a SIGMET visible ahead of moderate advisories when NOAA uses numeric severity', async () => {
+  const { brief } = await scoreRoute(`${den}\n${jfk}`, [
+    { hazard: 'CONVECTIVE', icaoId: 'KKCI', severity: 5, seriesId: '1C' },
+  ], 200, Array.from({ length: 8 }, () => area('ICE')));
+  expect(brief.hazards[0]).toMatchObject({ type: 'SIGMET', severity: 'severe' });
+  expect(brief.drivers[0].title).toBe('SIGMET: Convective Activity');
+});
