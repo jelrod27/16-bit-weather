@@ -89,9 +89,16 @@ async function fetchTileOnce(upstream: string, signal: AbortSignal): Promise<Cac
   }
 }
 
-function fetchUpstreamTile(upstream: string, key: string): Promise<CachedTile> {
+async function fetchUpstreamTile(upstream: string, key: string): Promise<CachedTile> {
   if (!upstream.startsWith(IEM_TILE_BASE) || tileCache.getStale(key)) {
-    return fetchTileOnce(upstream, AbortSignal.timeout(TILE_FETCH_TIMEOUT_MS))
+    // Keep direct timeouts on the same AbortError reporting path as cold HRRR reads.
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), TILE_FETCH_TIMEOUT_MS)
+    try {
+      return await fetchTileOnce(upstream, controller.signal)
+    } finally {
+      clearTimeout(timer)
+    }
   }
   return withHrrrTransportRetry(TILE_FETCH_TIMEOUT_MS, signal => fetchTileOnce(upstream, signal))
 }

@@ -197,14 +197,45 @@ describe('buildWeatherDataFromOpenMeteo (client / jsdom)', () => {
     expect(mockFetch.mock.calls[1][0]).toBe(mockFetch.mock.calls[0][0]);
   });
 
-  it('recovers from a timeout using a fresh signal and a shorter deadline', async () => {
+  it('waits for a slow quota claim and forecast without spending the last slot twice', async () => {
+    jest.useFakeTimers();
+    try {
+      jest.spyOn(AbortSignal, 'timeout').mockImplementation(ms => {
+        const controller = new AbortController();
+        setTimeout(() => controller.abort(new DOMException('Timed out', 'TimeoutError')), ms);
+        return controller.signal;
+      });
+      mockFetch.mockImplementationOnce((_url, { signal }) => new Promise((resolve, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+        setTimeout(() => resolve({ ok: true, json: async () => makeForecastResponse() }), 10_000);
+      })).mockResolvedValue({ ok: false, status: 429 });
+      const result = fetchHourlyViaApi({ lat: 40.71, lon: -74.01, displayName: 'New York' }, 'metric');
+      const loaded = expect(result).resolves.toMatchObject({ location: 'New York' });
+      await jest.advanceTimersByTimeAsync(10_000);
+      await loaded;
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('does not replay a timed-out forecast request', async () => {
     const expired = AbortSignal.abort(new DOMException('Timed out', 'TimeoutError'));
-    const timer = jest.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(expired);
+    jest.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(expired);
     mockFetch.mockRejectedValueOnce(expired.reason);
-    const result = await fetchHourlyViaApi({ lat: 40.71, lon: -74.01, displayName: 'New York' }, 'metric');
-    expect(result.hourlyForecast).toHaveLength(48);
-    expect(timer.mock.calls).toEqual([[9500], [4500]]);
-    expect(mockFetch.mock.calls[1][1].signal.aborted).toBe(false);
+    await expect(fetchHourlyViaApi({ lat: 0, lon: 0, displayName: 'Test' }, 'metric')).rejects.toThrow('temporarily unavailable');
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('limits gateway recovery to the remaining forecast budget', async () => {
+    const timer = jest.spyOn(AbortSignal, 'timeout');
+    const start = Date.now();
+    mockFetch.mockImplementationOnce(async () => {
+      jest.mocked(Date.now).mockReturnValue(start + 12_000);
+      return { ok: false, status: 502 };
+    });
+    await fetchHourlyViaApi({ lat: 40.71, lon: -74.01, displayName: 'New York' }, 'metric');
+    expect(timer.mock.calls).toEqual([[14_000], [2_000]]);
   });
 
   it.each([400, 429, 503])('respects a rejected request or Retry-After (%s)', async status => {

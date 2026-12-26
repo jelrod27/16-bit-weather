@@ -83,6 +83,35 @@ describe('radar tile proxy', () => {
     )
   })
 
+  it.each([PATH, HRRR])('records a direct timeout as a breadcrumb for %s', async path => {
+    const stale = path === HRRR
+    if (stale) {
+      fetchMock.mockResolvedValueOnce(new Response(PNG))
+      await request(path)
+      jest.advanceTimersByTime(10 * 60_000 + 1)
+    }
+    // Native timeout signals do not run on Jest's fake clock.
+    jest.spyOn(AbortSignal, 'timeout').mockImplementation(ms => {
+      const controller = new AbortController()
+      setTimeout(() => controller.abort(new DOMException('Timed out', 'TimeoutError')), ms)
+      return controller.signal
+    })
+    fetchMock.mockImplementationOnce((_url, options) => new Promise((_resolve, reject) => {
+      const signal = options!.signal!
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+    }))
+    const pending = request(path)
+    await jest.advanceTimersByTimeAsync(8000)
+    const response = await pending
+    expect(response.status).toBe(stale ? 200 : 502)
+    if (stale) expect(new Uint8Array(await response.arrayBuffer())).toEqual(PNG)
+    expect(fetchMock).toHaveBeenCalledTimes(stale ? 2 : 1)
+    expect(sentry.captureException).not.toHaveBeenCalled()
+    expect(sentry.addBreadcrumb).toHaveBeenCalledWith(expect.objectContaining({
+      category: 'upstream-timeout', data: expect.objectContaining({ tile: path, staleFallback: stale }),
+    }))
+  })
+
   it('keeps transport failures observable', async () => {
     const failure = new Error('connection failed')
     fetchMock.mockRejectedValue(failure)
@@ -217,11 +246,19 @@ describe('radar tile proxy', () => {
   })
 
   it('accepts a late original tile even if the recovery request fails', async () => {
-    fetchMock.mockImplementationOnce(() => new Promise(resolve => {
-      setTimeout(() => resolve(new Response(PNG)), 7300)
+    fetchMock.mockImplementationOnce((_url, options) => new Promise((resolve, reject) => {
+      const signal = options!.signal!
+      const timer = setTimeout(() => resolve(new Response(PNG)), 7300)
+      signal.addEventListener('abort', () => {
+        clearTimeout(timer)
+        reject(signal.reason)
+      }, { once: true })
     })).mockResolvedValueOnce(new Response(null, { status: 503 }))
     const pending = request(HRRR)
-    await jest.advanceTimersByTimeAsync(7400)
+    await jest.advanceTimersByTimeAsync(6000)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(fetchMock.mock.calls[0][1]?.signal?.aborted).toBe(false)
+    await jest.advanceTimersByTimeAsync(1400)
     expect(new Uint8Array(await (await pending).arrayBuffer())).toEqual(PNG)
     expect(fetchMock).toHaveBeenCalledTimes(2)
     expect(sentry.captureException).not.toHaveBeenCalled()

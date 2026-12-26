@@ -144,23 +144,30 @@ async function fetchForecastViaApi(
   if (countryCode) forecastQuery.set('country_code', countryCode);
 
   const url = getApiUrl(`/api/open-meteo/forecast?${forecastQuery.toString()}`);
-  // One short recovery attempt for a cold gateway or dropped connection.
-  // Never repeat a rejected input or a rate-limited browser request.
-  for (const timeout of [9500, 4500]) {
-    const signal = AbortSignal.timeout(timeout);
+  // The server may need 4s for the quota claim and 8.5s for the forecast.
+  // Give the first request the full budget. An abort cannot undo its claim.
+  const budgetMs = 14_000;
+  const deadline = Date.now() + budgetMs;
+  for (const limit of [budgetMs, 4500]) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) break;
+    const signal = AbortSignal.timeout(Math.min(limit, remaining));
+    let response: Response;
     try {
-      const response = await fetch(url, { priority: 'high', signal });
-      if (response.ok) return await response.json();
-      if (response.status === 429 || response.headers?.has('retry-after')) {
-        throw new Error('The weather service is busy. Please wait before trying again.');
-      }
-      if (![502, 503, 504].includes(response.status)) {
-        throw new Error('Unable to load this forecast. Check the location and try again.');
-      }
-      await response.body?.cancel().catch(() => {});
+      response = await fetch(url, { priority: 'high', signal });
     } catch (error) {
-      if (!signal.aborted && !(error instanceof TypeError)) throw error;
+      if (signal.aborted) break;
+      if (error instanceof TypeError) continue;
+      throw error;
     }
+    if (response.ok) return response.json();
+    if (response.status === 429 || response.headers?.has('retry-after')) {
+      throw new Error('The weather service is busy. Please wait before trying again.');
+    }
+    if (![502, 503, 504].includes(response.status)) {
+      throw new Error('Unable to load this forecast. Check the location and try again.');
+    }
+    await response.body?.cancel().catch(() => {});
   }
   throw new Error('The forecast is temporarily unavailable. Please try again.');
 }
