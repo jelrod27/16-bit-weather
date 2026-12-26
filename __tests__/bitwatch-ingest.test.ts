@@ -551,11 +551,13 @@ describe('loadCanonicalAlertBySlug', () => {
     const found = await loadCanonicalAlertBySlug(client, 'abc')
 
     expect(found).toEqual(tornado)
-    expect(calls).toHaveLength(4)
-    expect(calls[2].get('select')).toBe('id,nws_id')
-    expect(calls[2].get('limit')).toBe('500')
-    expect(calls[3].get('select')).toBe('display')
-    expect(calls[3].get('id')).toBe('eq.KLWX.TO.W.0023.2026')
+    expect(calls).toHaveLength(6)
+    expect(calls[2].get('display')).toContain('additionalSegments')
+    expect(calls[3].get('display')).toContain('https://api.weather.gov/alerts/abc')
+    expect(calls[4].get('select')).toBe('id,nws_id')
+    expect(calls[4].get('limit')).toBe('500')
+    expect(calls[5].get('select')).toBe('display')
+    expect(calls[5].get('id')).toBe('eq.KLWX.TO.W.0023.2026')
   })
 })
 

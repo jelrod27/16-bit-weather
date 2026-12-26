@@ -4,7 +4,10 @@ function terminal(alert: NWSAlertDetail): boolean {
   return alert.messageType?.trim().toLowerCase() === 'cancel' || ['CAN', 'EXP', 'UPG'].includes(alert.vtecAction ?? '')
 }
 
-function segmentKeys(alert: NWSAlertDetail): string[] {
+type SegmentIdentity = Pick<NWSAlertDetail, 'id' | 'warningEventId'> &
+  Partial<Pick<NWSAlertDetail, 'ugc' | 'affectedZones'>>
+
+function segmentKeys(alert: SegmentIdentity): string[] {
   const event = alert.warningEventId || alert.id
   const ugc = (alert.ugc ?? []).map((code) => code.trim().toUpperCase()).filter(Boolean)
   const areas = ugc.length ? ugc : (alert.affectedZones ?? []).map((zone) => zone.trim().toUpperCase()).filter(Boolean)
@@ -12,8 +15,8 @@ function segmentKeys(alert: NWSAlertDetail): string[] {
   return areas.length ? [...new Set(areas)].map((area) => `${event}:${area}`) : [event]
 }
 
-/** UI point confirmation may span CAP revisions, but never independent segments. */
-export function pointConfirmationKeys(alert: NWSAlertDetail): string[] {
+/** Point confirmation may span CAP revisions, but never independent segments. */
+export function pointConfirmationKeys(alert: SegmentIdentity): string[] {
   const segments = segmentKeys(alert).sort()
   const event = alert.warningEventId || alert.id
   return segments.length === 1 && segments[0] === event

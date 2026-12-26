@@ -227,6 +227,7 @@ export default function WarningsClient() {
       )}
 
       <div className="flex flex-wrap gap-2 items-center justify-end">
+        {pin && <span className="text-xs text-muted-foreground">Filters apply to nearby and national alerts only.</span>}
         <select
           aria-label="Filter by warning type"
           data-testid="warning-event-filter"
@@ -286,26 +287,27 @@ export default function WarningsClient() {
           {loading && (
             <p className="text-muted-foreground font-mono animate-pulse py-8 text-center">Loading…</p>
           )}
+          <AlertLane
+            title="On you"
+            alerts={onYou}
+            showCount={pointCoverage === 'supported'}
+            selectedId={selected?.id ?? null}
+            onSelect={setSelectedId}
+            empty={pin
+              ? pointCoverage === 'supported' ? 'No current NWS alerts match this location.' : warningCoverageCopy(pointCoverage)
+              : 'Set a pin to see warnings covering your location.'}
+          />
+          {pin && pointCoverage === 'unavailable' && (
+            <a className="text-sm underline" href={`https://forecast.weather.gov/MapClick.php?lat=${pin.lat}&lon=${pin.lon}`}>
+              Check this location at the National Weather Service
+            </a>
+          )}
           {!loading && !error && (
             <>
               <AlertLane
-                title="On you"
-                alerts={onYou}
-                selectedId={selected?.id ?? null}
-                onSelect={setSelectedId}
-                empty={
-                  pin
-                    ? pointCoverage === 'supported'
-                      ? isFilterPending
-                        ? 'Updating filtered alerts…'
-                        : 'No current NWS alerts match this location and filter.'
-                      : warningCoverageCopy(pointCoverage)
-                    : 'Set a pin to see warnings covering your location.'
-                }
-              />
-              <AlertLane
                 title="Nearby"
                 alerts={nearby}
+                showCount={pointCoverage === 'supported'}
                 selectedId={selected?.id ?? null}
                 onSelect={setSelectedId}
                 empty={
