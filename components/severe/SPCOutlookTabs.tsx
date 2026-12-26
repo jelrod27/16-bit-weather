@@ -8,7 +8,8 @@
  * outlooks for Day 3).
  */
 
-import React, { useState } from 'react';
+import React from 'react';
+import { useSearchParams } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import dynamic from 'next/dynamic';
 import { MapSkeleton } from '@/components/skeletons/map-skeleton';
@@ -32,8 +33,11 @@ const DAY3_OUTLOOK_TYPES: SPCOutlookType[] = ['cat'];
 const DAYS: SPCOutlookDay[] = [1, 2, 3];
 
 export default function SPCOutlookTabs() {
-  const [day, setDay] = useState<SPCOutlookDay>(1);
-  const [type, setType] = useState<SPCOutlookType>('cat');
+  const params = useSearchParams();
+  const requested = params.get('spcDay');
+  const day = requested === '3' ? 3 : requested === '2' ? 2 : 1;
+  const availableTypes = day === 3 ? DAY3_OUTLOOK_TYPES : ALL_OUTLOOK_TYPES;
+  const type = availableTypes.find(t => t === params.get('spcType')) ?? 'cat';
 
   const { ref, inView } = useInView({
     triggerOnce: true,
@@ -41,19 +45,18 @@ export default function SPCOutlookTabs() {
     threshold: 0,
   });
 
-  const handleDayChange = (d: SPCOutlookDay) => {
-    setDay(d);
-    // Day 3 only supports categorical - reset type immediately
-    if (d === 3 && type !== 'cat') {
-      setType('cat');
-    }
-  };
-
-  const availableTypes = day === 3 ? DAY3_OUTLOOK_TYPES : ALL_OUTLOOK_TYPES;
+  function select(nextDay: SPCOutlookDay, nextType: SPCOutlookType): void {
+    const url = new URL(window.location.href);
+    url.searchParams.set('spcDay', String(nextDay));
+    if (nextDay === 3 || nextType === 'cat') url.searchParams.delete('spcType');
+    else url.searchParams.set('spcType', nextType);
+    url.hash = 'spc-outlook';
+    if (url.href !== window.location.href) window.history.pushState(null, '', url);
+  }
 
   return (
     <div ref={ref} className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap gap-2 items-center justify-between">
         <h2 className="text-xl font-bold font-mono tracking-wider uppercase">SPC Convective Outlook</h2>
         <span className="text-xs font-mono text-muted-foreground">Storm Prediction Center</span>
       </div>
@@ -63,7 +66,8 @@ export default function SPCOutlookTabs() {
           <button
             key={d}
             type="button"
-            onClick={() => handleDayChange(d)}
+            aria-pressed={day === d}
+            onClick={() => select(d, type)}
             className={cn(
               'min-h-11 px-4 py-2 rounded-lg font-mono text-sm font-bold transition-colors',
               day === d
@@ -81,7 +85,8 @@ export default function SPCOutlookTabs() {
           <button
             key={t}
             type="button"
-            onClick={() => setType(t)}
+            aria-pressed={type === t}
+            onClick={() => select(day, t)}
             className={cn(
               'min-h-11 px-2 sm:px-4 py-2 rounded-lg font-mono text-xs font-bold transition-colors',
               type === t
@@ -92,9 +97,13 @@ export default function SPCOutlookTabs() {
             {OUTLOOK_TYPE_LABELS[t]}
           </button>
         ))}
+        <a className="inline-flex min-h-11 items-center underline text-sm"
+          href={`https://www.spc.noaa.gov/products/outlook/day${day}otlk.html`}>
+          Official Day {day} outlook
+        </a>
         {day === 3 && (
-          <span className="flex items-center text-xs font-mono text-muted-foreground/60 pl-2">
-            Day 3 only has categorical outlook
+          <span className="flex items-center text-xs font-mono text-muted-foreground pl-2">
+            Day 3 shows the categorical outlook.
           </span>
         )}
       </div>

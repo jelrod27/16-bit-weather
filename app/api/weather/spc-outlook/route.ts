@@ -1,69 +1,47 @@
-import type { NextRequest} from 'next/server';
-import { NextResponse } from 'next/server';
-import {
-  fetchSPCOutlook,
-  type SPCOutlookDay,
-  type SPCOutlookType,
-} from '@/lib/services/spc-outlook-service';
-import { filterEmptyGeometries } from './filter-empty-geometries';
-import { getHighestSpcRiskAtPoint } from '@/lib/geo/spc-point-risk';
-import { logRouteError } from '@/lib/error-utils'
+import { NextResponse, type NextRequest } from 'next/server'
 import { withApiRoute } from '@/lib/api/with-api-route'
+import { getHighestSpcRiskAtPoint } from '@/lib/geo/spc-point-risk'
+import { categoricalForecast } from '@/lib/services/spc-categorical'
+import { fetchSPCOutlook, type SPCOutlookDay, type SPCOutlookType } from '@/lib/services/spc-outlook-service'
+import { parseCoordinateLabel } from '@/lib/utils/coordinates'
+import { filterEmptyGeometries } from './filter-empty-geometries'
 
-const VALID_TYPES = new Set(['cat', 'torn', 'hail', 'wind']);
+const VALID_TYPES = new Set(['cat', 'torn', 'hail', 'wind'])
 
-function parsePoint(raw: string | null): { lat: number; lon: number } | null {
-  if (!raw) return null;
-  const parts = raw.split(',').map((s) => parseFloat(s.trim()));
-  if (parts.length !== 2 || parts.some((n) => Number.isNaN(n))) return null;
-  const [lat, lon] = parts;
-  if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
-  return { lat, lon };
-}
-
-export async function GET(request: NextRequest) {
+export async function GET(request: NextRequest): Promise<NextResponse> {
   return withApiRoute(request, async ({ rateLimitHeaders }) => {
-  try {
-    const dayParam = request.nextUrl.searchParams.get('day') ?? '1';
-    const typeParam = request.nextUrl.searchParams.get('type') ?? 'cat';
-    const pointParam = request.nextUrl.searchParams.get('point');
-    const point = parsePoint(pointParam);
-    if (pointParam != null && pointParam.trim() !== '' && !point) {
-      return NextResponse.json(
-        { error: 'Invalid point parameter; use lat,lon in decimal degrees (WGS84).' },
-        { status: 400, headers: rateLimitHeaders },
-      );
-    }
+    const params = request.nextUrl.searchParams
+    const dayParam = params.get('day') ?? '1'
+    const type = params.get('type') ?? 'cat'
+    const points = params.getAll('point')
+    const point = points.length === 1 ? parseCoordinateLabel(points[0]) : null
+    const fail = (status: number, error: string) => NextResponse.json({ error }, {
+      status, headers: { ...rateLimitHeaders, 'Cache-Control': 'private, no-store' },
+    })
+    if (points.length && !point) return fail(400, 'Invalid point parameter. Use lat,lon in decimal degrees (WGS84).')
+    if (!/^[123]$/.test(dayParam)) return fail(400, 'day must be 1, 2, or 3')
+    if (!VALID_TYPES.has(type)) return fail(400, 'type must be cat, torn, hail, or wind')
 
-    if (!/^[123]$/.test(dayParam)) {
-      return NextResponse.json({ error: 'day must be 1, 2, or 3' }, { status: 400, headers: rateLimitHeaders });
-    }
-    const day = Number(dayParam) as SPCOutlookDay;
+    const day = Number(dayParam) as SPCOutlookDay
+    const raw = await fetchSPCOutlook(day, type as SPCOutlookType)
+    if (!raw) return fail(404, 'SPC outlook not available for this day')
+    const now = Date.now()
+    const forecast = type === 'cat' ? categoricalForecast(raw, day, now) : null
+    if (type === 'cat' && !forecast) return fail(502, 'Invalid or outdated SPC outlook')
 
-    if (!VALID_TYPES.has(typeParam)) {
-      return NextResponse.json({ error: 'type must be cat, torn, hail, or wind' }, { status: 400, headers: rateLimitHeaders });
-    }
-
-    const rawGeojson = await fetchSPCOutlook(day, typeParam as SPCOutlookType);
-    const { geojson, noRiskLabel } = filterEmptyGeometries(rawGeojson);
-    const pointRisk = point ? getHighestSpcRiskAtPoint(geojson, point.lat, point.lon) : null;
-
-    const period = rawGeojson.features[0]?.properties;
-    return NextResponse.json({ ...geojson, noRiskLabel, pointRisk,
-      issued: period?.ISSUE_ISO || period?.ISSUE,
-      expires: period?.EXPIRE_ISO || period?.EXPIRE,
+    const { geojson, noRiskLabel } = filterEmptyGeometries(raw)
+    const pointRisk = point ? getHighestSpcRiskAtPoint(geojson, point.lat, point.lon) : null
+    const period = raw.features[0]?.properties
+    const ttl = forecast ? Math.min(300, Math.floor((Date.parse(forecast.displayUntil) - now) / 1000)) : 900
+    return NextResponse.json({
+      ...geojson, noRiskLabel, pointRisk, forecast,
+      issued: forecast?.issued ?? (period?.ISSUE_ISO || period?.ISSUE),
+      expires: forecast?.expires ?? (period?.EXPIRE_ISO || period?.EXPIRE),
     }, {
       headers: {
-        'Cache-Control': 'public, s-maxage=900, stale-while-revalidate=300',
         ...rateLimitHeaders,
+        'Cache-Control': point ? 'private, no-store' : `public, s-maxage=${ttl}`,
       },
-    });
-  } catch (error) {
-    logRouteError('SPC Outlook API', error);
-    return NextResponse.json(
-      { error: 'Failed to fetch SPC outlook data' },
-      { status: 500 }
-    );
-  }
-  }, { context: 'SPC Outlook API' });
+    })
+  }, { context: 'SPC Outlook API', errorMessage: 'Failed to fetch SPC outlook data', errorStatus: 502 })
 }

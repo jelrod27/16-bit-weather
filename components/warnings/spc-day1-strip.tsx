@@ -1,45 +1,27 @@
 'use client'
 
-import { cn } from '@/lib/utils'
 import { useSPCDay1Summary } from '@/hooks/use-spc-day1-summary'
+import type { ActivePin } from '@/hooks/use-active-pin'
+import type { AlertCoverage } from '@/lib/warnings/coverage-status'
 
-export default function SPCDay1RiskStrip({ pin }: { pin?: { lat: number; lon: number; label: string } | null }) {
-  const { label, fill, issue, loading } = useSPCDay1Summary(pin)
+interface DayOneProps {
+  pin: ActivePin | null
+  coverage: AlertCoverage
+}
 
+export default function SPCDay1RiskStrip({ pin, coverage }: DayOneProps) {
+  const { label, issued } = useSPCDay1Summary(pin, coverage)
   return (
-    <div
-      className={cn(
-        'rounded-lg border px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4',
-        'bg-card/60 border-border font-mono text-sm'
-      )}
-    >
-      <div className="flex items-center gap-2 min-w-0 sm:max-w-[40%]">
-        <span
-          className="inline-block w-3 h-3 rounded-sm border border-border shrink-0"
-          style={{ backgroundColor: fill }}
-          aria-hidden
-        />
-        <span className="text-xs uppercase tracking-widest text-muted-foreground">
-          SPC Day 1 convective · {pin?.label || 'National maximum'}
-        </span>
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-border bg-card/60 px-4 py-3 text-sm">
+      <div className="min-w-0 flex-1 basis-56">
+        <h2 className="break-words text-xs text-muted-foreground">SPC Day 1 · {pin?.label || 'National maximum'}</h2>
+        <p className="font-bold">{label}</p>
+        {issued && <p className="text-xs text-muted-foreground">Issued {new Date(issued).toUTCString()}</p>}
       </div>
-      <div className="flex-1 min-w-0">
-        {loading ? (
-          <p className="text-muted-foreground animate-pulse">Loading outlook…</p>
-        ) : (
-          <p className="font-bold">{label}</p>
-        )}
-        {issue && !loading && (
-          <p className="text-xs text-muted-foreground truncate">Issued / valid: {issue}</p>
-        )}
-      </div>
-      <a
-        href="/severe"
-        className="text-xs font-semibold underline text-primary shrink-0 self-start sm:self-center"
-      >
-        Open SPC maps
+      <a className="inline-flex min-h-11 items-center underline" href="/severe#spc-outlook">Open SPC maps</a>
+      <a className="inline-flex min-h-11 items-center underline" href="https://www.spc.noaa.gov/products/outlook/day1otlk.html">
+        Official SPC outlook
       </a>
-      <a className="text-xs underline" href="https://www.spc.noaa.gov/products/outlook/day1otlk.html">Official SPC outlook</a>
     </div>
   )
 }

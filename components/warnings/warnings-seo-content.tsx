@@ -69,7 +69,7 @@ export default function WarningsSeoContent() {
       </p>
       <p className="mb-4 text-foreground">
         Open any Warning Event for the full official text — hazard, source, impacts, and the NWS
-        instruction — beside the alert polygon on a map, Storm Prediction Center Day 1 risk context,
+        instruction — beside the alert polygon on a map, Storm Prediction Center outlooks,
         and recent storm reports. Ended, expired, and cancelled events drop out of the ranked lists
         when the feed refreshes. Expiry alone cannot confirm an all clear.
       </p>

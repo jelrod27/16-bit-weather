@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ActivityPanel } from '@/components/warnings/activity-panel'
 import SPCDay1RiskStrip from '@/components/warnings/spc-day1-strip'
+import ThunderstormOutlook from '@/components/warnings/thunderstorm-outlook'
 import StormReportForm from '@/components/warnings/storm-report-form'
 import { WarningDetailBody } from '@/components/warnings/warning-detail-body'
 import { GuestAlertSignup } from '@/components/alerts/guest-alert-signup'
@@ -31,7 +32,7 @@ const WarningsAlertMap = dynamic(
   },
 )
 
-export default function WarningsClient() {
+export default function WarningsClient({ outlookEnabled }: { outlookEnabled: boolean }) {
   const desk = useWarningsDesk()
   const {
     pin,
@@ -130,6 +131,8 @@ export default function WarningsClient() {
           </div>
         </div>
       </section>
+
+      {outlookEnabled && <ThunderstormOutlook pin={pin} coverage={pointCoverage} />}
 
       {activityMode === 'shadow'
         ? <h2 className="scroll-mt-24 text-xl font-bold" id="us-activity" tabIndex={-1}>US alerts</h2>
@@ -292,7 +295,7 @@ export default function WarningsClient() {
         </div>
       </div>
 
-      <SPCDay1RiskStrip pin={pin} />
+      {!outlookEnabled && <SPCDay1RiskStrip pin={pin} coverage={pointCoverage} />}
       <ShareButtons config={{
         title: 'Warning center',
         text: 'Check local NWS warnings and US alert activity',

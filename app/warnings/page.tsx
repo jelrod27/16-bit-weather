@@ -40,6 +40,10 @@ export const metadata: Metadata = {
 }
 
 export default function WarningsPage() {
+  const mode = process.env.WARNINGS_SPC_OUTLOOK
+  const production = process.env.VERCEL_ENV === 'production' ||
+    (!process.env.VERCEL_ENV && process.env.NODE_ENV === 'production')
+  const outlookEnabled = mode === 'on' || (!production && mode !== 'off')
   return (
     <PageWrapper>
       {/* Server-rendered page H1: WarningsClient reads search params, so it and
@@ -65,7 +69,7 @@ export default function WarningsPage() {
           </div>
         }
       >
-        <WarningsClient />
+        <WarningsClient outlookEnabled={outlookEnabled} />
       </Suspense>
       <WarningsSeoContent />
     </PageWrapper>
