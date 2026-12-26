@@ -187,6 +187,7 @@
     "__tests__/winter-*.test.ts",
     "__tests__/winter-*.test.tsx",
     "tests/e2e/winter.spec.ts",
+    "__tests__/lighthouse-weather.test.ts",
     "__tests__/gfs-model-viewer.test.tsx"
   ],
   "exclude": [
