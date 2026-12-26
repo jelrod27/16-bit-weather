@@ -418,6 +418,12 @@ export interface Database {
           created_at?: string
         }
       }
+      us_alert_activity_start: {
+        Row: { version: number; captured_at: string }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       us_alert_activity: {
         Row: {
           bucket: string

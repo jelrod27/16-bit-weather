@@ -196,13 +196,14 @@ describe('production shadow period', () => {
   const week = 7 * 24 * 60 * 60 * 1000
   const query = {
     select: jest.fn().mockReturnThis(), eq: jest.fn().mockReturnThis(),
-    order: jest.fn().mockReturnThis(), limit: jest.fn().mockReturnThis(), maybeSingle: jest.fn(),
+    maybeSingle: jest.fn(),
   }
+  const from = jest.fn(() => query)
   const detail = () => GET(new NextRequest('http://localhost/api/weather/alerts?detail=1')).then(r => r.json())
   beforeEach(() => {
     process.env = { ...env, VERCEL_ENV: 'production', US_ALERT_ACTIVITY_MODE: 'full' }
     jest.useFakeTimers().setSystemTime(start + week - 1)
-    jest.mocked(createServiceRoleSupabaseClient).mockReturnValue({ from: () => query } as never)
+    jest.mocked(createServiceRoleSupabaseClient).mockReturnValue({ from } as never)
     query.maybeSingle.mockResolvedValue({ data: { captured_at: new Date(start).toISOString() } })
     mockCanonical.mockResolvedValue({
       alerts: [activeAlert], freshness: 'fresh', observedAt: new Date(start).toISOString(),
@@ -221,9 +222,9 @@ describe('production shadow period', () => {
     expect(body.activity).toBeUndefined()
     expect(body.alerts[0].id).toBe(activeAlert.id)
     expect((await historyGET(new NextRequest('http://localhost/api/weather/alerts/history'))).status).toBe(503)
-    expect(query.eq).toHaveBeenCalledWith('quality', 'verified')
+    expect(from).toHaveBeenCalledWith('us_alert_activity_start')
     expect(query.eq).toHaveBeenCalledWith('version', 1)
-    expect(query.order).toHaveBeenCalledWith('captured_at', { ascending: true })
+    expect(query.select).toHaveBeenCalledWith('captured_at')
     jest.setSystemTime(start + week)
     expect((await detail()).activity.id).toBe('private')
   })

@@ -16,13 +16,10 @@ export async function activityMode(): Promise<ActivityMode> {
   try {
     const client = createServiceRoleSupabaseClient({ timeoutMs: 1500 })
     if (!client) return 'shadow'
-    // Capture time excludes the partial first bucket and pre-deploy baselines.
-    const { data, error } = await client.from('us_alert_activity')
+    // The first verified capture survives expiration of the rolling history.
+    const { data, error } = await client.from('us_alert_activity_start')
       .select('captured_at')
       .eq('version', ACTIVITY_VERSION)
-      .eq('quality', 'verified')
-      .order('captured_at', { ascending: true })
-      .limit(1)
       .maybeSingle<{ captured_at: string }>()
     if (!error && data && Date.now() - Date.parse(data.captured_at) >= SHADOW_MS) return requested
   } catch {

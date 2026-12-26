@@ -64,7 +64,11 @@ export default function WarningsClient() {
       document.getElementById('us-activity')?.scrollIntoView()
     }
   }, [])
-  const returnTo = `/warnings?${new URLSearchParams({ state: stateFilter, event: eventFilter, search, ...(selected ? { alert: selected.id } : {}) })}`
+  const returnTo = `/warnings?${new URLSearchParams({
+    state: stateFilter, event: eventFilter, search,
+    ...(selected ? { alert: selected.id } : {}),
+    ...(scope && activity && !changed ? { scope, snapshot: activity.id } : {}),
+  })}`
 
   function readAlert(id: string) {
     setSelectedId(id)

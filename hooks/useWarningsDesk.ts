@@ -99,7 +99,7 @@ export function useWarningsDesk() {
   const alerts = national.feed?.alerts ?? EMPTY_ALERTS
   const activity = national.feed?.activity
   const status = activityStatus(activity, Date.now())
-  const scope = alertFromUrl ? null : searchParams.get('scope')
+  const scope = searchParams.get('scope')
   const driver = activity?.drivers.find(d => d.key === scope)
   const changed = !!scope && (status !== 'current' || searchParams.get('snapshot') !== activity?.id ||
     (!driver && scope !== 'marine'))
@@ -210,13 +210,13 @@ export function useWarningsDesk() {
   )
 
   useEffect(() => {
-    if (!alertFromUrl || records.length === 0 || initialAlertAppliedRef.current) return
-    const matchedId = findAlertByQueryParam(records, alertFromUrl)
+    if (!alertFromUrl || initialAlertAppliedRef.current) return
+    const matchedId = findAlertByQueryParam(scope ? scoped : records, alertFromUrl)
     if (matchedId) {
       setSelectedId(matchedId)
       initialAlertAppliedRef.current = true
     }
-  }, [alertFromUrl, records, setSelectedId])
+  }, [alertFromUrl, scope, scoped, records, setSelectedId])
 
   useEffect(() => {
     if (!selected || !initialAlertAppliedRef.current || initialScrollAppliedRef.current) return

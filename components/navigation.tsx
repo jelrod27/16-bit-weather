@@ -215,7 +215,7 @@ export default function Navigation({ weatherLocation, weatherTemperature, weathe
           </div>
 
           <div className="flex items-center gap-2">
-            <USAlertsLink />
+            <USAlertsLink onClick={() => setIsMobileMenuOpen(false)} />
             <AlertBell />
           </div>
           <Button

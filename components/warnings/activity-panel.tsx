@@ -1,6 +1,7 @@
 'use client'
 
 import { ArrowDownRight, ArrowUpRight, ChevronRight } from 'lucide-react'
+import { fetchWithTimeout } from '@/lib/fetch-with-timeout'
 import { useRemoteData } from '@/hooks/useRemoteData'
 import { INTERVAL, PRODUCT_TYPES } from '@/lib/warnings/activity'
 import type { ActivityHistory, ActivitySnapshot } from '@/lib/warnings/activity'
@@ -13,7 +14,7 @@ function History() {
   const { data, error, isLoading } = useRemoteData<{ history: ActivityHistory | null }>({
     key: historyUrl, refreshMs: INTERVAL, pollAfterLoad: true, keepPreviousData: true,
     fetcher: async signal => {
-      const res = await fetch(historyUrl, { signal })
+      const res = await fetchWithTimeout(historyUrl, { signal, timeoutMs: 10_000, maxRetries: 0 })
       if (!res.ok) throw new Error('History unavailable')
       return res.json()
     },
