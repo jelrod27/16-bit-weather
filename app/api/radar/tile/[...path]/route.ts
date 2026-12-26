@@ -66,41 +66,34 @@ function tileResponse(
   })
 }
 
-async function fetchTileOnce(upstream: string, timeoutMs: number): Promise<CachedTile> {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), timeoutMs)
+async function fetchTileOnce(upstream: string, signal: AbortSignal): Promise<CachedTile> {
+  const response = await fetch(upstream, {
+    signal,
+    headers: { Accept: 'image/png,image/*' },
+    cache: 'no-store',
+  })
 
-  try {
-    const response = await fetch(upstream, {
-      signal: controller.signal,
-      headers: { Accept: 'image/png,image/*' },
-      cache: 'no-store',
-    })
+  if (!response.ok) {
+    // Deliberately does NOT return a stale tile here. cache.load() stores
+    // whatever the loader resolves to, which would re-stamp the old bytes as
+    // freshly fetched and let a persistently 429ing tile stay "fresh" forever,
+    // past the stale ceiling. Throwing hands the stale fallback to the GET
+    // handler's catch, which serves it via getStale (no re-stamp) with the
+    // weaker cache-control it deserves.
+    throw new RainViewerTileHttpError(response.status)
+  }
 
-    if (!response.ok) {
-      // Deliberately does NOT return a stale tile here. cache.load() stores
-      // whatever the loader resolves to, which would re-stamp the old bytes as
-      // freshly fetched and let a persistently 429ing tile stay "fresh" forever,
-      // past the stale ceiling. Throwing hands the stale fallback to the GET
-      // handler's catch, which serves it via getStale (no re-stamp) with the
-      // weaker cache-control it deserves.
-      throw new RainViewerTileHttpError(response.status)
-    }
-
-    return {
-      body: await response.arrayBuffer(),
-      contentType: response.headers.get('content-type') ?? 'image/png',
-    }
-  } finally {
-    clearTimeout(timer)
+  return {
+    body: await response.arrayBuffer(),
+    contentType: response.headers.get('content-type') ?? 'image/png',
   }
 }
 
 function fetchUpstreamTile(upstream: string, key: string): Promise<CachedTile> {
   if (!upstream.startsWith(IEM_TILE_BASE) || tileCache.getStale(key)) {
-    return fetchTileOnce(upstream, TILE_FETCH_TIMEOUT_MS)
+    return fetchTileOnce(upstream, AbortSignal.timeout(TILE_FETCH_TIMEOUT_MS))
   }
-  return withHrrrTransportRetry(TILE_FETCH_TIMEOUT_MS, ms => fetchTileOnce(upstream, ms))
+  return withHrrrTransportRetry(TILE_FETCH_TIMEOUT_MS, signal => fetchTileOnce(upstream, signal))
 }
 
 export async function GET(
