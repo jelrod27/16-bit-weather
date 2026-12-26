@@ -23,6 +23,8 @@
 
 ## Verify and close out
 
+- During edits, pass changed source paths to `npm run test:related -- lib/radar/glm.ts` to run Jest dependents in one process. Jest can miss dynamic imports, files read at runtime and configuration changes. Use explicit suites for those and broaden validation before review.
+- When agents share a machine, assign one owner to full validation for each revision. Share results by commit and command. On memory-constrained hosts, stagger builds, Lighthouse and browser runs and start Playwright with `--workers=2`. Check the current SHA's GitHub runs before manually dispatching a duplicate.
 - Start with checks scoped to the change. For Jest, use `npm test -- <pattern>`. Add or update tests for changes to behavior, data transforms, or UI states. Use Playwright or a browser to verify affected user flows. Check [tsconfig.tests.json](tsconfig.tests.json) for coverage of new test files.
 - Broaden verification for shared logic, routing, auth, middleware, layout, and weather data. Follow the [CI workflow](.github/workflows/ci.yml) for lint, both TypeScript checks, Jest, database tests, Knip, build, and production rendering. `npm run validate:pr` covers build, Playwright, and desktop/mobile Lighthouse. See [the workflows directory](.github/workflows/) for separate PR and preview checks.
 - For PRs, use a focused branch from current `main` and use fast-forward-only updates to local `main`. Use `gh` for requested GitHub work and report the result. [CODING.md](CODING.md) documents the hooks. Use the [concise PR skill](.agents/skills/concise-pr/SKILL.md) when drafting or editing a PR title and description.
