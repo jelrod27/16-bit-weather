@@ -37,6 +37,8 @@ export interface RemoteDataOptions<T> {
   fetcher: (signal: AbortSignal) => Promise<T>
   /** Poll interval in ms. Paused while the document is hidden. */
   refreshMs?: number
+  /** Start the next polling interval after the current request settles. */
+  pollAfterLoad?: boolean
   /** Retries after a failure, with linear backoff. Default 0. */
   retry?: number
   /** Base backoff in ms between retries. Default 500. */
@@ -162,10 +164,12 @@ export function useRemoteData<T>(options: RemoteDataOptions<T>): RemoteDataState
     return () => controller.abort()
   }, [key, reloadToken, retry, retryDelayMs, cacheTtlMs, keepPreviousData, clearDataOnError])
 
+  const pausePolling = options.pollAfterLoad && isLoading
+
   // Polling. Paused while hidden so a backgrounded tab stops burning requests,
   // and refreshed immediately when it becomes visible again.
   useEffect(() => {
-    if (key === null || !refreshMs) return
+    if (key === null || !refreshMs || pausePolling) return
 
     const tick = () => {
       if (typeof document !== 'undefined' && document.hidden) return
@@ -182,7 +186,7 @@ export function useRemoteData<T>(options: RemoteDataOptions<T>): RemoteDataState
       clearInterval(timer)
       document.removeEventListener('visibilitychange', onVisible)
     }
-  }, [key, refreshMs, refresh])
+  }, [key, refreshMs, refresh, pausePolling])
 
   return { data, error, isLoading, updatedAt, refresh }
 }

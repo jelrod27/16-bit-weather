@@ -1,13 +1,21 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { useWarningsDesk } from '@/hooks/useWarningsDesk'
 
-const params = new URLSearchParams('state=TX&event=Tornado+Warning&search=Austin')
+const filters = 'state=TX&event=Tornado+Warning&search=Austin'
+let params = new URLSearchParams(filters)
 jest.mock('next/navigation', () => ({ useSearchParams: () => params }))
 const london = { lat: 51.5, lon: -.12, label: 'London' }
 let mockPin = london
-jest.mock('@/hooks/use-active-pin', () => ({ useActivePinState: () => ({ pin: mockPin, label: mockPin.label, isResolving: false }) }))
+let mockResolving = false
+jest.mock('@/hooks/use-active-pin', () => ({ useActivePinState: () => ({ pin: mockResolving ? null : mockPin, label: mockPin.label, isResolving: mockResolving }) }))
 const original = global.fetch
-afterEach(() => { global.fetch = original; mockPin = london })
+afterEach(() => {
+  global.fetch = original
+  mockPin = london
+  mockResolving = false
+  params = new URLSearchParams(filters)
+  jest.useRealTimers()
+})
 it.each(['outside-nws', 'unavailable'] as const)('preserves %s coverage independently of an empty national list', async (coverage) => {
   global.fetch = jest.fn(async (input: RequestInfo | URL) => {
     const point = String(input).includes('point=')
@@ -76,4 +84,46 @@ it('shows the newest revision once, with the same area and text on the map', asy
   await waitFor(() => expect(result.current.onYou).toEqual([updated]))
   expect(result.current.geoJson.features).toHaveLength(1)
   expect(result.current.geoJson.features[0].properties?.instruction).toEqual('Updated')
+})
+
+it('lets slow alerts and reports finish before polling again', async () => {
+  jest.useFakeTimers()
+  mockPin = shasta
+  const signals: AbortSignal[] = []
+  global.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    signals.push(init!.signal!)
+    await new Promise(resolve => setTimeout(resolve, 16_000))
+    if (String(input).includes('point=')) return response([local])
+    if (String(input).includes('alerts')) return response([remote])
+    const report = String(input).includes('days=')
+      ? { lat: 42, lon: -122, category: 'snow', date: '2026-12-26', time: '0123' }
+      : { latitude: 41, longitude: -122, report_type: 'snow', description: 'Snow' }
+    return { ok: true, json: async () => ({ reports: [report] }) } as Response
+  })
+  const { result, unmount } = renderHook(() => useWarningsDesk())
+  await act(async () => { await jest.advanceTimersByTimeAsync(16_000) })
+  expect(signals).toHaveLength(4)
+  expect(result.current.onYou).toEqual([local])
+  expect(result.current.alerts).toEqual([remote])
+  expect(result.current.mapPoints.map(p => p.kind)).toEqual(['lsr', 'community'])
+  await act(async () => { await jest.advanceTimersByTimeAsync(15_000) })
+  expect(signals).toHaveLength(8)
+  unmount()
+  expect(signals.slice(4).every(signal => signal.aborted)).toBe(true)
+})
+
+it('preserves the linked warning through initial geocoding but resets it for a new pin', async () => {
+  params = new URLSearchParams('alert=remote')
+  mockPin = shasta
+  mockResolving = true
+  global.fetch = jest.fn(async (input: RequestInfo | URL) => response(String(input).includes('point=') ? [local] : [remote]))
+  const { result, rerender } = renderHook(() => useWarningsDesk())
+  await waitFor(() => expect(result.current.selected).toEqual(remote))
+  mockResolving = false
+  rerender()
+  await waitFor(() => expect(result.current.onYou).toEqual([local]))
+  expect(result.current.selected).toEqual(remote)
+  mockPin = { label: 'Weed, CA', lat: 41.42, lon: -122.38 }
+  rerender()
+  await waitFor(() => expect(result.current.selected).toEqual(local))
 })

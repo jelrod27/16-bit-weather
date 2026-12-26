@@ -8,6 +8,7 @@ import { findAlertByQueryParam } from '@/lib/home/hub-links'
 import type { NWSAlertDetail, WISScore } from '@/lib/services/nws-alerts-service'
 import type { SpcReport } from '@/lib/services/spc-storm-reports-service'
 import type { AlertsFeatureCollection, MapPoint } from '@/components/warnings/warnings-alert-map'
+import { fetchWithTimeout } from '@/lib/fetch-with-timeout'
 import { useRemoteData } from '@/hooks/useRemoteData'
 import { useActivePinState } from '@/hooks/use-active-pin'
 import { filterDeskAlerts, splitLocalWarnings, uniqueAlertStates, type DeskEventFilter } from '@/lib/warnings/local-ranking'
@@ -28,16 +29,17 @@ interface AlertFeed {
 }
 
 const EMPTY_ALERTS: NWSAlertDetail[] = []
-const POLL_MS = 15_000
+// Allow the upstream 25-second request to finish, but bound a stalled feed.
+const DESK_POLLING = { refreshMs: 15_000, pollAfterLoad: true, keepPreviousData: true }
+const DESK_REQUEST = { timeoutMs: 30_000, maxRetries: 0 }
 
 function useAlertFeed(url: string | null) {
   const { data, refresh } = useRemoteData({
     key: url,
-    refreshMs: POLL_MS,
-    keepPreviousData: true,
+    ...DESK_POLLING,
     fetcher: async (signal) => {
       try {
-        const response = await fetch(url!, { signal, cache: 'no-store' })
+        const response = await fetchWithTimeout(url!, { ...DESK_REQUEST, signal, cache: 'no-store' })
         if (!response.ok) throw new Error('Alert request failed')
         const feed = await response.json() as AlertFeed
         if (!Array.isArray(feed.alerts)) throw new Error('Invalid alert feed')
@@ -54,10 +56,9 @@ function useAlertFeed(url: string | null) {
 function useReports<T>(url: string) {
   return useRemoteData<T[]>({
     key: url,
-    refreshMs: POLL_MS,
-    keepPreviousData: true,
+    ...DESK_POLLING,
     fetcher: async (signal) => {
-      const response = await fetch(url, { signal })
+      const response = await fetchWithTimeout(url, { ...DESK_REQUEST, signal })
       if (!response.ok) return []
       const data = await response.json()
       return Array.isArray(data.reports) ? data.reports : []
@@ -96,9 +97,10 @@ export function useWarningsDesk() {
     return value === 'Tornado Warning' || value === 'Severe Thunderstorm Warning' || value === 'Flash Flood Warning' || value === 'other' ? value : 'all'
   })
   const [stateFilter, setStateFilter] = useState(() => searchParams.get('state') ?? '')
-  const [selection, setSelection] = useState<{ id: string; pointUrl: string | null } | null>(null)
-  const selectedId = selection?.pointUrl === pointUrl ? selection.id : null
-  const setSelectedId = useCallback((id: string) => setSelection({ id, pointUrl }), [pointUrl])
+  // The pin label is stable while its coordinates are still being resolved.
+  const [selection, setSelection] = useState<{ id: string; pinLabel: string } | null>(null)
+  const selectedId = selection?.pinLabel === pinLabel ? selection.id : null
+  const setSelectedId = useCallback((id: string) => setSelection({ id, pinLabel }), [pinLabel])
 
   // A point response can contain an area absent from a lagging national snapshot.
   // Resolve revisions before matching, without changing national totals.
