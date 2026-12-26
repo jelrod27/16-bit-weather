@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { loadCanonicalActiveAlerts } from '@/lib/bitwatch/ingest'
 import { pinNowcastIsWet } from '@/lib/bitwatch/scout-nowcast'
+import { pointConfirmationKeys } from '@/lib/warnings/active-alerts'
 import type { Database } from '@/lib/supabase/types'
 import {
   fetchActiveAlertsDetail,
@@ -55,12 +56,7 @@ async function pointActiveKeysForPin(
   const pending = (async () => {
     try {
       const details = await fetchActiveAlertsDetail({ point: { lat, lon } })
-      const ids = new Set<string>()
-      for (const detail of details) {
-        ids.add(detail.id)
-        if (detail.warningEventId) ids.add(detail.warningEventId)
-      }
-      return ids
+      return new Set(details.flatMap(pointConfirmationKeys))
     } catch (error) {
       const msg = error instanceof Error ? error.message : 'point fetch failed'
       errors.push(`point:${key}: ${msg}`)

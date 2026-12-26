@@ -178,10 +178,10 @@ test('setting a pin ranks covering warnings on you and close cells nearby', asyn
 })
 
 test('keeps a polygon popup open when selecting its warning and clears it on an empty click', async ({ page }) => {
-  await page.route('**/api/weather/alerts?geojson=1', route => route.fulfill({
-    json: { type: 'FeatureCollection', features: [{
-      type: 'Feature',
-      properties: { id: elsewhereCell.id, event: elsewhereCell.event, headline: 'Map popup test' },
+  await page.route('**/api/weather/alerts?detail=1', route => route.fulfill({
+    json: { alerts: [{
+      ...elsewhereCell,
+      headline: 'Map popup test',
       geometry: { type: 'Polygon', coordinates: [[[-102, 37], [-95, 37], [-95, 42], [-102, 42], [-102, 37]]] },
     }] },
   }))
@@ -217,3 +217,37 @@ test('selected warning opens radar with its geometry and preserves the desk retu
   expect(returnTo).toContain('event=Tornado+Warning');
   expect(returnTo).toContain('alert=cover-nyc');
 });
+
+test('keeps the point warning and its detail when national data lacks that area', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const local = {
+    ...covering, id: 'local-winter', warningEventId: 'winter', event: 'Winter Storm Warning',
+    geometry: null, headline: 'Snow in New York County', instruction: 'Local winter instructions.',
+    description: 'Winter weather.',
+  }
+  const other = { ...local, id: 'other-winter', areaDesc: 'Other county', ugc: ['NYC119'], instruction: 'Other instructions.' }
+  await page.route('**/api/weather/alerts**', async route => {
+    const query = new URL(route.request().url()).searchParams
+    const alerts = query.has('harm') ? [] : query.has('point') ? [local] : [other]
+    await route.fulfill({ json: { alerts } })
+  })
+  await page.goto('/warnings?event=Tornado+Warning', { waitUntil: 'domcontentloaded' })
+  const main = page.getByRole('main')
+  await expect(main.getByTestId('warning-lane-elsewhere-in-the-us')).toBeVisible()
+  await main.getByTestId('warning-pin-input').fill('New York, NY')
+  await main.getByRole('button', { name: 'Set pin', exact: true }).click()
+  const lane = main.getByTestId('warning-lane-on-you')
+  await expect(lane.getByText('Winter Storm Warning')).toBeVisible()
+  await expect(lane).toContainText('New York County')
+  await expect(main.getByRole('link', { name: 'Official NWS alert' })).toHaveAttribute('href', /local-winter$/)
+  await expect(main.getByTestId('warning-event-filter')).toHaveValue('Tornado Warning')
+  await expect(main.getByTestId('warning-lane-elsewhere-in-the-us')).not.toContainText('Other county')
+  await page.route('**/api/weather/alerts**', route => {
+    if (new URL(route.request().url()).searchParams.has('point')) return route.fulfill({ status: 503 })
+    return route.fallback()
+  })
+  await main.getByRole('button', { name: 'Refresh now' }).click()
+  await expect(lane).toContainText('Current local alert status is unknown.')
+  await expect(lane.getByText('0', { exact: true })).toHaveCount(0)
+  await expect(main.getByRole('link', { name: 'Check this location at the National Weather Service' })).toBeVisible()
+})

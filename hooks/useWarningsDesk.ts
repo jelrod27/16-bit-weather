@@ -1,6 +1,6 @@
 'use client'
 
-import { pointConfirmationKeys } from '@/lib/warnings/active-alerts'
+import { pointConfirmationKeys, selectActiveAlerts } from '@/lib/warnings/active-alerts'
 import type { AlertCoverage } from '@/lib/warnings/coverage-status'
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
@@ -8,6 +8,8 @@ import { findAlertByQueryParam } from '@/lib/home/hub-links'
 import type { NWSAlertDetail, WISScore } from '@/lib/services/nws-alerts-service'
 import type { SpcReport } from '@/lib/services/spc-storm-reports-service'
 import type { AlertsFeatureCollection, MapPoint } from '@/components/warnings/warnings-alert-map'
+import { fetchWithTimeout } from '@/lib/fetch-with-timeout'
+import { useRemoteData } from '@/hooks/useRemoteData'
 import { useActivePinState } from '@/hooks/use-active-pin'
 import { filterDeskAlerts, splitLocalWarnings, uniqueAlertStates, type DeskEventFilter } from '@/lib/warnings/local-ranking'
 
@@ -19,6 +21,51 @@ type CommunityReport = {
   description: string
 }
 
+interface AlertFeed {
+  alerts: NWSAlertDetail[]
+  wis?: WISScore
+  freshness?: string
+  coverage?: 'outside-nws'
+}
+
+const EMPTY_ALERTS: NWSAlertDetail[] = []
+// Allow the upstream 25-second request to finish, but bound a stalled feed.
+const DESK_POLLING = { refreshMs: 15_000, pollAfterLoad: true, keepPreviousData: true }
+const DESK_REQUEST = { timeoutMs: 30_000, maxRetries: 0 }
+
+function useAlertFeed(url: string | null) {
+  const { data, refresh } = useRemoteData({
+    key: url,
+    ...DESK_POLLING,
+    fetcher: async (signal) => {
+      try {
+        const response = await fetchWithTimeout(url!, { ...DESK_REQUEST, signal, cache: 'no-store' })
+        if (!response.ok) throw new Error('Alert request failed')
+        const feed = await response.json() as AlertFeed
+        if (!Array.isArray(feed.alerts)) throw new Error('Invalid alert feed')
+        return { url, feed }
+      } catch {
+        // Never reuse the previous successful result as a current coverage check.
+        return { url, feed: null }
+      }
+    },
+  })
+  return { feed: data?.url === url ? data.feed : undefined, refresh }
+}
+
+function useReports<T>(url: string) {
+  return useRemoteData<T[]>({
+    key: url,
+    ...DESK_POLLING,
+    fetcher: async (signal) => {
+      const response = await fetchWithTimeout(url, { ...DESK_REQUEST, signal })
+      if (!response.ok) return []
+      const data = await response.json()
+      return Array.isArray(data.reports) ? data.reports : []
+    },
+  })
+}
+
 export function useWarningsDesk() {
   const searchParams = useSearchParams()
   const alertFromUrl = searchParams.get('alert')
@@ -26,131 +73,53 @@ export function useWarningsDesk() {
   const detailRef = useRef<HTMLDivElement | null>(null)
   const initialAlertAppliedRef = useRef(false)
   const initialScrollAppliedRef = useRef(false)
-  const [alerts, setAlerts] = useState<NWSAlertDetail[]>([])
-  const [wis, setWis] = useState<WISScore | null>(null)
-  const [geoJson, setGeoJson] = useState<AlertsFeatureCollection | null>(null)
-  const [spcReports, setSpcReports] = useState<SpcReport[]>([])
-  const [community, setCommunity] = useState<CommunityReport[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const national = useAlertFeed('/api/weather/alerts?detail=1')
+  const pointUrl = pin ? `/api/weather/alerts?detail=1&point=${encodeURIComponent(`${pin.lat},${pin.lon}`)}` : null
+  const point = useAlertFeed(pointUrl)
+  const spc = useReports<SpcReport>('/api/weather/storm-reports?days=2')
+  const communityFeed = useReports<CommunityReport>('/api/storm-reports')
+  const spcReports = spc.error ? null : spc.data
+  const community = communityFeed.error ? null : communityFeed.data
+  const alerts = national.feed?.alerts ?? EMPTY_ALERTS
+  const wis = national.feed?.wis ?? null
+  const freshness = national.feed?.freshness ?? null
+  const loading = national.feed === undefined
+  const error = national.feed === null ? 'Could not load national warnings. Nationwide alert status is unavailable.' : null
+  function load(): void {
+    national.refresh()
+    point.refresh()
+    spc.refresh()
+    communityFeed.refresh()
+  }
   const [search, setSearch] = useState(() => searchParams.get('search') ?? '')
   const [eventFilter, setEventFilter] = useState<DeskEventFilter>(() => {
     const value = searchParams.get('event')
     return value === 'Tornado Warning' || value === 'Severe Thunderstorm Warning' || value === 'Flash Flood Warning' || value === 'other' ? value : 'all'
   })
   const [stateFilter, setStateFilter] = useState(() => searchParams.get('state') ?? '')
-  const [freshness, setFreshness] = useState<string | null>(null)
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [pointCoverage, setPointCoverage] = useState<AlertCoverage>('loading')
-  const [pointActiveKeys, setPointActiveKeys] = useState<Set<string> | undefined>(undefined)
+  // The pin label is stable while its coordinates are still being resolved.
+  const [selection, setSelection] = useState<{ id: string; pinLabel: string } | null>(null)
+  const selectedId = selection?.pinLabel === pinLabel ? selection.id : null
+  const setSelectedId = useCallback((id: string) => setSelection({ id, pinLabel }), [pinLabel])
 
-  const load = useCallback(async (signal?: AbortSignal, silent = false) => {
-    if (!silent) {
-      setLoading(true)
-      setError(null)
+  // A point response can contain an area absent from a lagging national snapshot.
+  // Resolve revisions before matching, without changing national totals.
+  const { records, pointCoverage, keys } = useMemo(() => {
+    const feed = point.feed
+    if (!feed || feed.coverage === 'outside-nws') {
+      const coverage: AlertCoverage = feed === undefined ? 'loading' : feed === null ? 'unavailable' : 'outside-nws'
+      return { records: alerts, pointCoverage: coverage }
     }
     try {
-      const [dRes, gRes, sRes, cRes] = await Promise.all([
-        fetch('/api/weather/alerts?detail=1', { signal, cache: 'no-store' }),
-        fetch('/api/weather/alerts?geojson=1', { signal, cache: 'no-store' }),
-        fetch('/api/weather/storm-reports?days=2', { signal }),
-        fetch('/api/storm-reports', { signal }),
-      ])
-      if (!dRes.ok) throw new Error('alerts detail failed')
-      const dJson = (await dRes.json()) as {
-        alerts: NWSAlertDetail[]
-        wis: WISScore
-        freshness?: string
-      }
-      if (signal?.aborted) return
-      setError(null)
-      setAlerts(dJson.alerts ?? [])
-      setWis(dJson.wis ?? null)
-      setFreshness(dJson.freshness ?? null)
-
-      if (gRes.ok) {
-        const gj = (await gRes.json()) as AlertsFeatureCollection
-        if (signal?.aborted) return
-        setGeoJson(gj?.type === 'FeatureCollection' ? gj : null)
-      } else {
-        setGeoJson(null)
-      }
-
-      if (sRes.ok) {
-        const sJson = (await sRes.json()) as { reports?: SpcReport[] }
-        if (signal?.aborted) return
-        setSpcReports(sJson.reports ?? [])
-      } else setSpcReports([])
-
-      if (cRes.ok) {
-        const cJson = (await cRes.json()) as { reports?: CommunityReport[] }
-        if (signal?.aborted) return
-        setCommunity(cJson.reports ?? [])
-      } else setCommunity([])
-    } catch (e) {
-      if ((e as Error)?.name === 'AbortError') return
-      console.error('[warnings-client]', e)
-      setError('Could not load warnings data. Current alert status is unavailable.')
-      setAlerts([])
-      setWis(null)
-      setGeoJson(null)
-    } finally {
-      if (!signal?.aborted && !silent) setLoading(false)
+      const records = selectActiveAlerts([...feed.alerts, ...alerts])
+      const keys = new Set(feed.alerts.flatMap(pointConfirmationKeys))
+      return { records, pointCoverage: 'supported' as const, keys }
+    } catch {
+      return { records: alerts, pointCoverage: 'unavailable' as const }
     }
-  }, [])
+  }, [alerts, point.feed])
 
-  useEffect(() => {
-    const ctrl = new AbortController()
-    void load(ctrl.signal)
-    return () => ctrl.abort()
-  }, [load])
-
-  useEffect(() => {
-    const ctrl = new AbortController()
-    const t = setInterval(() => void load(ctrl.signal, true), 15_000)
-    return () => {
-      clearInterval(t)
-      ctrl.abort()
-    }
-  }, [load])
-
-  const pinLat = pin?.lat
-  const pinLon = pin?.lon
-  useEffect(() => {
-    setPointActiveKeys(undefined)
-    setPointCoverage('loading')
-    if (pinLat == null || pinLon == null) return
-    const ctrl = new AbortController()
-    const run = async () => {
-      try {
-        const res = await fetch(
-          `/api/weather/alerts?detail=1&point=${encodeURIComponent(`${pinLat},${pinLon}`)}`,
-          { cache: 'no-store', signal: ctrl.signal },
-        )
-        if (!res.ok) throw new Error('point alerts unavailable')
-        const data = (await res.json()) as { alerts?: NWSAlertDetail[]; coverage?: string }
-        if (ctrl.signal.aborted) return
-        setPointCoverage(data.coverage === 'outside-nws' ? 'outside-nws' : 'supported')
-        const keys = new Set<string>()
-        for (const alert of data.alerts ?? []) {
-          for (const key of pointConfirmationKeys(alert)) keys.add(key)
-        }
-        setPointActiveKeys(keys)
-      } catch (error) {
-        if ((error as Error)?.name === 'AbortError') return
-        setPointCoverage('unavailable')
-        setPointActiveKeys(undefined)
-        console.error('[warnings-client] point alerts', error)
-      }
-    }
-    void run()
-    const timer = setInterval(() => void run(), 15_000)
-    return () => {
-      clearInterval(timer)
-      ctrl.abort()
-    }
-  }, [pinLat, pinLon])
-
+  const stateOptions = useMemo(() => uniqueAlertStates(records), [records])
   const deferredSearch = useDeferredValue(search)
   const deferredEventFilter = useDeferredValue(eventFilter)
   const deferredStateFilter = useDeferredValue(stateFilter)
@@ -159,20 +128,25 @@ export function useWarningsDesk() {
     eventFilter !== deferredEventFilter ||
     stateFilter !== deferredStateFilter
 
-  const filtered = useMemo(
-    () =>
-      filterDeskAlerts(alerts, {
-        query: deferredSearch,
-        event: deferredEventFilter,
-        state: deferredStateFilter,
-      }),
-    [alerts, deferredSearch, deferredEventFilter, deferredStateFilter],
+  const lanes = useMemo(
+    () => splitLocalWarnings(records, pointCoverage === 'supported' ? pin : null, keys),
+    [records, pin, pointCoverage, keys],
   )
-  const stateOptions = useMemo(() => uniqueAlertStates(alerts), [alerts])
-  const { onYou, nearby, elsewhere } = useMemo(
-    () => splitLocalWarnings(filtered, pointCoverage === 'supported' ? pin : null, pointActiveKeys),
-    [filtered, pin, pointActiveKeys, pointCoverage],
-  )
+  const { onYou } = lanes
+  const { nearby, elsewhere, filtered } = useMemo(() => {
+    const filters = { query: deferredSearch, event: deferredEventFilter, state: deferredStateFilter }
+    const nearby = filterDeskAlerts(lanes.nearby, filters)
+    const elsewhere = filterDeskAlerts(lanes.elsewhere, filters)
+    return { nearby, elsewhere, filtered: [...lanes.onYou, ...nearby, ...elsewhere] }
+  }, [lanes, deferredSearch, deferredEventFilter, deferredStateFilter])
+
+  // Draw and select the same revisions that supplied the warning text.
+  const geoJson = useMemo<AlertsFeatureCollection>(() => ({
+    type: 'FeatureCollection',
+    features: filtered.filter(a => a.geometry).map(({ geometry, ...properties }) => ({
+      type: 'Feature', geometry, properties,
+    })),
+  }), [filtered])
 
   const tickerAlerts = useMemo(
     () => [...onYou, ...nearby, ...elsewhere].slice(0, 12),
@@ -189,7 +163,7 @@ export function useWarningsDesk() {
   const mapPoints: MapPoint[] = useMemo(() => {
     const pts: MapPoint[] = []
     let i = 0
-    for (const r of spcReports) {
+    for (const r of spcReports ?? []) {
       if (r.lat == null || r.lon == null) continue
       i += 1
       pts.push({
@@ -201,7 +175,7 @@ export function useWarningsDesk() {
         kind: 'lsr',
       })
     }
-    for (const r of community) {
+    for (const r of community ?? []) {
       pts.push({
         id: r.id,
         lat: r.latitude,
@@ -220,18 +194,13 @@ export function useWarningsDesk() {
   )
 
   useEffect(() => {
-    if (!alertFromUrl || alerts.length === 0 || initialAlertAppliedRef.current) return
-    const matchedId = findAlertByQueryParam(alerts, alertFromUrl)
+    if (!alertFromUrl || records.length === 0 || initialAlertAppliedRef.current) return
+    const matchedId = findAlertByQueryParam(records, alertFromUrl)
     if (matchedId) {
       setSelectedId(matchedId)
       initialAlertAppliedRef.current = true
     }
-  }, [alertFromUrl, alerts])
-
-  useEffect(() => {
-    const next = onYou[0] ?? nearby[0]
-    if (!selectedId && next) setSelectedId(next.id)
-  }, [onYou, nearby, selectedId])
+  }, [alertFromUrl, records, setSelectedId])
 
   useEffect(() => {
     if (!selected || !initialAlertAppliedRef.current || initialScrollAppliedRef.current) return
@@ -246,10 +215,7 @@ export function useWarningsDesk() {
     pointCoverage,
     alerts,
     wis,
-    geoJson: useMemo(() => {
-      const ids = new Set(filtered.map(a => a.id))
-      return geoJson && { ...geoJson, features: geoJson.features.filter(item => ids.has(String(item.properties?.id))) }
-    }, [filtered, geoJson]),
+    geoJson,
     loading,
     error,
     freshness,

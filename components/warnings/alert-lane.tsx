@@ -15,6 +15,7 @@ interface AlertLaneProps {
   selectedId: string | null
   onSelect: (id: string) => void
   empty: string
+  showCount?: boolean
 }
 
 export const AlertLane = memo(function AlertLane({
@@ -23,6 +24,7 @@ export const AlertLane = memo(function AlertLane({
   selectedId,
   onSelect,
   empty,
+  showCount = true,
 }: AlertLaneProps) {
   const [visibleLimit, setVisibleLimit] = useState(INITIAL_VISIBLE_ALERTS)
   const alertButtonRefs = useRef<Array<HTMLButtonElement | null>>([])
@@ -47,7 +49,7 @@ export const AlertLane = memo(function AlertLane({
     <div className="space-y-2" data-testid={`warning-lane-${title.toLowerCase().replace(/\s+/g, '-')}`}>
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-bold font-mono uppercase tracking-wider">{title}</h3>
-        <span className="text-xs text-muted-foreground font-mono">{alerts.length}</span>
+        {showCount && <span className="text-xs text-muted-foreground font-mono">{alerts.length}</span>}
       </div>
       {alerts.length === 0 ? (
         <p className="border border-border rounded-lg p-4 text-xs font-mono text-muted-foreground">

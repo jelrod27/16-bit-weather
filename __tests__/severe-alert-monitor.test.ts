@@ -288,6 +288,23 @@ describe('runSevereAlertMonitor', () => {
     })
   })
 
+  it('only delivers the confirmed segment when two areas share a Warning Event', async () => {
+    const common = {
+      warningEventId: 'KLWX.TO.W.0023.2026', event: 'Tornado Warning', severity: 'Extreme',
+      urgency: 'Immediate', expires: '2099-07-04T00:00:00Z', geometry: null,
+    }
+    mockCanonical.mockResolvedValue({ freshness: 'fresh', alerts: [
+      { ...common, id: 'other', ugc: ['COC001'], areaDesc: 'Other' },
+      { ...common, id: 'denver', ugc: ['COC031'], areaDesc: 'Denver' },
+    ] })
+    mockPointFetch.mockResolvedValue([{ ...common, id: 'revision', ugc: ['COC031'] }])
+    const inserts: unknown[] = []
+    const result = await runSevereAlertMonitor(makeSupabaseMock({}, inserts) as never)
+    expect(result.newAlerts).toBe(1)
+    expect(inserts).toHaveLength(1)
+    expect(inserts[0]).toMatchObject({ payload: { areaDesc: 'Denver' } })
+  })
+
   it('does not treat a VTEC CON as a new Warning Event', async () => {
     mockFetchAlerts.mockResolvedValue([
       {
