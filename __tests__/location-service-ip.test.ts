@@ -5,7 +5,6 @@
  * - ipinfo.io responses without "loc" must be rejected, not defaulted to
  *   "0,0" (Null Island).
  * - Each provider attempt is bounded with a timeout signal.
- * - The dead api.ipgeolocation.io provider (invalid "apiKey=free") is gone.
  */
 
 import { LocationService } from '@/lib/location-service';
@@ -73,7 +72,7 @@ describe('getLocationByIP', () => {
     expect(location.longitude).toBe(139.69);
   });
 
-  it('bounds every provider attempt with an abort signal and never calls ipgeolocation.io', async () => {
+  it('bounds every provider attempt with an abort signal', async () => {
     const fetchMock = jest.fn().mockResolvedValue({ ok: false, status: 429, json: async () => ({}) });
     global.fetch = fetchMock as unknown as typeof fetch;
 

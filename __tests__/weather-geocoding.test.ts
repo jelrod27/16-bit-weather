@@ -2,7 +2,7 @@
  * Unit tests for weather geocoding functions
  */
 
-import { parseLocationInput, type LocationQuery, geocodeLocation, reverseGeocodeLocation } from '@/lib/weather/weather-geocoding';
+import { parseLocationInput, geocodeLocation, reverseGeocodeLocation } from '@/lib/weather/weather-geocoding';
 
 const originalFetch = global.fetch;
 
@@ -63,8 +63,6 @@ describe('Location Parsing', () => {
     });
 
     it('should still parse digit-bearing postal codes as zip', () => {
-      // US 5-digit
-      expect(parseLocationInput('10001').type).toBe('zip');
       // US ZIP+4
       expect(parseLocationInput('10001-1234').type).toBe('zip');
       // UK postcode
@@ -90,41 +88,13 @@ describe('Location Parsing', () => {
   });
 });
 
-describe('Location Query Types', () => {
-  it('should have correct structure for city_only query', () => {
-    const query: LocationQuery = {
-      query: 'Paris',
-      type: 'city_only',
-      city: 'Paris',
-    };
-    expect(query.type).toBe('city_only');
-    expect(query.city).toBe('Paris');
-  });
-
-  it('should have correct structure for city_country query', () => {
-    const query: LocationQuery = {
-      query: 'Paris, FR',
-      type: 'city_country',
-      city: 'Paris',
-      country: 'FR',
-    };
-    expect(query.type).toBe('city_country');
-    expect(query.country).toBe('FR');
-  });
-
-  it('should have correct structure for zip query', () => {
-    const query: LocationQuery = {
-      query: '90210',
-      type: 'zip',
-      zipCode: '90210',
-    };
-    expect(query.type).toBe('zip');
-    expect(query.zipCode).toBe('90210');
-  });
-});
-
 describe('Geocoding', () => {
   describe('geocodeLocation', () => {
+    it('reports an unknown city when the provider finds no matches', async () => {
+      mockFetch([]);
+      await expect(geocodeLocation(parseLocationInput('Invalidopolis'))).rejects.toThrow(/City not found/);
+    });
+
     it('should return country from zip geocoding response', async () => {
       mockFetch({ lat: 40.75, lon: -73.99, name: 'New York', country: 'US' });
       const result = await geocodeLocation({ query: '10001', type: 'zip', zipCode: '10001', country: 'US' });

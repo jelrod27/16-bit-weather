@@ -27,9 +27,14 @@ async function expectConditionCardAlignment(page: Page, width: number): Promise<
     expect(Math.abs(bounds.moon.left - bounds.air.right - 16)).toBeLessThanOrEqual(2)
     expect(Math.abs(bounds.air.right - bounds.metrics[columns / 2 - 1].right)).toBeLessThanOrEqual(2)
     expect(Math.abs(bounds.moon.right - bounds.metrics[columns - 1].right)).toBeLessThanOrEqual(2)
-    const airTitle = await page.getByRole('heading', { name: 'Air Quality', exact: true }).boundingBox()
-    const moonTitle = await page.getByText('Moon Phase', { exact: true }).boundingBox()
-    expect(Math.abs(airTitle!.y - moonTitle!.y)).toBeLessThanOrEqual(2)
+    // Read both positions in one frame so scrolling cannot move the viewport between measurements.
+    const airTitle = page.getByRole('heading', { name: 'Air Quality', exact: true })
+    const moonTitle = page.getByText('Moon Phase', { exact: true })
+    await expect(airTitle).toBeVisible()
+    await expect(moonTitle).toBeVisible()
+    const tops = await airTitle.or(moonTitle).evaluateAll(titles => titles.map(title => title.getBoundingClientRect().top))
+    expect(tops).toHaveLength(2)
+    expect(Math.abs(tops[0] - tops[1])).toBeLessThanOrEqual(2)
   }
 }
 
@@ -130,7 +135,6 @@ for (const width of [320, 390, 768, 1024, 1200, 1280, 1440]) {
       }
       await page.evaluate(() => document.fonts.ready)
       await expect.poll(() => page.evaluate(() => Math.max(document.body.scrollWidth, document.documentElement.scrollWidth) <= innerWidth)).toBe(true)
-      await page.screenshot({ path: `/tmp/clear-sky-${width}-${test.info().project.name}.png`, fullPage: true })
       const day = page.locator('.forecast-day-card').first()
       await day.click()
       await expect(page.getByRole('region', { name: /^Detailed forecast for / })).toBeVisible()
@@ -184,7 +188,6 @@ for (const theme of ['clear-sky', 'daybreak', 'nord']) {
     await expect(page.getByText('8% illuminated', { exact: true })).toBeVisible()
     await expect(page.getByText('156 - Unhealthy', { exact: true })).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
-    await page.getByRole('region', { name: 'Current conditions' }).locator('..').screenshot({ path: `/tmp/forecast-663-conditions-${theme}.png`, animations: 'disabled' })
     for (const width of [1280, 640, 320]) {
       await page.setViewportSize({ width, height: 900 })
       // 640px also covers the effective CSS viewport of a 1280px window at 200% zoom.

@@ -3,7 +3,6 @@
  */
 
 import { test, expect } from './fixtures';
-import { setTheme } from '../fixtures/utils';
 import type { Page } from '@playwright/test';
 import type { FlightLookupResponse } from '@/app/api/aviation/flight-lookup/route';
 
@@ -337,11 +336,9 @@ test.describe('/aviation', () => {
   });
 
   test('theme tokens cascade to aviation surface', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('weather-edu-theme', 'nord'));
     await page.goto('/aviation', { waitUntil: 'domcontentloaded' });
-    await setTheme(page, 'nord');
-
-    const dataTheme = await page.locator('html').getAttribute('data-theme');
-    expect(dataTheme).toBe('nord');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'nord');
 
     const severityValue = await page.evaluate(() => {
       return getComputedStyle(document.documentElement)

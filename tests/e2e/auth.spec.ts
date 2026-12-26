@@ -53,14 +53,6 @@ test.describe('Auth flow', () => {
     await expect(page.getByTestId('auth-error-alert')).toHaveText(/authentication failed/i);
   });
 
-  test('logged-in user visiting login redirects to dashboard', async ({ page }) => {
-    // Middleware auth redirect requires a real Supabase session cookie; Playwright test mode
-    // bypasses middleware auth checks, so this behavior is covered by manual QA + unit tests.
-    test.skip(true, 'Requires real Supabase session; middleware bypassed in Playwright test mode');
-    await page.goto('/auth/login', { waitUntil: 'domcontentloaded' });
-    await expect(page).toHaveURL(/\/dashboard/, { timeout: 15000 });
-  });
-
   test('legacy /settings redirects to dashboard', async ({ page }) => {
     await page.goto('/settings', { waitUntil: 'domcontentloaded' });
     await expect(page).toHaveURL(/\/dashboard/, { timeout: 15000 });

@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { stubWeatherApis, stubHomeHubApis, dismissWarningTakeoverIfPresent } from '../fixtures/utils';
+import { stubWeatherApis, stubHomeHubApis } from '../fixtures/utils';
 
 const polygon = {
   id: 'west-1', coordinates: [[[-124, 38], [-120, 38], [-120, 42], [-124, 42], [-124, 38]]],
@@ -12,7 +12,7 @@ const data = { polygons: [polygon, { ...polygon, id: 'west-2', forecastHour: 9, 
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-10-04T23:40:00Z'));
   await stubWeatherApis(page);
-  await stubHomeHubApis(page);
+  await stubHomeHubApis(page, { warnings: false });
   // Test interactions without sending automated map pans to public tile servers.
   await page.route(/^https:\/\/(?:tile\.openstreetmap\.org|[a-d]\.basemaps\.cartocdn\.com)\//, route => route.fulfill({
     contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#eef2f7"/></svg>',
@@ -26,7 +26,6 @@ for (const mobile of [false, true]) {
     await page.goto('/travel/turbulence');
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://www.16bitweather.co/travel/turbulence');
     await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', 'US Turbulence Advisory Map');
-    await dismissWarningTakeoverIfPresent(page);
     await expect(page.getByRole('heading', { name: 'US turbulence advisory map' })).toBeVisible();
     await expect(page.getByRole('region', { name: /^US advisory map/ })).toBeVisible();
     await expect(page.locator('.ol-layer canvas').first()).toBeVisible();
@@ -51,7 +50,6 @@ for (const mobile of [false, true]) {
 test('provider failure recovers without suggesting smooth conditions', async ({ page }) => {
   await page.route('**/api/aviation/turbulence', route => route.fulfill({ status: 502, json: { success: false } }));
   await page.goto('/travel/turbulence');
-  await dismissWarningTakeoverIfPresent(page);
   await expect(page.getByRole('alert').filter({ hasText: 'Advisories are unavailable' })).toBeVisible();
   await expect(page.getByText(/No matching turbulence advisories/)).toHaveCount(0);
   await page.route('**/api/aviation/turbulence', route => route.fulfill({ json: { success: true, data: { ...data, status: 'partial' } } }));
@@ -63,7 +61,6 @@ test('provider failure recovers without suggesting smooth conditions', async ({ 
 test('city search recenters without expanding advisory coverage', async ({ page }) => {
   await page.route('**/api/weather/geocoding?**', route => route.fulfill({ json: [{ name: 'Toronto', lat: 43.65, lon: -79.38, country: 'CA' }] }));
   await page.goto('/travel/turbulence');
-  await dismissWarningTakeoverIfPresent(page);
   await page.getByRole('textbox', { name: 'Find a city' }).fill('Toronto');
   await page.getByRole('button', { name: 'Center map', exact: true }).click();
   await expect(page.getByText(/Map centered on Toronto/)).toBeVisible();

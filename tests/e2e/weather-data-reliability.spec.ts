@@ -48,7 +48,6 @@ for (const width of [1280, 390]) {
       await expect(panel.getByText('AQI: Unavailable', { exact: true })).toBeVisible()
       await expect(panel.getByText('UV Index: Unavailable', { exact: true })).toBeVisible()
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-      await page.screenshot({ path: `/tmp/weather-reliability-dashboard-${width}.png`, fullPage: true })
     })
 
     test('latest radar age keeps advancing while paused', async ({ page }) => {
@@ -97,7 +96,6 @@ for (const width of [1280, 390]) {
       await expect(page.getByText(/Midday forecast samples/)).toBeVisible()
       await expect(page.getByText('ALL CLEAR', { exact: true })).toHaveCount(0)
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-      await page.screenshot({ path: `/tmp/weather-reliability-travel-${width}.png`, fullPage: true })
     })
   })
 }

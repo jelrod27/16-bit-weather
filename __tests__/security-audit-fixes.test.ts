@@ -13,10 +13,6 @@ describe('Fix 1: XSS — blog article rendering', () => {
   });
 });
 
-// Fixes 2, 3, 4 covered the games surface (postMessage origin validation,
-// Supabase filter injection on /api/games, admin auth on POST /api/games).
-// All three were removed alongside the games feature itself.
-
 describe('Fix 5: CSP unsafe-eval removed from production', () => {
   it('allows eval only in development', () => {
     expect(buildCspHeader(true)).toContain("script-src 'self' 'unsafe-inline'");
@@ -27,18 +23,16 @@ describe('Fix 5: CSP unsafe-eval removed from production', () => {
 
 describe('CSP connect-src allows aviation MapLibre basemap hosts', () => {
   const src = buildCspHeader(true);
+  it('keeps the retired geolocation provider out of production CSP', () => {
+    expect(src).not.toContain('api.ipgeolocation.io');
+  });
   it('allowlists Carto Voyager tiles (radar-matching basemap)', () => {
     expect(src).toContain('https://*.basemaps.cartocdn.com');
   });
   it('allowlists OpenFreeMap glyphs for MapLibre labels', () => {
     expect(src).toContain('https://tiles.openfreemap.org');
   });
-  it('does not allowlist the removed ipgeolocation provider', () => {
-    expect(src).not.toContain('api.ipgeolocation.io');
-  });
 });
-
-// Fix 6 covered the games scores route, also removed with the games feature.
 
 describe('Fix 7: Info disclosure on cron endpoint', () => {
   const src = readFileSync(join(__dirname, '..', 'app', 'api', 'cron', 'keep-alive', 'route.ts'), 'utf-8');

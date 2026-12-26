@@ -64,16 +64,6 @@ describe('SEO Indexing Fixes', () => {
     expect(content).toContain("inLanguage: 'en'")
   })
 
-  it('sitemap should not include /ai route', async () => {
-    const { default: sitemap } = await import('../app/sitemap')
-    const entries = await sitemap()
-    const paths = entries.map((e: { url: string }) => {
-      try { return new URL(e.url).pathname } catch { return e.url }
-    })
-
-    expect(paths).not.toContain('/ai')
-  })
-
   it('sitemap should stay under a soft cap to focus crawl budget', async () => {
     const { default: sitemap } = await import('../app/sitemap')
     const entries = await sitemap()

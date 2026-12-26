@@ -61,18 +61,6 @@ export async function stubWeatherApis(page: Page, opts: StubOptions = {}): Promi
   await page.route('**/api/weather/geocoding**', async (route) => {
     const url = route.request().url();
     const isZip = url.includes('zip=');
-    const params = new URL(url).searchParams;
-    const q = params.get('q') || '';
-
-    // Negative case: Invalidopolis -> []
-    if (/Invalidopolis/i.test(q)) {
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify([]),
-      });
-    }
-
     if (isZip) {
       return route.fulfill({
         status: 200,
@@ -296,8 +284,6 @@ export async function seedFreshWeatherCache(page: Page, opts: StubOptions = {}):
     window.localStorage.setItem('bitweather_city', data.sampleWeather.location);
     window.localStorage.setItem('bitweather_weather_data', JSON.stringify(data.sampleWeather));
     window.localStorage.setItem('bitweather_cache_timestamp', String(now));
-    // Ensure no rate limit is active
-    window.localStorage.removeItem('weather-app-rate-limit');
     // Disable auto-location to prevent test interference
     window.localStorage.setItem('bitweather_user_preferences', JSON.stringify({
       settings: {
@@ -344,18 +330,6 @@ export async function setupStableApp(page: Page, opts: StubOptions = {}): Promis
     contentType: 'application/json',
     body: JSON.stringify({ city: 'New York', region: 'NY', country: 'US', loc: '40.7128,-74.006' })
   }));
-  
-  await page.route('**/api.ipgeolocation.io/**', (route) => route.fulfill({
-    status: 200,
-    contentType: 'application/json',
-    body: JSON.stringify({ city: 'New York', state_prov: 'NY', country_name: 'US', latitude: 40.7128, longitude: -74.006 })
-  }));
-}
-
-export async function expectHomeLoaded(page: Page): Promise<void> {
-  await page.goto('/');
-  await expect(page).toHaveTitle(/Weather|16/i);
-  await expect(page.getByTestId('location-search-input')).toBeVisible({ timeout: 15000 });
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -506,9 +480,6 @@ export async function setupMockAuth(page: Page, userId: string = '00000000-0000-
       sameSite: 'Lax' as const,
     },
   ]);
-
-  // Wait a bit to ensure init scripts and cookies are ready
-  await page.waitForTimeout(200);
 }
 
 export async function stubSupabaseProfile(page: Page, profile: any): Promise<void> {
@@ -574,148 +545,6 @@ export async function stubSupabaseProfile(page: Page, profile: any): Promise<voi
   });
 }
 
-export async function stubProfileUpdate(page: Page): Promise<void> {
-  // Mock Supabase profiles update
-  await page.route('**/rest/v1/profiles**', async (route) => {
-    const request = route.request();
-    if (request.method() === 'PATCH') {
-      const body = request.postDataJSON();
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify([{
-          id: '00000000-0000-0000-0000-000000000000',
-          ...body,
-          updated_at: new Date().toISOString()
-        }])
-      });
-    }
-    route.continue();
-  });
-
-  // Mock preferences update API
-  await page.route('**/api/user/preferences**', async (route) => {
-    if (route.request().method() === 'PUT') {
-      const body = route.request().postDataJSON();
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          preferences: {
-            user_id: '00000000-0000-0000-0000-000000000000',
-            ...body,
-            updated_at: new Date().toISOString()
-          }
-        })
-      });
-    }
-    route.continue();
-  });
-}
-
-// ═══════════════════════════════════════════════════════════
-//   THEME HELPERS
-//   ═══════════════════════════════════════════════════════════
-
-export async function setTheme(page: Page, theme: string): Promise<void> {
-  // Set theme in localStorage first (for persistence)
-  await page.addInitScript((data) => {
-    localStorage.setItem('weather-edu-theme', data.theme);
-    localStorage.setItem('weather-theme', data.theme);
-  }, { theme });
-
-  // Apply theme directly to the document (works after page load)
-  await page.evaluate((themeName) => {
-    const root = document.documentElement;
-    const body = document.body;
-
-    // All possible theme classes
-    const allThemes = [
-      'dark', 'miami', 'tron', 'atari2600', 'monochromeGreen',
-      '8bitClassic', '16bitSnes', 'synthwave84', 'tokyoNight',
-      'dracula', 'cyberpunk', 'matrix'
-    ];
-
-    // Remove all theme classes
-    allThemes.forEach(t => {
-      root.classList.remove(t);
-      body.classList.remove(`theme-${t}`);
-      root.classList.remove(`theme-${t}`);
-    });
-
-    // Apply new theme
-    root.setAttribute('data-theme', themeName);
-    root.classList.add(themeName);
-    body.classList.add(`theme-${themeName}`);
-
-    // Save to localStorage
-    try {
-      localStorage.setItem('weather-edu-theme', themeName);
-      localStorage.setItem('weather-theme', themeName);
-    } catch (e) {
-      // Ignore localStorage errors
-    }
-
-    // Force style recalculation
-    const display = root.style.display;
-    root.style.display = 'none';
-    root.offsetHeight; // Trigger reflow
-    root.style.display = display;
-
-    // Also dispatch a storage event to notify theme provider if it's listening
-    try {
-      window.dispatchEvent(new StorageEvent('storage', {
-        key: 'weather-edu-theme',
-        newValue: themeName,
-        storageArea: localStorage
-      }));
-    } catch (e) {
-      // Ignore if StorageEvent not supported
-    }
-  }, theme);
-
-  // Wait for theme to be applied and any theme provider effects to complete
-  await page.waitForTimeout(300);
-
-  // Verify theme was applied (retry if needed)
-  let attempts = 0;
-  while (attempts < 3) {
-    const currentTheme = await getCurrentTheme(page);
-    if (currentTheme === theme) {
-      break;
-    }
-    // Re-apply if theme wasn't set correctly
-    await page.evaluate((themeName) => {
-      document.documentElement.setAttribute('data-theme', themeName);
-      document.documentElement.classList.add(themeName);
-      document.body.classList.add(`theme-${themeName}`);
-    }, theme);
-    await page.waitForTimeout(100);
-    attempts++;
-  }
-}
-
-export async function getCurrentTheme(page: Page): Promise<string> {
-  return await page.evaluate(() => {
-    // Check data-theme attribute first (most reliable)
-    const dataTheme = document.documentElement.getAttribute('data-theme');
-    if (dataTheme) return dataTheme;
-
-    // Check localStorage
-    const storedTheme = localStorage.getItem('weather-edu-theme') ||
-      localStorage.getItem('weather-theme');
-    if (storedTheme) return storedTheme;
-
-    // Check body classes
-    const bodyClasses = document.body.className;
-    const themeMatch = bodyClasses.match(/theme-(\w+)/);
-    if (themeMatch) return themeMatch[1];
-
-    // Default fallback
-    return 'dark';
-  });
-}
-
 // ═══════════════════════════════════════════════════════════
 //   RADAR MAP HELPERS
 //   ═══════════════════════════════════════════════════════════
@@ -726,9 +555,14 @@ const transparentPng = Buffer.from(
 );
 
 /** Deterministic stubs for the home hub discovery row (alerts, SPC, news, stargazer). */
-export async function stubHomeHubApis(page: Page): Promise<void> {
+export async function stubHomeHubApis(page: Page, { warnings = true } = {}): Promise<void> {
   await page.route('**/api/weather/alerts**', (route) => {
     const url = new URL(route.request().url());
+    if (!warnings) {
+      return route.fulfill({ json: url.searchParams.get('detail') === '1'
+        ? { alerts: [], total: 0 }
+        : { type: 'FeatureCollection', features: [] } });
+    }
     if (url.searchParams.get('detail') === '1') {
       return route.fulfill({
         status: 200,
@@ -966,141 +800,10 @@ export async function navigateToRadarPage(page: Page, location = 'New York, US')
   await page.goto(`/radar?location=${encodeURIComponent(location)}`, { waitUntil: 'domcontentloaded' });
 }
 
-export async function navigateToMapPage(page: Page): Promise<void> {
-  await navigateToRadarPage(page);
-}
-
 export async function waitForRadarToLoad(page: Page): Promise<void> {
   const radarContainer = page.locator('[data-radar-container]').first();
   await expect(radarContainer).toBeVisible({ timeout: 20000 });
   await expect(radarContainer.locator('.ol-viewport')).toBeVisible({ timeout: 20000 });
-}
-
-export async function checkRadarVisibility(page: Page): Promise<boolean> {
-  // Try to find radar container with multiple selectors
-  const selectors = [
-    '[data-radar-container]',
-    '[class*="map"]',
-    '[class*="Map"]',
-    '[class*="radar"]',
-    '[class*="Radar"]',
-  ];
-
-  let radarContainer = null;
-  for (const selector of selectors) {
-    const element = page.locator(selector).first();
-    const count = await element.count();
-    if (count > 0) {
-      radarContainer = element;
-      break;
-    }
-  }
-
-  if (!radarContainer) {
-    // No radar container found at all
-    return false;
-  }
-
-  // Check if element is visible
-  const isVisible = await radarContainer.isVisible().catch(() => false);
-  if (!isVisible) {
-    return false;
-  }
-
-  // Check if radar container has proper styling and is not obscured
-  const visibility = await radarContainer.evaluate((el) => {
-    const style = window.getComputedStyle(el);
-    const zIndex = style.zIndex;
-    const backdropFilter = style.backdropFilter;
-    const opacity = style.opacity;
-    const display = style.display;
-    const visibility = style.visibility;
-    const height = style.height;
-    const width = style.width;
-
-    // Element is visible if:
-    // 1. z-index is high enough OR auto (which means it's in normal flow)
-    // 2. backdrop-filter is none (not obscured by theme overlays)
-    // 3. opacity > 0
-    // 4. display !== 'none'
-    // 5. visibility !== 'hidden'
-    // 6. Has dimensions (height and width > 0)
-    const hasGoodZIndex = zIndex === 'auto' || parseInt(zIndex) >= 10000 || zIndex === '';
-    const hasNoBackdropFilter = backdropFilter === 'none' || backdropFilter === '';
-    const isOpaque = parseFloat(opacity) > 0;
-    const isDisplayed = display !== 'none';
-    const isVisible = visibility !== 'hidden';
-    const hasDimensions = parseFloat(height) > 0 && parseFloat(width) > 0;
-
-    return hasGoodZIndex && hasNoBackdropFilter && isOpaque && isDisplayed && isVisible && hasDimensions;
-  });
-
-  return visibility;
-}
-
-// ═══════════════════════════════════════════════════════════
-//   PROFILE HELPERS
-//   ═══════════════════════════════════════════════════════════
-
-export async function navigateToProfile(page: Page): Promise<void> {
-  // Note: setupMockAuth() MUST be called BEFORE calling this function
-  // It should be called in beforeEach or before navigation
-
-  // Avoid networkidle — dev server / analytics keep connections open in CI and starve the test
-  await page.goto('/profile', { waitUntil: 'domcontentloaded' });
-
-  // Wait for any redirects or auth checks to complete
-  await page.waitForTimeout(500);
-
-  // Check if redirected to login
-  const url = page.url();
-  if (url.includes('/auth/login')) {
-    // Wait a bit more for auth context to initialize
-    await page.waitForTimeout(1000);
-    const finalUrl = page.url();
-
-    if (finalUrl.includes('/auth/login')) {
-      // Still on login page - this indicates auth mocking failed
-      throw new Error(
-        'Profile page redirected to login - authentication not properly mocked.\n' +
-        `Final URL: ${finalUrl}\n` +
-        'Make sure setupMockAuth() is called in beforeEach BEFORE calling navigateToProfile().'
-      );
-    }
-  }
-
-  // Wait for profile UI (mounted + not stuck on middleware login)
-  await expect(page.getByTestId('profile-edit-button')).toBeVisible({ timeout: 20000 });
-}
-
-export async function fillProfileForm(page: Page, fields: { username?: string; fullName?: string; defaultLocation?: string }): Promise<void> {
-  if (fields.username) {
-    const usernameInput = page.locator('input[name="username"], input[placeholder*="username" i]').first();
-    if (await usernameInput.count() > 0) {
-      await usernameInput.fill(fields.username);
-    }
-  }
-
-  if (fields.fullName) {
-    const fullNameInput = page.locator('input[name="fullName"], input[name="full_name"], input[placeholder*="full name" i]').first();
-    if (await fullNameInput.count() > 0) {
-      await fullNameInput.fill(fields.fullName);
-    }
-  }
-
-  if (fields.defaultLocation) {
-    const locationInput = page.locator('input[name="defaultLocation"], input[name="default_location"], input[placeholder*="location" i]').first();
-    if (await locationInput.count() > 0) {
-      await locationInput.fill(fields.defaultLocation);
-    }
-  }
-}
-
-export async function saveProfile(page: Page): Promise<void> {
-  const saveButton = page.locator('button').filter({ hasText: /save/i }).first();
-  await saveButton.click();
-  // Wait for save to complete
-  await page.waitForTimeout(500);
 }
 
 // ═══════════════════════════════════════════════════════════

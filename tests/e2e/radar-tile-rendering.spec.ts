@@ -55,6 +55,13 @@ test.describe('Radar precipitation rendering and recovery', () => {
   test('shares a panned view without moving the selected place or losing a paused rain-only frame', async ({ page }) => {
     await page.goto('/radar?lat=37.779&lon=-121.978&label=San+Ramon&layers=precip&frame=4')
     await waitForRadarToLoad(page)
+    // The dock resizes as the active frame loads. OpenLayers changes its
+    // padding then, which can interrupt an in-progress zoom animation.
+    const waitForFrame = async () => {
+      await expect(page.getByTestId('radar-player-dock').locator('time')).toBeVisible()
+      await page.evaluate(() => document.fonts.ready.then(() => undefined))
+    }
+    await waitForFrame()
     const params = () => new URL(page.url()).searchParams
     await expect.poll(() => Number(params().get('zoom'))).toBeGreaterThan(9)
     const localZoom = Number(params().get('zoom'))
@@ -71,6 +78,7 @@ test.describe('Radar precipitation rendering and recovery', () => {
     const zoom = params().get('zoom')
     await page.reload()
     await waitForRadarToLoad(page)
+    await waitForFrame()
     await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible()
     expect(params().get('lat')).toBe('37.779')
     expect(params().get('center')).toBe(center)
