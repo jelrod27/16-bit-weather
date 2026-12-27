@@ -22,7 +22,6 @@ import {
   HOMEPAGE_OG_TITLE,
   HOMEPAGE_TITLE,
 } from "@/lib/seo/homepage"
-// PERFORMANCE: Analytics lazy loaded via client component wrapper
 import AnalyticsWrapper from "@/components/analytics-wrapper"
 import AppThemeProvider from "@/app/providers/ThemeProvider"
 import { DEFAULT_THEME, THEME_LIST } from "@/lib/theme-config"
@@ -30,9 +29,7 @@ import { LocationProvider } from "@/components/location-context"
 import { AuthProvider } from "@/lib/auth"
 import { Toaster } from "@/components/ui/toaster"
 import ErrorBoundaryWrapper from "@/components/error-boundary"
-// AuthDebug removed — dev-only panel was cluttering the UI
 
-// PERFORMANCE: Use next/font for non-blocking font loading
 // Preload only the reading face. Retro and technical fonts load when used.
 const ibmPlexSans = IBM_Plex_Sans({
   subsets: ["latin"],

@@ -37,7 +37,6 @@ export const signUp = async ({ email, password, captchaToken }: SignUpData): Pro
   }
 }
 
-// Sign in existing user
 export const signIn = async ({ email, password, captchaToken }: SignInData): Promise<AuthResponse> => {
   const { data, error } = await supabase.auth.signInWithPassword({
     email,
@@ -75,7 +74,6 @@ export const signInWithMagicLink = async (
   return { data, error }
 }
 
-// Sign in with OAuth providers
 export const signInWithProvider = async (
   provider: 'google' | 'github',
   options?: { redirectTo?: string }
@@ -92,7 +90,6 @@ export const signInWithProvider = async (
     provider,
     options: {
       redirectTo: callbackUrl.toString(),
-      // Skip confirmation for better UX
       skipBrowserRedirect: false,
     }
   })

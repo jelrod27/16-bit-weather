@@ -1,7 +1,3 @@
-/**
- * Unit tests for weather geocoding functions
- */
-
 import { parseLocationInput, geocodeLocation, reverseGeocodeLocation } from '@/lib/weather/weather-geocoding';
 
 const originalFetch = global.fetch;
@@ -63,13 +59,10 @@ describe('Location Parsing', () => {
     });
 
     it('should still parse digit-bearing postal codes as zip', () => {
-      // US ZIP+4
       expect(parseLocationInput('10001-1234').type).toBe('zip');
-      // UK postcode
       const uk = parseLocationInput('SW1A 1AA');
       expect(uk.type).toBe('zip');
       expect(uk.country).toBe('GB');
-      // Canada postal code
       const ca = parseLocationInput('M5V 3A8');
       expect(ca.type).toBe('zip');
       expect(ca.country).toBe('CA');

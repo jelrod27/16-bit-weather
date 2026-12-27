@@ -1,8 +1,3 @@
-/**
- * Unit tests for LocationCard component — detailed-weather fetch behaviour.
- */
-
-import React from 'react'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import type { SavedLocation } from '@/lib/supabase/types'
 

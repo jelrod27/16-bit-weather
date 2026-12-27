@@ -4,7 +4,6 @@
 title = "16-bit-weather secret scanning rules"
 
 [extend]
-# Use the default gitleaks rules as a base
 useDefault = true
 
 # Custom rules for project-specific secrets

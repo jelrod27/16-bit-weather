@@ -1,8 +1,3 @@
-/**
- * 16-Bit Weather Platform
- * Weather systems educational content for app/weather-systems
- */
-
 export type WeatherSystemData = {
   id: number;
   name: string;
@@ -20,7 +15,6 @@ export type WeatherSystemData = {
   description16bit: string;
   emoji: string;
   rarity: 'common' | 'uncommon' | 'rare' | 'boss-level' | 'elite-tier';
-  // Additional optional properties
   slope?: string;
   precipitationType?: string;
   diameter?: string;
@@ -32,7 +26,6 @@ export type WeatherSystemData = {
   notableEvent?: string;
 };
 
-// Weather Systems Database - Comprehensive 16 systems
 export const weatherSystemsDatabase: WeatherSystemData[] = [
   // PRESSURE SYSTEMS
   {

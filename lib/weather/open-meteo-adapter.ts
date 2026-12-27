@@ -267,7 +267,6 @@ export async function buildWeatherDataFromOpenMeteo(
     } catch { console.warn('[forecast] Optional Moon calculation unavailable'); }
   }
 
-  // Build 7-day forecast
   const forecastDays: WeatherData['forecast'] = [];
   if (daily?.time) {
     const weekday = new Intl.DateTimeFormat('en-US', { weekday: 'long' });
@@ -306,7 +305,6 @@ export async function buildWeatherDataFromOpenMeteo(
           visibility: undefined,
           uvIndex: roundAvailable(daily.uv_index_max?.[i]),
         },
-        hourlyForecast: [],
       });
     }
   }
@@ -368,7 +366,6 @@ export async function buildWeatherDataFromOpenMeteo(
 }
 
 function buildHourlyWindow(forecast: OpenMeteoForecastResponse) {
-  // Build hourly forecast (48 hours forward from now) from Open-Meteo hourly arrays
   // Open-Meteo returns hourly data starting at midnight — find the current hour first
   const hourlyForecast: WeatherData['hourlyForecast'] = [];
   const hourly = forecast.hourly;
@@ -384,7 +381,6 @@ function buildHourlyWindow(forecast: OpenMeteoForecastResponse) {
     // utc_offset_seconds from the same response instead.
     const utcOffsetSeconds = forecast.utc_offset_seconds ?? 0;
 
-    // Find the first hourly entry at or after the current time
     for (let i = 0; i < hourly.time.length; i++) {
       if (openMeteoLocalTimeToEpoch(hourly.time[i], utcOffsetSeconds) >= nowMs - 30 * 60 * 1000) {
         startIdx = i;

@@ -1,7 +1,3 @@
-/**
- * Unit tests for SPC Convective Outlook Service
- */
-
 import { getSPCOutlookUrl, RISK_LABELS, RISK_ORDER, OUTLOOK_TYPE_LABELS, fetchSPCOutlook } from '@/lib/services/spc-outlook-service';
 
 const mockFetch = jest.fn();

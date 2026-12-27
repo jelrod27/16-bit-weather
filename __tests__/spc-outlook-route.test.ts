@@ -1,7 +1,3 @@
-/**
- * Unit tests for SPC Outlook API Route
- */
-
 jest.mock('next/server', () => ({
   NextRequest: class MockNextRequest {
     url: string;

@@ -1,7 +1,3 @@
-/**
- * Tests for Stargazer Score Algorithm
- */
-
 import {
   cloudScore,
   moonScore,
@@ -218,7 +214,6 @@ describe('Stargazer Score Algorithm', () => {
     });
   });
 
-  // Integration scenarios
   describe('real-world scenarios', () => {
     it('perfect night: clear, new moon, excellent seeing', () => {
       const cloud = cloudScore(0);

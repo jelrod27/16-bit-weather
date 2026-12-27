@@ -79,13 +79,10 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const cameraParam = searchParams.get('camera') as 'c2' | 'c3' | null;
     const frameParam = searchParams.get('frames');
     const parsedFrames = frameParam ? parseInt(frameParam, 10) : 12;
-    // Guard against NaN - use default if parseInt fails
     const frameCount = Number.isFinite(parsedFrames) ? parsedFrames : 12;
 
-    // Validate camera parameter, default to c2
     const camera: 'c2' | 'c3' = cameraParam === 'c3' ? 'c3' : 'c2';
 
-    // Limit frame count to reasonable range
     const safeFrameCount = Math.min(Math.max(frameCount, 6), 24);
 
     // Fetch actual exposures listed by NOAA; never extrapolate a cadence.
@@ -118,7 +115,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const cameraParam = request.nextUrl.searchParams.get('camera');
     const camera: 'c2' | 'c3' = cameraParam === 'c3' ? 'c3' : 'c2';
 
-    // Return error response with fallback data
     const errorResponse: CoronagraphApiResponse = {
       success: false,
       data: {

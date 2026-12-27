@@ -123,13 +123,9 @@ export const weatherSessionCache = {
 
   clearLastDisplayed(): void {
     lastHourly = null
-    try {
-      safeStorage.removeItem(LAST_LOCATION_KEY)
-      safeStorage.removeItem(LAST_WEATHER_KEY)
-      safeStorage.removeItem(LAST_WEATHER_TS_KEY)
-    } catch (error) {
-      console.warn('[weather-session-cache] Failed to clear last displayed:', error)
-    }
+    safeStorage.removeItem(LAST_LOCATION_KEY)
+    safeStorage.removeItem(LAST_WEATHER_KEY)
+    safeStorage.removeItem(LAST_WEATHER_TS_KEY)
   },
 
   addSearch(searchTerm: string, weatherData: WeatherData, unitSystem: string): void {

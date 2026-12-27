@@ -1,9 +1,3 @@
-/**
- * Smoke tests for the Navigation component.
- * Covers: header location formatting, mobile menu toggle, and no-location render.
- */
-
-import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 
 // All mocks must be declared before the component import.
@@ -57,10 +51,7 @@ describe('Navigation', () => {
       />
     );
 
-    // Desktop header renders "San Ramon, CA" as text node
     expect(screen.getAllByText(/San Ramon, CA/).length).toBeGreaterThan(0);
-    // Temperature is Math.round(72.6) = 73, weatherUnit '°F' → 'F' suffix.
-    // The span renders "73", "°", "F" as separate text nodes, so query for the span's text content.
     expect(screen.getAllByText(/73/).length).toBeGreaterThan(0);
   });
 
@@ -73,19 +64,15 @@ describe('Navigation', () => {
       />
     );
 
-    // Mobile menu is closed initially
     expect(
       screen.queryByRole('navigation', { name: /Mobile navigation/i })
     ).toBeNull();
 
-    // Open it
     fireEvent.click(screen.getByLabelText('Toggle navigation menu'));
     const mobileMenu = screen.getByRole('navigation', { name: /Mobile navigation/i });
     expect(mobileMenu).toBeDefined();
-    // The mobile menu lists all nav items; HOME appears in both desktop and mobile, so use getAllByText
     expect(screen.getAllByText('HOME').length).toBeGreaterThan(0);
 
-    // Close it again
     fireEvent.click(screen.getByLabelText('Toggle navigation menu'));
     expect(
       screen.queryByRole('navigation', { name: /Mobile navigation/i })

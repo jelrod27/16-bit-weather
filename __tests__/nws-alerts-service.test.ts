@@ -1,7 +1,3 @@
-/**
- * Unit tests for NWS Alerts Service and Weather Intensity Score (WIS)
- */
-
 import {
   calculateWIS,
   fetchAlertCounts,

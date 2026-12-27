@@ -10,7 +10,6 @@
 
 'use client';
 
-import React from 'react';
 import { viewlineFor } from '@/lib/space-weather/kp-scale';
 import { cn } from '@/lib/utils';
 import { themeTokens } from '@/lib/theme-tokens';
@@ -56,12 +55,9 @@ export default function CommandCenterTab({
 
   return (
     <div className={cn('space-y-4', themeClasses.background)}>
-      {/* Main layout: 2-column on desktop, stacked on mobile */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Sun Image - left column on desktop */}
         <SunImageViewer />
 
-        {/* Current Conditions - right column on desktop */}
         <Card className={cn('container-primary', themeClasses.background)}>
           <CardContent className="p-4">
             <div className={cn('text-sm font-mono font-bold uppercase mb-3', themeClasses.headerText)}>
@@ -107,7 +103,6 @@ export default function CommandCenterTab({
                 <div className="text-2xl font-bold font-mono text-[var(--sw-purple)]">
                   {xrayFlux?.current?.classNumber
                     ?? xrayFlux?.current?.flareClass
-                    ?? xrayFlux?.current?.classification
                     ?? '--'}
                 </div>
                 <div className={cn('text-xs font-mono uppercase', themeClasses.text)}>
@@ -134,7 +129,6 @@ export default function CommandCenterTab({
         </CardContent>
       </Card>
 
-      {/* Compact NOAA Scales */}
       <CompactScales data={scales} />
     </div>
   );

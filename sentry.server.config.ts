@@ -14,13 +14,11 @@ if (sentryDsn && isValidSentryDsn(sentryDsn)) {
     // Lower sample rate in production to reduce costs
     tracesSampleRate: process.env.NODE_ENV === 'production' ? 0.1 : 1.0,
     
-    // Only enable debug in development
     debug: process.env.NODE_ENV === 'development',
 
     environment: process.env.VERCEL_ENV || process.env.NODE_ENV || 'development',
     
     beforeSend(event) {
-      // Only log in development
       if (process.env.NODE_ENV === 'development') {
         console.log('Sentry server event captured:', event);
       }

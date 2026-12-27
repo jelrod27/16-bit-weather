@@ -1,12 +1,4 @@
-/**
- * Unit tests for PreferencesPanel (dashboard)
- */
-
-import React from 'react'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
-
-// AI personality selector was removed alongside the chat feature in Phase 4.
-// The PreferencesPanel no longer renders or imports it.
 
 jest.mock('@/lib/auth', () => {
   const STABLE_USER = { id: 'user-1' }
@@ -75,7 +67,6 @@ describe('PreferencesPanel', () => {
 
     render(<PreferencesPanel locations={[]} />)
 
-    // Flip to Celsius
     const radios = screen.getAllByRole('radio')
     const celsiusButton = radios.find((el) => el.textContent?.includes('°C'))!
     expect(celsiusButton).toBeDefined()

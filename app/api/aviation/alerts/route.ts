@@ -8,8 +8,6 @@
  * Parsing, fetch timeouts, and transient-abort handling all live in
  * lib/services/aviation-noaa-service so this HTTP route and the server-side
  * callers (airport-misery, trip-score) share one hardened implementation.
- * Previously this route carried its own copy of the parsing, including an
- * un-hardened mapSeverity that threw on non-string NOAA values.
  */
 
 import type { NextRequest } from 'next/server';

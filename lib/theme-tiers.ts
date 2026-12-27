@@ -1,8 +1,3 @@
-/**
- * 16-Bit Weather Platform - Theme Tiers System
- * Implements freemium strategy for theme access
- */
-
 export interface ThemeConfig {
   id: string
   name: string
@@ -10,7 +5,6 @@ export interface ThemeConfig {
   description: string
   tier: 'free' | 'premium'
   category: 'basic' | 'retro' | 'seasonal' | 'special'
-  previewImage?: string
   colors: {
     primary: string
     background: string
@@ -26,7 +20,6 @@ export interface ThemeConfig {
  * theme they get. If you change a palette in theme.css, change it here too.
  */
 export const THEME_CONFIGS: ThemeConfig[] = [
-  // FREE TIER - Available to everyone
   {
     id: 'clear-sky', name: 'clear-sky', displayName: 'Clear Sky',
     description: 'Cool blue-white surfaces, navy text, and cobalt accents',
@@ -115,7 +108,6 @@ export const THEME_CONFIGS: ThemeConfig[] = [
   }
 ]
 
-// Helper functions
 export const isPremiumTheme = (themeId: string): boolean => {
   const theme = THEME_CONFIGS.find(t => t.id === themeId)
   return theme?.tier === 'premium' || false
@@ -133,6 +125,5 @@ export const getThemeConfig = (themeId: string): ThemeConfig | undefined => {
   return THEME_CONFIGS.find(theme => theme.id === themeId)
 }
 
-// Preview settings
 export const THEME_PREVIEW_DURATION = 30000 // 30 seconds
 export const THEME_PREVIEW_WARNING_TIME = 25000 // Warning at 25 seconds

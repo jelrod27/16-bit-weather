@@ -35,7 +35,6 @@ export default function TropicalPage(): React.JSX.Element {
           />
         </div>
 
-        {/* NHC Graphics Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {TROPICAL_GRAPHICS.map((graphic) => (
             <TropicalGraphic key={graphic.title} graphic={graphic} sourceTime={
@@ -46,7 +45,6 @@ export default function TropicalPage(): React.JSX.Element {
           ))}
         </div>
 
-        {/* Info */}
         <div className="border border-border rounded-lg p-6 bg-card/30 text-center">
           <p className="font-mono text-sm text-muted-foreground">
             Data sourced from the{' '}

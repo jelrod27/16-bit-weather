@@ -71,7 +71,6 @@ function MonthlyRanges({ highs, lows, location, unit }: {
 
 /**
  * Climate / SEO reading for curated city pages.
- * Priority cities render expanded so monthly averages stay in the initial HTML.
  */
 export default function CityClimateGuide({
   fullLocation,

@@ -1,6 +1,3 @@
-// Dashboard-specific weather data fetching
-// Simplified version of weather-api.ts for location cards
-
 export interface DashboardWeatherData {
   temperature: number
   description: string
@@ -67,7 +64,5 @@ export function getTemperatureColor(temp: number): string {
   if (temp >= 70) return 'text-terminal-accent-warning'
   if (temp >= 60) return 'text-terminal-accent-success'
   if (temp >= 50) return 'text-terminal-accent-info'
-  if (temp >= 40) return 'text-terminal-weather-cold'
-  if (temp >= 32) return 'text-terminal-weather-cold'
   return 'text-terminal-weather-cold'
 }

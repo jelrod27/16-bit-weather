@@ -37,11 +37,9 @@ describe('pickCloser', () => {
   });
 
   it('never returns "Bottom Line"', () => {
-    const seen = new Set<string>();
     for (let day = 0; day < 8; day++) {
       const date = new Date(Date.UTC(2026, 0, 1 + day, 12, 0, 0));
       const c = pickCloser(date);
-      seen.add(c.header ?? 'null');
       expect(c.header).not.toBe('Bottom Line');
     }
   });

@@ -62,7 +62,6 @@ export function CurrentConditions({ weather, theme, precipitation }: CurrentCond
     <h2 className="forecast-title mb-2">Current conditions</h2>
     <div className="condition-grid grid grid-cols-1 gap-4 sm:auto-rows-fr sm:grid-cols-2 xl:grid-cols-4">
 
-        {/* UV Index */}
         <Card className={METRIC_CARD}>
           <MetricInfoTooltip metricId="uv-index" />
           <CardHeader className="metric-heading p-0">
@@ -92,7 +91,6 @@ export function CurrentConditions({ weather, theme, precipitation }: CurrentCond
           </CardContent>
         </Card>
 
-        {/* Feels Like */}
         <Card className={METRIC_CARD}>
           <MetricInfoTooltip metricId="feels-like" />
           <CardHeader className="metric-heading p-0">
@@ -126,7 +124,6 @@ export function CurrentConditions({ weather, theme, precipitation }: CurrentCond
           </CardContent>
         </Card>
 
-        {/* Humidity */}
         <Card className={METRIC_CARD}>
           <MetricInfoTooltip metricId="humidity" />
           <CardHeader className="metric-heading p-0">
@@ -155,7 +152,6 @@ export function CurrentConditions({ weather, theme, precipitation }: CurrentCond
           </CardContent>
         </Card>
 
-        {/* Pressure */}
         <Card className={METRIC_CARD}>
           <MetricInfoTooltip metricId="pressure" />
           <CardHeader className="metric-heading p-0">
@@ -178,7 +174,6 @@ export function CurrentConditions({ weather, theme, precipitation }: CurrentCond
           </CardContent>
         </Card>
 
-        {/* Wind */}
         <Card className={METRIC_CARD}>
           <MetricInfoTooltip metricId="wind" />
           <CardHeader className="metric-heading p-0">
@@ -210,7 +205,6 @@ export function CurrentConditions({ weather, theme, precipitation }: CurrentCond
           </CardContent>
         </Card>
 
-        {/* Precipitation */}
         <Card className={METRIC_CARD}>
           <MetricInfoTooltip metricId="precipitation" />
           <CardHeader className="metric-heading p-0">
@@ -229,7 +223,6 @@ export function CurrentConditions({ weather, theme, precipitation }: CurrentCond
           </CardContent>
         </Card>
 
-        {/* Visibility */}
         <Card className={METRIC_CARD}>
           <MetricInfoTooltip metricId="visibility" />
           <CardHeader className="metric-heading p-0">
@@ -254,7 +247,6 @@ export function CurrentConditions({ weather, theme, precipitation }: CurrentCond
           </CardContent>
         </Card>
 
-        {/* Pollen */}
         <Card className={METRIC_CARD}>
           <MetricInfoTooltip metricId="pollen" />
           <CardHeader className="metric-heading p-0">

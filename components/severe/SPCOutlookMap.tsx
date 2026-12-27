@@ -1,10 +1,6 @@
 'use client';
 
 /**
- * SPC Convective Outlook Map
- *
- * Renders SPC outlook GeoJSON polygons on an OpenLayers map.
- * Shows categorical, tornado, hail, and wind risk areas.
  * Handles empty geometries (no risk) gracefully via server-side filtering.
  */
 

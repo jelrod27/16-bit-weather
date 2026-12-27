@@ -54,7 +54,6 @@ export async function POST(request: NextRequest) {
       }
       const v = parsed.data
 
-      // Get auth header from request
       const authHeader = request.headers.get('authorization')
 
       if (!authHeader) {
@@ -108,7 +107,6 @@ export async function POST(request: NextRequest) {
         notes: v.notes ?? null,
       }
 
-      // Check if location already exists for this user
       const { data: existingLocations, error: checkError } = await authClient
         .from('saved_locations')
         .select('id')
@@ -172,7 +170,6 @@ export async function POST(request: NextRequest) {
 export async function GET(request: NextRequest) {
   return withApiRoute(request, async () => {
     try {
-      // Get auth header from request
       const authHeader = request.headers.get('authorization')
 
       if (!authHeader) {

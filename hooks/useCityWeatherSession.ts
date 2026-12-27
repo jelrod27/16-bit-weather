@@ -60,7 +60,6 @@ export function useCityWeatherSession(seed: string, catalogLocation?: GeocodedLo
   const retry = useCallback(() => {
     void loadQuery(seed, {
       catalogLocation,
-      bypassRateLimit: true,
       toastOnError: false,
       // Keep the route seed in the search bar (e.g. "San Ramon, CA").
       // Overwriting with the API-resolved bare city name dropped state/country

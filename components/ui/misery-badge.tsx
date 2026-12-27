@@ -1,11 +1,9 @@
 /**
  * MiseryBadge - shared visual badge for the unified 0–100 misery score.
- * Used on the airport board, trip score card, and corridor list.
  */
 
 'use client';
 
-import React from 'react';
 import { cn } from '@/lib/utils';
 import {
   MISERY_LEVEL_DESCRIPTIONS,

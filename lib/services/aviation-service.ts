@@ -3,8 +3,6 @@
  *
  * Copyright (C) 2025 16-Bit Weather
  * Licensed under Fair Source License, Version 0.9
- *
- * Fetches and formats aviation weather data for AI context injection
  */
 
 export interface AviationAlert {

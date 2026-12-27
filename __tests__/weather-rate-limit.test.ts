@@ -1,8 +1,3 @@
-/**
- * Unit tests for lib/weather-rate-limit.ts
- * Seeds localStorage directly (same technique as the referee suite).
- */
-
 import { checkRateLimit, recordRateLimitedRequest, MAX_REQUESTS_PER_HOUR } from '@/lib/weather-rate-limit'
 
 const RATE_LIMIT_KEY = 'weather-app-rate-limit'
@@ -51,7 +46,6 @@ describe('checkRateLimit', () => {
     })
 
     it('resets the window and allows requests after 1 hour', () => {
-        // All requests are older than 1 hour
         const now = Date.now()
         const oldTs = now - ONE_HOUR_MS - 1000
         const data = {

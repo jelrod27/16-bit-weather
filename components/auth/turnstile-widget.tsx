@@ -38,9 +38,6 @@ interface TurnstileWidgetProps {
 }
 
 function ensureScript(): Promise<void> {
-  if (typeof window === 'undefined') {
-    return Promise.reject(new Error('Turnstile requires a browser environment'))
-  }
   if (window.turnstile) {
     return Promise.resolve()
   }
@@ -78,11 +75,6 @@ function ensureScript(): Promise<void> {
         reject(new Error('Timed out loading Turnstile script'))
       })
     }, SCRIPT_LOAD_TIMEOUT_MS)
-
-    // Script may already be loaded (or failed) before listeners attached.
-    if (window.turnstile) {
-      settle(() => resolve())
-    }
   })
 }
 

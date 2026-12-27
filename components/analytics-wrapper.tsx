@@ -2,7 +2,6 @@
 
 /**
  * PERFORMANCE: Lazy load analytics to reduce initial bundle size
- * Analytics are deferred until after the main content has loaded
  */
 
 import { useEffect } from 'react'

@@ -60,7 +60,6 @@ export default function QuakeWorldMap({ quakes, className }: QuakeWorldMapProps)
     [quakes, selectedId],
   );
 
-  // Dismiss popover on outside click and Escape.
   useEffect(() => {
     if (!selectedId) return;
     const onDown = (e: MouseEvent) => {
@@ -85,11 +84,9 @@ export default function QuakeWorldMap({ quakes, className }: QuakeWorldMapProps)
   }, [quakes, selectedId]);
 
   const handleDotActivate = useCallback((q: ClientEarthquake) => {
-    if (q.magnitude < INTERACTIVE_MIN_MAGNITUDE) return;
     setSelectedId((prev) => (prev === q.id ? null : q.id));
   }, []);
 
-  // Graticule at 30° intervals.
   const lonLines = [-150, -120, -90, -60, -30, 0, 30, 60, 90, 120, 150];
   const latLines = [-60, -30, 0, 30, 60];
 
@@ -122,7 +119,6 @@ export default function QuakeWorldMap({ quakes, className }: QuakeWorldMapProps)
         role="img"
         aria-label={`World map showing ${quakes.length} recent earthquake${quakes.length === 1 ? '' : 's'}. Magnitude ${INTERACTIVE_MIN_MAGNITUDE}+ events are clickable.`}
       >
-        {/* Continents */}
         <path
           d={WORLD_LAND_PATH}
           fill="currentColor"
@@ -135,7 +131,6 @@ export default function QuakeWorldMap({ quakes, className }: QuakeWorldMapProps)
           aria-hidden="true"
         />
 
-        {/* Graticule */}
         <g
           stroke="currentColor"
           strokeOpacity={0.08}
@@ -165,7 +160,6 @@ export default function QuakeWorldMap({ quakes, className }: QuakeWorldMapProps)
           <line x1={WORLD_MAP_VIEW_W / 2} y1={0} x2={WORLD_MAP_VIEW_W / 2} y2={WORLD_MAP_VIEW_H} />
         </g>
 
-        {/* Quake dots */}
         <g>
           {sorted.map((q) => {
             const { x, y } = project(q.latitude, q.longitude);
@@ -229,7 +223,6 @@ export default function QuakeWorldMap({ quakes, className }: QuakeWorldMapProps)
         </g>
       </svg>
 
-      {/* Legend */}
       <div className="absolute bottom-2 right-2 flex items-center gap-3 rounded bg-black/50 px-2 py-1 font-mono text-[9px] uppercase tracking-widest backdrop-blur-sm">
         <span className="flex items-center gap-1 text-yellow-400">
           <span className="h-2 w-2 rounded-full bg-yellow-400" /> M2.5+
@@ -242,7 +235,6 @@ export default function QuakeWorldMap({ quakes, className }: QuakeWorldMapProps)
         </span>
       </div>
 
-      {/* Info popover for the selected quake */}
       {selected && popoverAnchor && (
         <div
           role="dialog"

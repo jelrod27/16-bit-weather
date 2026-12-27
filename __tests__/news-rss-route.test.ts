@@ -50,10 +50,6 @@ const mockedAggregate = aggregateFeeds as jest.MockedFunction<typeof aggregateFe
 describe('GET /api/news/rss', () => {
   beforeEach(() => {
     jest.clearAllMocks()
-    mockedRateLimit.mockResolvedValue({
-      allowed: true,
-      headers: { 'X-RateLimit-Remaining': '99' },
-    } as Awaited<ReturnType<typeof rateLimitRequest>>)
   })
 
   it('returns the rate-limit response when denied', async () => {
@@ -71,7 +67,6 @@ describe('GET /api/news/rss', () => {
   it('aggregates feeds when rate limit allows', async () => {
     const res = await GET(new NextRequest('http://localhost/api/news/rss'))
     expect(res.status).toBe(200)
-    expect(mockedRateLimit).toHaveBeenCalled()
     expect(mockedRateLimit).toHaveBeenCalledWith(expect.anything(), 'content')
     expect(mockedAggregate).toHaveBeenCalled()
   })

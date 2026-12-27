@@ -6,8 +6,6 @@
  *  - find the nearest waypoint on an interstate corridor to a given point
  *  - match an origin/destination pair to the best US interstate corridor and
  *    return the slice of waypoints that connects them
- *  - compute the great-circle midpoint between two airports for fly-mode
- *    en-route hazard scoring
  */
 
 export interface MatchedCorridor {

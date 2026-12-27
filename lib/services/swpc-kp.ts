@@ -37,14 +37,9 @@ function readKpFromRow(row: unknown): KpSample | null {
 
 /** Drop a leading header row when present (legacy array format). */
 function dataRows(payload: unknown[]): unknown[] {
-  if (payload.length === 0) return [];
   const first = payload[0];
   if (Array.isArray(first) && typeof first[0] === 'string' && /time/i.test(first[0])) {
     return payload.slice(1);
-  }
-  // Object feed has no header row
-  if (first && typeof first === 'object' && !Array.isArray(first) && 'time_tag' in (first as object)) {
-    return payload;
   }
   return payload;
 }

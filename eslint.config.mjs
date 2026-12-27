@@ -39,7 +39,6 @@ export default [
             },
         },
         rules: {
-            // Next.js rules
             ...nextPlugin.configs.recommended.rules,
             ...nextPlugin.configs['core-web-vitals'].rules,
 
@@ -52,11 +51,8 @@ export default [
             'react-hooks/rules-of-hooks': 'error',
             'react-hooks/exhaustive-deps': 'warn',
 
-            // Allow <img> for external images
             '@next/next/no-img-element': 'warn',
 
-            // Prevent debug console.log statements in production code
-            // Allow console.warn and console.error for legitimate logging
             'no-console': ['warn', { allow: ['warn', 'error', 'info'] }],
         },
     },

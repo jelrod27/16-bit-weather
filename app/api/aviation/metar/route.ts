@@ -13,9 +13,6 @@ import {
 import { logRouteError } from '@/lib/error-utils'
 import { withApiRoute } from '@/lib/api/with-api-route'
 
-// Re-export domain types for any leftover route-path imports.
-export type { MetarObservation, MetarResponse } from '@/lib/aviation/metar'
-
 const metarCache = createTtlCache<MetarResponse>({ ttlMs: 10 * 60 * 1000 })
 
 export async function GET(request: NextRequest) {

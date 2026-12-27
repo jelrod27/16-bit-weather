@@ -44,7 +44,6 @@ export interface HourlyForecast {
   humidity?: number;
 }
 
-// Enhanced hourly forecast data with additional details
 export interface EnhancedHourlyForecast {
   dt: number;          // Unix timestamp
   time: string;        // Formatted time (e.g., "2 PM")

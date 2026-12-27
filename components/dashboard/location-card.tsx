@@ -56,7 +56,6 @@ export default function LocationCard({ location, onUpdate }: LocationCardProps) 
   const detailRequestKey = `${location.latitude},${location.longitude},${apiUnits},${windApiUnit},${preferencesReady}`
 
   useEffect(() => {
-    detailRequest.current?.abort()
     setDetailedWeatherData(null)
     setDetailedLoading(false)
     setShowDetailedWeather(false)
@@ -203,7 +202,6 @@ export default function LocationCard({ location, onUpdate }: LocationCardProps) 
             </button>
           </div>
 
-          {/* Action Buttons */}
           <div className="flex items-center gap-2">
             <Button
               variant="outline"
@@ -246,7 +244,6 @@ export default function LocationCard({ location, onUpdate }: LocationCardProps) 
       </CardHeader>
 
       <CardContent>
-        {/* Weather Data */}
         {(error || weather?.stale) && <p role="status" className="mb-2 text-xs font-mono">{weather ? 'Showing older weather. Refresh to check for an update.' : error}</p>}
         {loading && weather && <p role="status" className="text-xs font-mono">Refreshing weather…</p>}
         {weather && <p className="mb-2 text-xs font-mono">Fetched <time dateTime={weather.fetchedAt}>{new Date(weather.fetchedAt).toLocaleString()}</time>{weather.observedAt && <> · Conditions at <time dateTime={weather.observedAt}>{new Date(weather.observedAt).toLocaleString()}</time></>}</p>}
@@ -256,7 +253,6 @@ export default function LocationCard({ location, onUpdate }: LocationCardProps) 
           </div>
         ) : weather ? (
           <div className={`p-4 container-nested ${themeClasses.background}`}>
-            {/* Current Weather */}
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center space-x-4">
                 <div className="text-3xl" aria-hidden="true">
@@ -276,7 +272,6 @@ export default function LocationCard({ location, onUpdate }: LocationCardProps) 
               </div>
             </div>
 
-            {/* Weather Details Grid */}
             <div className="grid grid-cols-2 gap-3 text-center">
               <div className={`p-3 border-0 rounded-sm`}>
                 <Droplets className={`w-4 h-4 mx-auto mb-1 ${themeClasses.mutedText}`} />
@@ -305,7 +300,6 @@ export default function LocationCard({ location, onUpdate }: LocationCardProps) 
               </div>
             </div>
 
-            {/* View Details Button */}
             <div className="mt-4">
               <Button
                 onClick={toggleDetailedView}
@@ -344,7 +338,6 @@ export default function LocationCard({ location, onUpdate }: LocationCardProps) 
           </Link>
         </div>
 
-        {/* Notes */}
         {location.notes && (
           <div className="mt-4 p-3 border-0 rounded-sm bg-white/5">
             <p className={`text-xs font-mono ${themeClasses.mutedText}`}>
@@ -353,7 +346,6 @@ export default function LocationCard({ location, onUpdate }: LocationCardProps) 
           </div>
         )}
 
-        {/* Detailed Weather - Inline Expansion */}
         {showDetailedWeather && (
           <div className={`mt-4 p-4 container-nested ${themeClasses.background} animate-in slide-in-from-top-2 duration-300`}>
             {detailedLoading ? (
@@ -362,7 +354,6 @@ export default function LocationCard({ location, onUpdate }: LocationCardProps) 
               </div>
             ) : detailedWeatherData ? (
               <div className="space-y-4">
-                {/* 5-Day Forecast */}
                 <div>
                   <h4 className={`font-mono font-bold text-sm uppercase tracking-wider mb-3 ${themeClasses.text}`}>
                     5-Day Forecast
@@ -391,7 +382,6 @@ export default function LocationCard({ location, onUpdate }: LocationCardProps) 
                 </div>
 
                 {detailedWeatherData.current.stale && <p role="status" className="text-xs font-mono">Detailed weather could not refresh. Fetched {new Date(detailedWeatherData.current.fetchedAt).toLocaleString()}.</p>}
-                {/* Environmental Data */}
                 <div className="grid grid-cols-2 gap-3">
                   <div className="p-3 container-nested text-center">
                     <Sun className={`w-5 h-5 mx-auto mb-1 ${themeClasses.mutedText}`} />
@@ -416,7 +406,6 @@ export default function LocationCard({ location, onUpdate }: LocationCardProps) 
                   </div>
                 </div>
 
-                {/* Link to Full Weather Page */}
                 <Link href={`/weather/${citySlug}`} className="block w-full">
                   <Button variant="outline" className={`w-full font-mono uppercase tracking-wider border-0 ${themeClasses.text} hover:bg-primary/10`}>
                     <MapPin className="w-4 h-4 inline mr-2" />

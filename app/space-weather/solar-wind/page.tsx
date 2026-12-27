@@ -150,7 +150,6 @@ export default async function SolarWindPage() {
           )
         }
         faqs={FAQS}
-        refreshLabel="every five minutes"
       >
         <p>
           These numbers come from a spacecraft, not a model. NOAA&apos;s real-time solar wind feed

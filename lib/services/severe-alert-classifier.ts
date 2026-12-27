@@ -37,13 +37,6 @@ export function classifySevereAlertTier(alert: NWSAlertDetail): SevereAlertTier 
 
   const event = alert.event.toLowerCase()
 
-  if (
-    event.includes('warning') &&
-    includesAny(event, ['tornado', 'thunderstorm', 'flash flood', 'hurricane', 'typhoon'])
-  ) {
-    return 'high'
-  }
-
   if (event.includes('warning')) {
     return 'high'
   }

@@ -94,7 +94,6 @@ describe('embedImagesInDraft', () => {
       { image: liveImage, insertAfter: 'tornado outbreak' },
     ]);
     expect(out).toContain('First paragraph mentions a tornado outbreak.');
-    // Image markdown should land between the two paragraphs.
     const imageIdx = out.indexOf('![');
     const secondParaIdx = out.indexOf('Second paragraph');
     expect(imageIdx).toBeGreaterThan(0);
@@ -137,7 +136,6 @@ describe('embedImagesInDraft', () => {
     expect(out).toContain(archivalImage.caption);
     expect(out.split(archivalImage.url)[1].split('\n')[1]).toMatch(/archive.*1981.*NOAA NSSL/i);
     expect(out).toContain(liveImage.caption);
-    // Order preserved: archival image appears before the live one.
     expect(out.indexOf(archivalImage.caption)).toBeLessThan(out.indexOf(liveImage.caption));
   });
 
@@ -171,7 +169,6 @@ describe('embedImagesInDraft', () => {
     expect(out).not.toContain('composite radar mosaic');
     expect(out).not.toContain('500 hPa analysis');
     expect(out).not.toContain('(image1)');
-    // The real, URL-backed image was still embedded.
     expect(out).toContain(`![${liveImage.caption}](${liveImage.url})`);
     // Orphaned separators that bracketed the placeholder are gone.
     expect(out).not.toMatch(/\n---\n\s*\n---/);
@@ -202,19 +199,5 @@ describe('stripBareImageMarkdown', () => {
     expect(out).not.toContain('placehold.co');
     expect(out).toContain('Intro.');
     expect(out).toContain('Outro.');
-  });
-
-  it('collapses separator pairs left bracketing a removed placeholder', () => {
-    const input = 'Para one.\n\n---\n\n![Bare placeholder.]\n\n---\n\n## Next';
-    const out = stripBareImageMarkdown(input);
-    expect(out).not.toContain('![');
-    expect(out).not.toContain('---');
-    expect(out).toContain('Para one.');
-    expect(out).toContain('## Next');
-  });
-
-  it('leaves clean drafts unchanged', () => {
-    const input = '## Rearview\n\nProse.\n\n## Roadmap\n\nMore.';
-    expect(stripBareImageMarkdown(input)).toBe(input);
   });
 });

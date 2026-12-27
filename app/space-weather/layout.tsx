@@ -2,7 +2,6 @@ import { connection } from 'next/server'
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  // The root layout's title template appends the brand.
   title: 'Space Weather: Solar Flares & Live Kp Index',
   description:
     'Space weather monitor and solar flare tracker: live Kp index, solar wind, geomagnetic storm alerts, sunspots, X-ray flux and aurora forecast from NOAA SWPC.',

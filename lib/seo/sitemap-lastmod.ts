@@ -1,9 +1,5 @@
 /**
  * Honest sitemap lastmod buckets.
- *
- * Google ignores sitemaps that stamp every URL with `new Date()` on each
- * request. Bucket timestamps so live hubs change hourly, cities weekly, and
- * static education pages monthly.
  */
 
 export function startOfUtcHour(now: Date = new Date()): Date {

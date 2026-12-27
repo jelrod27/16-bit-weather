@@ -19,9 +19,7 @@ afterEach(() => {
 const service = LocationService.getInstance();
 
 function mockFetchByUrl(handlers: Record<string, { ok: boolean; body?: unknown }>) {
-  const calls: string[] = [];
   global.fetch = jest.fn().mockImplementation((url: string) => {
-    calls.push(url);
     for (const [match, response] of Object.entries(handlers)) {
       if (url.includes(match)) {
         return Promise.resolve({
@@ -33,7 +31,6 @@ function mockFetchByUrl(handlers: Record<string, { ok: boolean; body?: unknown }
     }
     return Promise.resolve({ ok: false, status: 404, json: async () => ({}) });
   }) as unknown as typeof fetch;
-  return calls;
 }
 
 describe('getLocationByIP', () => {

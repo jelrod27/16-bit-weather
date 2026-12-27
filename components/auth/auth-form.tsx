@@ -199,7 +199,6 @@ export default function AuthForm({ mode: initialMode, initialError, passwordSign
             </Alert>
           )}
 
-          {/* Primary: Google OAuth */}
           <Button
             onClick={() => handleOAuthSignIn('google')}
             disabled={loading}
@@ -210,7 +209,6 @@ export default function AuthForm({ mode: initialMode, initialError, passwordSign
             Continue with Google
           </Button>
 
-          {/* Divider */}
           <div className="relative">
             <div className="absolute inset-0 flex items-center">
               <Separator className={themeClasses.borderColor} />
@@ -223,7 +221,6 @@ export default function AuthForm({ mode: initialMode, initialError, passwordSign
           </div>
 
           {!showPasswordForm ? (
-            /* Default email path: passwordless magic link */
             <form onSubmit={handleMagicLink} className="space-y-4" data-testid="magic-link-form">
               {emailInput}
 
@@ -241,7 +238,6 @@ export default function AuthForm({ mode: initialMode, initialError, passwordSign
               </Button>
             </form>
           ) : (
-            /* More options: password form */
             <form onSubmit={handlePasswordSubmit} className="space-y-4" data-testid="password-form">
               {emailInput}
 
@@ -314,7 +310,6 @@ export default function AuthForm({ mode: initialMode, initialError, passwordSign
             </form>
           )}
 
-          {/* More options toggle: GitHub + password */}
           <div className="space-y-3">
             {/* Until hydration the browser can switch modes itself. Keep credentials
                 outside this GET form and carry only the validated return path. */}

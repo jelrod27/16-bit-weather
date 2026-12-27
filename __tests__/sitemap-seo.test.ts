@@ -1,9 +1,5 @@
 /** @jest-environment node */
 
-/**
- * SEO tests for sitemap generation and next.config redirect rules.
- */
-
 describe('Sitemap SEO', () => {
   it('next.config should not redirect /sitemap.xml (breaks Next.js built-in sitemap)', async () => {
     const configModule = await import('../next.config.mjs')
@@ -142,8 +138,6 @@ describe('Sitemap SEO', () => {
       )
 
       expect(byPath.get('/')?.toISOString()).toBe(startOfUtcWeek().toISOString())
-      // Only /space-weather stamps live values into its HTML; the other tool
-      // pages are static shells, so they take the monthly bucket.
       expect(byPath.get('/space-weather')?.toISOString()).toBe(startOfUtcHour().toISOString())
       expect(byPath.get('/radar')?.toISOString()).toBe(startOfUtcMonth().toISOString())
       expect(byPath.get('/warnings')?.toISOString()).toBe(startOfUtcMonth().toISOString())

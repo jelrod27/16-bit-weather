@@ -121,7 +121,6 @@ const ForecastPanels = React.memo(function ForecastPanels({
               pollutants={weather.pollutants}
             />
 
-            {/* Moon Phase */}
             <Card className="moon-panel relative flex min-w-0 flex-col border border-border bg-card shadow-sm [overflow-wrap:anywhere]">
               <MetricInfoTooltip metricId="moon-phase" />
               <CardHeader className="px-4 pt-3.5 pb-0">

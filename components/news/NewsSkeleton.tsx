@@ -7,7 +7,6 @@
 
 'use client';
 
-import React from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardHeader, CardContent } from '@/components/ui/card';
 
@@ -40,7 +39,6 @@ export default function NewsSkeleton({ count = 6, variant = 'card' }: NewsSkelet
   );
 }
 
-// Card skeleton
 function NewsCardSkeleton() {
   return (
     <Card className="border-2 overflow-hidden">
@@ -65,7 +63,6 @@ function NewsCardSkeleton() {
   );
 }
 
-// Hero skeleton
 function NewsHeroSkeleton() {
   return (
     <Card className="border-2 overflow-hidden mb-6">
@@ -89,7 +86,6 @@ function NewsHeroSkeleton() {
   );
 }
 
-// Compact skeleton
 function NewsCompactSkeleton() {
   return (
     <div className="flex gap-3 p-3 border-2 rounded">

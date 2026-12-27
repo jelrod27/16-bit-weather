@@ -57,7 +57,6 @@ export default function AlertTicker({ alerts, isLoading = false }: AlertTickerPr
     }
   };
 
-  // Typewriter effect for alerts
   useEffect(() => {
     if (alerts.length === 0 || isLoading) return;
 
@@ -71,14 +70,12 @@ export default function AlertTicker({ alerts, isLoading = false }: AlertTickerPr
 
     const typeInterval = setInterval(() => {
       if (charIndex < fullText.length) {
-        // Type 2 characters at a time for faster display
         setDisplayText(fullText.slice(0, charIndex + 2));
         charIndex += 2;
       } else {
         setIsTyping(false);
         clearInterval(typeInterval);
 
-        // Move to next alert after a pause
         advanceTimeoutRef.current = setTimeout(() => {
           setPosition((currentIndex + 1) % alerts.length);
         }, 4000);
@@ -157,7 +154,6 @@ export default function AlertTicker({ alerts, isLoading = false }: AlertTickerPr
       role="region"
       aria-label="Aviation alerts ticker"
     >
-      {/* Header */}
       <div className="flex items-center justify-between mb-2">
         <div className="flex items-center gap-2">
           <span
@@ -182,13 +178,11 @@ export default function AlertTicker({ alerts, isLoading = false }: AlertTickerPr
         </span>
       </div>
 
-      {/* Ticker Display */}
       <div className="text-sm" style={severityStyles} aria-live="polite">
         {displayText}
         {isTyping && <span className="animate-pulse" aria-hidden="true">_</span>}
       </div>
 
-      {/* Alert Counter */}
       <div className="flex gap-1 mt-2" aria-hidden="true">
         {alerts.map((_, idx) => (
           <div

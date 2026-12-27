@@ -1,7 +1,3 @@
-/**
- * 16-Bit Weather Platform - Category Badge Component
- */
-
 'use client';
 
 import React from 'react';
@@ -39,7 +35,6 @@ export function getCategoryConfig(category: FeedCategory) {
     label: config.shortLabel,
     icon: CATEGORY_ICONS[category],
     colorClass: config.badgeClass,
-    bannerClass: config.bannerClass,
   };
 }
 

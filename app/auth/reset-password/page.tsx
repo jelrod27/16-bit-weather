@@ -48,7 +48,6 @@ export default function ResetPasswordPage() {
   return (
     <div className="min-h-screen flex items-center justify-center px-4">
       <div className={`w-full max-w-md p-8 border-4 ${themeClasses.background} ${themeClasses.borderColor} ${themeClasses.glow}`}>
-        {/* Header */}
         <div className="text-center mb-8">
           <div className="mb-4"><AuthHomeLink /></div>
           <h1 className={`text-2xl font-bold uppercase tracking-wider font-mono mb-2 ${themeClasses.text}`}>
@@ -59,7 +58,6 @@ export default function ResetPasswordPage() {
           </p>
         </div>
 
-        {/* Error/Success Messages */}
         {error && (
           <div className={`p-3 mb-4 border-2 border-red-500 bg-red-100 text-red-700 text-sm font-mono`}>
             {error}
@@ -72,7 +70,6 @@ export default function ResetPasswordPage() {
           </div>
         )}
 
-        {/* Form */}
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className={`block text-sm font-mono font-bold uppercase mb-2 ${themeClasses.text}`}>
@@ -102,7 +99,6 @@ export default function ResetPasswordPage() {
           </button>
         </form>
 
-        {/* Back to Login */}
         <div className="mt-6 text-center">
           <Link
             prefetch={false}

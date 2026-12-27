@@ -22,7 +22,6 @@ export function WeatherSkeleton() {
 
   return (
     <div className="space-y-4 sm:space-y-6 px-2 sm:px-0">
-      {/* Location Title Skeleton */}
       <div className="text-center mb-4">
         <div
           className={`h-8 rounded-md w-64 mx-auto animate-pulse ${themeClasses.cardBg}`}
@@ -30,7 +29,6 @@ export function WeatherSkeleton() {
         />
       </div>
 
-      {/* 3-column weather cards skeleton (Temperature, Conditions, Wind) */}
       <ResponsiveGrid cols={{ sm: 1, md: 3 }} className="gap-4">
         {[1, 2, 3].map((i) => (
           <div
@@ -49,7 +47,6 @@ export function WeatherSkeleton() {
         ))}
       </ResponsiveGrid>
 
-      {/* Sun/UV/Moon skeleton (3-column grid) */}
       <ResponsiveGrid cols={{ sm: 1, md: 3 }} className="gap-4">
         {[1, 2, 3].map((i) => (
           <div
@@ -68,7 +65,6 @@ export function WeatherSkeleton() {
         ))}
       </ResponsiveGrid>
 
-      {/* 5-day forecast skeleton */}
       <div className={`p-4 card-rounded-md border-0 ${themeClasses.cardBg} ${themeClasses.borderColor} animate-pulse`}>
         <div
           className="h-6 rounded w-32 mb-4"
@@ -85,7 +81,6 @@ export function WeatherSkeleton() {
         </div>
       </div>
 
-      {/* Map skeleton placeholder */}
       <div className={`h-96 card-rounded-md border-0 ${themeClasses.cardBg} ${themeClasses.borderColor} animate-pulse`}>
         <div className="w-full h-full flex items-center justify-center">
           <div

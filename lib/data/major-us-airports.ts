@@ -1,7 +1,5 @@
 /**
  * Top US hub airports for the airport misery board.
- * Coordinates used to fetch nearest-station METAR-equivalent data and to
- * intersect with SIGMET regions.
  */
 
 export interface MajorAirport {

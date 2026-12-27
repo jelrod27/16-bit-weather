@@ -26,7 +26,6 @@ interface Props {
   fallback?: ReactNode
   componentName?: string
   className?: string
-  // theme removed - using dark theme only
 }
 
 interface State {
@@ -41,37 +40,30 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   public static getDerivedStateFromError(error: Error): State {
-    // Update state so the next render will show the fallback UI
     return { hasError: true, error }
   }
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    // Log to console in development
     if (process.env.NODE_ENV === 'development') {
       console.error('ErrorBoundary caught an error:', error, errorInfo)
     }
 
-    // Log to Sentry in production
     if (process.env.NODE_ENV === 'production') {
-      try {
-        // Dynamic import to avoid issues if Sentry isn't configured
-        import('@sentry/nextjs').then((Sentry) => {
-          Sentry.captureException(error, {
-            contexts: {
-              react: {
-                componentStack: errorInfo.componentStack,
-              },
+      // Dynamic import to avoid issues if Sentry isn't configured
+      import('@sentry/nextjs').then((Sentry) => {
+        Sentry.captureException(error, {
+          contexts: {
+            react: {
+              componentStack: errorInfo.componentStack,
             },
-            tags: {
-              errorBoundary: this.props.componentName || 'unknown',
-            },
-          })
-        }).catch(() => {
-          // Sentry not available, silently fail
+          },
+          tags: {
+            errorBoundary: this.props.componentName || 'unknown',
+          },
         })
-      } catch (sentryError) {
-        // Sentry not configured, continue without logging
-      }
+      }).catch(() => {
+        // Sentry not available, silently fail
+      })
     }
 
     this.setState({
@@ -99,12 +91,10 @@ export class ErrorBoundary extends Component<Props, State> {
     const themeClasses = this.getThemeClasses()
 
     if (hasError) {
-      // Custom fallback UI
       if (fallback) {
         return fallback
       }
 
-      // Default error UI
       return (
         <div className={cn(
           "flex flex-col items-center justify-center p-6 border-2 rounded-lg",
@@ -168,7 +158,6 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 }
 
-// Default export wrapper component for layout.tsx
 export default function ErrorBoundaryWrapper({ 
   children 
 }: { 

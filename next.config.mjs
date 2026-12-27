@@ -13,8 +13,6 @@ if (process.env.VERCEL_ENV === 'production') {
   if (missing.length) throw new Error(`Missing production settings: ${missing.join(', ')}`);
 }
 
-// Bundle analyzer (only enabled when ANALYZE=true)
-// Use dynamic import to avoid ES module issues
 let withBundleAnalyzer = (config) => config;
 if (process.env.ANALYZE === 'true') {
   const bundleAnalyzer = require('@next/bundle-analyzer');
@@ -32,8 +30,6 @@ const nextConfig = {
   // Allow 127.0.0.1 in dev mode (Playwright E2E tests connect via this origin)
   allowedDevOrigins: ['http://127.0.0.1:3000', '127.0.0.1'],
 
-  // Note: ESLint config moved to eslint.config.mjs (Next.js 16+)
-  // To ignore during builds, use: ESLINT_NO_DEV_ERRORS=true or run lint separately
   typescript: {
     ignoreBuildErrors: false,
   },
@@ -48,14 +44,11 @@ const nextConfig = {
     root: process.cwd(),
   },
 
-  // Compression for better performance
   compress: true,
 
 
-  // Optimize for production
   productionBrowserSourceMaps: false,
 
-  // Add headers for better caching and security.
   // CSP varies only by environment, so public requests can skip middleware.
   async headers() {
     return [
@@ -70,7 +63,6 @@ const nextConfig = {
             key: 'X-DNS-Prefetch-Control',
             value: 'on'
           },
-          // HSTS - enforce HTTPS
           {
             key: 'Strict-Transport-Security',
             value: 'max-age=63072000; includeSubDomains; preload'
@@ -94,7 +86,6 @@ const nextConfig = {
         ],
       },
       {
-        // Cache hashed Next.js static assets
         source: '/_next/static/:path*',
         headers: [
           {
@@ -104,7 +95,6 @@ const nextConfig = {
         ],
       },
       {
-        // Cache images
         source: '/_next/image(.*)',
         headers: [
           {
@@ -114,7 +104,6 @@ const nextConfig = {
         ],
       },
       {
-        // Cache fonts
         source: '/fonts/:path*',
         headers: [
           {
@@ -199,7 +188,6 @@ const nextConfig = {
     ]
   },
 
-  // Experimental features for better performance
   experimental: {
     optimizeCss: false, // CSS optimization disabled - not helping performance
     scrollRestoration: true,
@@ -207,9 +195,7 @@ const nextConfig = {
     optimizePackageImports: ['lucide-react', 'recharts', 'ol'],
   },
 
-  // PERFORMANCE: Enable compiler optimizations
   compiler: {
-    // Remove console logs in production (except errors)
     removeConsole: process.env.NODE_ENV === 'production' ? {
       exclude: ['error', 'warn'],
     } : false,
@@ -262,7 +248,6 @@ export default withBundleAnalyzer(withSentryConfig(nextConfig, {
   org: process.env.SENTRY_ORG || "justin-elrod",
   project: process.env.SENTRY_PROJECT || "javascript-nextjs",
 
-  // Auth token for uploading source maps
   authToken: process.env.SENTRY_AUTH_TOKEN,
 
   // Only print logs for uploading source maps in CI
@@ -279,7 +264,6 @@ export default withBundleAnalyzer(withSentryConfig(nextConfig, {
   // authenticated check-ins so semantic processing failures are reported.
   webpack: {
     // Tree-shake Sentry SDK logger statements to reduce bundle size
-    // (replaces the deprecated top-level `disableLogger: true`).
     treeshake: {
       removeDebugLogging: true,
     },

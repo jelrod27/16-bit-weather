@@ -30,12 +30,10 @@ export async function GET(request: NextRequest) {
 
     const html = await response.text();
 
-    // Parse image URLs from the directory listing
     const matches = html.match(FRAME_PATTERN);
     const frames: string[] = [];
 
     if (matches && matches.length > 0) {
-      // Deduplicate and sort
       const unique = [...new Set(matches)];
       unique.sort();
 

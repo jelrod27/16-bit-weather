@@ -7,7 +7,6 @@
  * Security: CWE-601 (URL Redirection to Untrusted Site)
  */
 
-// Static allowlist of valid internal redirect paths
 const ALLOWED_REDIRECT_PATHS = [
   '/dashboard',
   '/profile',
@@ -24,7 +23,6 @@ const ALLOWED_REDIRECT_PATHS = [
   '/',
 ] as const
 
-// Patterns that match dynamic routes
 const ALLOWED_REDIRECT_PATTERNS = [
   /^\/weather\/[^\/]+$/,           // /weather/[city]
   /^\/gfs-model\/[^\/]+\/[^\/]+$/, // /gfs-model/[region]/[run]
@@ -49,7 +47,6 @@ export function validateRedirectPath(
   path: string | null,
   defaultPath: string = '/dashboard'
 ): string {
-  // Null or empty - return default
   if (!path) return defaultPath
 
   // Must start with single forward slash (not // which would be protocol-relative)
@@ -70,18 +67,15 @@ export function validateRedirectPath(
   // Normalize the path (remove query strings and fragments for matching)
   const normalizedPath = path.split('?')[0].split('#')[0]
 
-  // Check against static allowlist
   if ((ALLOWED_REDIRECT_PATHS as readonly string[]).includes(normalizedPath)) {
     return path // Return original path (preserving query params if valid)
   }
 
-  // Check against dynamic patterns
   for (const pattern of ALLOWED_REDIRECT_PATTERNS) {
     if (pattern.test(normalizedPath)) {
       return path
     }
   }
 
-  // Not in allowlist - return default
   return defaultPath
 }

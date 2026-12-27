@@ -25,7 +25,6 @@ function normalize(value: string): string {
 
 export function buildGuideSegments(body: string, diagrams: GuideDiagram[]): GuideSegment[] {
   const blocks = body.trim().split(/\n{2,}/)
-  if (blocks.length === 0) return []
 
   const normalizedBlocks = blocks.map(normalize)
 

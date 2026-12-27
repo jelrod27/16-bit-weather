@@ -75,8 +75,6 @@ export function useRadarUrlState({
 
   useEffect(() => {
     if (!isPlaying || frames.length <= 1) {
-      if (timerRef.current != null) window.clearTimeout(timerRef.current)
-      timerRef.current = null
       return
     }
 

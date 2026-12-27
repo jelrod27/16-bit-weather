@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * 16-Bit Weather Platform - About Page
- *
- * Platform overview, creator story, tech stack, and available modules.
- */
-
 import { SectionTitle } from '@/components/section-title'
 import React, { useState } from 'react';
 import Link from 'next/link';
@@ -60,7 +54,6 @@ export default function AboutPage() {
   return (
     <PageWrapper>
       <div className="max-w-6xl mx-auto px-4 py-6 space-y-8">
-        {/* Hero */}
         <div className="space-y-3">
           <SectionTitle scene="hills">
             <h1>About <span className="whitespace-nowrap">16-Bit</span> Weather</h1>
@@ -70,10 +63,8 @@ export default function AboutPage() {
           </p>
         </div>
 
-        {/* Accordion Sections */}
         <div className="space-y-4">
 
-          {/* The Source Code - Justin's Story */}
           <Accordion title="The Source Code" icon={Terminal} defaultOpen={true}>
             <div className="space-y-4 font-mono text-sm leading-relaxed text-muted-foreground">
               <p>
@@ -100,7 +91,6 @@ export default function AboutPage() {
             </div>
           </Accordion>
 
-          {/* System Architecture */}
           <Accordion title="System Architecture" icon={Globe}>
             <div className="space-y-6">
               <p className="font-mono text-sm text-muted-foreground">
@@ -137,7 +127,6 @@ export default function AboutPage() {
             </div>
           </Accordion>
 
-          {/* Under the Hood */}
           <Accordion title="Under the Hood" icon={Cpu}>
             <div className="space-y-4">
               <p className="font-mono text-sm text-muted-foreground">
@@ -167,7 +156,6 @@ export default function AboutPage() {
           </Accordion>
         </div>
 
-        {/* Available Modules Grid */}
         <div className="space-y-4">
           <h2 className="text-xl font-bold font-mono tracking-wider uppercase flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-primary" />
@@ -192,7 +180,6 @@ export default function AboutPage() {
           </div>
         </div>
 
-        {/* Connect / Player 1 */}
         <div className="border border-border rounded-lg p-8 text-center bg-card/30">
           <div className="w-20 h-20 mx-auto bg-primary/20 border-2 border-primary rounded-full mb-4 flex items-center justify-center">
             <Terminal className="w-8 h-8 text-primary" />

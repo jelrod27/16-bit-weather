@@ -1,13 +1,5 @@
 import { test, expect } from './fixtures';
 
-/**
- * Smoke coverage for /travel (Travel Hub).
- *
- * The page is a client component that lazily fetches corridor forecasts.
- * We stub that endpoint with an empty payload so the test is deterministic
- * and assert on the static shell (title, heading and guide links) that
- * renders independently of fetch state.
- */
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/travel/corridors**', route =>
     route.fulfill({

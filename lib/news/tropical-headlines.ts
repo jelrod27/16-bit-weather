@@ -1,16 +1,5 @@
 import type { RSSItem } from '@/lib/services/rss/rssAggregator';
 
-/** Routine NHC posts when the basin is quiet — not actionable on discovery surfaces. */
-const TROPICAL_CALM_PATTERNS = [
-  /no tropical cyclones/i,
-  /there are no tropical/i,
-  /no (active )?(tropical cyclones|hurricanes)/i,
-  /tropical weather outlook/i,
-  /two-day graphical tropical weather outlook/i,
-  /five-day graphical tropical weather outlook/i,
-  /\bgtwo\b/i,
-];
-
 /** Active tropical hazards worth surfacing (warnings, watches, named systems). */
 const TROPICAL_ACTIVE_PATTERNS = [
   /(hurricane|tropical storm|typhoon) (warning|watch|advisory)/i,
@@ -33,9 +22,6 @@ export function isActiveTropicalHeadline(item: Pick<RSSItem, 'title' | 'descript
   const text = tropicalText(item);
   if (TROPICAL_ACTIVE_PATTERNS.some((pattern) => pattern.test(text))) {
     return true;
-  }
-  if (TROPICAL_CALM_PATTERNS.some((pattern) => pattern.test(text))) {
-    return false;
   }
   return false;
 }

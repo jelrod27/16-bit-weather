@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  // The root layout's title template appends the brand.
   title: 'SPC Severe Weather Outlook Today (Day 1–3)',
   description:
     'Live NOAA SPC convective outlook maps (Day 1–3) for tornado, hail, and wind risks, plus active NWS severe weather warnings refreshed every five minutes.',

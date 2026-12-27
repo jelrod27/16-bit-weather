@@ -16,7 +16,6 @@ interface ThemePreviewState {
   isPreviewActive: boolean
   previewTheme: Theme | null
   timeRemaining: number
-  showWarning: boolean
 }
 
 export function useThemePreview() {
@@ -29,14 +28,12 @@ export function useThemePreview() {
     isPreviewActive: false,
     previewTheme: null,
     timeRemaining: 0,
-    showWarning: false
   })
   
   const previewTimerRef = useRef<NodeJS.Timeout | null>(null)
   const warningTimerRef = useRef<NodeJS.Timeout | null>(null)
   const countdownRef = useRef<NodeJS.Timeout | null>(null)
 
-  // Clear all timers
   const clearTimers = () => {
     if (previewTimerRef.current) {
       clearTimeout(previewTimerRef.current)
@@ -52,7 +49,6 @@ export function useThemePreview() {
     }
   }
 
-  // End preview and revert to the theme in use before it started
   const endPreview = () => {
     clearTimers()
     restoreTheme((themeBeforePreviewRef.current ?? theme) as Theme)
@@ -61,29 +57,24 @@ export function useThemePreview() {
       isPreviewActive: false,
       previewTheme: null,
       timeRemaining: 0,
-      showWarning: false
     })
     
     toastService.info('🎨 Preview ended. Create a free account to unlock all themes!')
   }
 
-  // Start theme preview
   const startPreview = (themeId: string) => {
     if (user || !isPremiumTheme(themeId)) {
-      // User is authenticated or theme is free - apply permanently
       clearTimers()
       themeBeforePreviewRef.current = null
       setPreviewState({
         isPreviewActive: false,
         previewTheme: null,
         timeRemaining: 0,
-        showWarning: false
       })
       setTheme(themeId as Theme)
       return
     }
 
-    // Start preview for non-authenticated user — clear any prior preview timers first.
     // previewTheme applies visually without the auth gate or persistence, so
     // the guest actually sees the theme setTheme used to silently reject.
     clearTimers()
@@ -95,13 +86,10 @@ export function useThemePreview() {
       isPreviewActive: true,
       previewTheme: themeId as Theme,
       timeRemaining: THEME_PREVIEW_DURATION / 1000,
-      showWarning: false
     })
 
-    // Show preview started toast
     toastService.success(`✨ Previewing ${themeId.charAt(0).toUpperCase() + themeId.slice(1)} theme! Sign up to keep it.`)
 
-    // Countdown timer
     let timeLeft = THEME_PREVIEW_DURATION / 1000
     countdownRef.current = setInterval(() => {
       timeLeft -= 1
@@ -115,32 +103,26 @@ export function useThemePreview() {
       }
     }, 1000)
 
-    // Warning timer
     warningTimerRef.current = setTimeout(() => {
-      setPreviewState(prev => ({ ...prev, showWarning: true }))
       toastService.warning('⏰ 5 seconds left! Sign up now to keep this amazing theme.')
     }, THEME_PREVIEW_WARNING_TIME)
 
-    // End preview timer
     previewTimerRef.current = setTimeout(() => {
       endPreview()
     }, THEME_PREVIEW_DURATION)
   }
 
-  // Upgrade to premium (redirect to signup)
   const upgradeAccount = () => {
     clearTimers()
     router.push('/auth?mode=signup')
   }
 
-  // Cleanup on unmount
   useEffect(() => {
     return () => {
       clearTimers()
     }
   }, [])
 
-  // If user becomes authenticated during preview, make theme permanent
   useEffect(() => {
     if (user && previewState.isPreviewActive) {
       clearTimers()
@@ -152,7 +134,6 @@ export function useThemePreview() {
         isPreviewActive: false,
         previewTheme: null,
         timeRemaining: 0,
-        showWarning: false
       })
       toastService.success('🎉 Welcome! All themes are now unlocked for you!')
     }
@@ -161,7 +142,6 @@ export function useThemePreview() {
   return {
     ...previewState,
     startPreview,
-    endPreview,
     upgradeAccount,
     canAccessTheme: (themeId: string) => user || !isPremiumTheme(themeId),
   }

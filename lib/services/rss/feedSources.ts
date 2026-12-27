@@ -65,7 +65,6 @@ export const FEED_SOURCES: FeedSource[] = [
     // USGS retired its volcano RSS/CAP feeds (the old vhp/updates.xml now 302s to
     // an HTML page). The live replacement is the getElevatedVolcanoes JSON API,
     // which returns currently-elevated volcanoes with color code + alert level.
-    // Parsed by parseUsgsVolcanoesJson in rssAggregator (format: 'json').
     url: 'https://volcanoes.usgs.gov/hans-public/api/volcano/getElevatedVolcanoes',
     category: 'volcanoes',
     priority: 'high',

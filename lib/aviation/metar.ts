@@ -1,7 +1,3 @@
-/**
- * METAR parse + types. Domain logic lives here; the API route is a thin wrapper.
- */
-
 export type FlightCategory = 'VFR' | 'MVFR' | 'IFR' | 'LIFR' | 'UNKNOWN'
 
 export interface MetarObservation {
@@ -31,7 +27,6 @@ export interface MetarResponse {
   timestamp: string
 }
 
-/** Determine flight category based on ceiling and visibility. */
 export function determineFlightCategory(
   visibility: number | undefined,
   clouds: Array<{ cover: string; base?: number }> | undefined,
@@ -60,7 +55,6 @@ export function determineFlightCategory(
   return 'VFR'
 }
 
-/** Parse METAR raw text into structured data. */
 export function parseMetar(raw: string): Partial<MetarObservation> {
   const result: Partial<MetarObservation> = {
     raw,

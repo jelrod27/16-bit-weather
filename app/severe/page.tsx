@@ -48,14 +48,12 @@ export default function SeverePage() {
           </div>
         </div>
 
-        {/* SPC Convective Outlook Map — component is itself client-side */}
         <section id="spc-outlook" className="scroll-mt-24" aria-label="Storm Prediction Center outlook maps">
           <Suspense fallback={<div className="min-h-[500px]">Loading SPC maps…</div>}>
             <SPCOutlookTabs />
           </Suspense>
         </section>
 
-        {/* Alerts panel — polls every 5 min */}
         <SevereAlerts />
         <Suspense fallback={<div id="rainfall">Loading rainfall outlook…</div>}>
           <RainfallPanel />

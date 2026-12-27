@@ -18,8 +18,6 @@ export function proseOnly(content: string): string {
   let match: RegExpExecArray | null;
 
   while ((match = startRx.exec(content)) !== null) {
-    if (match.index < cursor) continue;
-
     const dest = readLinkDestination(content, match.index + match[0].length);
     if (dest === null) continue;
 

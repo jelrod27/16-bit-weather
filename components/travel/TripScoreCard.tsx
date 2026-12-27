@@ -54,10 +54,6 @@ export default function TripScoreCard({
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* Drive                                                                       */
-/* -------------------------------------------------------------------------- */
-
 function DriveBody({ result, day }: { result: DriveTripScore; day: TripDay }) {
   const { score, route, worstSegment } = result;
 
@@ -103,7 +99,6 @@ function WorstStretchCallout({
 }: {
   segment: DriveTripScore['worstSegment'];
 }) {
-  const place = segment.nearestPlace?.trim();
   return (
     <div
       className="flex items-start gap-3 rounded border border-border bg-card/40 p-3"
@@ -120,12 +115,6 @@ function WorstStretchCallout({
         </p>
         <p className="font-mono text-sm font-bold">
           {segment.hazard}
-          {place && (
-            <>
-              <span className="text-muted-foreground"> — near </span>
-              {place}
-            </>
-          )}
         </p>
         <p className="text-xs font-mono text-muted-foreground">
           {segment.lat.toFixed(2)}°, {segment.lon.toFixed(2)}°
@@ -135,10 +124,6 @@ function WorstStretchCallout({
     </div>
   );
 }
-
-/* -------------------------------------------------------------------------- */
-/* Fly                                                                         */
-/* -------------------------------------------------------------------------- */
 
 function FlyBody({ result }: { result: FlyTripScore }) {
   const { score, route } = result;
@@ -240,10 +225,6 @@ function FlyLegCard({
     </div>
   );
 }
-
-/* -------------------------------------------------------------------------- */
-/* Helpers                                                                     */
-/* -------------------------------------------------------------------------- */
 
 function TripScoreCardSkeleton({ className }: { className?: string }) {
   return (

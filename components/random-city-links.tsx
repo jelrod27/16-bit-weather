@@ -6,14 +6,12 @@ import { cn } from '@/lib/utils'
 import { CITY_DATA } from '@/lib/cities'
 import type { ThemeType } from '@/lib/theme-config'
 
-// Convert CITY_DATA object to array for component use
 export const ALL_CITIES = Object.entries(CITY_DATA || {}).map(([slug, data]) => ({
   slug,
   name: data.name.toUpperCase(),
   state: data.state
 }))
 
-// Fallback city list in case CITY_DATA fails to load
 const FALLBACK_CITIES = [
   { slug: 'new-york-ny', name: 'NEW YORK', state: 'NY' },
   { slug: 'los-angeles-ca', name: 'LOS ANGELES', state: 'CA' },
@@ -35,7 +33,6 @@ export default function RandomCityLinks({ theme: _theme = 'nord' }: RandomCityLi
   const [displayedCities, setDisplayedCities] = useState<typeof ALL_CITIES>([])
   const [isLoading, setIsLoading] = useState(true)
 
-  // Get safe city list with fallback
   const getCityList = () => {
     try {
       return ALL_CITIES && ALL_CITIES.length > 0 ? ALL_CITIES : FALLBACK_CITIES
@@ -47,14 +44,12 @@ export default function RandomCityLinks({ theme: _theme = 'nord' }: RandomCityLi
 
   useEffect(() => {
     try {
-      // Shuffle and select 10 random cities from available data
       const cityList = getCityList()
       const shuffled = [...cityList].sort(() => Math.random() - 0.5)
       setDisplayedCities(shuffled.slice(0, 10))
       setIsLoading(false)
     } catch (error) {
       console.error('Error loading cities:', error)
-      // Fall back to first 10 fallback cities
       setDisplayedCities(FALLBACK_CITIES.slice(0, 10))
       setIsLoading(false)
     }
@@ -67,7 +62,6 @@ export default function RandomCityLinks({ theme: _theme = 'nord' }: RandomCityLi
       setDisplayedCities(shuffled.slice(0, 10))
     } catch (error) {
       console.error('Error refreshing cities:', error)
-      // Use fallback cities if refresh fails
       const shuffled = [...FALLBACK_CITIES].sort(() => Math.random() - 0.5)
       setDisplayedCities(shuffled.slice(0, 10))
     }

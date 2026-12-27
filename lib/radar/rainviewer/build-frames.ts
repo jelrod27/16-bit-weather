@@ -27,10 +27,6 @@ export function buildFramesFromRainViewerPast(past: RainViewerPastFrame[]): Rada
 
 export function getRainViewerHistoryLabelMinutes(frameCount: number): number {
   const minutes = Math.max(0, (frameCount - 1) * RAINVIEWER_FRAME_STEP_MINUTES)
-  if (minutes >= 60) {
-    const hours = minutes / 60
-    return Number.isInteger(hours) ? hours * 60 : minutes
-  }
   return minutes
 }
 

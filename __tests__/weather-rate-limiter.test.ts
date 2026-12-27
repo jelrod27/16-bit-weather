@@ -1,7 +1,3 @@
-/**
- * Unit tests for weather API rate limiter
- */
-
 // Simple mock for Headers since jsdom doesn't have it
 class MockHeaders {
   private headers: Map<string, string>;
@@ -18,41 +14,24 @@ class MockHeaders {
   get(name: string): string | null {
     return this.headers.get(name.toLowerCase()) || null;
   }
-  
-  set(name: string, value: string): void {
-    this.headers.set(name.toLowerCase(), value);
-  }
 }
 
-// Mock Next.js modules before importing
 jest.mock('next/server', () => ({
   NextRequest: class MockNextRequest {
     url: string;
     headers: MockHeaders;
-    nextUrl: { searchParams: URLSearchParams };
     
     constructor(url: string, init?: { headers?: Record<string, string> }) {
       this.url = url;
       this.headers = new MockHeaders(init?.headers);
-      this.nextUrl = { searchParams: new URLSearchParams(new URL(url).search) };
     }
-  },
-  NextResponse: {
-    json: jest.fn((body: unknown, init?: { status?: number; headers?: Record<string, string> }) => ({
-      status: init?.status || 200,
-      headers: init?.headers || {},
-      json: async () => body,
-    })),
   },
 }));
 
 jest.mock('@/lib/supabase/server', () => ({
   getServerUser: jest.fn().mockResolvedValue(null),
-  createServerSupabaseClient: jest.fn(),
-  getServerSession: jest.fn().mockResolvedValue(null),
 }));
 
-// Now import after mocks are set up
 import { checkRateLimit, getClientIdentifier } from '@/lib/services/weather-rate-limiter';
 import { getServerUser } from '@/lib/supabase/server';
 
@@ -61,7 +40,6 @@ const originalEnv = process.env;
 describe('Weather Rate Limiter', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    // Reset any modified env vars
     process.env = { ...originalEnv };
   });
 
@@ -83,7 +61,6 @@ describe('Weather Rate Limiter', () => {
     it('should track multiple requests correctly', () => {
       const clientId = 'test-client-2';
       
-      // Make 5 requests
       for (let i = 0; i < 5; i++) {
         const result = checkRateLimit(clientId);
         expect(result.allowed).toBe(true);
@@ -150,7 +127,6 @@ describe('Weather Rate Limiter', () => {
         checkRateLimit(clientId);
       }
       
-      // Should be blocked
       let result = checkRateLimit(clientId);
       expect(result.allowed).toBe(false);
       
@@ -163,12 +139,10 @@ describe('Weather Rate Limiter', () => {
       const client1 = 'client-1';
       const client2 = 'client-2';
       
-      // Make 50 requests for client 1
       for (let i = 0; i < 50; i++) {
         checkRateLimit(client1);
       }
       
-      // Client 2 should still have full limits
       const result = checkRateLimit(client2);
       expect(result.allowed).toBe(true);
       expect(result.remaining).toBe(399);
@@ -195,12 +169,6 @@ describe('Weather Rate Limiter', () => {
   describe('Rate limit response structure', () => {
     it('should return correct structure for allowed request', () => {
       const result = checkRateLimit('structure-test');
-      
-      expect(result).toHaveProperty('allowed');
-      expect(result).toHaveProperty('remaining');
-      expect(result).toHaveProperty('resetTime');
-      expect(result).toHaveProperty('burstRemaining');
-      expect(result).toHaveProperty('burstResetTime');
       
       expect(typeof result.allowed).toBe('boolean');
       expect(typeof result.remaining).toBe('number');
@@ -260,7 +228,6 @@ describe('getClientIdentifier', () => {
   });
 
   it('should prefer Supabase user ID when available', async () => {
-    // Mock getServerUser to return a user
     (getServerUser as jest.Mock).mockResolvedValueOnce({ id: 'test-user-123' });
     
     const { NextRequest } = jest.requireMock('next/server');

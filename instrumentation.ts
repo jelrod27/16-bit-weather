@@ -3,7 +3,6 @@ import * as Sentry from '@sentry/nextjs';
 import { validateEnv } from './lib/env-validation';
 
 export async function register() {
-  // Validate environment variables at startup
   try {
     validateEnv();
   } catch (error) {
@@ -22,9 +21,6 @@ export async function register() {
     console.log('🔧 Loading Sentry edge config...');
     await import('./sentry.edge.config');
   }
-
-  // Client config is handled by instrumentation-client.ts (automatically loaded by Next.js)
-  // No need to manually import sentry.client.config.ts (deprecated)
 }
 
 // Export onRequestError hook for Sentry to capture errors from nested React Server Components

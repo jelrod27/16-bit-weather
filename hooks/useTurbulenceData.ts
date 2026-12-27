@@ -106,8 +106,6 @@ export function useTurbulenceData(): UseTurbulenceDataResult {
       if (cached) {
         setPireps(cached.pireps);
         setFetchedAt(cached.fetchedAt);
-        setIsLoading(false);
-        setError(null);
       }
     }
 
@@ -162,7 +160,6 @@ export function useTurbulenceData(): UseTurbulenceDataResult {
     }
   }, []);
 
-  // Initial load + cleanup
   useEffect(() => {
     load(false);
     return () => {

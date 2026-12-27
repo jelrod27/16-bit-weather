@@ -7,14 +7,6 @@ export type RadarProviderCoverage = 'global'
 
 export type RadarProviderProtocol = 'xyz'
 
-export interface RadarWmsConfig {
-  url: string
-  params: Record<string, string>
-  serverType?: 'mapserver' | 'geoserver'
-  timeParam: string
-  direct: boolean
-}
-
 export interface RadarXyzConfig {
   urlTemplate: string
   direct: boolean
@@ -38,15 +30,12 @@ export interface RadarProvider {
   pastMinutes: number
   supportsAnimation: boolean
   qualityTier: 'official' | 'community' | 'fallback'
-  wms?: RadarWmsConfig
   xyz?: RadarXyzConfig
-  fallbackProviderId?: RadarProviderId
   notes: string[]
 }
 
 export interface RadarProviderSelection {
   selectedProvider: RadarProvider
-  fallbackProvider?: RadarProvider
   reason: string
 }
 
@@ -74,7 +63,6 @@ export interface RadarMetadata {
   }
   generatedAt: string
   selectedProvider: RadarProvider
-  fallbackProvider?: RadarProvider
   forecastProvider?: RadarForecastProviderConfig
   frames: RadarFrame[]
   refreshIntervalSeconds: number

@@ -3,10 +3,6 @@
  *
  * Copyright (C) 2025 16-Bit Weather
  * Licensed under Fair Source License, Version 0.9
- *
- * Interactive time series charts for space weather data using Recharts.
- * Displays Bz, Bx, By, Bt, solar wind speed, density, temperature,
- * GOES magnetometer, X-ray flux, and proton flux in a responsive grid.
  */
 
 'use client';
@@ -30,12 +26,9 @@ import {
 import { chartSeries, xrayChartSeries } from '@/lib/space-weather/chart-series';
 import { swpcTimeTagMs } from '@/lib/space-weather/time-tag';
 
-// ── Types ───────────────────────────────────────────────────────────────────
-
 type TimeRange = '30M' | '1H' | '2H' | '6H' | '24H' | '7D';
 
 interface DataPoint {
-  time: string;
   timestamp: number;
   value: number | null;
 }
@@ -45,7 +38,6 @@ interface ChartConfig {
   title: string;
   unit: string;
   color: string;
-  dataKey: string;
   source: 'plasma' | 'proton' | 'magnetometer' | 'xray';
   fieldPath: string;
   zeroLine?: boolean;
@@ -60,8 +52,6 @@ interface ChartDataSets {
   xray: Record<string, unknown>[];
 }
 
-// ── Chart Configurations ────────────────────────────────────────────────────
-
 /**
  * `fieldPath` names the key our own route emits, not NOAA's. The plasma route
  * renames `bz_gsm`/`by_gsm`/`bx_gsm` to bare `bz`/`by`/`bx` and the
@@ -75,7 +65,6 @@ const CHART_CONFIGS: ChartConfig[] = [
     title: 'Bz Component',
     unit: 'nT',
     color: 'var(--sw-info)',
-    dataKey: 'value',
     source: 'plasma',
     fieldPath: 'bz',
     zeroLine: true,
@@ -86,7 +75,6 @@ const CHART_CONFIGS: ChartConfig[] = [
     title: 'GOES Magnetometer Hp',
     unit: 'nT',
     color: 'var(--sw-purple)',
-    dataKey: 'value',
     source: 'magnetometer',
     fieldPath: 'hp',
   },
@@ -95,7 +83,6 @@ const CHART_CONFIGS: ChartConfig[] = [
     title: 'Solar Wind Speed',
     unit: 'km/s',
     color: 'var(--sw-success)',
-    dataKey: 'value',
     source: 'plasma',
     fieldPath: 'speed',
   },
@@ -104,7 +91,6 @@ const CHART_CONFIGS: ChartConfig[] = [
     title: 'Proton Density',
     unit: 'p/cm\u00B3',
     color: 'var(--sw-warning)',
-    dataKey: 'value',
     source: 'plasma',
     fieldPath: 'density',
   },
@@ -113,7 +99,6 @@ const CHART_CONFIGS: ChartConfig[] = [
     title: 'Bx Component',
     unit: 'nT',
     color: 'var(--sw-orange)',
-    dataKey: 'value',
     source: 'plasma',
     fieldPath: 'bx',
     zeroLine: true,
@@ -123,7 +108,6 @@ const CHART_CONFIGS: ChartConfig[] = [
     title: 'By Component',
     unit: 'nT',
     color: 'var(--sw-purple)',
-    dataKey: 'value',
     source: 'plasma',
     fieldPath: 'by',
     zeroLine: true,
@@ -133,7 +117,6 @@ const CHART_CONFIGS: ChartConfig[] = [
     title: 'Bt Total Field',
     unit: 'nT',
     color: 'var(--sw-info)',
-    dataKey: 'value',
     source: 'plasma',
     fieldPath: 'bt',
   },
@@ -142,7 +125,6 @@ const CHART_CONFIGS: ChartConfig[] = [
     title: 'Temperature',
     unit: 'K',
     color: 'var(--sw-danger)',
-    dataKey: 'value',
     source: 'plasma',
     fieldPath: 'temperature',
   },
@@ -151,7 +133,6 @@ const CHART_CONFIGS: ChartConfig[] = [
     title: 'X-ray Flux',
     unit: 'W/m\u00B2',
     color: 'var(--sw-warning)',
-    dataKey: 'value',
     source: 'xray',
     fieldPath: 'flux',
     logScale: true,
@@ -161,7 +142,6 @@ const CHART_CONFIGS: ChartConfig[] = [
     title: 'Proton Flux',
     unit: 'pfu',
     color: 'var(--sw-orange)',
-    dataKey: 'value',
     source: 'proton',
     fieldPath: 'flux',
     logScale: true,
@@ -183,8 +163,6 @@ const FEED_NAMES: Record<ChartConfig['source'], string> = {
   magnetometer: 'GOES magnetometer',
   xray: 'GOES X-ray flux',
 };
-
-// ── Helpers ─────────────────────────────────────────────────────────────────
 
 /** Bound both response headers and JSON parsing, even if abort is ignored. */
 async function fetchChartData(url: string): Promise<unknown> {
@@ -250,7 +228,6 @@ function extractTimeSeries(
     const val = typeof raw === 'number' ? raw : typeof raw === 'string' ? parseFloat(raw) : null;
     const time = new Date(swpcTimeTagMs(d.time));
     return {
-      time: time.toISOString(),
       timestamp: time.getTime(),
       value: val !== null && Number.isFinite(val) ? (val as number) : null,
     };
@@ -289,8 +266,6 @@ function formatTickTime(timestamp: number, range: TimeRange): string {
   return `${d.getUTCHours().toString().padStart(2, '0')}:${d.getUTCMinutes().toString().padStart(2, '0')}`;
 }
 
-// ── Custom Tooltip ──────────────────────────────────────────────────────────
-
 interface ChartTooltipProps {
   active?: boolean;
   payload?: { value: number | null }[];
@@ -315,8 +290,6 @@ function ChartTooltip({ active, payload, label, unit, logScale }: ChartTooltipPr
   );
 }
 
-// ── Single Chart Card ───────────────────────────────────────────────────────
-
 interface ChartCardProps {
   config: ChartConfig;
   data: DataPoint[];
@@ -334,7 +307,6 @@ function ChartCard({ config, data, range, sourceFailed }: ChartCardProps) {
 
   return (
     <div className="border border-border rounded bg-transparent p-3 font-mono">
-      {/* Header */}
       <div className="flex items-center justify-between mb-1">
         <div className="text-xs font-bold uppercase text-muted-foreground truncate">
           {title}
@@ -346,7 +318,6 @@ function ChartCard({ config, data, range, sourceFailed }: ChartCardProps) {
         </div>
       </div>
 
-      {/* Min / Max */}
       <div className="flex gap-3 text-[10px] text-muted-foreground mb-2">
         <span>
           MAX: <span className="text-muted-foreground">{formatValue(stats.max, logScale)}</span>
@@ -357,7 +328,6 @@ function ChartCard({ config, data, range, sourceFailed }: ChartCardProps) {
       </div>
 
       {coverage && <p className="text-[10px] text-muted-foreground mb-2">Observed UTC: {coverage}</p>}
-      {/* Chart */}
       <div className="h-40">
         {observed.length === 0 ? (
           <div className="flex items-center justify-center h-full text-xs text-muted-foreground">
@@ -440,8 +410,6 @@ function ChartCard({ config, data, range, sourceFailed }: ChartCardProps) {
     </div>
   );
 }
-
-// ── Main Component ──────────────────────────────────────────────────────────
 
 export default function SpaceWeatherCharts() {
   const themeClasses = themeTokens.weather;
@@ -531,7 +499,6 @@ export default function SpaceWeatherCharts() {
 
   return (
     <div className={cn('space-y-4', themeClasses.background)}>
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center gap-2">
           <Satellite className="w-5 h-5 text-[var(--sw-info)]" />
@@ -540,7 +507,6 @@ export default function SpaceWeatherCharts() {
           </h2>
         </div>
 
-        {/* Time range selector */}
         <div className="flex gap-1 font-mono text-xs">
           {TIME_RANGES.map((tr) => (
             <button
@@ -562,13 +528,11 @@ export default function SpaceWeatherCharts() {
       </div>
 
       <p className="text-xs font-mono text-muted-foreground">Selected range is a display limit. Each chart shows its available observation window; feeds may cover less than 24H or 7D.</p>
-      {/* Earth position marker */}
       <div className="text-[10px] font-mono text-muted-foreground flex items-center gap-1.5">
         <span className="inline-block w-1.5 h-1.5 rounded-full bg-cyan-500" />
         Solar wind at L1: Earth arrival depends on wind speed and propagation
       </div>
 
-      {/* Loading state */}
       {isLoading && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {Array.from({ length: 10 }).map((_, i) => (
@@ -584,7 +548,6 @@ export default function SpaceWeatherCharts() {
         </div>
       )}
 
-      {/* Error state */}
       {error && !isLoading && (
         <div role="alert" className="border border-red-500/50 rounded bg-red-500/10 p-4 text-center">
           <div className="text-[var(--sw-danger)] font-mono text-sm">{error}</div>
@@ -597,7 +560,6 @@ export default function SpaceWeatherCharts() {
         </div>
       )}
 
-      {/* Charts grid */}
       {!isLoading && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {CHART_CONFIGS.map((config) => (
@@ -612,7 +574,6 @@ export default function SpaceWeatherCharts() {
         </div>
       )}
 
-      {/* Footer */}
       <div className={cn(
         'text-center text-[10px] font-mono py-2 border-t border-gray-700',
         themeClasses.text,

@@ -1,13 +1,5 @@
 import type { BeginnerNight } from '@/lib/stargazer/beginner-types';
 
-/**
- * Stargazer - Astrophotography Forecast Types
- */
-
-// ============================================================================
-// Score Types
-// ============================================================================
-
 export interface StargazerSubScores {
   cloud: number;
   moon: number;
@@ -34,10 +26,6 @@ export interface UnavailableStargazerScore {
 
 export type ScoreLabel = 'Exceptional' | 'Excellent' | 'Good' | 'Fair' | 'Poor' | 'Bad';
 
-// ============================================================================
-// Dark Window
-// ============================================================================
-
 export interface DarkWindow {
   status?: 'normal' | 'none' | 'continuous';
   astronomicalDusk: Date;
@@ -45,10 +33,6 @@ export interface DarkWindow {
   sunset: Date | null;
   sunrise: Date | null;
 }
-
-// ============================================================================
-// Hourly Conditions
-// ============================================================================
 
 export interface HourlyCondition {
   time: Date;
@@ -67,15 +51,10 @@ export interface HourlyCondition {
   weatherCode: number | null;
   /** Per-hour composite score (0-100), computed during dark window */
   hourlyScore?: number | null;
-  /** Per-hour sub-scores breakdown */
   hourlySubScores?: StargazerSubScores;
   /** True if high cloud cover is penalizing transparency */
   cirrusWarning?: boolean;
 }
-
-// ============================================================================
-// Moon
-// ============================================================================
 
 export interface MoonInfo {
   phaseName: string;
@@ -90,10 +69,6 @@ export interface MoonInfo {
   nextFullMoon: Date;
 }
 
-// ============================================================================
-// Planets
-// ============================================================================
-
 export interface PlanetVisibility {
   name: string;
   rise: Date | null;
@@ -104,10 +79,6 @@ export interface PlanetVisibility {
   constellation: string;
   notes: string;
 }
-
-// ============================================================================
-// Deep Sky Objects
-// ============================================================================
 
 export type DeepSkyType =
   | 'emission_nebula'
@@ -154,10 +125,6 @@ export interface DeepSkyHighlight extends DeepSkyObject {
   transitsDuringDarkWindow: boolean;
 }
 
-// ============================================================================
-// Meteor Showers
-// ============================================================================
-
 export interface MeteorShower {
   name: string;
   peak: string;
@@ -179,10 +146,6 @@ export interface MeteorShowerEvent extends MeteorShower {
   moonIlluminationAtPeak: number;
 }
 
-// ============================================================================
-// ISS Passes
-// ============================================================================
-
 export interface ISSPass {
   date: Date;
   riseTime: Date;
@@ -193,10 +156,6 @@ export interface ISSPass {
   setTime: Date;
   brightness: number;
 }
-
-// ============================================================================
-// Launches
-// ============================================================================
 
 export interface Launch {
   id: string;
@@ -217,10 +176,6 @@ export interface Launch {
   imageUrl: string | null;
 }
 
-// ============================================================================
-// Sky Events
-// ============================================================================
-
 export interface SkyEvent {
   date: Date;
   /** Approximate calendar date, not a timezone-convertible instant. */
@@ -230,10 +185,6 @@ export interface SkyEvent {
   description: string;
   moonInterference?: string;
 }
-
-// ============================================================================
-// 7Timer API Response
-// ============================================================================
 
 export interface SevenTimerDataPoint {
   timepoint: number;
@@ -256,10 +207,6 @@ export interface SevenTimerResponse {
   dataseries: SevenTimerDataPoint[];
 }
 
-// ============================================================================
-// Best Window & Limiting Factor
-// ============================================================================
-
 export interface BestWindow {
   startTime: Date;
   endTime: Date;
@@ -273,10 +220,6 @@ export interface LimitingFactor {
   label: string;
   detail: string;
 }
-
-// ============================================================================
-// Consolidated API Response
-// ============================================================================
 
 export interface StargazerForecast {
   beginnerNight?: BeginnerNight;

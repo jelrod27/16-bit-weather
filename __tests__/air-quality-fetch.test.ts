@@ -1,10 +1,5 @@
-/**
- * Unit tests for fetchAirQualityData returning pollutant breakdown
- */
-
 import { fetchAirQualityData } from '@/lib/weather/weather-forecast';
 
-// Mock global fetch
 const originalFetch = global.fetch;
 const mockFetch = jest.fn();
 global.fetch = mockFetch;

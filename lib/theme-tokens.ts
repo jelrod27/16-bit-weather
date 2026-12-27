@@ -9,7 +9,6 @@ export interface ThemeStyles {
   cardBg: string
   hoverBg: string
   glow: string
-  gradient?: string
   secondary: string
   headerText?: string
   secondaryText?: string
@@ -56,29 +55,14 @@ export const themeTokens = {
   card: {
     ...BASE,
     background: 'bg-card',
-    borderColor: 'border-transparent',
-    border: 'border-0',
     cardBg: 'bg-muted',
   },
   button: {
     ...BASE,
     background: 'bg-secondary',
     hoverBg: 'hover:bg-primary hover:text-primary-foreground hover:scale-105',
-    borderColor: 'border-transparent',
-    border: 'border-0',
-  },
-  input: {
-    ...BASE,
-    background: 'bg-input',
-    borderColor: 'border-transparent focus:border-transparent',
-    border: 'border-0 focus:border-0',
-    text: 'text-foreground placeholder:text-muted-foreground',
   },
   navigation: {
     ...BASE,
-    background: 'bg-background',
-    borderColor: 'border-transparent',
-    border: 'border-0',
-    hoverBg: 'hover:bg-primary/20',
   },
 } as const satisfies Record<string, ThemeStyles>

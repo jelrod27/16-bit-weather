@@ -19,9 +19,6 @@ interface MoonPhaseIconProps {
   className?: string;
 }
 
-/**
- * Normalizes a phase string to one of the 8 standard moon phases
- */
 function normalizePhase(phase: string): MoonPhase {
   const phaseLower = phase.toLowerCase();
 
@@ -37,14 +34,6 @@ function normalizePhase(phase: string): MoonPhase {
   return 'new moon';
 }
 
-/**
- * MoonPhaseIcon - A custom SVG moon phase visualization
- *
- * Renders a realistic moon phase using SVG with:
- * - Lit portion in a warm lunar color (using theme accent)
- * - Dark portion showing the shadowed side
- * - Smooth curves for crescent and gibbous phases
- */
 export function MoonPhaseIcon({
   phase,
   illumination,
@@ -87,14 +76,12 @@ export function MoonPhaseIcon({
       role="img"
     >
       <defs>
-        {/* Gradient for the lit portion - warm lunar glow */}
         <radialGradient id={gradientId} cx="40%" cy="40%" r="60%">
           <stop offset="0%" style={{ stopColor: 'var(--terminal-text-primary, #f5f5dc)', stopOpacity: 1 }} />
           <stop offset="70%" style={{ stopColor: 'var(--terminal-accent-primary, #e8e4d0)', stopOpacity: 1 }} />
           <stop offset="100%" style={{ stopColor: 'var(--terminal-text-secondary, #c0c0a0)', stopOpacity: 1 }} />
         </radialGradient>
 
-        {/* Outer glow for the moon */}
         <filter id={glowId} x="-20%" y="-20%" width="140%" height="140%">
           <feGaussianBlur stdDeviation="2" result="blur" />
           <feMerge>
@@ -103,13 +90,11 @@ export function MoonPhaseIcon({
           </feMerge>
         </filter>
 
-        {/* Clip path for the moon circle */}
         <clipPath id={clipId}>
           <circle cx={center} cy={center} r={radius} />
         </clipPath>
       </defs>
 
-      {/* Background circle - represents the dark/shadowed portion */}
       <circle
         cx={center}
         cy={center}
@@ -120,7 +105,6 @@ export function MoonPhaseIcon({
         filter={`url(#${glowId})`}
       />
 
-      {/* Lit portion of the moon */}
       {litPath && (
         <path
           d={litPath}
@@ -140,7 +124,6 @@ export function MoonPhaseIcon({
         </g>
       )}
 
-      {/* Rim highlight on the lit edge */}
       <circle
         cx={center}
         cy={center}

@@ -1,7 +1,3 @@
-/**
- * Unit tests for Open-Meteo forecast processing
- */
-
 import { processDailyForecastFromOpenMeteo } from '@/lib/weather/weather-forecast';
 
 describe('processDailyForecastFromOpenMeteo', () => {
@@ -19,7 +15,6 @@ describe('processDailyForecastFromOpenMeteo', () => {
     const result = processDailyForecastFromOpenMeteo(daily);
 
     expect(result).toHaveLength(3);
-    // 2026-03-25 is a Wednesday
     expect(result[0].day).toBe('Wednesday');
     expect(result[0].highTemp).toBe(72);
     expect(result[0].lowTemp).toBe(55);

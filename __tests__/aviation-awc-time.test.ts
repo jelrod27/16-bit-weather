@@ -46,7 +46,6 @@ describe('awcAlertId', () => {
       altitudeLow1: 0,
       altitudeHi1: 450,
     });
-    expect(id).not.toContain('undefined');
     expect(id).toBe('sigmet-KKCI-1784328900');
   });
 });

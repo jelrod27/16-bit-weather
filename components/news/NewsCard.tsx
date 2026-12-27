@@ -54,14 +54,12 @@ export default function NewsCard({ item, variant = 'default', className }: NewsC
   const themeClasses = themeTokens.weather;
   const target = resolveNewsCardTarget(item);
 
-  // Calculate time ago
   const timeAgo = getTimeAgo(new Date(item.timestamp));
 
   const ariaLabel = `${item.title} from ${item.source}, ${timeAgo}. ${
     target?.external === false ? 'View in Warning Center' : 'Opens in new tab'
   }`;
 
-  // Truncate title and description
   const maxTitleLength = variant === 'compact' ? 60 : 80;
   const maxDescriptionLength = variant === 'compact' ? 100 : 150;
 
@@ -87,7 +85,6 @@ export default function NewsCard({ item, variant = 'default', className }: NewsC
       ? 'border-yellow-500 hover:border-yellow-400'
       : 'border-border';
 
-  // Compact variant
   if (variant === 'compact') {
     return (
       <Card
@@ -103,12 +100,10 @@ export default function NewsCard({ item, variant = 'default', className }: NewsC
           <div className="flex gap-3">
             <NewsVisual item={item} variant="compact" />
 
-            {/* Content */}
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 mb-1 flex-wrap">
                 <PriorityIndicator priority={item.priority} size="sm" />
                 <CategoryBadge category={item.category} />
-                {/* Magnitude badge for earthquakes */}
                 {item.magnitude && (
                   <span className={cn(
                     'inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold border-2 rounded font-mono',
@@ -152,12 +147,10 @@ export default function NewsCard({ item, variant = 'default', className }: NewsC
       <CardOverlayLink target={target} ariaLabel={ariaLabel} />
       <NewsVisual item={item} />
 
-      {/* Header */}
       <CardHeader className="flex-1">
         <div className="flex gap-2 mb-2 flex-wrap">
           <CategoryBadge category={item.category} />
           <PriorityIndicator priority={item.priority} size="sm" />
-          {/* Magnitude badge for earthquakes */}
           {item.magnitude && (
             <span className={cn(
               'inline-flex items-center gap-1 px-2 py-0.5 text-xs font-bold border-2 rounded font-mono',
@@ -181,14 +174,12 @@ export default function NewsCard({ item, variant = 'default', className }: NewsC
         <NewsHazardFacts item={item} />
       </CardHeader>
 
-      {/* Description */}
       {truncatedDescription && (
         <CardContent className="pt-0">
           <p className={cn('text-sm line-clamp-3', themeClasses.text)}>{truncatedDescription}</p>
         </CardContent>
       )}
 
-      {/* Footer */}
       <CardFooter className="flex justify-between items-center border-t-2 pt-4 gap-2">
         <div className="flex flex-col gap-1 min-w-0 flex-1">
           <div className={cn('text-xs flex items-center gap-1', themeClasses.text)}>
@@ -223,9 +214,6 @@ export default function NewsCard({ item, variant = 'default', className }: NewsC
   );
 }
 
-/**
- * Calculate time ago string
- */
 function getTimeAgo(date: Date): string {
   const now = new Date();
   const diffMs = now.getTime() - date.getTime();
@@ -238,6 +226,5 @@ function getTimeAgo(date: Date): string {
   if (diffHours < 24) return `${diffHours}h ago`;
   if (diffDays < 7) return `${diffDays}d ago`;
 
-  // Format as date if older than 7 days
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }

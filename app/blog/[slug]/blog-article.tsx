@@ -48,8 +48,6 @@ export function BlogArticle({ post, relatedPosts }: BlogArticleProps) {
     li: ({ children }) => (
       <li className="ml-4">{children}</li>
     ),
-    strong: ({ children }) => <strong>{children}</strong>,
-    em: ({ children }) => <em>{children}</em>,
     a: ({ href, children }) => {
       // Keep the existing allow-list for generated source links, opening same-site links in-tab.
       const target = resolveArticleMarkdownLink(typeof href === 'string' ? href : null)
@@ -111,7 +109,6 @@ export function BlogArticle({ post, relatedPosts }: BlogArticleProps) {
           />
         </div>
 
-        {/* Back link */}
         <Link
           href="/blog"
           className="inline-block text-xs font-mono uppercase tracking-wider text-muted-foreground hover:text-[hsl(var(--primary))] transition-colors mb-6"
@@ -119,7 +116,6 @@ export function BlogArticle({ post, relatedPosts }: BlogArticleProps) {
           &lt; RETURN TO DISPATCH LOG
         </Link>
 
-        {/* Meta */}
         <div className="flex items-center gap-2 text-xs font-mono text-muted-foreground tracking-wider mb-4">
           <span>{formatBlogDate(post.date, 'long')}</span>
           <span>|</span>
@@ -138,12 +134,10 @@ export function BlogArticle({ post, relatedPosts }: BlogArticleProps) {
           {post.title}
         </h1>
 
-        {/* Summary */}
         <p className="text-base font-mono text-muted-foreground mb-6 leading-relaxed">
           {post.summary}
         </p>
 
-        {/* Key Terms */}
         {post.keyTerms && post.keyTerms.length > 0 && (
           <KeyTerms terms={post.keyTerms} />
         )}
@@ -162,13 +156,11 @@ export function BlogArticle({ post, relatedPosts }: BlogArticleProps) {
           ))}
         </div>
 
-        {/* Share */}
         <div className="flex items-center gap-3 mb-8 pb-6 border-b border-[hsl(var(--border))]">
           <span className="text-xs font-mono uppercase tracking-wider text-muted-foreground">SHARE</span>
           <ShareButtons config={shareConfig} />
         </div>
 
-        {/* Body */}
         <div className="prose-terminal">
           <ReactMarkdown
             remarkPlugins={[remarkGfm]}
@@ -295,13 +287,11 @@ export function BlogArticle({ post, relatedPosts }: BlogArticleProps) {
           </div>
         </section>
 
-        {/* Bottom share */}
         <div className="flex items-center gap-3 mt-8 pt-6 border-t border-[hsl(var(--border))]">
           <span className="text-xs font-mono uppercase tracking-wider text-muted-foreground">SHARE</span>
           <ShareButtons config={shareConfig} />
         </div>
 
-        {/* Related posts */}
         {relatedPosts.length > 0 && (
           <div className="mt-12 pt-8 border-t border-[hsl(var(--border))]">
             <h2 className="text-lg font-bold font-mono uppercase tracking-wider mb-6">

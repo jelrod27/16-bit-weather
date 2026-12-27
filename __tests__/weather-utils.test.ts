@@ -1,7 +1,3 @@
-/**
- * Unit tests for weather utility functions
- */
-
 import {
   celsiusToFahrenheit,
   fahrenheitToCelsius,
@@ -62,8 +58,6 @@ describe('Temperature Conversions', () => {
     });
 
     it('should convert Fahrenheit to Celsius for non-US locations', () => {
-      // formatTemperature expects input in Fahrenheit
-      // 68°F = 20°C
       const result = formatTemperature(68, 'GB');
       expect(result.value).toBe(20);
     });
@@ -220,7 +214,6 @@ describe('Dew Point Calculation', () => {
     });
 
     it('should return temperature when humidity is 100%', () => {
-      // At 100% humidity, dew point equals air temperature
       const dewPoint = calculateDewPoint(68, 100);
       expect(dewPoint).toBe(68);
     });

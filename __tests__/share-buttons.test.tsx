@@ -1,6 +1,3 @@
-/**
- * Tests for generic ShareButtons component
- */
 import { render, screen } from '@testing-library/react'
 
 jest.mock('@/components/ui/use-toast', () => ({

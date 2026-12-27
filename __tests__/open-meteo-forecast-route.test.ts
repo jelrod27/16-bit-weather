@@ -1,8 +1,3 @@
-/**
- * Unit tests for Open-Meteo forecast API route
- */
-
-// Mock Next.js modules before importing
 jest.mock('next/server', () => ({
   NextRequest: class MockNextRequest {
     url: string;
@@ -24,7 +19,6 @@ jest.mock('next/server', () => ({
   },
 }));
 
-// Mock the rate limiter
 jest.mock('@/lib/services/weather-rate-limiter', () => ({
   rateLimitRequest: jest.fn().mockResolvedValue({
     allowed: true,
@@ -32,7 +26,6 @@ jest.mock('@/lib/services/weather-rate-limiter', () => ({
   }),
 }));
 
-// Mock the open-meteo service
 jest.mock('@/lib/open-meteo', () => ({
   fetchOpenMeteoForecast: jest.fn(),
 }));
@@ -40,11 +33,9 @@ jest.mock('@/lib/open-meteo', () => ({
 import { ProviderBusyError } from '@/lib/weather/open-meteo-backoff';
 import { GET } from '@/app/api/open-meteo/forecast/route';
 import { fetchOpenMeteoForecast } from '@/lib/open-meteo';
-import { rateLimitRequest } from '@/lib/services/weather-rate-limiter';
 import { NextRequest } from 'next/server';
 
 const mockedFetch = fetchOpenMeteoForecast as jest.MockedFunction<typeof fetchOpenMeteoForecast>;
-const mockedRateLimit = rateLimitRequest as jest.MockedFunction<typeof rateLimitRequest>;
 
 const readings = {
   current: { temperature_2m: 0 },
@@ -68,10 +59,6 @@ describe('GET /api/open-meteo/forecast', () => {
   });
   beforeEach(() => {
     jest.clearAllMocks();
-    mockedRateLimit.mockResolvedValue({
-      allowed: true,
-      headers: { 'X-RateLimit-Remaining': '99' },
-    } as any);
   });
 
   it('should return 400 when lat/lon are missing', async () => {

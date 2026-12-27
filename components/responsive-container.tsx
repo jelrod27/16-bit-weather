@@ -12,11 +12,6 @@
  * Report issues: https://github.com/jelrod27/Weather-application-/issues
  */
 
-/**
- * Responsive Container Component
- * Ensures perfect mobile responsiveness across all screen sizes
- */
-
 import { cn } from '@/lib/utils'
 
 interface ResponsiveContainerProps {
@@ -61,7 +56,6 @@ export function ResponsiveContainer({
   )
 }
 
-// Mobile-first responsive grid
 export function ResponsiveGrid({ 
   children, 
   className,

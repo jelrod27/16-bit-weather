@@ -34,15 +34,6 @@ interface PageWrapperProps {
   showFooter?: boolean
 }
 
-/**
- * Page Wrapper for 16-Bit Weather Education Platform
- *
- * Handles theme management and provides consistent navigation
- * across all pages in the education platform.
- *
- * Uses CSS variables for theming - colors automatically adapt
- * based on the data-theme attribute set by ThemeProvider.
- */
 export default function PageWrapper({ children, weatherLocation, weatherCoordinates, weatherTemperature, weatherUnit, showFooter = true }: PageWrapperProps): ReactElement {
   const featuredCities = getFeaturedCities().slice(0, 10)
 

@@ -13,10 +13,6 @@ const GEOCODE_CACHE_TTL_MS = 60 * 60 * 1000;
 /**
  * Resolve lat/lon for the home hub even when the weather cache stripped
  * coordinates.
- *
- * The module-scope geocode Map this used to keep is now the shared cache in
- * useRemoteData, which also brings the cancellation this hook only approximated
- * with a `cancelled` flag — the request itself was never aborted.
  */
 export function useHubLocation(weather: WeatherData | null): HubUserLocation | null {
   const label = weather?.location?.trim() ?? null;
@@ -26,7 +22,6 @@ export function useHubLocation(weather: WeatherData | null): HubUserLocation | n
 
   const point = label ? parseCoordinateLabel(label) : undefined;
   const { data: geocoded } = useRemoteData<(Coords & { query: string }) | null>({
-    // Only geocode when the weather payload arrived without coordinates.
     key: label && !hasCoords && point === undefined ? `geocode:${label.toLowerCase().trim()}` : null,
     cacheTtlMs: GEOCODE_CACHE_TTL_MS,
     fetcher: async (signal) => {

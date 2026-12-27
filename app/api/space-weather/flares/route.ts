@@ -49,7 +49,6 @@ function parseClassification(classType: string): { letter: string; number: numbe
   return { letter, number };
 }
 
-// Get severity level for flare class
 function getSeverity(classLetter: string): number {
   switch (classLetter) {
     case 'X': return 5;
@@ -88,7 +87,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
     const data = flareCatalog.parse(await response.json());
 
-    // Transform the data
     const flareEvents: FlareEvent[] = data
       .map((flare) => {
         const { letter, number } = parseClassification(flare.classType);
@@ -109,7 +107,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       })
       .sort((a, b) => new Date(b.peakTime).getTime() - new Date(a.peakTime).getTime());
 
-    // Count by class
     const byClass = {
       X: flareEvents.filter((f) => f.classLetter === 'X').length,
       M: flareEvents.filter((f) => f.classLetter === 'M').length,
@@ -117,14 +114,12 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       B: flareEvents.filter((f) => f.classLetter === 'B').length,
     };
 
-    // Find strongest flare
     const strongest = flareEvents.reduce((max, flare) => {
       const maxSeverity = getSeverity(max.classLetter) * 10 + max.classNumber;
       const flareSeverity = getSeverity(flare.classLetter) * 10 + flare.classNumber;
       return flareSeverity > maxSeverity ? flare : max;
     }, flareEvents[0] || { classification: 'None', classLetter: 'A', classNumber: 0 });
 
-    // Summary statistics
     const summary = {
       total: flareEvents.length,
       byClass,
@@ -140,7 +135,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   } catch (error) {
     logRouteError('flares', error);
 
-    // Return fallback data
     return NextResponse.json({
       events: [],
       summary: {

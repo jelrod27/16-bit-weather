@@ -22,7 +22,6 @@ jest.mock('@/lib/location-service', () => ({
 }))
 jest.mock('@/lib/user-cache-service', () => ({
   userCacheService: {
-    getPreferences: jest.fn(() => null),
     getLastLocation: jest.fn(() => null),
     saveLastLocation: jest.fn(),
     getLocationKey: jest.fn((loc: { displayName?: string }) => loc?.displayName ?? 'key'),
@@ -30,8 +29,6 @@ jest.mock('@/lib/user-cache-service', () => ({
     cacheWeatherData: jest.fn(),
     getUnitSystem: jest.fn(() => 'imperial'),
     getAutoLocationEnabled: jest.fn(() => true),
-    mirrorServerPreferences: jest.fn(() => true),
-    resetMirroredSettings: jest.fn(() => true),
   },
 }))
 jest.mock('@/lib/toast-service', () => ({
@@ -58,7 +55,6 @@ const mockUseAuth = useAuth as jest.Mock
 const mockGetCurrentLocation = locationService.getCurrentLocation as jest.Mock
 const mockGetLocationByIP = locationService.getLocationByIP as jest.Mock
 
-/** Build a minimal valid WeatherData object. All required fields are present; optional fields omitted. */
 const makeWeather = (overrides: Record<string, unknown> = {}): WeatherData => ({
   location: 'Boston',
   country: 'US',
@@ -187,10 +183,6 @@ describe('automatic location bootstrap', () => {
   })
 })
 
-// ---------------------------------------------------------------------------
-// Rate limiting
-// ---------------------------------------------------------------------------
-
 describe('rate limiting', () => {
   it('denies search when 60 requests have been made in the last hour', async () => {
     localStorage.setItem(
@@ -258,14 +250,9 @@ describe('rate limiting', () => {
       await result.current.handleSearch('Boston')
     })
 
-    // After one request from a clean store, 59 remain.
     expect(result.current.remainingSearches).toBe(59)
   })
 })
-
-// ---------------------------------------------------------------------------
-// Input validation and error paths
-// ---------------------------------------------------------------------------
 
 describe('handleSearch validation/errors', () => {
   it('rejects empty input with "Please enter a location"', async () => {
@@ -314,10 +301,6 @@ describe('handleSearch validation/errors', () => {
     expect(result.current.weather).toBeNull()
   })
 })
-
-// ---------------------------------------------------------------------------
-// Search cache keying
-// ---------------------------------------------------------------------------
 
 describe('search cache', () => {
   it('writes an imperial-keyed entry after a successful search with default preferences', async () => {
@@ -390,10 +373,6 @@ describe('search cache', () => {
   })
 })
 
-// ---------------------------------------------------------------------------
-// Stale-response (loadId) guard
-// ---------------------------------------------------------------------------
-
 describe('stale-response (loadId) guard', () => {
   it('discards a slow stale response that resolves after a newer search', async () => {
     let resolveFirst!: (v: unknown) => void
@@ -413,12 +392,10 @@ describe('stale-response (loadId) guard', () => {
     act(() => { void result.current.handleSearch('Springfield') })
     act(() => { void result.current.handleSearch('Boston') })
 
-    // Resolve the newer search first.
     await act(async () => {
       resolveSecond(makeWeather({ location: 'Boston' }))
     })
 
-    // Now resolve the older (stale) search — must be discarded.
     await act(async () => {
       resolveFirst(makeWeather({ location: 'Springfield' }))
     })
@@ -444,17 +421,14 @@ describe('stale-response (loadId) guard', () => {
     act(() => { void result.current.handleSearch('Springfield') })
     act(() => { void result.current.handleSearch('Boston') })
 
-    // Newer search resolves successfully.
     await act(async () => {
       resolveSecond(makeWeather({ location: 'Boston' }))
     })
 
-    // Older search rejects after the newer one is done — must be ignored.
     await act(async () => {
       rejectFirst(new Error('City not found'))
     })
 
-    // Weather stays as Boston; error stays empty.
     expect(result.current.weather?.location).toBe('Boston')
     expect(result.current.error).toBe('')
   })

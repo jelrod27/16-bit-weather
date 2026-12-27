@@ -95,7 +95,6 @@
     --theme-accent-rgb: 136, 192, 208;
     --theme-bg-rgb: 46, 52, 64;
 
-    /* Theme Structural Variables */
     --border-invisible: rgba(var(--theme-accent-rgb), 0.08);
     --border-subtle: rgba(var(--theme-accent-rgb), 0.12);
     --border-hover: rgba(var(--theme-accent-rgb), 0.20);
@@ -109,7 +108,6 @@
     --card-bg-tint: rgba(var(--theme-accent-rgb), 0.05);
     --card-bg-hover: rgba(var(--theme-accent-rgb), 0.08);
 
-    /* Feature toggles / UI logic */
     --theme-font: var(--font-inconsolata), 'Inconsolata', monospace;
     /* Nord: clean UI sans; use font-mono / Inconsolata for numeric “terminal” blocks */
     --font-body: var(--font-ui), ui-sans-serif, system-ui, sans-serif;
@@ -178,9 +176,6 @@
     --font-body: var(--font-ui), ui-sans-serif, system-ui, sans-serif;
   }
 
-  /*
-   * THEME: SYNTHWAVE '84
-   */
   [data-theme="synthwave84"] {
     color-scheme: dark;
     --background: 268 40% 15%;
@@ -231,9 +226,6 @@
     --font-body: var(--theme-font), ui-monospace, monospace;
   }
 
-  /* 
-   * THEME: DRACULA
-   */
   [data-theme="dracula"] {
     color-scheme: dark;
     --background: 231 15% 18%;
@@ -284,9 +276,6 @@
     --font-body: var(--theme-font), ui-monospace, monospace;
   }
 
-  /* 
-   * THEME: CYBERPUNK 2077
-   */
   [data-theme="cyberpunk"] {
     color-scheme: dark;
     --background: 0 0% 5%;
@@ -337,9 +326,6 @@
     --font-body: var(--theme-font), ui-monospace, monospace;
   }
 
-  /* 
-   * THEME: MATRIX
-   */
   [data-theme="matrix"] {
     color-scheme: dark;
     --background: 120 100% 3%;

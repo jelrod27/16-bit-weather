@@ -3,13 +3,10 @@
  *
  * Copyright (C) 2025 16-Bit Weather
  * Licensed under Fair Source License, Version 0.9
- *
- * Card component for educational content sections on Learn hub page
  */
 
 'use client';
 
-import React from 'react';
 import { cn } from '@/lib/utils';
 import { themeTokens } from '@/lib/theme-tokens';
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '@/components/ui/card';

@@ -48,9 +48,6 @@ export function sevenTimerTimeToDate(init: string, timepoint: number): Date {
   return new Date(base.getTime() + timepoint * 3600000);
 }
 
-/**
- * Get the nearest 7Timer data point for a specific time.
- */
 export function getSevenTimerAtTime(
   data: SevenTimerResponse,
   targetTime: Date,

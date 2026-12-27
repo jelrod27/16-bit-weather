@@ -19,7 +19,6 @@ function AuthResultContent() {
 
     useEffect(() => {
         if (success) {
-            // Countdown and redirect on success
             const timer = setInterval(() => {
                 setCountdown((prev) => {
                     if (prev <= 1) {
@@ -33,7 +32,6 @@ function AuthResultContent() {
 
             return () => clearInterval(timer)
         } else if (error) {
-            // Redirect to login after showing error
             const timer = setTimeout(() => {
                 router.push(`/auth?error=${error}`)
             }, 3000)
@@ -47,7 +45,6 @@ function AuthResultContent() {
     return (
         <div className="min-h-screen flex items-center justify-center px-4" style={{ backgroundColor: 'var(--bg)' }}>
             <div className={`text-center p-8 border-4 max-w-md w-full ${themeClasses.background} ${themeClasses.borderColor} ${themeClasses.glow}`}>
-                {/* 16-Bit Weather Logo */}
                 <div className="mb-6">
                     <AuthHomeLink />
                 </div>

@@ -102,7 +102,6 @@ export function BlogIndex({
   return (
     <PageWrapper>
       <div className="max-w-6xl mx-auto px-4 py-6 space-y-8">
-        {/* Header */}
         <div className="space-y-3">
           <SectionTitle scene="hills">
             <h1>Weather blog</h1>
@@ -191,7 +190,6 @@ export function BlogIndex({
           </div>
         )}
 
-        {/* Active tag filter */}
         {activeTag && (
           <div className="flex flex-wrap gap-2 justify-center items-center">
             <span className="text-xs font-mono uppercase tracking-wider text-muted-foreground">
@@ -207,12 +205,10 @@ export function BlogIndex({
           </div>
         )}
 
-        {/* Post count */}
         <p className="text-xs font-mono text-muted-foreground text-center tracking-wider">
           SHOWING {posts.length} OF {totalPosts} DISPATCHES
         </p>
 
-        {/* Featured post (hero card) — page 1 only */}
         {featured && (
           <Link
             href={blogPostHref(featured.slug)}
@@ -278,7 +274,6 @@ export function BlogIndex({
           </Link>
         )}
 
-        {/* Grid posts (smaller cards) */}
         {gridPosts.length > 0 && (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {gridPosts.map(post => (
@@ -329,7 +324,6 @@ export function BlogIndex({
           </div>
         )}
 
-        {/* Empty state */}
         {posts.length === 0 && (
           <div className="text-center py-12">
             <p className="text-lg font-mono text-muted-foreground">NO DISPATCHES FOUND</p>
@@ -391,7 +385,6 @@ export function BlogIndex({
           </nav>
         )}
 
-        {/* RSS link */}
         <div className="text-center pt-4 border-t border-[hsl(var(--border))]">
           <a
             href="/blog/rss.xml"

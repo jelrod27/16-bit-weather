@@ -1,10 +1,3 @@
-/**
- * Tests for blog Key Terms feature:
- * - KeyTerm type parsing from frontmatter
- * - KeyTerms component rendering
- * - Posts without keyTerms render unchanged
- */
-
 import React from 'react'
 
 jest.mock('next/link', () => {
@@ -65,7 +58,6 @@ describe('KeyTerms component', () => {
 
 describe('Blog keyTerms frontmatter parsing', () => {
   it('should parse keyTerms from valid frontmatter', async () => {
-    // Dynamic import so gray-matter runs fresh
     const { default: matter } = await import('gray-matter')
 
     const frontmatter = `---

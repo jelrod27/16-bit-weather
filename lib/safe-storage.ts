@@ -55,17 +55,6 @@ export const safeStorage = {
     }
   },
 
-  clear: (): void => {
-    if (typeof window === 'undefined') {
-      return
-    }
-    try {
-      localStorage.clear()
-    } catch (error) {
-      console.warn('Failed to clear localStorage:', error)
-    }
-  },
-
   getAllKeys: (): string[] => {
     if (typeof window === 'undefined') {
       return []

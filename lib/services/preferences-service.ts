@@ -16,10 +16,8 @@ import type { UserPreferences, UserPreferencesUpdate } from '@/lib/supabase/type
 
 interface PreferencesResponse {
   preferences: UserPreferences
-  error?: string
 }
 
-// Fetch user preferences
 export const fetchUserPreferences = async (): Promise<UserPreferences | null> => {
   try {
     const response = await fetch('/api/user/preferences', {
@@ -30,7 +28,6 @@ export const fetchUserPreferences = async (): Promise<UserPreferences | null> =>
     })
 
     if (!response.ok) {
-      // If preferences don't exist (404), create them
       if (response.status === 404 || response.status === 401) {
         return null
       }
@@ -46,7 +43,6 @@ export const fetchUserPreferences = async (): Promise<UserPreferences | null> =>
   }
 }
 
-// Update user preferences
 export const updateUserPreferencesAPI = async (updates: UserPreferencesUpdate): Promise<UserPreferences | null> => {
   try {
     const response = await fetch('/api/user/preferences', {

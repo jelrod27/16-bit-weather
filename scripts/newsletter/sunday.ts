@@ -289,13 +289,9 @@ export async function buildSundayImagePlan(opts: SundayImagePlanOpts): Promise<S
     const image = pickLaneImage(lane, opts.draft, opts.recentImageIds, usedIds, gate);
     if (!image) continue;
     usedIds.add(image.id);
-    filledLanes.add(lane);
     placements.push({ image, insertAfter: anchorForLane(opts.draft, lane) });
   }
 
-  // Last resort (every lead lane starved): keep the product guarantee that a post
-  // always carries imagery by filling from the pool with the closest
-  // narrative-fit-safe image, still anchored to its lane's section.
   if (placements.length < targetCount) {
     for (const image of gate.filter(pool)) {
       if (placements.length >= targetCount) break;
@@ -570,11 +566,6 @@ async function generate(opts: GenerateOpts): Promise<string> {
   if (denyPhrases.length > 0) {
     sections.push(`DO NOT use these specific phrases or near-paraphrases (recent posts have already used them):\n${denyPhrases.slice(0, 30).map((p) => `- ${p}`).join('\n')}`);
   }
-
-  // Images are NOT embedded by the model. A separate content-aware judge
-  // (see content-match.ts) picks images and splices them in after this
-  // draft is final, so we don't pre-commit to topics the prose may end
-  // up de-emphasizing.
 
   sections.push(`STRUCTURE:
 - Open with a concrete specific hook from the past week's data — a named storm, a record, a count. Write clear weather journalism with useful timing, places and impacts. Avoid generic commentary, dramatic transitions and filler such as "the transition is clean on paper".

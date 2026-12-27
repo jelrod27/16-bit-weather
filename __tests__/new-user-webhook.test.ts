@@ -1,7 +1,3 @@
-/**
- * Unit tests for new-user registration webhook
- */
-
 jest.mock('next/server', () => ({
   NextRequest: class MockNextRequest {
     url: string

@@ -12,11 +12,6 @@
  * Report issues: https://github.com/jelrod27/Weather-application-/issues
  */
 
-/**
- * Pollen Count Display Component
- * Displays pollen data for tree, grass, and weed categories with color coding
- */
-
 import { cn } from '@/lib/utils'
 import { getPollenColor } from '@/lib/air-quality-utils'
 import { isLightTheme } from '@/lib/theme-config'
@@ -43,7 +38,6 @@ interface PollenCategoryProps {
 }
 
 function PollenCategory({ categoryName, categoryData, theme, minimal }: PollenCategoryProps) {
-  // Theme-aware text styles using CSS variables
   const textStyles = 'text-foreground'
 
   // Filter out unavailable entries; None and numeric levels are valid readings
@@ -97,7 +91,6 @@ function PollenCategory({ categoryName, categoryData, theme, minimal }: PollenCa
 }
 
 export function PollenDisplay({ pollen, theme, className, minimal = false }: PollenDisplayProps) {
-  // Theme-aware styles using CSS variables
   const styles = minimal
     ? {
         container: '',
@@ -120,12 +113,10 @@ export function PollenDisplay({ pollen, theme, className, minimal = false }: Pol
         className
       )}
     >
-      {/* Header */}
       <h2 className={cn("text-xl font-semibold mb-2", styles.header, minimal && "text-lg mb-2 text-center md:text-left")}>
         Pollen Count
       </h2>
 
-      {/* Pollen Categories Grid */}
       <div className={cn("grid gap-2", minimal ? "grid-cols-3 md:grid-cols-1 lg:grid-cols-3" : "grid-cols-3")}>
         <PollenCategory
           categoryName="Tree"

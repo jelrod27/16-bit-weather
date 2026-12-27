@@ -1,14 +1,6 @@
 'use client'
 
 /**
- * Loading remote data into a client surface, in one module.
- *
- * 31 files hand-rolled the same useEffect + fetch + loading/error/data triad and
- * only 11 of them used an AbortController, so on a fast location change or tab
- * switch a stale response could overwrite a fresher one. Polling was 24 separate
- * `setInterval`s, and caching was three unrelated ad hoc shapes (a module-scope
- * Map, a localStorage TTL blob, or nothing).
- *
  * Cancellation and staleness are not opt-in here: a response is applied only if
  * it belongs to the newest load for the current key.
  */

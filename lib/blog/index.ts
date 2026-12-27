@@ -42,18 +42,10 @@ export interface BlogPost {
   cadence?: NewsletterCadence
   coverageStatus?: 'complete' | 'partial'
   topic_slug?: string
-  topic_title?: string
   theme?: string
   opener_hash?: string
   key_phrases?: string[]
-  similarity_max?: number
-  similarity_judge?: string
-  model_used?: string
   images_used?: string[]
-  spotlight_active?: string | null
-  generation_retries?: number
-  word_count?: number
-  closer_used?: string
   keyTerms?: KeyTerm[]
 }
 
@@ -110,18 +102,10 @@ export function getAllPosts(): BlogPost[] {
       cadence: data.cadence,
       coverageStatus: data.coverage_status === 'partial' ? 'partial' : data.coverage_status === 'complete' ? 'complete' : undefined,
       topic_slug: data.topic_slug,
-      topic_title: data.topic_title,
       theme: data.theme,
       opener_hash: data.opener_hash,
       key_phrases: data.key_phrases,
-      similarity_max: data.similarity_max,
-      similarity_judge: data.similarity_judge,
-      model_used: data.model_used,
       images_used: data.images_used,
-      spotlight_active: data.spotlight_active,
-      generation_retries: data.generation_retries,
-      word_count: data.word_count,
-      closer_used: data.closer_used,
       keyTerms: Array.isArray(data.keyTerms)
         ? data.keyTerms
         : extractKeyTermsFromGlossary(content, Array.isArray(data.tags) ? data.tags : [], 4),
@@ -154,7 +138,6 @@ export function getRelatedPosts(currentSlug: string, limit = 3): BlogPost[] {
   
   const others = posts.filter(p => p.slug !== currentSlug)
   
-  // Score by shared tags
   const scored = others.map(post => ({
     post,
     score: post.tags.filter(t => current.tags.some(ct => ct.toLowerCase() === t.toLowerCase())).length,

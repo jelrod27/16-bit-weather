@@ -1,19 +1,3 @@
-/**
- * Pulling a chart series out of a space-weather API response.
- *
- * Every route under `app/api/space-weather` answers with an envelope —
- * `{ data, source }`, plus per-route extras like `range` — but
- * `SpaceWeatherCharts` read the parsed body *as* the series and gated on
- * `Array.isArray`. An object is not an array, so plasma, proton flux and
- * magnetometer each resolved to `[]` on every load and their three charts had
- * never plotted a point. Only the X-ray chart worked, because it alone carried
- * an inline fallback that reached into `.data`.
- *
- * The unwrapping lives here, once, so a fifth chart cannot reintroduce the same
- * bug by hand-rolling its own branch — and so it can be tested without
- * mounting a Recharts tree.
- */
-
 /** A chart point as the components consume it: opaque keys read by config. */
 export type ChartPoint = Record<string, unknown>
 

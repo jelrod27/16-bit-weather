@@ -1,10 +1,3 @@
-/**
- * Zod validation schemas for user preferences
- *
- * Provides type-safe validation for the preferences API endpoints.
- * Uses Zod for runtime validation with TypeScript type inference.
- */
-
 import { z } from 'zod'
 import { DEFAULT_THEME, THEME_LIST, type ThemeType } from '@/lib/theme-config'
 
@@ -12,7 +5,6 @@ import { DEFAULT_THEME, THEME_LIST, type ThemeType } from '@/lib/theme-config'
 export const temperatureUnitSchema = z.enum(['celsius', 'fahrenheit'])
 export const windUnitSchema = z.enum(['mph', 'kmh', 'ms'])
 
-// Theme validation using existing THEME_LIST
 // Cast needed because Zod requires at least one element in the tuple
 export const themeSchema = z.enum(THEME_LIST as [ThemeType, ...ThemeType[]])
 
@@ -35,16 +27,12 @@ export const updatePreferencesSchema = z.object({
 
 /**
  * Schema for POST requests - creating initial preferences
- * Uses defaults for required fields
  */
 export const createPreferencesSchema = z.object({
   theme: themeSchema.default(DEFAULT_THEME),
   temperature_unit: temperatureUnitSchema.default('fahrenheit'),
 }).strict()
 
-/**
- * Helper to format Zod errors into a user-friendly structure
- */
 export function formatValidationErrors(error: z.ZodError) {
   return {
     error: 'Validation failed',

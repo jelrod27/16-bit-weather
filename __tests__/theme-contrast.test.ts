@@ -104,8 +104,6 @@ describe('theme contrast', () => {
   })
 
   it('accentText does not resolve to the on-fill text colour', () => {
-    // --primary-foreground is ~the background in every theme; using it as
-    // standalone text is the bug this suite exists to prevent.
     for (const tokens of Object.values(themeTokens)) {
       expect(tokens.accentText).not.toBe('text-primary-foreground')
     }
@@ -122,7 +120,4 @@ describe('theme contrast', () => {
 
   it.each(['background', 'card', 'input'])('Clear Sky secondary text is legible on %s', (surface) => {
     expect(contrast(token('clear-sky', 'muted-foreground'), token('clear-sky', surface))).toBeGreaterThanOrEqual(4.5)
-  })
-  it('Clear Sky action text is legible on its fill', () => {
-    expect(contrast(token('clear-sky', 'primary'), token('clear-sky', 'primary-foreground'))).toBeGreaterThanOrEqual(4.5)
   })

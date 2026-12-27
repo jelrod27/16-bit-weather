@@ -1,10 +1,5 @@
-/**
- * Unit tests for Open-Meteo service layer
- */
-
 import { fetchOpenMeteoForecast, fetchOpenMeteoAirQuality } from '@/lib/open-meteo';
 
-// Mock global fetch
 const originalFetch = global.fetch;
 const mockFetch = jest.fn();
 global.fetch = mockFetch;

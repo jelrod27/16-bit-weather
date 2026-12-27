@@ -120,8 +120,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.9,
     }))
 
-    // Deep-sky object pages already rank for object names; without the sitemap
-    // their only inlinks were a client-rendered highlights list.
     const deepSkyPages: MetadataRoute.Sitemap = (deepSkyCatalog as DeepSkyObject[]).map(obj => ({
       url: `${baseUrl}/stargazer/objects/${obj.id}`,
       lastModified: monthly,

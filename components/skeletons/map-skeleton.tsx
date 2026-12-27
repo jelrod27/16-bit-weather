@@ -7,11 +7,6 @@ interface MapSkeletonProps {
   className?: string
 }
 
-/**
- * Radar skeleton with a CSS-only pixel-grid + sweep animation.
- * Plays while OpenLayers lazy-loads. No user-facing instructional copy;
- * the IntersectionObserver in map-container triggers the real map silently.
- */
 export function MapSkeleton({
   height = 'h-[400px]',
   className
@@ -29,7 +24,6 @@ export function MapSkeleton({
       aria-label="Loading radar map"
       role="status"
     >
-      {/* Pixel grid */}
       <div
         className="pointer-events-none absolute inset-0 opacity-[0.22]"
         style={{
@@ -38,7 +32,6 @@ export function MapSkeleton({
         }}
       />
 
-      {/* Concentric range rings */}
       <div
         className="pointer-events-none absolute left-1/2 top-1/2 h-[280px] w-[280px] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-40"
         style={{
@@ -64,13 +57,11 @@ export function MapSkeleton({
         />
       </div>
 
-      {/* Center pin */}
       <div
         className="pointer-events-none absolute left-1/2 top-1/2 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full"
         style={{ background: 'rgb(var(--theme-accent-rgb))', boxShadow: '0 0 12px rgba(var(--theme-accent-rgb),0.9)' }}
       />
 
-      {/* Label */}
       <div className="absolute bottom-3 left-1/2 -translate-x-1/2 font-mono text-[10px] uppercase tracking-[0.25em] text-muted-foreground">
         Acquiring radar
       </div>

@@ -1,7 +1,3 @@
-/**
- * Unit tests for weather/[city]/page.tsx metadata generation.
- */
-
 import { renderToStaticMarkup } from 'react-dom/server'
 import CityWeatherPage, { generateMetadata } from '@/app/weather/[city]/page'
 import { cityData, getCityEnrichment } from '@/lib/cities'

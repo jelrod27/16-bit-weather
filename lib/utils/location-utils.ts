@@ -1,8 +1,4 @@
 /**
- * Location utility functions for weather application
- */
-
-/**
  * Check if coordinates are within the United States
  * Includes CONUS, Alaska, Hawaii, Puerto Rico, and US territories
  */

@@ -1,8 +1,3 @@
-/**
- * 16-Bit Weather Platform - Radar Page Layout
- * SEO metadata for North America weather radar
- */
-
 import type { Metadata } from 'next'
 import { safeJsonLd } from '@/lib/utils'
 
@@ -22,7 +17,6 @@ const radarJsonLd = {
 }
 
 export const metadata: Metadata = {
-  // The root layout's title template appends the brand.
   title: 'Live & 3-Hour Future Weather Radar Map',
   description: 'Live animated precipitation radar with 15-minute rain nowcast, 3-hour CONUS NOAA HRRR future radar, and NWS alerts, SPC outlooks, and storm reports.',
   keywords: 'live weather radar, future radar, HRRR future radar, 3 hour radar forecast, 15 minute rain nowcast, precipitation map, storm tracker, severe weather radar',

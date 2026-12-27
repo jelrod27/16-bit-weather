@@ -74,10 +74,6 @@ export interface FlightProvider {
   ): Promise<FlightLookupResult | null>;
 }
 
-// ───────────────────────────────────────────────────────────────
-// Reference data (airlines + airports)
-// ───────────────────────────────────────────────────────────────
-
 export const AIRLINES: Record<string, AirlineData> = {
   AA: { name: 'American Airlines', iata: 'AA', icao: 'AAL' },
   UA: { name: 'United Airlines', iata: 'UA', icao: 'UAL' },
@@ -119,10 +115,6 @@ const AIRPORTS_BY_ICAO: Record<string, AirportData> = Object.fromEntries(
   Object.values(AIRPORTS).map((a) => [a.icao, a]),
 );
 
-// ───────────────────────────────────────────────────────────────
-// Parsing helpers
-// ───────────────────────────────────────────────────────────────
-
 export interface ParsedFlightNumber {
   airlineCode: string;
   flightNum: string;
@@ -134,10 +126,6 @@ export function parseFlightNumber(input: string): ParsedFlightNumber | null {
   if (!match) return null;
   return { airlineCode: match[1], flightNum: match[2] };
 }
-
-// ───────────────────────────────────────────────────────────────
-// In-process TTL cache
-// ───────────────────────────────────────────────────────────────
 
 const SCHEDULE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 const POSITION_TTL_MS = 60 * 1000; // 1 minute
@@ -151,13 +139,9 @@ export function _resetCacheForTests(): void {
   positionCache.clear();
 }
 
-// ───────────────────────────────────────────────────────────────
-// FlightAware AeroAPI provider (real schedule data)
-//
 // Auth: x-apikey header (NEVER in URL — that was the AviationStack bug).
 // Endpoint: GET /flights/{ident}?ident_type=designator&max_pages=1
 // Spec:    https://www.flightaware.com/commercial/aeroapi/resources/aeroapi-openapi.yml
-// Pricing: ~$5/month free credit, pay-per-query, ~$0.005/lookup → ~1000/mo.
 //
 // Spending guard: AeroAPI charges the credit card on file once the free
 // credit is exhausted (no vendor-side cap). lib/services/aeroapi-usage.ts
@@ -165,34 +149,20 @@ export function _resetCacheForTests(): void {
 // is hit (or the cap-check RPC fails for any reason), this provider returns
 // null and the outer cascade serves mock data — fail-closed.
 //
-// Field mapping (AeroAPI flight → FlightLookupResult):
-//   ident_iata / `${operator_iata}${flight_number}`     → flightNumber
-//   operator_iata / operator_icao / operator            → airline (curated AIRLINES preferred)
-//   origin.code_iata / origin.code_icao                 → departure (curated AIRPORTS lookup)
-//   destination.code_iata / destination.code_icao       → arrival   (curated AIRPORTS lookup)
-//   cancelled === true → 'cancelled'
-//   diverted === true  → 'diverted'
-//   else parsed from `status` string (case-insensitive)
-//
 // Quota / auth failures (401/402/429/5xx) log a warn and return null so the
 // outer cascade falls through to MockProvider — UI shows the existing
 // "MOCK DATA" badge instead of a broken page. The usage counter is NOT
 // decremented on these failures — they consumed something on FlightAware's
 // side even when they fail, and over-counting is the safe direction.
-// ───────────────────────────────────────────────────────────────
 
 interface AeroApiAirport {
-  code?: string | null;
   code_icao?: string | null;
   code_iata?: string | null;
-  name?: string | null;
-  city?: string | null;
 }
 
 interface AeroApiFlight {
   ident?: string | null;
   ident_iata?: string | null;
-  ident_icao?: string | null;
   operator?: string | null;
   operator_iata?: string | null;
   operator_icao?: string | null;
@@ -201,8 +171,6 @@ interface AeroApiFlight {
   diverted?: boolean;
   origin?: AeroApiAirport | null;
   destination?: AeroApiAirport | null;
-  scheduled_out?: string | null;
-  scheduled_in?: string | null;
   status?: string | null;
 }
 
@@ -215,7 +183,6 @@ const AEROAPI_TIMEOUT_MS = 8000;
 
 function mapAeroApiStatus(flight: AeroApiFlight): FlightStatus {
   // Boolean flags take precedence — they're the most authoritative signal.
-  if (flight.cancelled === true) return 'cancelled';
   if (flight.diverted === true) return 'diverted';
   const raw = (flight.status || '').toLowerCase();
   if (raw.includes('arrived') || raw.includes('landed') || raw.includes('gate arrival')) return 'landed';
@@ -331,10 +298,6 @@ class AeroApiProvider implements FlightProvider {
   }
 }
 
-// ───────────────────────────────────────────────────────────────
-// Mock provider (last-resort synthesized data)
-// ───────────────────────────────────────────────────────────────
-
 interface MockRoute {
   departure: string;
   arrival: string;
@@ -423,10 +386,6 @@ class MockProvider implements FlightProvider {
   }
 }
 
-// ───────────────────────────────────────────────────────────────
-// OpenSky live position enrichment
-// ───────────────────────────────────────────────────────────────
-
 // State vector tuple per https://openskynetwork.github.io/opensky-api/rest.html
 // 0: icao24, 1: callsign, 2: origin_country, 3: time_position, 4: last_contact,
 // 5: longitude, 6: latitude, 7: baro_altitude, 8: on_ground, 9: velocity,
@@ -508,10 +467,6 @@ export async function fetchLivePosition(
   positionCache.set(cacheKey, position);
   return position;
 }
-
-// ───────────────────────────────────────────────────────────────
-// Public lookup entry point
-// ───────────────────────────────────────────────────────────────
 
 export interface LookupOptions {
   /** When false, skip OpenSky live position enrichment. Default: true */

@@ -27,7 +27,6 @@ interface PageProps {
 const RUNS = ['00z', '06z', '12z', '18z'] as const;
 const REGION_KEYS = ['us', 'conus', 'eus', 'wus', 'tropatl', 'epac'] as const;
 
-// Region display names
 const REGION_NAMES: Record<string, string> = {
   us: 'Americas / CONUS',
   wus: 'West Coast',
@@ -37,7 +36,6 @@ const REGION_NAMES: Record<string, string> = {
   conus: 'Continental US',
 };
 
-// Region descriptions
 const REGION_DESCRIPTIONS: Record<string, string> = {
   us: 'North America weather model showing mean sea level pressure and precipitation',
   wus: 'Western United States regional forecast showing mean sea level pressure and precipitation',
@@ -78,23 +76,19 @@ export default function GFSModelPage({ params }: PageProps) {
     return () => clearInterval(timer);
   }, []);
 
-  // Construct proxy image URL
   const imageUrl = retryCount > 0
     ? `/api/gfs-image?run=${run}&region=${region}&retry=${retryCount}`
     : `/api/gfs-image?run=${run}&region=${region}`;
 
-  // Format run time
   const formatRunTime = (runStr: string): string => {
     const hour = runStr.replace('z', '');
     return `${hour}:00 UTC`;
   };
 
-  // Get region info
   const regionName = REGION_NAMES[region] || region.toUpperCase();
   const regionDescription = REGION_DESCRIPTIONS[region] || 'GFS model forecast';
   const runTime = formatRunTime(run);
 
-  // Handle download
   const handleDownload = () => {
     const link = document.createElement('a');
     link.href = `/api/gfs-image?run=${run}&region=${region}`;
@@ -112,7 +106,6 @@ export default function GFSModelPage({ params }: PageProps) {
 
   return (
     <div className={cn('min-h-screen bg-background text-foreground')}>
-      {/* Header */}
       <header className="border-b border-border bg-card">
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center justify-between flex-wrap gap-4">
@@ -129,7 +122,6 @@ export default function GFSModelPage({ params }: PageProps) {
               <span>Back to News</span>
             </Link>
 
-            {/* Title */}
             <h1
               className={cn(
                 'font-mono font-bold text-xl md:text-2xl',
@@ -139,7 +131,6 @@ export default function GFSModelPage({ params }: PageProps) {
               GFS Model Viewer
             </h1>
 
-            {/* Download button */}
             <button
               type="button"
               aria-label="Download model image"
@@ -157,9 +148,7 @@ export default function GFSModelPage({ params }: PageProps) {
         </div>
       </header>
 
-      {/* Main content */}
       <main className="container mx-auto px-4 py-8">
-        {/* Model info card */}
         <div className={cn('border-2 border-border rounded-lg p-6 mb-6', themeClasses.background)}>
           <div className="flex items-start justify-between flex-wrap gap-4">
             <div className="flex-1 min-w-[240px]">
@@ -185,7 +174,6 @@ export default function GFSModelPage({ params }: PageProps) {
               </p>
             </div>
 
-            {/* Info box */}
             <div
               className={cn(
                 'flex items-start gap-2 p-4 border-2 border-border rounded-md max-w-md bg-muted/30'
@@ -273,7 +261,6 @@ export default function GFSModelPage({ params }: PageProps) {
           </div>
         </div>
 
-        {/* Image viewer */}
         <div
           className={cn(
             'border-2 border-border rounded-lg overflow-hidden',
@@ -351,7 +338,6 @@ export default function GFSModelPage({ params }: PageProps) {
           </div>
         </div>
 
-        {/* Footer info */}
         <div className="mt-6 flex items-center justify-between flex-wrap gap-4">
           <p className={cn('font-mono text-xs', themeClasses.text, 'opacity-70')}>
             Data Source: NOAA Global Forecast System (GFS) - Public Domain

@@ -18,7 +18,6 @@ const CONTROL_CHARS = new RegExp('[\\u0000-\\u001F\\u007F]', 'g');
 export function sanitizeForPrompt(input: string | undefined | null, maxLength = 300): string {
   if (!input) return '';
   return input
-    .replace(/```/g, "'''") // collapse triple backticks so JSON fences cannot break
     .replace(/`/g, "'") // single backticks -> straight quote
     .replace(CONTROL_CHARS, ' ') // strip control characters (NULs, newlines, etc.)
     .replace(/\s+/g, ' ') // collapse whitespace runs (incl. newlines)

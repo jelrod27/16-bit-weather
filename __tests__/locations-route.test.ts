@@ -4,7 +4,6 @@
  * Pins the Batch 3 security fix: the POST body is validated by a Zod schema
  * that caps free-text fields and range-checks coordinates BEFORE auth, so
  * oversized/invalid payloads are rejected with a 400 and never reach the DB.
- * (Validation runs before auth, so these paths need no Supabase mock.)
  */
 
 jest.mock('next/server', () => ({

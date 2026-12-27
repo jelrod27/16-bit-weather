@@ -55,7 +55,6 @@ export const metadata: Metadata = {
 
 const SITE_URL = 'https://www.16bitweather.co'
 
-// JSON-LD structured data for the homepage (Organization + WebSite + WebApplication)
 const jsonLd = {
   '@context': 'https://schema.org',
   '@graph': [
@@ -117,7 +116,6 @@ const jsonLd = {
 export default function HomePage(): ReactElement {
   return (
     <>
-      {/* JSON-LD structured data - safe as jsonLd is a static constant */}
       <h1 className="sr-only">Live weather, radar, and space weather from 16 Bit Weather</h1>
       <script
         type="application/ld+json"

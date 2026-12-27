@@ -18,7 +18,6 @@ import { cn } from '@/lib/utils';
 import { themeTokens } from '@/lib/theme-tokens';
 import { useDemoMode } from '@/hooks/useDemoMode';
 
-// Flight data interface matching the API response
 export interface FlightData {
   flightNumber: string;
   airline: {
@@ -69,13 +68,11 @@ export default function FlightNumberInput({
   const [error, setError] = useState<string | null>(null);
   const requestRef = useRef<AbortController | null>(null);
   useEffect(() => {
-    requestRef.current?.abort();
     setIsSearching(false);
     setError(null);
     return () => requestRef.current?.abort();
   }, [routeRevision]);
 
-  // Handle flight number search
   const handleSearch = useCallback(async () => {
     const trimmed = flightNumber.trim();
 
@@ -106,7 +103,6 @@ export default function FlightNumberInput({
         return;
       }
 
-      // Success - pass flight data to parent
       onFlightFound(result.data);
       setFlightNumber(''); // Clear input on success
     } catch (err) {
@@ -120,18 +116,14 @@ export default function FlightNumberInput({
     }
   }, [flightNumber, demoMode, onFlightFound, onError]);
 
-  // Handle form submission
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     handleSearch();
   };
 
-  // Handle input change - clean up as user types
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    // Allow letters, numbers, and spaces (will be cleaned on submit)
     const value = e.target.value.toUpperCase();
     setFlightNumber(value);
-    // Clear error when user starts typing again
     if (error) {
       setError(null);
     }
@@ -140,7 +132,6 @@ export default function FlightNumberInput({
   return (
     <div className={cn('space-y-2', className)}>
       <form onSubmit={handleSubmit} className="flex gap-2">
-        {/* Flight Number Input */}
         <div className="relative flex-1">
           <Plane className={cn(
             'absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4',
@@ -166,7 +157,6 @@ export default function FlightNumberInput({
           />
         </div>
 
-        {/* Search Button */}
         <button
           type="submit"
           disabled={isSearching || !flightNumber.trim()}
@@ -194,7 +184,6 @@ export default function FlightNumberInput({
         </button>
       </form>
 
-      {/* Error Display */}
       {error && (
         <div
           className="flex items-center gap-2 p-2 text-xs font-mono rounded border"
@@ -212,7 +201,6 @@ export default function FlightNumberInput({
         </div>
       )}
 
-      {/* Demo Mode Toggle */}
       <label
         className={cn(
           'flex items-center justify-between gap-2 px-2 py-1 text-xs font-mono cursor-pointer select-none rounded border',
@@ -248,7 +236,6 @@ export default function FlightNumberInput({
         </span>
       </label>
 
-      {/* Help Text */}
       <div className={cn('text-xs font-mono opacity-50', themeClasses.text)}>
         Supported airlines: AA, UA, DL, WN, B6, AS, NK, F9, G4, HA. Without an AeroAPI key configured, all routes are synthesized for demonstration.
       </div>

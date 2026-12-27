@@ -1,11 +1,3 @@
-/**
- * Unit tests for lib/services/flight-lookup-service.
- *
- * Covers: flight-number parsing, provider fallback chain (AeroAPI →
- * mock), in-process schedule cache, OpenSky live-position enrichment, and
- * the public lookupFlight() outcome shape.
- */
-
 import {
   parseFlightNumber,
   lookupFlight,
@@ -461,7 +453,6 @@ describe('fetchLivePosition (OpenSky)', () => {
 
 describe('lookupFlight - default providers integration', () => {
   test('without AEROAPI_KEY, mock provider answers and result is labeled mock', async () => {
-    // Default providers, no env keys set.
     const out = await lookupFlight('AA123', { includeLivePosition: false });
     expect(out.ok).toBe(true);
     if (out.ok) {
@@ -585,7 +576,6 @@ describe('lookupFlight - forceMock option', () => {
       includeLivePosition: false,
     });
     expect(third.ok && third.result.mock).toBe(false);
-    // Live provider was only called once during the priming call.
     expect(live.lookupFlight).toHaveBeenCalledTimes(1);
   });
 });

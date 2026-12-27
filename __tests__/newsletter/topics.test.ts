@@ -36,7 +36,6 @@ describe('selectTopic', () => {
   });
 
   it('weighs heavily toward unused topics', () => {
-    // All topics used 1 week ago except 'paleoclimate' which is unused.
     const history = new Map<TopicSlug, number>(
       TOPIC_SLUGS.filter((s) => s !== 'paleoclimate').map((s) => [s, 1] as const),
     );
@@ -46,14 +45,11 @@ describe('selectTopic', () => {
   });
 
   it('only picks from top 5 by score', () => {
-    // Topic at index 0 used 11 weeks ago (score 11), all others used 1 week ago.
-    // Top 5 = [topic0 (11), then four arbitrary at score 1].
     const [first, ...rest] = TOPIC_SLUGS;
     const history = new Map<TopicSlug, number>([
       [first, 11] as const,
       ...rest.map((s) => [s, 1] as const),
     ]);
-    // Run many trials with random rng — every pick must be in top-5.
     const seen = new Set<TopicSlug>();
     let rngSeed = 0;
     const rng = () => {
@@ -64,7 +60,6 @@ describe('selectTopic', () => {
       const result = selectTopic(history, rng);
       seen.add(result.topic.slug);
     }
-    // No pick can come from outside the top-5 by score.
     expect(seen.size).toBeLessThanOrEqual(5);
     expect(seen.has(first)).toBe(true);
   });

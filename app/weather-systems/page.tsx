@@ -35,7 +35,6 @@ export default function WeatherSystemsPage() {
 
   const themeClasses = themeTokens.weather
 
-  // Filter systems by category
   const filteredSystems = selectedCategory === 'all'
     ? weatherSystemsDatabase
     : weatherSystemsDatabase.filter(system => system.category === selectedCategory)
@@ -76,7 +75,6 @@ export default function WeatherSystemsPage() {
           ]}
         />
         <EducationBackLink />
-        {/* Header Section */}
         <div className="mb-6">
           <SectionTitle scene="storm">
             <h1>16-Bit Weather Systems</h1>
@@ -86,7 +84,6 @@ export default function WeatherSystemsPage() {
           </p>
         </div>
 
-        {/* Category Filter Navigation */}
         <div className="mb-8">
           <div className="flex flex-wrap justify-center gap-2 mb-6">
             {(['all', 'pressure', 'frontal', 'large-scale', 'specialized'] as const).map((category) => (
@@ -104,16 +101,13 @@ export default function WeatherSystemsPage() {
           </div>
         </div>
 
-        {/* Weather Systems Grid */}
         <div className="max-w-7xl mx-auto">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredSystems.map((system) => (
               <React.Fragment key={system.id}>
-                {/* System Card */}
                 <Card
                   className={cn(
                     'transition-all duration-300',
-                    expandedSystemId === system.id ? themeClasses.borderColor : 'border-gray-600',
                   )}
                   style={{
                     borderColor: expandedSystemId === system.id ? themeClasses.shadowColor : '#666',
@@ -169,7 +163,6 @@ export default function WeatherSystemsPage() {
                   </CardContent>
                 </Card>
 
-                {/* Expanded Details - Appears DIRECTLY BELOW this specific card */}
                 {expandedSystemId === system.id && (
                   <div id={`system-details-${system.id}`} role="region" aria-label={`${system.name} details`} className="col-span-full mt-6">
                     <div
@@ -205,7 +198,6 @@ export default function WeatherSystemsPage() {
                       </div>
 
                       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                        {/* Technical Specifications */}
                         <div>
                           <h4 className={`text-lg font-bold mb-4 font-mono ${themeClasses.headerText} border-b-2 pb-2`}
                             style={{ borderColor: themeClasses.shadowColor }}>
@@ -255,7 +247,6 @@ export default function WeatherSystemsPage() {
                           </div>
                         </div>
 
-                        {/* Formation & Process */}
                         <div>
                           <h4 className={`text-lg font-bold mb-4 font-mono ${themeClasses.headerText} border-b-2 pb-2`}
                             style={{ borderColor: themeClasses.shadowColor }}>
@@ -288,7 +279,6 @@ export default function WeatherSystemsPage() {
                           </div>
                         </div>
 
-                        {/* Weather Impact & Geography */}
                         <div>
                           <h4 className={`text-lg font-bold mb-4 font-mono ${themeClasses.headerText} border-b-2 pb-2`}
                             style={{ borderColor: themeClasses.shadowColor }}>
@@ -319,7 +309,6 @@ export default function WeatherSystemsPage() {
                         </Link>
                       </div>
 
-                      {/* Close Button */}
                       <div className="mt-8 text-center">
                         <Button
                           variant="outline"
@@ -343,7 +332,6 @@ export default function WeatherSystemsPage() {
             ))}
           </div>
         </div>
-        {/* Educational Section */}
         <div className="mt-16 max-w-6xl mx-auto">
           <Card
             className="border-4"

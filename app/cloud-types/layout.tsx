@@ -1,8 +1,3 @@
-/**
- * 16-Bit Weather Platform - Cloud Types Layout
- * SEO metadata for cloud atlas educational content
- */
-
 import type { Metadata } from 'next'
 import { cloudDatabase } from '@/data/cloud-types'
 import { buildCloudTypesFaqJsonLd } from '@/lib/education/cloud-types-faq'

@@ -112,11 +112,9 @@ export function stripImageMarkdown(content: string): string {
   let match: RegExpExecArray | null;
 
   while ((match = startRx.exec(content)) !== null) {
-    if (match.index < cursor) continue;
     const afterBracket = match.index + match[0].length;
 
     if (content[afterBracket] !== '(') {
-      // Bare `![alt]` with no destination.
       out += content.slice(cursor, match.index);
       cursor = afterBracket;
       startRx.lastIndex = cursor;
@@ -140,6 +138,5 @@ export function stripImageMarkdown(content: string): string {
 function collapseOrphanedSeparators(content: string): string {
   // Two or more `---` lines in a row now bracket only whitespace.
   const withoutRules = content.replace(/(?:^[ \t]*---[ \t]*$\s*){2,}/gm, '');
-  // Normalize 3+ consecutive newlines created by removals down to one blank line.
   return withoutRules.replace(/\n{3,}/g, '\n\n');
 }

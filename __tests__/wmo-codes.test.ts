@@ -1,7 +1,3 @@
-/**
- * Unit tests for WMO weather interpretation codes
- */
-
 import { getWMOCodeInfo } from '@/lib/wmo-codes';
 
 describe('getWMOCodeInfo', () => {

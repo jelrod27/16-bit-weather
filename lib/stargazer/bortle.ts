@@ -6,9 +6,6 @@
  */
 
 const BORTLE_LABELS: Record<number, string> = {
-  1: 'Excellent dark-sky site',
-  2: 'Typical truly dark site',
-  3: 'Rural sky',
   4: 'Rural/suburban transition',
   5: 'Suburban sky',
   6: 'Bright suburban sky',

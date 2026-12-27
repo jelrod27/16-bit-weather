@@ -9,9 +9,6 @@
  * Reference: https://www.airnow.gov/aqi/aqi-basics/
  */
 
-/**
- * Get color class for AQI value using EPA AQI scale (0-500, lower = better)
- */
 const aqiColor = (aqi: number): string => {
   if (aqi <= 50) return 'text-green-400 font-semibold';        // Good (0-50)
   if (aqi <= 100) return 'text-yellow-400 font-semibold';      // Moderate (51-100)
@@ -21,9 +18,6 @@ const aqiColor = (aqi: number): string => {
   return 'text-red-900 font-semibold';                         // Hazardous (301+)
 };
 
-/**
- * Get text description for AQI value using EPA standards
- */
 export const getAQIDescription = (aqi: number): string => {
   if (aqi <= 50) return 'Good';
   if (aqi <= 100) return 'Moderate';
@@ -33,9 +27,6 @@ export const getAQIDescription = (aqi: number): string => {
   return 'Hazardous';
 };
 
-/**
- * Get health recommendation for AQI value using EPA guidelines
- */
 export const getAQIRecommendation = (aqi: number): string => {
   if (aqi <= 50) {
     return 'Air quality is satisfactory. Air pollution poses little or no risk.';
@@ -83,9 +74,6 @@ export const getAQISeverityChrome = (aqi: number): AQISeverityChrome => {
   return { borderStripeClass: 'border-l-4 border-l-red-900', pulse: true }
 }
 
-/**
- * Get color class for pollen category level
- */
 const pollenColor = (category: string | number): string => {
   const cat = typeof category === 'string' ? category.toLowerCase().trim() : String(category ?? '');
 
@@ -114,37 +102,23 @@ const pollenColor = (category: string | number): string => {
  * For EPA scale visualization (0-500)
  */
 export const getAQIIndicatorPosition = (aqi: number): number => {
-  // EPA scale goes to 500
-  // We need to map the position correctly for the visual bar
   if (aqi <= 50) {
-    // 0-50 takes up first 10% of bar
     return (aqi / 50) * 10;
   } else if (aqi <= 100) {
-    // 51-100 takes up next 10% of bar (10-20%)
     return 10 + ((aqi - 50) / 50) * 10;
   } else if (aqi <= 150) {
-    // 101-150 takes up next 10% of bar (20-30%)
     return 20 + ((aqi - 100) / 50) * 10;
   } else if (aqi <= 200) {
-    // 151-200 takes up next 10% of bar (30-40%)
     return 30 + ((aqi - 150) / 50) * 10;
   } else if (aqi <= 300) {
-    // 201-300 takes up next 20% of bar (40-60%)
     return 40 + ((aqi - 200) / 100) * 20;
   } else {
-    // 301-500 takes up last 40% of bar (60-100%)
     return 60 + Math.min(((aqi - 300) / 200) * 40, 40);
   }
 };
 
-/**
- * AQI scale labels for display (EPA scale)
- */
 export const AQI_SCALE_LABELS = ['0', '50', '100', '150', '200', '300', '500'];
 
-/**
- * AQI color segments for the visual bar (EPA standard colors)
- */
 export const AQI_COLOR_SEGMENTS = [
   { color: 'bg-green-500', width: '10%', label: 'Good (0-50)' },
   { color: 'bg-yellow-400', width: '10%', label: 'Moderate (51-100)' },

@@ -12,17 +12,6 @@
  * Report issues: https://github.com/jelrod27/Weather-application-/issues
  */
 
-/**
- * User Cache Service
- * 
- * This service provides comprehensive caching and user preference management with:
- * - Location preferences and last location caching
- * - Weather data caching with expiration
- * - User settings persistence
- * - Cache cleanup and management
- * - Type-safe storage operations
- */
-
 import { LOCATION_CACHE_TTL_MS, WEATHER_CACHE_TTL_MS } from '@/lib/cache/weather-cache-policy';
 import type { WeatherData } from './types';
 import type { LocationData } from './location-service';
@@ -44,7 +33,6 @@ export interface StoredLastLocation {
 /**
  * Offline / anonymous preference mirror stored in localStorage.
  * Canonical signed-in prefs live in Supabase (`UserPreferences`).
- * @deprecated Prefer the name LocalUserCache — kept as alias for older imports.
  */
 export interface LocalUserCache {
   lastLocation?: StoredLastLocation;
@@ -93,9 +81,6 @@ export class UserCacheService {
     this.performMaintenanceCleanup();
   }
 
-  /**
-   * Initialize default preferences if they don't exist
-   */
   private initializeDefaults(): void {
     if (!this.getPreferences()) {
       const defaultPreferences: LocalUserCache = {
@@ -137,9 +122,6 @@ export class UserCacheService {
     this.storageAvailableMemo = null;
   }
 
-  /**
-   * Get user preferences with type safety
-   */
   getPreferences(): LocalUserCache | null {
     if (!this.isStorageAvailable()) return null;
 
@@ -147,7 +129,6 @@ export class UserCacheService {
       const stored = safeStorage.getItem(this.STORAGE_PREFIX + this.PREFERENCES_KEY);
       if (stored) {
         const preferences = JSON.parse(stored);
-        // Validate and migrate old data if needed
         return this.validateAndMigratePreferences(preferences);
       }
     } catch (error) {
@@ -212,9 +193,6 @@ export class UserCacheService {
     });
   }
 
-  /**
-   * Save user preferences
-   */
   savePreferences(preferences: LocalUserCache): boolean {
     if (!this.isStorageAvailable()) return false;
 
@@ -230,9 +208,6 @@ export class UserCacheService {
     }
   }
 
-  /**
-   * Update specific preference settings
-   */
   updateSettings(settings: Partial<LocalUserCache['settings']>): boolean {
     const preferences = this.getPreferences();
     if (!preferences) return false;
@@ -241,9 +216,6 @@ export class UserCacheService {
     return this.savePreferences(preferences);
   }
 
-  /**
-   * Save last location
-   */
   saveLastLocation(location: LocationData): boolean {
     const preferences = this.getPreferences();
     if (!preferences) return false;
@@ -255,19 +227,11 @@ export class UserCacheService {
     return this.savePreferences(preferences);
   }
 
-  /**
-   * Get last location
-   */
   getLastLocation(): StoredLastLocation | null {
     const preferences = this.getPreferences();
     return preferences?.lastLocation || null;
   }
 
-
-  /**
-   * Cache weather data
-   * Uses longer cache duration for forecast data (daily/hourly) vs current conditions
-   */
   cacheWeatherData(locationKey: string, weatherData: WeatherData, customDuration?: number): boolean {
     if (!this.isStorageAvailable()) return false;
 
@@ -302,9 +266,6 @@ export class UserCacheService {
     }
   }
 
-  /**
-   * Get cached weather data
-   */
   getCachedWeatherData(locationKey: string): WeatherData | null {
     if (!this.isStorageAvailable()) return null;
 
@@ -315,11 +276,9 @@ export class UserCacheService {
       if (stored) {
         const cacheEntry: CachedWeatherData = JSON.parse(stored);
 
-        // Check if cache is still valid
         if (Date.now() < cacheEntry.expiresAt) {
           return cacheEntry.data;
         } else {
-          // Remove expired cache
           safeStorage.removeItem(cacheKey);
         }
       }
@@ -334,36 +293,6 @@ export class UserCacheService {
     return null;
   }
 
-  /**
-   * Clear weather cache for specific location
-   */
-  clearWeatherCache(locationKey?: string): boolean {
-    if (!this.isStorageAvailable()) return false;
-
-    try {
-      if (locationKey) {
-        // Clear specific location cache
-        const cacheKey = this.STORAGE_PREFIX + this.WEATHER_CACHE_KEY + '_' + this.sanitizeKey(locationKey);
-        safeStorage.removeItem(cacheKey);
-      } else {
-        // Clear all weather cache
-        const keys = safeStorage.getAllKeys();
-        const weatherCacheKeys = keys.filter(key =>
-          key.startsWith(this.STORAGE_PREFIX + this.WEATHER_CACHE_KEY)
-        );
-
-        weatherCacheKeys.forEach(key => safeStorage.removeItem(key));
-      }
-      return true;
-    } catch (error) {
-      console.error('Failed to clear weather cache:', error);
-      return false;
-    }
-  }
-
-  /**
-   * Get cache metrics and statistics
-   */
   getCacheMetrics(): CacheMetrics {
     const metrics: CacheMetrics = {
       totalEntries: 0,
@@ -419,21 +348,16 @@ export class UserCacheService {
     return metrics;
   }
 
-  /**
-   * Perform maintenance cleanup
-   */
   performMaintenanceCleanup(): void {
     if (!this.isStorageAvailable()) return;
 
     try {
       const metrics = this.getCacheMetrics();
 
-      // Remove expired entries
       if (metrics.expiredEntries > 0) {
         this.cleanupExpiredEntries();
       }
 
-      // If cache is too large, remove oldest entries
       if (metrics.totalSize > this.MAX_CACHE_SIZE) {
         this.cleanupOldestEntries();
       }
@@ -442,9 +366,6 @@ export class UserCacheService {
     }
   }
 
-  /**
-   * Clean up expired cache entries
-   */
   private cleanupExpiredEntries(): void {
     const keys = safeStorage.getAllKeys();
     const weatherCacheKeys = keys.filter(key =>
@@ -461,15 +382,11 @@ export class UserCacheService {
           }
         }
       } catch {
-        // Remove corrupted entries
         safeStorage.removeItem(key);
       }
     });
   }
 
-  /**
-   * Clean up oldest cache entries to reduce size
-   */
   private cleanupOldestEntries(): void {
     const keys = safeStorage.getAllKeys();
     const weatherCacheKeys = keys.filter(key =>
@@ -490,7 +407,6 @@ export class UserCacheService {
           });
         }
       } catch {
-        // Add corrupted entries for removal
         entries.push({
           key,
           timestamp: 0,
@@ -499,10 +415,8 @@ export class UserCacheService {
       }
     });
 
-    // Sort by timestamp (oldest first)
     entries.sort((a, b) => a.timestamp - b.timestamp);
 
-    // Remove oldest entries until under size limit
     let currentSize = entries.reduce((sum, entry) => sum + entry.size, 0);
 
     while (currentSize > this.MAX_CACHE_SIZE && entries.length > 0) {
@@ -512,9 +426,6 @@ export class UserCacheService {
     }
   }
 
-  /**
-   * Handle corrupted data by removing it
-   */
   private handleCorruptedData(key: string): void {
     try {
       const fullKey = this.STORAGE_PREFIX + key;
@@ -524,9 +435,6 @@ export class UserCacheService {
     }
   }
 
-  /**
-   * Handle storage quota exceeded
-   */
   private handleStorageQuotaExceeded(): void {
     console.warn('Storage quota exceeded, performing emergency cleanup');
     // Storage state changed; re-probe availability on the next operation.
@@ -535,9 +443,6 @@ export class UserCacheService {
     this.cleanupExpiredEntries();
   }
 
-  /**
-   * Validate and migrate old preference data
-   */
   private validateAndMigratePreferences(preferences: unknown): LocalUserCache {
     const defaultPreferences: LocalUserCache = {
       settings: {
@@ -549,7 +454,6 @@ export class UserCacheService {
       updatedAt: Date.now()
     };
 
-    // Type guard for preferences
     const isValidPreferences = (obj: unknown): obj is Record<string, unknown> => {
       return typeof obj === 'object' && obj !== null;
     };
@@ -580,19 +484,13 @@ export class UserCacheService {
     };
 
     const validatedPreferences: LocalUserCache = {
-      ...defaultPreferences,
       // Drop any legacy cached location objects that contained latitude/longitude.
       lastLocation: sanitizeLastLocation(preferences.lastLocation) || defaultPreferences.lastLocation,
       updatedAt: typeof preferences.updatedAt === 'number' ? preferences.updatedAt : defaultPreferences.updatedAt,
       settings: {
-        ...defaultPreferences.settings,
         units: settingsRaw.units === 'metric' || settingsRaw.units === 'imperial'
           ? settingsRaw.units
           : defaultPreferences.settings.units,
-        // Validate against the canonical theme list. A hand-copied array
-        // here previously drifted: it rejected 'daybreak' (the platform
-        // default, silently rewritten to 'nord' on every read) and
-        // accepted 'miami', which no longer exists.
         theme: (THEME_LIST as string[]).includes(settingsRaw.theme as string)
           ? (settingsRaw.theme as ThemeType)
           : defaultPreferences.settings.theme,
@@ -608,91 +506,15 @@ export class UserCacheService {
     return validatedPreferences;
   }
 
-  /**
-   * Sanitize key for safe localStorage usage
-   */
   private sanitizeKey(key: string): string {
     return key.replace(/[^a-zA-Z0-9_-]/g, '_').substring(0, 50);
   }
 
-  /**
-   * Clear all user data (for privacy/reset purposes)
-   */
-  clearAllData(): boolean {
-    if (!this.isStorageAvailable()) return false;
-
-    try {
-      const keys = safeStorage.getAllKeys();
-      const ourKeys = keys.filter(key => key.startsWith(this.STORAGE_PREFIX));
-
-      ourKeys.forEach(key => safeStorage.removeItem(key));
-      this.initializeDefaults();
-      return true;
-    } catch (error) {
-      console.error('Failed to clear all data:', error);
-      return false;
-    }
-  }
-
-  /**
-   * Export user data for backup
-   */
-  exportUserData(): string | null {
-    try {
-      const preferences = this.getPreferences();
-      const metrics = this.getCacheMetrics();
-
-      const exportData = {
-        version: '1.0',
-        timestamp: Date.now(),
-        preferences,
-        cacheMetrics: metrics
-      };
-
-      return JSON.stringify(exportData, null, 2);
-    } catch (error) {
-      console.error('Failed to export user data:', error);
-      return null;
-    }
-  }
-
-  /**
-   * Import user data from backup (preferences only, not cache)
-   */
-  importUserData(data: string): boolean {
-    try {
-      const importData = JSON.parse(data);
-
-      if (importData.preferences) {
-        const validatedPreferences = this.validateAndMigratePreferences(importData.preferences);
-        return this.savePreferences(validatedPreferences);
-      }
-
-      return false;
-    } catch (error) {
-      console.error('Failed to import user data:', error);
-      return false;
-    }
-  }
-
-  /**
-   * Get location key for caching
-   */
   getLocationKey(location: LocationData): string {
     // Do NOT persist precise coordinates (privacy / code scanning).
     // Use a stable, non-sensitive key derived from displayName.
     return this.sanitizeKey(location.displayName);
   }
-
-  /**
-   * Get location key from coordinate string
-   */
-  getLocationKeyFromCoords(coords: string): string {
-    // Coords are sensitive; do not derive persistent storage keys from them.
-    // Keep deterministic behavior without leaking coordinates by hashing-like sanitization.
-    return this.sanitizeKey(coords);
-  }
 }
 
-// Export singleton instance
 export const userCacheService = UserCacheService.getInstance();

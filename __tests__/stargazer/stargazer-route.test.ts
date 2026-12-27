@@ -52,10 +52,6 @@ import { rateLimitRequest } from '@/lib/services/weather-rate-limiter';
 const mockFetchWithTimeout = fetchWithTimeout as jest.MockedFunction<typeof fetchWithTimeout>;
 const mockRateLimit = rateLimitRequest as jest.MockedFunction<typeof rateLimitRequest>;
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 const makeRequest = (params: Record<string, string>) =>
   ({
     nextUrl: { searchParams: new URLSearchParams(params) },
@@ -104,16 +100,9 @@ const setupNominalFetches = (utcOffsetSeconds = -18000, startDay = '2026-06-15')
         json: async () => makeOpenMeteoBody(utcOffsetSeconds, startDay),
       } as Response);
     }
-    if (urlStr.startsWith('https://nominatim.openstreetmap.org/')) {
-      return Promise.resolve({ ok: false } as Response);
-    }
     return Promise.resolve({ ok: false } as Response);
   });
 };
-
-// ---------------------------------------------------------------------------
-// describe: Validation & upstream failures
-// ---------------------------------------------------------------------------
 
 describe('GET /api/stargazer — validation and upstream failures', () => {
   beforeEach(() => {
@@ -192,7 +181,6 @@ describe('GET /api/stargazer — validation and upstream failures', () => {
     });
 
     const res = await GET(makeRequest({ lat: '40.71', lon: '-74.01' }));
-    // The route returns the response object as-is (identity)
     expect(res).toBe(mockLimitResponse);
   });
 
@@ -212,10 +200,6 @@ describe('GET /api/stargazer — validation and upstream failures', () => {
     consoleErrorSpy.mockRestore();
   });
 });
-
-// ---------------------------------------------------------------------------
-// describe: Happy-path contract (degraded externals)
-// ---------------------------------------------------------------------------
 
 describe('GET /api/stargazer — contract with degraded externals', () => {
   beforeEach(() => {
@@ -290,7 +274,6 @@ describe('GET /api/stargazer — contract with degraded externals', () => {
 
     const body = await res.json();
 
-    // All top-level keys must be present
     const requiredKeys = [
       'score',
       'bestWindow',
@@ -318,7 +301,6 @@ describe('GET /api/stargazer — contract with degraded externals', () => {
     expect(body.nightAverage).toBeNull();
     expect(body.limitingFactor).toBeNull();
 
-    // Degraded externals: ISS/launches are empty
     expect(body.issPasses).toEqual([]);
     expect(body.optionalData.iss).toBe(false);
     expect(body.optionalData.launches).toBe(true);
@@ -331,7 +313,6 @@ describe('GET /api/stargazer — contract with degraded externals', () => {
       expect(hour.transparency).toBeNull();
     }
 
-    // Geocode degradation → locationName and displayName are undefined
     expect(body.location.timezone).toBe('America/New_York');
     expect(body.location.name).toBeUndefined();
     expect(body.location.displayName).toBeUndefined();
@@ -339,14 +320,9 @@ describe('GET /api/stargazer — contract with degraded externals', () => {
     expect(body.location.bortle).toBeUndefined();
 
     // Sunset→sunrise filter: more than 0 but fewer than 48 hourly entries
-    expect(body.hourlyConditions.length).toBeGreaterThan(0);
     expect(body.hourlyConditions.length).toBeLessThan(48);
   });
 });
-
-// ---------------------------------------------------------------------------
-// describe: Timezone-suffix sanity
-// ---------------------------------------------------------------------------
 
 describe('GET /api/stargazer — timezone-suffix handling', () => {
   afterEach(() => {

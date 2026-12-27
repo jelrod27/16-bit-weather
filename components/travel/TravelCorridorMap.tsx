@@ -167,7 +167,6 @@ export default function TravelCorridorMap({ corridors, isLoading }: TravelCorrid
         </div>
       )}
 
-      {/* Pixel-positioned popup */}
       {clickedCorridor && (
         <div
           className="absolute z-50 pointer-events-auto"
@@ -188,7 +187,6 @@ export default function TravelCorridorMap({ corridors, isLoading }: TravelCorrid
         </div>
       )}
 
-      {/* Legend */}
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono text-muted-foreground">
         <span className="text-foreground font-bold">WORST SAMPLED CONDITIONS</span>
         <LegendItem color={SEVERITY_COLORS.green} label="Low impact" />

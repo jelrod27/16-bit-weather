@@ -1,13 +1,3 @@
-/**
- * Unit tests for the /earth-sciences client leaf.
- *
- * Mocks the server-proxied earthquake API and verifies:
- *  1. Page renders earthquakes returned by the service.
- *  2. Magnitude filter tabs filter the visible list client-side.
- *  3. Empty service response triggers the empty state.
- */
-
-import React from 'react';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import EarthSciencesClient, {
   type ClientEarthquake,
@@ -78,7 +68,6 @@ describe('EarthSciencesClient', () => {
     render(<EarthSciencesClient />);
     const tbody = await screen.findByTestId('earthquakes-tbody');
 
-    // All three visible on the default M2.5+ tab
     expect(within(tbody).getByText('Big One')).toBeInTheDocument();
     expect(within(tbody).getByText('Medium One')).toBeInTheDocument();
     expect(within(tbody).getByText('Tiny One')).toBeInTheDocument();
@@ -88,7 +77,6 @@ describe('EarthSciencesClient', () => {
       m6Tab.click();
     });
 
-    // Only the magnitude-6+ row should survive the client-side filter.
     // Re-query the tbody — it gets replaced by a skeleton during the filter
     // refetch, so the pre-click reference would be detached.
     const filteredBody = await screen.findByTestId('earthquakes-tbody');
@@ -173,7 +161,6 @@ describe('EarthSciencesClient', () => {
     render(<EarthSciencesClient />);
     await waitFor(() => expect(screen.getByTestId('quake-world-map')).toBeInTheDocument());
 
-    // Only the M5.1 dot should be interactive; M3.0 should not.
     const interactive = screen.getAllByTestId('quake-dot-interactive');
     expect(interactive).toHaveLength(1);
     expect(interactive[0].getAttribute('data-quake-id')).toBe('big');

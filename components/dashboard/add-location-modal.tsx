@@ -35,7 +35,6 @@ export default function AddLocationModal({ isOpen, onClose, onLocationAdded }: A
     setError('')
 
     try {
-      // Use internal geocoding API with timeout
       const geocodeUrl = `/api/weather/geocoding?${geocodingSearchParams(searchTerm)}`
 
       const controller = new AbortController()
@@ -66,9 +65,7 @@ export default function AddLocationModal({ isOpen, onClose, onLocationAdded }: A
 
       const location = locationData[0]
 
-      // Save to database via API
       const saveData = {
-        user_id: user.id,
         location_name: `${location.name}, ${location.state || location.country}`,
         city: location.name,
         state: location.state || null,
@@ -153,16 +150,13 @@ export default function AddLocationModal({ isOpen, onClose, onLocationAdded }: A
         </DialogHeader>
 
         <div className="p-6 pt-2">
-          {/* Error Message */}
           {error && (
             <div className="p-3 mb-4 border-0 bg-red-100 text-red-700 text-sm font-mono">
               {error}
             </div>
           )}
 
-          {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-4">
-            {/* Location Search */}
             <div className="space-y-2">
               <Label className={`text-sm font-mono font-bold uppercase ${themeClasses.text}`}>
                 Location *
@@ -183,7 +177,6 @@ export default function AddLocationModal({ isOpen, onClose, onLocationAdded }: A
               </p>
             </div>
 
-            {/* Custom Name */}
             <div className="space-y-2">
               <Label className={`text-sm font-mono font-bold uppercase ${themeClasses.text}`}>
                 Custom Name (Optional)
@@ -200,7 +193,6 @@ export default function AddLocationModal({ isOpen, onClose, onLocationAdded }: A
               </div>
             </div>
 
-            {/* Notes */}
             <div className="space-y-2">
               <Label className={`text-sm font-mono font-bold uppercase ${themeClasses.text}`}>
                 Notes (Optional)
@@ -214,7 +206,6 @@ export default function AddLocationModal({ isOpen, onClose, onLocationAdded }: A
               />
             </div>
 
-            {/* Favorite Checkbox */}
             <div className="flex items-center space-x-3 pt-2">
               <button
                 type="button"
@@ -237,7 +228,6 @@ export default function AddLocationModal({ isOpen, onClose, onLocationAdded }: A
               </Label>
             </div>
 
-            {/* Submit Button */}
             <Button
               type="submit"
               disabled={loading || !searchTerm.trim()}

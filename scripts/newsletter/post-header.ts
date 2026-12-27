@@ -66,12 +66,10 @@ const ABBREVIATIONS = new Set([
 const MONTH_ABBREVIATION = /\b(?:jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)\.\s*$/i;
 const DATE_FRAGMENT = /^(?:(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+)?\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?[.!?]?$/i;
 
-/** Collapse whitespace runs and trim. */
 function collapse(text: string): string {
   return text.replace(/\s+/g, ' ').trim();
 }
 
-/** True when the text ends on an abbreviation's period rather than a full stop. */
 function endsWithAbbreviation(text: string): boolean {
   const token = (text.trim().split(/\s+/).pop() ?? '')
     .replace(/[)\]"'”’]+$/, '')

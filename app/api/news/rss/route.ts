@@ -28,13 +28,11 @@ export async function GET(request: NextRequest): Promise<Response> {
     try {
       const searchParams = request.nextUrl.searchParams;
 
-      // Parse query parameters
       const categoriesParam = searchParams.get('categories');
       const maxItems = Math.max(1, Math.min(parseInt(searchParams.get('maxItems') || '50', 10) || 50, 100));
       const maxAge = Math.max(1, Math.min(parseInt(searchParams.get('maxAge') || '72', 10) || 72, 168));
       const featured = searchParams.get('featured') === 'true';
 
-      // Parse categories
       const categories = parseFeedCategories(categoriesParam);
 
       if (searchParams.get('view') === 'sections') {

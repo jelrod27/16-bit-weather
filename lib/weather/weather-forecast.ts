@@ -1,11 +1,3 @@
-/**
- * Weather Forecast Module
- *
- * Contains functions for:
- * - Processing Open-Meteo daily forecast data
- * - Fetching supplementary weather data (pollen, air quality)
- */
-
 import type { HourlyForecast } from '../types';
 import { getWMOCondition, getWMODescription } from '@/lib/wmo-codes';
 import { getApiUrl } from './weather-utils';
@@ -34,13 +26,6 @@ export interface DailyForecast {
   hourlyForecast: HourlyForecast[];
 }
 
-// ============================================================================
-// Supplementary Data Fetching
-// ============================================================================
-
-/**
- * Fetch Pollen data using internal API endpoint
- */
 export const fetchPollenData = async (
   lat: number,
   lon: number

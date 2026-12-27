@@ -13,7 +13,6 @@ export type Theme = ThemeType
 interface ThemeContextType {
   theme: Theme
   setTheme: (theme: Theme) => void
-  toggleTheme: () => void
   availableThemes: Theme[]
   isAuthenticated: boolean
   /** Apply a theme visually only — no persistence, no auth gate (previews). */
@@ -91,7 +90,6 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
 
   const availableThemes: Theme[] = isAuthenticated ? THEME_LIST : FREE_THEMES
 
-  // Hydrate from localStorage once on mount.
   useEffect(() => {
     setMounted(true)
     const saved = safeStorage.getItem('weather-edu-theme')
@@ -189,13 +187,6 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     setThemeState(previousTheme)
   }
 
-  const toggleTheme = () => {
-    const list = availableThemes
-    const currentIndex = list.indexOf(theme)
-    const nextIndex = (currentIndex + 1) % list.length
-    void setTheme(list[nextIndex])
-  }
-
   useEffect(() => {
     if (!mounted) return
 
@@ -228,7 +219,6 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
       value={{
         theme,
         setTheme,
-        toggleTheme,
         availableThemes,
         isAuthenticated,
         previewTheme,

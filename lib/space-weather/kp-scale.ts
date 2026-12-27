@@ -1,12 +1,6 @@
 /**
  * The Kp index and what it means: NOAA's G-scale mapping and the aurora
  * viewline.
- *
- * Both tables live here because the site previously carried two of them — the
- * hub's aurora map had its own Kp-to-latitude ladder while the intent pages
- * grew a second one — and they disagreed. At Kp 7 one said northern California
- * and Virginia, the other said you needed a G5 for Virginia. Two cross-linked
- * pages answering the same question differently is worse than either answer.
  */
 
 export interface KpLevel {
@@ -14,7 +8,6 @@ export interface KpLevel {
   minKp: number
   /** NOAA G-scale label, or "Quiet"/"Active" below storm level. */
   storm: string
-  /** What this level means in plain terms. */
   meaning: string
 }
 

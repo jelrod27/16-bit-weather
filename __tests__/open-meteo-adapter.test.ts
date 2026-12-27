@@ -2,7 +2,6 @@
  * Unit tests for Open-Meteo adapter
  *
  * jsdom = client path (same-origin /api proxies).
- * Server path is covered by temporarily removing `window`.
  */
 
 const mockFetchOpenMeteoForecast = jest.fn();
@@ -581,7 +580,6 @@ describe('buildWeatherDataFromOpenMeteo (server runtime)', () => {
 });
 
 describe('hourly window edge cases', () => {
-  // Test 1: truncated hourly array yields a short strip
   it('should yield a short strip when the hourly array is truncated to 20 entries', async () => {
     // "now" frozen at 2025-03-25T14:00:00Z (set in beforeEach).
     // New York utc_offset_seconds: -18000 → city wall-clock "now" is 09:00.
@@ -615,7 +613,6 @@ describe('hourly window edge cases', () => {
     expect(result.hourlyForecast![0].time).toBe('9 AM');
   });
 
-  // Test 2: missing utc_offset_seconds falls back to UTC interpretation
   it('should treat naive strings as UTC when utc_offset_seconds is missing', async () => {
     // "now" frozen at 2025-03-25T14:00:00Z.
     // utc_offset_seconds = undefined → utcOffsetMs = 0 → naive strings read as UTC.
@@ -648,10 +645,7 @@ describe('hourly window edge cases', () => {
     expect(result.hourlyForecast!.length).toBe(48);
   });
 
-  // Test 3: all-past hourly data falls back to the array start (stale strip)
   it('should fall back to the array start when all hourly entries are in the past', async () => {
-    // Characterizes the fallback: an entirely-stale response renders
-    // from the array start rather than returning an empty strip.
     // "now" frozen at 2025-03-25T14:00:00Z. All 168 naive strings are from
     // the previous week (2025-03-18..2025-03-24). No entry passes the cutoff,
     // so the for-loop never breaks and startIdx stays 0.
@@ -673,7 +667,6 @@ describe('hourly window edge cases', () => {
     expect(result.hourlyForecast![0].time).toBe('12 AM');
   });
 
-  // Test 4: empty hourly time array yields an empty strip
   it('should yield an empty hourlyForecast and not throw when hourly.time is empty', async () => {
     const response = makeForecastResponse();
     response.hourly.time = [];
@@ -692,7 +685,6 @@ describe('hourly window edge cases', () => {
     const result = await buildWeatherDataFromOpenMeteo(40.71, -74.01, 'New York', 'imperial', 'US');
 
     expect(result.hourlyForecast).toEqual([]);
-    // Daily forecast is processed independently and must still be intact.
     expect(result.forecast).toHaveLength(7);
   });
 });

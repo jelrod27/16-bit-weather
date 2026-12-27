@@ -36,7 +36,6 @@ function preferenceDefaults(userId: string) {
   }
 }
 
-// GET /api/user/preferences - Fetch user preferences
 export async function GET(request: NextRequest) {
   return withApiRoute(request, async () => {
     try {
@@ -75,7 +74,6 @@ export async function GET(request: NextRequest) {
   }, { rateLimitBucket: 'account' })
 }
 
-// PUT /api/user/preferences - Update user preferences
 export async function PUT(request: NextRequest) {
   return withApiRoute(request, async () => {
     try {
@@ -93,13 +91,11 @@ export async function PUT(request: NextRequest) {
         return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 })
       }
 
-      // Validate input with Zod schema
       const parseResult = updatePreferencesSchema.safeParse(body)
       if (!parseResult.success) {
         return NextResponse.json(formatValidationErrors(parseResult.error), { status: 400 })
       }
 
-      // Build updates object with only defined fields
       const validatedData = parseResult.data
       const updates: Record<string, string | boolean> = {}
       for (const [key, value] of Object.entries(validatedData)) {
@@ -153,7 +149,6 @@ export async function PUT(request: NextRequest) {
   }, { rateLimitBucket: 'account' })
 }
 
-// POST /api/user/preferences - Create initial user preferences
 export async function POST(request: NextRequest) {
   return withApiRoute(request, async () => {
     try {
@@ -179,7 +174,6 @@ export async function POST(request: NextRequest) {
 
       const { theme, temperature_unit } = parseResult.data
 
-      // Create initial preferences
       const initialPreferences: Record<string, string | boolean> = {
         ...preferenceDefaults(user.id),
         theme,

@@ -119,14 +119,12 @@ export async function stubWeatherApis(page: Page, opts: StubOptions = {}): Promi
     })
   });
 
-  // Pollen
   await page.route('**/api/weather/pollen**', (route) => route.fulfill({
     status: 200,
     contentType: 'application/json',
     body: JSON.stringify({ tree: {}, grass: {}, weed: {} })
   }));
 
-  // Air quality
   await page.route('**/api/weather/air-quality**', (route) => route.fulfill({
     status: 200,
     contentType: 'application/json',
@@ -299,7 +297,6 @@ export async function seedFreshWeatherCache(page: Page, opts: StubOptions = {}):
 
 export async function setupStableApp(page: Page, opts: StubOptions = {}): Promise<void> {
   // Set test mode cookie to bypass middleware auth checks
-  // Use the actual test URL origin (from env or default to localhost)
   // IMPORTANT: Use origin only to avoid path-scoped cookies that won't be sent to /
   const rawTestUrl = process.env.PLAYWRIGHT_TEST_BASE_URL || 'http://127.0.0.1:3000';
   const parsedUrl = new URL(rawTestUrl);
@@ -337,7 +334,6 @@ export async function setupStableApp(page: Page, opts: StubOptions = {}): Promis
 //   ═══════════════════════════════════════════════════════════
 
 export async function setupMockAuth(page: Page, userId: string = '00000000-0000-0000-0000-000000000000'): Promise<void> {
-  // Create mock session data
   const mockSession = {
     access_token: 'mock-access-token',
     refresh_token: 'mock-refresh-token',
@@ -355,16 +351,11 @@ export async function setupMockAuth(page: Page, userId: string = '00000000-0000-
     }
   };
 
-  // Mock Supabase auth endpoints - these are called by middleware server-side
-  // The middleware makes requests to Supabase's auth API, so we need to intercept those
   await page.route('**/auth/v1/**', async (route) => {
     const url = new URL(route.request().url());
     const pathname = url.pathname;
     const method = route.request().method();
 
-    // Handle getSession() - this is what middleware calls
-    // Supabase SSR getSession() makes a request to /auth/v1/token?grant_type=refresh_token
-    // or checks cookies and validates them
     if (pathname.includes('/token') || url.searchParams.has('grant_type')) {
       return route.fulfill({
         status: 200,
@@ -377,7 +368,6 @@ export async function setupMockAuth(page: Page, userId: string = '00000000-0000-
       });
     }
 
-    // Handle getUser() - get current user
     if (pathname.includes('/user') && method === 'GET') {
       return route.fulfill({
         status: 200,
@@ -388,18 +378,6 @@ export async function setupMockAuth(page: Page, userId: string = '00000000-0000-
         body: JSON.stringify({
           user: mockSession.user,
         }),
-      });
-    }
-
-    // Handle session validation
-    if (pathname.includes('/session') || pathname.includes('/verify')) {
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        headers: {
-          'Access-Control-Allow-Origin': '*',
-        },
-        body: JSON.stringify(mockSession),
       });
     }
 
@@ -414,17 +392,14 @@ export async function setupMockAuth(page: Page, userId: string = '00000000-0000-
     });
   });
 
-  // Mock Supabase REST API endpoints (for profile data)
   await page.route('**/rest/v1/**', async (route) => {
     const request = route.request();
 
-    // Allow profile routes to continue (they're handled by stubSupabaseProfile)
     if (request.url().includes('/profiles')) {
       route.continue();
       return;
     }
 
-    // Mock other REST endpoints
     route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -438,12 +413,6 @@ export async function setupMockAuth(page: Page, userId: string = '00000000-0000-
   const testUrlOrigin2 = parsedUrl2.origin;
   const isHttps2 = parsedUrl2.protocol === 'https:';
 
-  // Seed the supabase-ssr auth cookie so the browser-side `getSession()`
-  // returns the mock session WITHOUT relying on the phantom-session bypass
-  // that used to live in lib/auth/auth-context.tsx (removed in Phase 4
-  // because it was gated on a NEXT_PUBLIC_ env var inlined into the prod
-  // bundle).
-  //
   // Format the storage adapter expects (per @supabase/ssr): cookie name
   // `sb-${projectRef}-auth-token` where projectRef is the first DNS label
   // of NEXT_PUBLIC_SUPABASE_URL, value `base64-${base64url(JSON.stringify(session))}`.
@@ -461,14 +430,6 @@ export async function setupMockAuth(page: Page, userId: string = '00000000-0000-
 
   await page.context().addCookies([
     {
-      name: 'playwright-test-mode',
-      value: 'true',
-      url: testUrlOrigin2,
-      httpOnly: false,
-      secure: isHttps2,
-      sameSite: 'Lax' as const,
-    },
-    {
       // The supabase-ssr auth cookie itself. With this present, the browser
       // client's `auth.getSession()` resolves to the mock session at startup
       // and ProtectedRoute renders the page instead of redirecting to /auth/login.
@@ -483,7 +444,6 @@ export async function setupMockAuth(page: Page, userId: string = '00000000-0000-
 }
 
 export async function stubSupabaseProfile(page: Page, profile: any): Promise<void> {
-  // Mock Supabase profiles table queries
   await page.route('**/rest/v1/profiles**', async (route) => {
     const request = route.request();
     const method = request.method();
@@ -507,7 +467,6 @@ export async function stubSupabaseProfile(page: Page, profile: any): Promise<voi
     route.continue();
   });
 
-  // Mock preferences API
   await page.route('**/api/user/preferences**', (route) => {
     const method = route.request().method();
 
@@ -805,148 +764,3 @@ export async function waitForRadarToLoad(page: Page): Promise<void> {
   await expect(radarContainer).toBeVisible({ timeout: 20000 });
   await expect(radarContainer.locator('.ol-viewport')).toBeVisible({ timeout: 20000 });
 }
-
-// ═══════════════════════════════════════════════════════════
-//   NEWS API HELPERS
-//   ═══════════════════════════════════════════════════════════
-
-/**
- * Mock news API responses for testing
- * Returns realistic news data to avoid depending on external RSS feeds
- */
-export async function stubNewsApi(page: Page): Promise<void> {
-  // Create realistic mock news items matching NewsItem interface
-  const mockNewsItems = [
-    {
-      id: 'test-news-1',
-      title: 'Severe Weather Alert: Major Storm System Approaching',
-      url: 'https://example.com/news/1',
-      source: 'NOAA',
-      category: 'breaking',
-      priority: 'high',
-      timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(), // 2 hours ago
-      description: 'A significant storm system is expected to bring heavy rain and strong winds across the region.',
-      imageUrl: 'https://example.com/image1.jpg',
-      author: 'Weather Service',
-    },
-    {
-      id: 'test-news-2',
-      title: 'NASA Satellite Images Show Unusual Weather Patterns',
-      url: 'https://example.com/news/2',
-      source: 'NASA',
-      category: 'weather',
-      priority: 'medium',
-      timestamp: new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString(), // 4 hours ago
-      description: 'Latest satellite imagery reveals interesting weather formations over the Pacific.',
-      imageUrl: 'https://example.com/image2.jpg',
-      author: 'NASA Earth Observatory',
-    },
-    {
-      id: 'test-news-3',
-      title: 'Local Forecast: Mild Conditions Expected This Week',
-      url: 'https://example.com/news/3',
-      source: 'Local Weather',
-      category: 'local',
-      priority: 'low',
-      timestamp: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString(), // 6 hours ago
-      description: 'Residents can expect pleasant weather conditions throughout the week.',
-      author: 'Local Meteorologist',
-    },
-    {
-      id: 'test-news-4',
-      title: 'Hurricane Tracking Update: Storm Strengthening',
-      url: 'https://example.com/news/4',
-      source: 'NOAA',
-      category: 'weather',
-      priority: 'high',
-      timestamp: new Date(Date.now() - 1 * 60 * 60 * 1000).toISOString(), // 1 hour ago
-      description: 'Meteorologists are monitoring a developing hurricane system.',
-      imageUrl: 'https://example.com/image4.jpg',
-    },
-    {
-      id: 'test-news-5',
-      title: 'Climate Research: New Insights into Weather Patterns',
-      url: 'https://example.com/news/5',
-      source: 'NASA',
-      category: 'climate',
-      priority: 'medium',
-      timestamp: new Date(Date.now() - 8 * 60 * 60 * 1000).toISOString(), // 8 hours ago
-      description: 'Scientists publish findings on long-term climate trends.',
-    },
-  ];
-
-  // Mock the aggregate news API endpoint
-  await page.route('**/api/news/aggregate**', async (route) => {
-    const url = new URL(route.request().url());
-    const featuredParam = url.searchParams.get('featured');
-
-    // Handle featured story request
-    if (featuredParam === 'true') {
-      const featuredStory = mockNewsItems.find(item => item.priority === 'high') || mockNewsItems[0];
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          status: 'ok',
-          featured: featuredStory,
-        }),
-      });
-    }
-
-    // Handle regular news aggregation request
-    return route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        status: 'ok',
-        items: mockNewsItems,
-        stats: [
-          { source: 'NOAA', fetched: 2, included: 2, errors: 0 },
-          { source: 'NASA', fetched: 2, included: 2, errors: 0 },
-          { source: 'Local Weather', fetched: 1, included: 1, errors: 0 },
-        ],
-        totalFetched: mockNewsItems.length,
-        totalIncluded: mockNewsItems.length,
-        cacheHit: false,
-      }),
-    });
-  });
-
-  // Also mock individual news source endpoints if needed
-  await page.route('**/api/news/fox**', async (route) => {
-    return route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        status: 'ok',
-        items: [],
-        count: 0,
-      }),
-    });
-  });
-
-  await page.route('**/api/news/nasa**', async (route) => {
-    return route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        status: 'ok',
-        items: mockNewsItems.filter(item => item.source === 'NASA'),
-        count: 2,
-      }),
-    });
-  });
-
-  await page.route('**/api/news/reddit**', async (route) => {
-    return route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        status: 'ok',
-        items: [],
-        count: 0,
-      }),
-    });
-  });
-}
-

@@ -29,9 +29,6 @@ interface LaunchLibraryResponse {
   results: LaunchLibraryResult[];
 }
 
-/**
- * Fetch upcoming rocket launches from Launch Library 2.
- */
 export async function fetchUpcomingLaunches(
   limit: number = 10
 ): Promise<Launch[] | null> {

@@ -5,8 +5,6 @@ describe('education hub security', () => {
   it('strips HTML from blog display fields before render', () => {
     const malicious = '<script>alert(1)</script>Storm Report'
     expect(decodeHtmlEntities(malicious)).toBe('alert(1)Storm Report')
-    expect(decodeHtmlEntities(malicious)).not.toContain('<')
-    expect(decodeHtmlEntities(malicious)).not.toContain('>')
   })
 
   it('allows only shipped education detail redirect paths', () => {

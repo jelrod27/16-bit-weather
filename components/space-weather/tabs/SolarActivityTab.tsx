@@ -10,7 +10,6 @@
 
 'use client';
 
-import React from 'react';
 import { cn } from '@/lib/utils';
 import { themeTokens } from '@/lib/theme-tokens';
 import { Card, CardContent } from '@/components/ui/card';
@@ -19,7 +18,6 @@ import dynamic from 'next/dynamic';
 import type { SunspotData } from '../SunspotDisplay';
 import type { XRayFluxData } from '../XRayFluxChart';
 
-// Loading skeleton component
 function LoadingSkeleton({ height = '200px' }: { height?: string }) {
   return (
     <div
@@ -33,7 +31,6 @@ function LoadingSkeleton({ height = '200px' }: { height?: string }) {
   );
 }
 
-// Dynamic imports for heavy components
 const SunImageViewer = dynamic(() => import('../SunImageViewer'), {
   loading: () => <LoadingSkeleton height="400px" />,
   ssr: false
@@ -74,14 +71,12 @@ export default function SolarActivityTab({
 
   return (
     <div className={cn('space-y-4', themeClasses.background)}>
-      {/* Sun Image - full width at top */}
       <Card className={cn('container-primary', themeClasses.background)}>
         <CardContent className="p-4">
           <SunImageViewer />
         </CardContent>
       </Card>
 
-      {/* X-Ray Flux and Sunspots - 2-column grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card className={cn('container-primary', themeClasses.background)}>
           <CardContent className="p-4">
@@ -96,14 +91,12 @@ export default function SolarActivityTab({
         </Card>
       </div>
 
-      {/* Solar Flare Timeline */}
       <Card className={cn('container-primary', themeClasses.background)}>
         <CardContent className="p-4">
           <SolarFlareTimeline />
         </CardContent>
       </Card>
 
-      {/* Coronagraph Animation */}
       <Card className={cn('container-primary', themeClasses.background)}>
         <CardContent className="p-4">
           <CoronagraphAnimation />

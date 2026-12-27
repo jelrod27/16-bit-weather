@@ -62,8 +62,6 @@ export function validateGeneratedPost(filePath: string, opts: PostValidationOpti
       errors.push('Temporal validation requires the dated source audit');
     }
   }
-  // Same gate the selection path picks through — if selection went through it,
-  // these calls cannot produce an error.
   const gate = imageGateFor(content);
   const imagesById = new Map(IMAGES.map((img) => [img.id, img]));
   const imagesByUrl = new Map(IMAGES.map((img) => [img.url, img]));

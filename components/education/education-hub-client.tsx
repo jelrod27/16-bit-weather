@@ -164,7 +164,6 @@ export default function EducationHubClient({ latestPosts, shareableGuides }: Edu
     <PageWrapper>
       <div className="max-w-6xl mx-auto px-4 py-6 space-y-6">
         <SkyLearningReturn />
-        {/* Hero */}
         <div className="space-y-4">
           <SectionTitle scene="clouds">
             <h1>Education Hub</h1>
@@ -183,7 +182,6 @@ export default function EducationHubClient({ latestPosts, shareableGuides }: Edu
           />
         </div>
 
-        {/* Compact stats */}
         <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground border-y border-border/50 py-4">
           <span>
             <strong className="text-foreground font-mono">{encyclopediaCount}</strong> encyclopedia
@@ -198,7 +196,6 @@ export default function EducationHubClient({ latestPosts, shareableGuides }: Edu
           </span>
         </div>
 
-        {/* Start here */}
         <section>
           <SectionHeading
             title="Start here"
@@ -272,7 +269,6 @@ export default function EducationHubClient({ latestPosts, shareableGuides }: Edu
           </div>
         </section>
 
-        {/* Main encyclopedia — moved up */}
         <section>
           <SectionHeading
             title="Encyclopedia"
@@ -367,7 +363,6 @@ export default function EducationHubClient({ latestPosts, shareableGuides }: Edu
           </div>
         </section>
 
-        {/* Quiz at bottom — optional practice */}
         <section>
           <SectionHeading
             title="Practice"

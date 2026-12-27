@@ -1,11 +1,3 @@
-/**
- * Weather Current Module
- *
- * Contains main functions for:
- * - Fetching current weather data
- * - Fetching weather by coordinates
- */
-
 import type { WeatherData } from '../types';
 import { parseLocationInput, geocodeLocation, reverseGeocodeLocation } from './weather-geocoding';
 import type { UnitSystem } from '@/lib/preferences/resolve';

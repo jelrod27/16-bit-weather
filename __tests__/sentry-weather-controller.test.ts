@@ -26,7 +26,6 @@ describe('useWeatherSession rate limit effect (JAVASCRIPT-NEXTJS-X/W)', () => {
         // Scan ahead to find the closing deps array
         for (let j = i + 1; j < Math.min(i + 15, lines.length); j++) {
           if (lines[j].match(/\},\s*\[/)) {
-            // Check if this effect block contains both isClient and checkRateLimit()
             const block = lines.slice(i, j + 1).join('\n');
             if (block.includes('checkRateLimit()') && block.includes('isClient')) {
               effectStart = i;
@@ -42,9 +41,7 @@ describe('useWeatherSession rate limit effect (JAVASCRIPT-NEXTJS-X/W)', () => {
     expect(effectStart).toBeGreaterThan(-1);
 
     const effectBlock = lines.slice(effectStart, effectEnd + 1).join('\n');
-    // Must have a ref guard (.current)
     expect(effectBlock).toMatch(/\.current/);
-    // Must NOT have eslint-disable
     expect(effectBlock).not.toMatch(/eslint-disable/);
   });
 });

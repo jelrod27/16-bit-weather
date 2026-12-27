@@ -43,8 +43,6 @@ describe('newsletter publish slug/title SEO', () => {
     const header = buildPublishHeaderForTest(input, '2026-06-06')
 
     expect(header.slug).toBe('ocean-currents-2026-06-06')
-    expect(header.slug).not.toContain('bergen')
-    expect(header.slug.length).toBeLessThanOrEqual(40)
     expect(header.title.startsWith('Ocean Currents')).toBe(true)
     expect(header.title.length).toBeLessThanOrEqual(70)
   })

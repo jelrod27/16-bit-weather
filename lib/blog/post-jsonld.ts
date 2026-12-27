@@ -34,7 +34,6 @@ export interface BlogPostSeoInput {
   cadence?: 'wednesday_topic' | 'sunday_rearview'
 }
 
-/** Canonical URL of a post. */
 export function blogPostUrl(slug: string): string {
   return `${BASE_URL}/blog/${slug}`
 }

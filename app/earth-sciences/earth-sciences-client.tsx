@@ -51,9 +51,6 @@ export interface ClientEarthquake {
   tsunami: boolean;
 }
 
-// USGS's minmagnitude=0 is a firehose, so M2.5 is the effective floor served
-// by the API route. The UI exposes that as the lowest tier rather than a
-// misleading "ALL".
 const FILTER_TABS: Array<{ key: MagFilter; label: string; minMag: number }> = [
   { key: '2.5', label: 'M2.5+', minMag: 2.5 },
   { key: '4.5', label: 'M4.5+', minMag: 4.5 },
@@ -209,7 +206,6 @@ export default function EarthSciencesClient() {
             <span>Refresh</span>
           </button>
 
-          {/* Sort toggle */}
           <div
             role="radiogroup"
             aria-label="Sort earthquakes"
@@ -239,10 +235,8 @@ export default function EarthSciencesClient() {
       {/* Hero card — features the biggest quake when it's M4.5+ */}
       {topQuake && <QuakeHeroCard quake={topQuake} />}
 
-      {/* World map — quake dots on a graticule */}
       {visibleQuakes.length > 0 && <QuakeWorldMap quakes={visibleQuakes} />}
 
-      {/* Magnitude filter tabs */}
       <div
         role="radiogroup"
         aria-label="Magnitude filter"
@@ -270,7 +264,6 @@ export default function EarthSciencesClient() {
         })}
       </div>
 
-      {/* Loading state */}
       {isLoading && (
         <div
           aria-busy="true"
@@ -287,7 +280,6 @@ export default function EarthSciencesClient() {
         </div>
       )}
 
-      {/* Error state */}
       {!isLoading && error && (
         <div
           role="alert"
@@ -305,7 +297,6 @@ export default function EarthSciencesClient() {
         </div>
       )}
 
-      {/* Empty state */}
       {!isLoading && !error && visibleQuakes.length === 0 && (
         <div
           data-testid="earthquakes-empty"
@@ -318,7 +309,6 @@ export default function EarthSciencesClient() {
         </div>
       )}
 
-      {/* Table */}
       {!isLoading && !error && visibleQuakes.length > 0 && (
         <div className="overflow-x-auto border border-border rounded-lg bg-card/30">
           <table className="w-full text-sm font-mono">

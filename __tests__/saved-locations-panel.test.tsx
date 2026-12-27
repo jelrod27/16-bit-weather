@@ -1,8 +1,3 @@
-/**
- * Unit tests for SavedLocationsPanel (dashboard)
- */
-
-import React from 'react'
 import { render, screen } from '@testing-library/react'
 
 // LocationCard hits Supabase + network — stub it out for this panel test

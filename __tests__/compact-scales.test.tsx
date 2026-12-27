@@ -1,8 +1,3 @@
-/**
- * Unit tests for CompactScales component
- */
-
-import React from 'react';
 import { render, screen } from '@testing-library/react';
 
 import CompactScales from '@/components/space-weather/CompactScales';

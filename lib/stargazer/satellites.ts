@@ -36,9 +36,6 @@ export async function fetchISSTLE(): Promise<{
   }
 }
 
-/**
- * Get compass direction string from azimuth in degrees.
- */
 function getCompassDirection(azimuthDeg: number): string {
   const directions = [
     'N', 'NNE', 'NE', 'ENE',
@@ -164,7 +161,6 @@ export function calculateISSPasses(
         range: rangeSat,
       });
     } else if (inPass) {
-      // Pass ended - check if it occurred during darkness
       inPass = false;
 
       if (passPoints.length === 0) continue;
@@ -172,7 +168,6 @@ export function calculateISSPasses(
       const midTime = passPoints[Math.floor(passPoints.length / 2)].time;
       if (!isSunBelowHorizon(lat, lon, midTime)) continue;
 
-      // Find max elevation point
       let maxEl = passPoints[0];
       for (const p of passPoints) {
         if (p.elevation > maxEl.elevation) maxEl = p;
@@ -196,6 +191,5 @@ export function calculateISSPasses(
     }
   }
 
-  // Sort by date and return max 5
   return passes.sort((a, b) => a.date.getTime() - b.date.getTime()).slice(0, 5);
 }

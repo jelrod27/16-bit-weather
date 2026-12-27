@@ -27,7 +27,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const obj = getCatalogObject(id);
   if (!obj) return { title: 'Object Not Found' };
 
-  // The root layout's title template appends the brand.
   const title = `${obj.id} ${obj.name}: Observing Guide`;
   const description = objectDescription(obj);
   const ogImage = `/api/og?title=${encodeURIComponent(obj.id)}&subtitle=${encodeURIComponent(obj.name)}`;

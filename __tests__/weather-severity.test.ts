@@ -1,7 +1,3 @@
-/**
- * Unit tests for weather severity categorization.
- */
-
 import { getPressureCategory } from '@/lib/weather-severity';
 
 describe('getPressureCategory', () => {

@@ -12,22 +12,15 @@
  * Report issues: https://github.com/jelrod27/Weather-application-/issues
  */
 
-/**
- * Lazy-loaded weather components for better performance
- * Components load only when needed, improving initial page load times
- */
-
 import { lazy, Suspense, type ComponentProps } from 'react'
 import { ErrorBoundary } from './error-boundary'
 import { LoadingSpinner } from '@/components/ui/loading-state'
 import type { ForecastDay } from '@/lib/types'
 import type { ThemeType } from '@/lib/theme-config'
 
-// Lazy load weather components
 const Forecast = lazy(() => import('./forecast'))
 const ForecastDetails = lazy(() => import('./forecast-details'))
 
-// Loading spinner component - uses CSS variables for theme consistency
 function WeatherComponentLoader() {
   return (
     <div className="flex justify-center items-center py-8">

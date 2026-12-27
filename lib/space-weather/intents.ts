@@ -1,13 +1,5 @@
 /**
  * The `/space-weather/*` intent pages.
- *
- * `/space-weather` carried the most impressions of any page on the site and
- * earned no clicks, because it answers a dozen separate questions at once:
- * flare class, Kp, solar wind speed and aurora visibility are distinct
- * searches, and a single page competing for all of them ranks for none. Each
- * entry below is one of those searches, with the hub kept as the live
- * dashboard they all link back to.
- *
  * One registry so the sitemap, the hub's cross-links, each page's sibling
  * navigation and the breadcrumbs cannot drift apart.
  */
@@ -73,7 +65,6 @@ export function getSpaceWeatherIntent(slug: string): SpaceWeatherIntent | undefi
   return SPACE_WEATHER_INTENTS.find((intent) => intent.slug === slug)
 }
 
-/** The other intents, for the sibling links every intent page carries. */
 export function siblingIntents(slug: string): SpaceWeatherIntent[] {
   return SPACE_WEATHER_INTENTS.filter((intent) => intent.slug !== slug)
 }

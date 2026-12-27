@@ -77,7 +77,6 @@ export default function NewsFilter({
 
   return (
     <div className={cn('space-y-4', className)}>
-      {/* Search and Refresh */}
       <div className="flex gap-3">
         <div className="relative flex-1">
           <Search className={cn('absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4', themeClasses.text)} />
@@ -109,7 +108,6 @@ export default function NewsFilter({
         </Button>
       </div>
 
-      {/* Category Tabs */}
       <Tabs
         value={currentCategory}
         onValueChange={(value) => onCategoryChange(value as FilterCategory)}
@@ -145,7 +143,6 @@ export default function NewsFilter({
         </TabsList>
       </Tabs>
 
-      {/* Active filters indicator */}
       {(searchQuery || currentCategory !== 'all') && (
         <div className={cn('flex items-center gap-2 text-xs font-mono flex-wrap', themeClasses.text)}>
           <span>Filters:</span>

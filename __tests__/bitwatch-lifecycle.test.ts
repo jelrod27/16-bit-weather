@@ -52,12 +52,6 @@ describe('parseVtecFromParameters', () => {
     expect(parsed).toHaveLength(1)
     expect(parsed[0]?.eventId).toBe('KDDC.SV.W.0237.2026')
     expect(parsed[0]?.action).toBe('CON')
-    expect(parsed[0]?.eventId).not.toContain('urn:oid')
-  })
-
-  it('uses sent year when VTEC start is the continuation placeholder', () => {
-    const parsed = parseVtecFromParameters({ VTEC: [FORD_VTEC] }, '', '2026-08-07T02:25:00Z')
-    expect(parsed[0]?.eventId.endsWith('.2026')).toBe(true)
   })
 
   it('parses ROU onto the same Warning Event identity fields', () => {

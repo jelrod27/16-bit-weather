@@ -1,7 +1,3 @@
-/**
- * Weather Glossary Layout — SEO for /education/glossary
- */
-
 import type { Metadata } from 'next'
 import FeaturedCityLinks from '@/components/featured-city-links'
 import { safeJsonLd } from '@/lib/utils'
@@ -11,7 +7,6 @@ import { getAllMetrics } from '@/lib/weather-definitions'
 const GLOSSARY_URL = 'https://www.16bitweather.co/education/glossary'
 
 export const metadata: Metadata = {
-  // The root layout's title template appends the brand.
   title: 'English Weather Glossary: Forecast Terms',
   description:
     'Plain-English glossary of UV Index, humidity, pressure, dew point, CAPE, supercells, mesocyclones, and wind shear.',

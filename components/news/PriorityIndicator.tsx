@@ -1,7 +1,3 @@
-/**
- * 16-Bit Weather Platform - Priority Indicator Component
- */
-
 'use client';
 
 import React from 'react';

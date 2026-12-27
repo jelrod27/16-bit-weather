@@ -1,7 +1,3 @@
-/**
- * Unit test for precipitation probability display in forecast cards
- */
-
 import { fireEvent, render, screen } from '@testing-library/react';
 import Forecast from '@/components/forecast';
 
@@ -30,7 +26,6 @@ describe('Forecast precipitation display', () => {
     const third = { ...forecast[0], day: 'Wednesday', description: 'Thunderstorms with heavy hail', details: {} };
     render(<Forecast forecast={[...forecast, third]} selectedDay={2} onDayClick={select} />);
 
-    // The card with 80% precip should show the percentage
     expect(screen.getByText('80%')).toBeTruthy();
     expect(screen.getByText('0%')).toBeVisible();
     const day = screen.getByRole('button', { name: /Wednesday.*precipitation unavailable/i });

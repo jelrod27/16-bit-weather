@@ -10,13 +10,6 @@ export const CITY_DATA = {
     searchTerm: 'New York, NY',
     lat: 40.7128,
     lon: -74.0060,
-    title: 'New York Weather Forecast - 16 Bit Weather',
-    description: 'Current weather conditions and 5-day forecast for New York, NY. Real-time weather data with retro terminal aesthetics. Check temperature, humidity, wind, and more.',
-    content: {
-      intro: 'New York City experiences a humid subtropical climate with four distinct seasons. Located in the northeastern United States, the city\'s weather is influenced by its coastal position and urban heat island effect.',
-      climate: 'Summers in NYC are typically hot and humid with average highs in the mid-80s°F (29°C), while winters are cold with temperatures often dropping below freezing. The city receives about 50 inches of precipitation annually, distributed fairly evenly throughout the year.',
-      patterns: 'Weather patterns in New York are heavily influenced by the Atlantic Ocean and can change rapidly. The city experiences everything from nor\'easters in winter to thunderstorms and occasional heat waves in summer. Spring and fall offer the most pleasant weather conditions.'
-    }
   },
   'los-angeles-ca': {
     name: 'Los Angeles',
@@ -24,13 +17,6 @@ export const CITY_DATA = {
     searchTerm: 'Los Angeles, CA',
     lat: 34.0522,
     lon: -118.2437,
-    title: 'Los Angeles Weather Forecast - 16 Bit Weather',
-    description: 'Current weather conditions and 5-day forecast for Los Angeles, CA. Real-time weather data with retro terminal aesthetics. Check temperature, humidity, wind, and more.',
-    content: {
-      intro: 'Los Angeles enjoys a Mediterranean climate characterized by warm, dry summers and mild, wet winters. The city\'s location along the Pacific coast and surrounded by mountains creates diverse microclimates throughout the region.',
-      climate: 'Summer temperatures typically range from the mid-70s to mid-80s°F (24-29°C) with very low humidity and minimal rainfall. Winters are mild with highs in the 60s-70s°F (15-21°C) and most of the year\'s 15 inches of rainfall occurring between November and March.',
-      patterns: 'LA\'s weather is notably stable and predictable, with over 280 sunny days per year. The marine layer from the Pacific often creates morning fog and clouds that burn off by afternoon. Santa Ana winds occasionally bring hot, dry conditions and elevated fire risk.'
-    }
   },
   'chicago-il': {
     name: 'Chicago',
@@ -38,13 +24,6 @@ export const CITY_DATA = {
     searchTerm: 'Chicago, IL',
     lat: 41.8781,
     lon: -87.6298,
-    title: 'Chicago Weather Forecast - 16 Bit Weather',
-    description: 'Current weather conditions and 5-day forecast for Chicago, IL. Real-time weather data with retro terminal aesthetics. Check temperature, humidity, wind, and more.',
-    content: {
-      intro: 'Chicago experiences a continental climate with hot, humid summers and cold, snowy winters. The city\'s location on Lake Michigan significantly influences its weather patterns, moderating temperatures and increasing precipitation.',
-      climate: 'Summer highs average in the low 80s°F (27°C) with high humidity, while winter temperatures often drop below freezing with average lows around 20°F (-7°C). The city receives about 38 inches of precipitation annually, including significant snowfall in winter.',
-      patterns: 'Lake Michigan creates a "lake effect" that moderates temperatures year-round but can enhance snowfall in winter. The city is known for its rapidly changing weather and strong winds, earning it the nickname "Windy City." Spring and fall are transitional with variable conditions.'
-    }
   },
   'houston-tx': {
     name: 'Houston',
@@ -52,13 +31,6 @@ export const CITY_DATA = {
     searchTerm: 'Houston, TX',
     lat: 29.7604,
     lon: -95.3698,
-    title: 'Houston Weather Forecast - 16 Bit Weather',
-    description: 'Current weather conditions and 5-day forecast for Houston, TX. Real-time weather data with retro terminal aesthetics. Check temperature, humidity, wind, and more.',
-    content: {
-      intro: 'Houston has a humid subtropical climate with hot, humid summers and mild winters. Located near the Gulf of Mexico, the city experiences high humidity year-round and is prone to tropical weather systems.',
-      climate: 'Summer temperatures regularly reach the 90s°F (32-37°C) with very high humidity making it feel even hotter. Winters are mild with highs in the 60s-70s°F (15-21°C). The city receives about 50 inches of rain annually, much of it from thunderstorms and tropical systems.',
-      patterns: 'Houston\'s weather is dominated by Gulf moisture creating frequent afternoon and evening thunderstorms during summer. The city is vulnerable to hurricanes and tropical storms from June through November. Heat and humidity can make summer conditions particularly challenging.'
-    }
   },
   'phoenix-az': {
     name: 'Phoenix',
@@ -66,15 +38,7 @@ export const CITY_DATA = {
     searchTerm: 'Phoenix, AZ',
     lat: 33.4484,
     lon: -112.0740,
-    title: 'Phoenix Weather Forecast - 16 Bit Weather',
-    description: 'Current weather conditions and 5-day forecast for Phoenix, AZ. Real-time weather data with retro terminal aesthetics. Check temperature, humidity, wind, and more.',
-    content: {
-      intro: 'Phoenix has a hot desert climate with extremely hot summers and mild winters. Located in the Sonoran Desert, the city experiences low humidity year-round and abundant sunshine with minimal precipitation.',
-      climate: 'Summer temperatures routinely exceed 110°F (43°C) from May through September, making Phoenix one of the hottest major cities in the US. Winters are pleasant with highs in the 70s°F (21°C). Annual rainfall is only about 8 inches, mostly from winter storms and summer monsoons.',
-      patterns: 'Phoenix weather is characterized by extreme heat and drought, broken by the North American Monsoon which brings thunderstorms and flash flooding from July through September. Winter months offer ideal outdoor weather conditions with clear skies and comfortable temperatures.'
-    }
   },
-  // Additional cities with basic data
   'philadelphia-pa': { name: 'Philadelphia', state: 'PA', searchTerm: 'Philadelphia, PA', lat: 39.9526, lon: -75.1652 },
   'san-antonio-tx': { name: 'San Antonio', state: 'TX', searchTerm: 'San Antonio, TX', lat: 29.4241, lon: -98.4936 },
   'san-diego-ca': { name: 'San Diego', state: 'CA', searchTerm: 'San Diego, CA', lat: 32.7157, lon: -117.1611 },
@@ -171,5 +135,3 @@ export const CITY_DATA = {
   'san-bernardino-ca': { name: 'San Bernardino', state: 'CA', searchTerm: 'San Bernardino, CA', lat: 34.1083, lon: -117.2898 },
   'spokane-wa': { name: 'Spokane', state: 'WA', searchTerm: 'Spokane, WA', lat: 47.6588, lon: -117.4260 }
 }
-
-// Export for use in other files

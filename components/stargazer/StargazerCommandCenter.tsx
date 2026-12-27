@@ -44,10 +44,6 @@ const SkyDomeObservatory = dynamic(
   },
 );
 
-// ============================================================================
-// Score color helpers
-// ============================================================================
-
 function scoreColor(score: number | null): string {
   return score === null ? 'text-muted-foreground' : 'text-primary';
 }
@@ -60,10 +56,6 @@ function scoreBarColor(score: number): string {
   return 'bg-red-400';
 }
 
-// ============================================================================
-// Loading skeleton
-// ============================================================================
-
 function SkeletonCard({ rows = 3 }: { rows?: number }) {
   return (
     <div className="container-primary p-4 animate-pulse">
@@ -75,17 +67,12 @@ function SkeletonCard({ rows = 3 }: { rows?: number }) {
   );
 }
 
-// ============================================================================
-// Persistent Header Card
-// ============================================================================
-
 function PhotographySummary({ data }: { data: StargazerForecast }) {
   const { score, bestWindow, nightAverage, limitingFactor, darkWindow, moon, location } = data;
 
   return (
     <div className="container-primary p-4 sm:p-6">
       <div className="flex flex-col sm:flex-row gap-6">
-        {/* Left: Moon phase icon area */}
         <div className="flex flex-col items-center justify-center shrink-0">
           <div className="w-24 h-24 rounded-full border border-border bg-muted/50 flex flex-col items-center justify-center gap-1">
             <Moon aria-hidden="true" className="w-7 h-7 text-primary" />
@@ -96,7 +83,6 @@ function PhotographySummary({ data }: { data: StargazerForecast }) {
           </span>
         </div>
 
-        {/* Right: Score, label, summary, times */}
         <div className="flex-1 min-w-0">
           <p className="text-xs font-mono uppercase text-muted-foreground">Photography conditions /100</p>
           <div className="flex items-baseline gap-3 mb-1">
@@ -113,7 +99,6 @@ function PhotographySummary({ data }: { data: StargazerForecast }) {
             )}
           </div>
 
-          {/* Best window callout */}
           {bestWindow && (
             <div className="mb-2 px-3 py-1.5 bg-white/5 border border-subtle rounded inline-flex items-center gap-2 text-sm font-mono">
               <span className="text-muted-foreground">Highest-rated photography period:</span>
@@ -126,7 +111,6 @@ function PhotographySummary({ data }: { data: StargazerForecast }) {
             </div>
           )}
 
-          {/* Limiting factor */}
           {limitingFactor && (
             <p className="text-xs font-mono text-foreground mb-2">
               Limiting factor: <span className="capitalize">{limitingFactor.category}</span> &mdash; {limitingFactor.label.toLowerCase()}{limitingFactor.detail ? ` (${limitingFactor.detail})` : ''}
@@ -173,7 +157,6 @@ function PhotographySummary({ data }: { data: StargazerForecast }) {
 
           <p className="text-xs font-mono text-muted-foreground mb-3">Times in {location.timezone || 'UTC'}</p>
 
-          {/* Sub-score mini-bars with visible labels */}
           {score.subScores && <div className="grid grid-cols-5 gap-2 max-w-lg text-xs font-mono">
             {Object.entries(score.subScores).map(([key, val]) => {
               const label = getSubScoreLabel(key, val);
@@ -199,10 +182,6 @@ function PhotographySummary({ data }: { data: StargazerForecast }) {
     </div>
   );
 }
-
-// ============================================================================
-// Tab Content Panels
-// ============================================================================
 
 function ConditionsPanel({ data }: { data: StargazerForecast }) {
   const units = useStargazerUnits();
@@ -257,7 +236,6 @@ function ConditionsPanel({ data }: { data: StargazerForecast }) {
       )}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <MoonIntel timeZone={data.location.timezone} moon={moon} />
-        {/* Ground conditions summary */}
         <div className="container-primary p-4 font-mono">
           <h2 className="border-b border-subtle py-3 mb-3 text-xs font-mono uppercase text-muted-foreground">
             Ground Conditions
@@ -378,7 +356,6 @@ export default function StargazerCommandCenter() {
 
   return (
     <>
-        {/* Location Search */}
         <form onSubmit={handleLocationSearch} className="mb-4 flex gap-2 max-w-lg">
           <input
             type="text"
@@ -404,7 +381,6 @@ export default function StargazerCommandCenter() {
         </div>
         {!data && !isLoading && !error && <p className="mb-4">Choose a city to see its night sky forecast.</p>}
 
-        {/* Error */}
         {error && (
           <div className="mb-6 p-4 container-primary border-red-500/40 font-mono text-sm text-foreground">
             {error}
@@ -418,7 +394,6 @@ export default function StargazerCommandCenter() {
 
         {!data && !isLoading && <SkyLessons />}
 
-        {/* Loading skeleton */}
         {isLoading && (
           <div className="space-y-4">
             <SkeletonCard rows={5} />
@@ -430,7 +405,6 @@ export default function StargazerCommandCenter() {
           </div>
         )}
 
-        {/* Content */}
         {data && !isLoading && (
           <div className="space-y-6">
             <p className="font-semibold">Observing place: {context.label || `${data.location.lat.toFixed(2)}, ${data.location.lon.toFixed(2)}`}</p>
@@ -442,10 +416,8 @@ export default function StargazerCommandCenter() {
 
             <p className="text-sm text-muted-foreground">Shared links use an approximate area. Your place name is omitted; conditions may differ.</p>
 
-            {/* Tab Navigation */}
             <StargazerNav activeTab={activeTab} onTabChange={handleTabChange} />
 
-            {/* Tab Content */}
             <div
               tabIndex={0}
               role="tabpanel"
@@ -462,7 +434,6 @@ export default function StargazerCommandCenter() {
 
             {(['start', 'conditions', 'sky', 'targets', 'events', 'launches'] as const).filter(tab => tab !== activeTab).map(tab => <div key={tab} id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`} hidden />)}
 
-            {/* Attribution */}
             <StargazerAttribution />
           </div>
         )}

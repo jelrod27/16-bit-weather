@@ -1,9 +1,4 @@
 /**
- * 16-Bit Weather Blog - Dynamic OG Image Generator
- *
- * Generates Open Graph images for blog posts with type-based accent colors.
- * Uses Next.js ImageResponse API for edge-compatible image generation.
- *
  * Usage: /api/og/blog?title=Post+Title&subtitle=March+29+2026&type=severe
  * Types: severe (red), space (cyan), education (green), record (amber), dispatch (magenta)
  */
@@ -62,7 +57,6 @@ export async function GET(request: NextRequest) {
           position: 'relative',
         }}
       >
-        {/* Top accent bar */}
         <div
           style={{
             position: 'absolute',
@@ -74,7 +68,6 @@ export async function GET(request: NextRequest) {
           }}
         />
 
-        {/* Content */}
         <div
           style={{
             display: 'flex',
@@ -85,7 +78,6 @@ export async function GET(request: NextRequest) {
             textAlign: 'center',
           }}
         >
-          {/* Header label */}
           <div
             style={{
               display: 'flex',
@@ -121,7 +113,6 @@ export async function GET(request: NextRequest) {
             />
           </div>
 
-          {/* Main title */}
           <h1
             style={{
               color: colors.text,
@@ -137,7 +128,6 @@ export async function GET(request: NextRequest) {
             {title}
           </h1>
 
-          {/* Subtitle / date line */}
           {subtitle && (
             <p
               style={{
@@ -152,7 +142,6 @@ export async function GET(request: NextRequest) {
             </p>
           )}
 
-          {/* Decorative footer */}
           <div
             style={{
               display: 'flex',
@@ -190,7 +179,6 @@ export async function GET(request: NextRequest) {
           </div>
         </div>
 
-        {/* Bottom accent bar */}
         <div
           style={{
             position: 'absolute',

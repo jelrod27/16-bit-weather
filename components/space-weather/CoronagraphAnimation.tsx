@@ -4,10 +4,7 @@
  * Copyright (C) 2025 16-Bit Weather
  * Licensed under Fair Source License, Version 0.9
  *
- * Animated SOHO LASCO coronagraph viewer with frame-by-frame playback control
  * Primary mode: NASA provider animation; coverage and availability vary.
- * Secondary mode: Frame-by-frame control (when archive frames available)
- * Falls back to animated GIFs if individual frames unavailable
  */
 
 'use client';
@@ -70,7 +67,6 @@ const ANIMATED_URLS = {
   },
 };
 
-// Static latest image URLs
 const LATEST_URLS = {
   c2: 'https://soho.nascom.nasa.gov/data/realtime/c2/512/latest.jpg',
   c3: 'https://soho.nascom.nasa.gov/data/realtime/c3/512/latest.jpg',
@@ -92,7 +88,6 @@ export default function CoronagraphAnimation({ className }: CoronagraphAnimation
   const [showFullsize, setShowFullsize] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
-  // Frame-by-frame playback state
   const [frames, setFrames] = useState<CoronagraphFrame[]>([]);
   const [currentFrameIndex, setCurrentFrameIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -106,7 +101,6 @@ export default function CoronagraphAnimation({ className }: CoronagraphAnimation
   const animationRef = useRef<NodeJS.Timeout | null>(null);
   const preloadRef = useRef<HTMLImageElement[]>([]);
 
-  // Fetch frames from API
   const fetchFrames = useCallback(async (selectedCamera: Camera, signal: AbortSignal) => {
     setIsLoadingFrames(true);
     setFrameLoadError(null);
@@ -124,13 +118,11 @@ export default function CoronagraphAnimation({ className }: CoronagraphAnimation
         setLoadedFrameUrls(new Set());
         setFailedFrames(new Set());
 
-        // If API recommends using animated GIF, show info message
         if (data.data.useAnimatedGif && viewMode === 'frames') {
           setFrameLoadError('Individual frames may not be available. Using animated GIF as fallback.');
         }
       } else {
         setFrameLoadError('Frame data unavailable. Using provider animation.');
-        // Fall back to animated GIF
         setFrames([]);
         setFallbackGif(ANIMATED_URLS[selectedCamera].small);
         setLatestImage(LATEST_URLS[selectedCamera]);
@@ -147,12 +139,9 @@ export default function CoronagraphAnimation({ className }: CoronagraphAnimation
     }
   }, [viewMode]);
 
-  // Preload frames for smooth playback
   const preloadFrames = useCallback((frameList: CoronagraphFrame[], startIndex: number) => {
-    // Clear previous preload images
     preloadRef.current = [];
 
-    // Preload next 3 frames
     const framesToPreload = frameList.slice(startIndex, startIndex + 3);
 
     framesToPreload.forEach((frame) => {
@@ -170,7 +159,6 @@ export default function CoronagraphAnimation({ className }: CoronagraphAnimation
     });
   }, [loadedFrameUrls, failedFrames]);
 
-  // Fetch frames on mount and camera change
   useEffect(() => {
     const controller = new AbortController();
     if (viewMode === 'frames') {
@@ -181,14 +169,12 @@ export default function CoronagraphAnimation({ className }: CoronagraphAnimation
     return () => controller.abort();
   }, [camera, viewMode, fetchFrames, refreshKey]);
 
-  // Preload frames when index changes
   useEffect(() => {
     if (frames.length > 0) {
       preloadFrames(frames, currentFrameIndex);
     }
   }, [frames, currentFrameIndex, preloadFrames]);
 
-  // Animation loop
   useEffect(() => {
     if (isPlaying && frames.length > 0 && viewMode === 'frames') {
       animationRef.current = setInterval(() => {
@@ -207,12 +193,10 @@ export default function CoronagraphAnimation({ className }: CoronagraphAnimation
     };
   }, [isPlaying, frames.length, viewMode]);
 
-  // Check if we should fall back to animated GIF due to too many frame failures
   const shouldUseFallback = useCallback(() => {
     return failedFrames.size >= MAX_FAILED_FRAMES;
   }, [failedFrames]);
 
-  // Get current image URL based on view mode and frame state
   const getCurrentImageUrl = useCallback(() => {
     const gifUrl = fallbackGif || ANIMATED_URLS[camera].small;
     const latestUrl = latestImage || LATEST_URLS[camera];
@@ -224,8 +208,6 @@ export default function CoronagraphAnimation({ className }: CoronagraphAnimation
       return `${latestUrl}?t=${refreshKey}`;
     }
 
-    // Frame mode
-    // If too many frames failed, use animated GIF fallback
     if (shouldUseFallback()) {
       return `${gifUrl}?t=${refreshKey}`;
     }
@@ -239,7 +221,6 @@ export default function CoronagraphAnimation({ className }: CoronagraphAnimation
       return frame.url;
     }
 
-    // Fallback to animated GIF
     return `${gifUrl}?t=${refreshKey}`;
   }, [camera, viewMode, refreshKey, frames, currentFrameIndex, failedFrames, fallbackGif, latestImage, shouldUseFallback]);
 
@@ -258,7 +239,6 @@ export default function CoronagraphAnimation({ className }: CoronagraphAnimation
       const frame = frames[currentFrameIndex];
       setFailedFrames((prev) => {
         const newFailed = new Set(prev).add(frame.url);
-        // If too many frames have failed, switch to animated mode and show error
         if (newFailed.size >= MAX_FAILED_FRAMES) {
           setFrameLoadError('Archive frames unavailable. Switched to animated GIF.');
         }
@@ -307,7 +287,6 @@ export default function CoronagraphAnimation({ className }: CoronagraphAnimation
     setFrameLoadError(null);
   };
 
-  // Playback controls
   const togglePlayPause = () => {
     if (viewMode === 'frames' && frames.length > 0) {
       setIsPlaying(!isPlaying);
@@ -334,7 +313,6 @@ export default function CoronagraphAnimation({ className }: CoronagraphAnimation
     setCurrentFrameIndex((prev) => (prev < frames.length - 1 ? prev + 1 : 0));
   };
 
-  // Get display text for view mode
   const getViewModeText = () => {
     switch (viewMode) {
       case 'animated':
@@ -346,7 +324,6 @@ export default function CoronagraphAnimation({ className }: CoronagraphAnimation
     }
   };
 
-  // Get status indicator text
   const getStatusText = () => {
     if (viewMode === 'animated') {
       return { text: 'Provider loop', color: 'text-green-500' };
@@ -355,7 +332,6 @@ export default function CoronagraphAnimation({ className }: CoronagraphAnimation
       if (isLoadingFrames || frames.length === 0) {
         return { text: isLoadingFrames ? 'Loading...' : 'Frames unavailable', color: 'text-yellow-500' };
       }
-      // Show fallback indicator if using animated GIF due to failures
       if (shouldUseFallback() || failedFrames.has(frames[currentFrameIndex]?.url)) {
         return { text: 'Fallback GIF', color: 'text-orange-500' };
       }
@@ -403,7 +379,6 @@ export default function CoronagraphAnimation({ className }: CoronagraphAnimation
           </div>
         </CardHeader>
         <CardContent className="p-4 space-y-4">
-          {/* Coronagraph Image */}
           <div className="relative aspect-square bg-black rounded-lg overflow-hidden border-2 border-gray-700">
             {(isLoading || isLoadingFrames) && (
               <div className="absolute inset-0 flex items-center justify-center bg-muted z-10">
@@ -420,7 +395,6 @@ export default function CoronagraphAnimation({ className }: CoronagraphAnimation
               </div>
             )}
 
-            {/* Image display */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               key={`${camera}-${viewMode}-${currentFrameIndex}-${refreshKey}`}
@@ -436,17 +410,14 @@ export default function CoronagraphAnimation({ className }: CoronagraphAnimation
               data-testid="coronagraph-frame"
             />
 
-            {/* Camera label */}
             <div className="absolute top-2 left-2 text-xs font-mono px-2 py-1 bg-black/70 rounded text-white">
               LASCO {camera.toUpperCase()}
             </div>
 
-            {/* Status indicator */}
             <div className={cn('absolute top-2 right-2 text-xs font-mono px-2 py-1 bg-black/70 rounded', status.color)}>
               {status.text}
             </div>
 
-            {/* Play indicator */}
             {(!imageError && ((viewMode === 'animated' && !isLoading) || (viewMode === 'frames' && isPlaying))) && (
               <div className="absolute bottom-2 right-2 flex items-center gap-1 text-xs font-mono px-2 py-1 bg-black/70 rounded text-green-500">
                 <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
@@ -454,7 +425,6 @@ export default function CoronagraphAnimation({ className }: CoronagraphAnimation
               </div>
             )}
 
-            {/* Frame timestamp for frame mode */}
             {viewMode === 'frames' && frames.length > 0 && currentFrameIndex < frames.length && !failedFrames.has(frames[currentFrameIndex].url) && !shouldUseFallback() && !imageError && (
               <div className="absolute bottom-2 left-2 text-xs font-mono px-2 py-1 bg-black/70 rounded text-white">
                 {new Date(frames[currentFrameIndex].timestamp).toLocaleTimeString()}
@@ -464,7 +434,6 @@ export default function CoronagraphAnimation({ className }: CoronagraphAnimation
 
           {imageError && <div role="alert" className="text-xs font-mono text-[var(--sw-orange)]">Coronagraph image unavailable. Refresh to retry.</div>}
 
-          {/* Playback Controls (Frame Mode Only - hidden when using fallback GIF) */}
           {viewMode === 'frames' && frames.length > 0 && !shouldUseFallback() && (
             <div className="flex items-center justify-center gap-1">
               <Button
@@ -515,7 +484,6 @@ export default function CoronagraphAnimation({ className }: CoronagraphAnimation
             </div>
           )}
 
-          {/* Frame Progress Bar (Frame Mode Only) */}
           {viewMode === 'frames' && frames.length > 0 && !shouldUseFallback() && (
             <div className="w-full bg-gray-700 rounded h-1">
               <div
@@ -525,7 +493,6 @@ export default function CoronagraphAnimation({ className }: CoronagraphAnimation
             </div>
           )}
 
-          {/* Frame Load Error/Info Message */}
           {frameLoadError && viewMode === 'frames' && (
             <div className="flex items-center gap-2 text-xs font-mono px-3 py-2 bg-orange-500/20 rounded text-[var(--sw-orange)]">
               <AlertCircle className="w-4 h-4 flex-shrink-0" />
@@ -533,7 +500,6 @@ export default function CoronagraphAnimation({ className }: CoronagraphAnimation
             </div>
           )}
 
-          {/* View Mode Toggle */}
           <div className="flex items-center justify-center gap-2">
             <Button
               variant="outline"
@@ -551,7 +517,6 @@ export default function CoronagraphAnimation({ className }: CoronagraphAnimation
             </Button>
           </div>
 
-          {/* Camera Selector */}
           <div className="grid grid-cols-2 gap-2">
             <button
               onClick={() => changeCamera('c2')}
@@ -579,7 +544,6 @@ export default function CoronagraphAnimation({ className }: CoronagraphAnimation
             </button>
           </div>
 
-          {/* Info */}
           <div className={cn('text-xs font-mono text-center pt-2 border-t border-gray-700', themeClasses.text, 'opacity-70')}>
             SOHO LASCO coronagraph - CME detection. R☉ = Solar Radii.
             {viewMode === 'frames' ? ' Use controls to step through frames.' : ' Provider animation duration varies.'}
@@ -587,7 +551,6 @@ export default function CoronagraphAnimation({ className }: CoronagraphAnimation
         </CardContent>
       </Card>
 
-      {/* Fullsize Modal */}
       {showFullsize && (
         <div
           className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-4"

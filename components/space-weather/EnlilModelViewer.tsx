@@ -70,7 +70,6 @@ export default function EnlilModelViewer({ className }: EnlilModelViewerProps): 
   const preloadRef = useRef<HTMLImageElement[]>([]);
   const requestIdRef = useRef(0);
 
-  // Fetch frames from API
   const fetchFrames = useCallback(async () => {
     const requestId = ++requestIdRef.current;
     setIsLoading(true);
@@ -107,7 +106,6 @@ export default function EnlilModelViewer({ className }: EnlilModelViewerProps): 
     }
   }, []);
 
-  // Fetch on mount
   useEffect(() => {
     void fetchFrames();
     return () => { requestIdRef.current += 1; };
@@ -130,7 +128,6 @@ export default function EnlilModelViewer({ className }: EnlilModelViewerProps): 
     });
   }, [frames, currentFrameIndex]);
 
-  // Animation loop
   useEffect(() => {
     if (isPlaying && frames.length > 0) {
       const interval = BASE_INTERVAL_MS / speed;
@@ -150,16 +147,13 @@ export default function EnlilModelViewer({ className }: EnlilModelViewerProps): 
     };
   }, [isPlaying, frames.length, speed]);
 
-  // Get current display URL
   const getCurrentImageUrl = useCallback(() => {
     if (frames.length > 0 && currentFrameIndex < frames.length) {
       return frames[currentFrameIndex].url;
     }
-    // Fallback to latest static image
     return latestImage || '';
   }, [frames, currentFrameIndex, latestImage]);
 
-  // Playback controls
   const togglePlayPause = () => {
     if (frames.length > 0) {
       setIsPlaying(!isPlaying);
@@ -228,9 +222,7 @@ export default function EnlilModelViewer({ className }: EnlilModelViewerProps): 
       </CardHeader>
 
       <CardContent className="p-4 space-y-4">
-        {/* Model Image Display */}
         <div className="relative aspect-square bg-black rounded-lg overflow-hidden border-2 border-gray-700">
-          {/* Loading skeleton */}
           {(isLoading || (!imageLoaded && !error)) && (
             <div className="absolute inset-0 flex items-center justify-center bg-muted z-10">
               <div className={cn('text-sm font-mono text-center', themeClasses.text)}>
@@ -240,7 +232,6 @@ export default function EnlilModelViewer({ className }: EnlilModelViewerProps): 
             </div>
           )}
 
-          {/* Image */}
           {getCurrentImageUrl() && !imageFailed && (
             /* eslint-disable-next-line @next/next/no-img-element */
             <img
@@ -257,7 +248,6 @@ export default function EnlilModelViewer({ className }: EnlilModelViewerProps): 
             />
           )}
 
-          {/* Status overlay */}
           <div className={cn(
             'absolute top-2 right-2 text-xs font-mono px-2 py-1 bg-black/70 rounded',
             isPlaying ? 'text-green-500' : 'text-cyan-500'
@@ -267,7 +257,6 @@ export default function EnlilModelViewer({ className }: EnlilModelViewerProps): 
               : !imageFailed && latestImage ? 'LATEST' : '--'}
           </div>
 
-          {/* Playing indicator */}
           {isPlaying && (
             <div className="absolute bottom-2 right-2 flex items-center gap-1 text-xs font-mono px-2 py-1 bg-black/70 rounded text-green-500">
               <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
@@ -278,7 +267,6 @@ export default function EnlilModelViewer({ className }: EnlilModelViewerProps): 
 
         </div>
 
-        {/* Error message */}
         {error && (
           <div role="alert" className="flex items-center gap-2 text-xs font-mono px-3 py-2 bg-orange-500/20 rounded text-[var(--sw-orange)]">
             <AlertCircle className="w-4 h-4 flex-shrink-0" />
@@ -286,10 +274,8 @@ export default function EnlilModelViewer({ className }: EnlilModelViewerProps): 
           </div>
         )}
 
-        {/* Playback Controls */}
         {hasFrames && (
           <>
-            {/* Slider / Progress Bar */}
             <input
               type="range"
               aria-label="Solar wind model frame"
@@ -301,7 +287,6 @@ export default function EnlilModelViewer({ className }: EnlilModelViewerProps): 
               data-testid="enlil-slider"
             />
 
-            {/* Control Buttons */}
             <div className="flex items-center justify-center gap-1">
               <Button
                 variant="outline"
@@ -342,14 +327,12 @@ export default function EnlilModelViewer({ className }: EnlilModelViewerProps): 
               </Button>
             </div>
 
-            {/* Frame counter text */}
             <div className={cn('text-xs font-mono text-center', themeClasses.text, 'opacity-70')}>
               Frame {currentFrameIndex + 1} of {frames.length}
             </div>
           </>
         )}
 
-        {/* Info */}
         <div className={cn('text-xs font-mono text-center pt-2 border-t border-gray-700', themeClasses.text, 'opacity-70')}>
           WSA-ENLIL solar wind model from NOAA SWPC. Shows heliospheric density and velocity with Earth position.
         </div>

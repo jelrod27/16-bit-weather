@@ -10,22 +10,16 @@ export interface WeatherIconModernProps {
   isNight?: boolean
   /** Icon size in pixels */
   size?: number
-  /** Additional CSS classes */
   className?: string
 }
 
-/**
- * Maps weather condition strings to our icon types
- */
 export function getIconType(condition: string): IconType {
   const cond = condition.toLowerCase()
 
-  // Thunderstorm conditions
   if (cond.includes('thunder') || cond.includes('storm')) {
     return 'thunderstorm'
   }
 
-  // Snow conditions
   if (cond.includes('snow') || cond.includes('sleet') || cond.includes('blizzard') || cond.includes('flurr')) {
     return 'snow'
   }
@@ -35,12 +29,10 @@ export function getIconType(condition: string): IconType {
     return 'rain'
   }
 
-  // Drizzle
   if (cond.includes('drizzle')) {
     return 'drizzle'
   }
 
-  // Fog/Mist/Haze
   if (cond.includes('fog') || cond.includes('mist') || cond.includes('haze') || cond.includes('smoke') || cond.includes('dust') || cond.includes('sand') || cond.includes('ash')) {
     return 'fog'
   }
@@ -50,17 +42,14 @@ export function getIconType(condition: string): IconType {
     return 'partly-cloudy'
   }
 
-  // Cloudy/Overcast
   if (cond.includes('cloud') || cond.includes('overcast') || cond.includes('broken')) {
     return 'cloudy'
   }
 
-  // Clear/Sunny
   if (cond.includes('clear') || cond.includes('sunny')) {
     return 'clear'
   }
 
-  // Default to partly cloudy
   return 'partly-cloudy'
 }
 

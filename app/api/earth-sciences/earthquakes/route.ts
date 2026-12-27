@@ -40,7 +40,6 @@ export async function GET(request: NextRequest) {
   try {
     const data = await fetchGlobalEarthquakes(minMagnitude, days, 50);
 
-    // Serialize Date -> string for the wire
     const earthquakes = data.recent.map((q) => ({
       ...q,
       time: q.time.toISOString(),

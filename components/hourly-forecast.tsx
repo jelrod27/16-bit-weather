@@ -15,7 +15,6 @@
  */
 
 import { useEffect, useRef, useState } from "react"
-import Link from 'next/link'
 import { ChevronRight, Droplets } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
@@ -32,7 +31,6 @@ interface HourlyForecastProps {
   tempUnit?: string;
   timezone?: string;
   maxHours?: number;
-  moreHref?: string;
   selectedHour?: number;
   onSelectHour?: (timestamp: number) => void;
 }
@@ -42,7 +40,6 @@ export default function HourlyForecast({
   tempUnit = '°F',
   timezone = 'UTC',
   maxHours = 24,
-  moreHref,
   selectedHour,
   onSelectHour,
 }: HourlyForecastProps): React.JSX.Element | null {
@@ -69,7 +66,6 @@ export default function HourlyForecast({
     return null;
   }
 
-  // The forecast preview and dedicated hourly view choose their own window.
   const displayHours = hourly.slice(0, maxHours);
 
   return (
@@ -79,7 +75,6 @@ export default function HourlyForecast({
           Your day, hour by hour
         </CardTitle>
         <span className="text-xs text-muted-foreground">{timezone}</span>
-        {moreHref && <Link href={moreHref} className="min-h-11 inline-flex items-center text-sm text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring">View all hours →</Link>}
       </CardHeader>
 
       <CardContent className="p-0">
@@ -115,7 +110,6 @@ export default function HourlyForecast({
           </div>
         </div>
 
-        {/* Scroll hint for mobile */}
         <div className="text-center mt-2 text-xs text-muted-foreground/90">
           Scroll for more hours · Times are local to the forecast
         </div>

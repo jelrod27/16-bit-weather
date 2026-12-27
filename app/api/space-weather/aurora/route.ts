@@ -27,7 +27,6 @@ export interface AuroraForecastData {
   activity: 'quiet' | 'unsettled' | 'active' | 'minor_storm' | 'major_storm' | 'unavailable';
 }
 
-// Determine activity level from Kp
 function getActivityLevel(kp: number): AuroraForecastData['activity'] {
   if (kp >= 7) return 'major_storm';
   if (kp >= 5) return 'minor_storm';
@@ -39,7 +38,6 @@ function getActivityLevel(kp: number): AuroraForecastData['activity'] {
 export async function GET(request: NextRequest) {
   return withApiRoute(request, async ({ rateLimitHeaders }) => {
   try {
-    // Fetch current Kp index for viewline estimation
     const { current } = await fetchKpObservations();
     const viewline = viewlineFor(current.kp);
     if (!viewline) throw new Error('Live Kp unavailable');

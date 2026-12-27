@@ -29,7 +29,6 @@ export interface SpaceWeatherAlert {
   rawMessage: string;
 }
 
-// Parse alert type from product_id
 function parseAlertType(productId: string, message: string): SpaceWeatherAlert['type'] {
   // NOAA's short product IDs do not contain English type names. Prefer its
   // dedicated message code, then an anchored headline; unknowns stay neutral.
@@ -49,19 +48,14 @@ function parseSeverity(message: string): SpaceWeatherAlert['severity'] {
   return (['info', 'minor', 'moderate', 'strong', 'severe', 'extreme'] as const)[maximum];
 }
 
-// Extract title from message
 function extractTitle(message: string, productId: string): string {
-  // Try to extract first meaningful line
   const lines = message.split('\n').filter(l => l.trim());
 
-  // Look for common title patterns
   for (const line of lines) {
-    // Skip header lines
     if (line.startsWith('Space Weather Message Code:')) continue;
     if (line.startsWith('Serial Number:')) continue;
     if (line.startsWith('Issue Time:')) continue;
 
-    // Common alert titles
     if (line.includes('Watch') || line.includes('Warning') || line.includes('Alert') ||
         line.includes('Storm') || line.includes('Flare') || line.includes('CME') ||
         line.includes('Geomagnetic') || line.includes('Solar') || line.includes('Radio')) {
@@ -69,24 +63,16 @@ function extractTitle(message: string, productId: string): string {
     }
   }
 
-  // Fallback to product ID
   return productId.replace(/[._-]/g, ' ').toUpperCase();
 }
 
-// Extract summary from message
 function extractSummary(message: string): string {
-  // Find the main content, skipping headers
   const lines = message.split('\n');
   const contentLines: string[] = [];
-  let inContent = false;
 
   for (const line of lines) {
     const trimmed = line.trim();
 
-    // Skip empty lines at start
-    if (!inContent && !trimmed) continue;
-
-    // Skip header lines
     if (trimmed.startsWith('Space Weather Message Code:') ||
         trimmed.startsWith('Serial Number:') ||
         trimmed.startsWith('Issue Time:') ||
@@ -95,13 +81,11 @@ function extractSummary(message: string): string {
       continue;
     }
 
-    inContent = true;
     if (trimmed) {
       contentLines.push(trimmed);
     }
   }
 
-  // Return first 2-3 meaningful sentences
   const summary = contentLines.slice(0, 3).join(' ');
   return summary.slice(0, 300) + (summary.length > 300 ? '...' : '');
 }
@@ -118,7 +102,6 @@ export async function GET(request: NextRequest) {
       throw new Error('Invalid response format');
     }
 
-    // Parse and transform alerts (most recent first, limit to 20)
     const alerts: SpaceWeatherAlert[] = data
       .map((alert, index) => ({
         id: `${alert.product_id || "message"}-${alert.issue_datetime || index}`,

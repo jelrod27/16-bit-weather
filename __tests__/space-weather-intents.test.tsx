@@ -1,12 +1,3 @@
-/**
- * The /space-weather intent pages.
- *
- * The hub was the site's highest-impression page with zero clicks because it
- * answered a dozen searches at once. These assertions pin the things that make
- * the split worth having: one page per intent, each reachable, each carrying
- * its own metadata, and FAQ markup that never describes unrendered text.
- */
-
 import fs from 'fs'
 import path from 'path'
 import { renderToStaticMarkup } from 'react-dom/server'

@@ -108,7 +108,6 @@ export default function QuakeHeroCard({ quake }: QuakeHeroCardProps) {
       />
 
       <div className="relative flex flex-col gap-4 md:flex-row md:items-center md:gap-6">
-        {/* Big magnitude block */}
         <div
           className={cn(
             'flex flex-col items-center justify-center rounded-md border-2 px-5 py-3 md:px-6 md:py-4',
@@ -124,7 +123,6 @@ export default function QuakeHeroCard({ quake }: QuakeHeroCardProps) {
           </span>
         </div>
 
-        {/* Meta */}
         <div className="flex-1 min-w-0 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <span

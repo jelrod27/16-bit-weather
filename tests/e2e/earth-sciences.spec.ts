@@ -1,13 +1,5 @@
 import { test, expect } from './fixtures';
 
-/**
- * Smoke coverage for /earth-sciences (live global earthquakes).
- *
- * The client fetches /api/earth-sciences/earthquakes on mount and on filter
- * change. The page exposes stable data-testids for its loading / empty /
- * populated states, so we drive both an empty and a populated response and
- * assert the corresponding state plus the static shell (heading, filters).
- */
 const SAMPLE_QUAKE = {
   magnitude: 5.2,
   location: '120km SW of Testville',

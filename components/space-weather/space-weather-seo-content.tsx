@@ -144,8 +144,6 @@ export default function SpaceWeatherSeoContent({
         ))}
       </dl>
 
-      {/* The hub answers every space-weather question at once, which is why it
-          ranks for none of them. These pages each take one. */}
       <h3 className="mb-3 mt-8 text-lg font-semibold text-weather-primary">
         Go deeper on one reading
       </h3>

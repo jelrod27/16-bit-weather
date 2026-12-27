@@ -195,7 +195,6 @@ export default function AirportMiseryBoard({ className }: AirportMiseryBoardProp
       style={{ backgroundColor: 'var(--bg)' }}
       aria-labelledby="airport-misery-heading"
     >
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 px-4 py-3 border-b border-subtle">
         <h2
           id="airport-misery-heading"
@@ -226,7 +225,6 @@ export default function AirportMiseryBoard({ className }: AirportMiseryBoardProp
         </div>
       </div>
 
-      {/* Sub-header: sort controls (mobile-friendly) */}
       <div className="flex flex-wrap items-center gap-3 px-4 py-2 border-b border-subtle font-mono text-xs uppercase tracking-wider opacity-80" style={{ color: 'var(--text)' }}>
         <span>Sort:</span>
         <SortHeader
@@ -249,7 +247,6 @@ export default function AirportMiseryBoard({ className }: AirportMiseryBoardProp
         />
       </div>
 
-      {/* Error state */}
       {error && !isLoading && (
         <div
           className="m-4 p-4 rounded-lg border font-mono text-sm flex items-start gap-2"
@@ -269,7 +266,6 @@ export default function AirportMiseryBoard({ className }: AirportMiseryBoardProp
         </div>
       )}
 
-      {/* Desktop table */}
       <div className="hidden md:block overflow-x-auto">
         <table className="w-full font-mono text-sm" role="table">
           <thead>
@@ -351,7 +347,6 @@ export default function AirportMiseryBoard({ className }: AirportMiseryBoardProp
         </table>
       </div>
 
-      {/* Mobile stacked cards */}
       <div className="md:hidden divide-y divide-subtle">
         {isLoading ? (
           <div className="p-4 space-y-3">
@@ -402,7 +397,6 @@ export default function AirportMiseryBoard({ className }: AirportMiseryBoardProp
         )}
       </div>
 
-      {/* Footer */}
       <div
         className="px-4 py-2 border-t border-subtle font-mono text-xs text-center"
         style={{ color: 'var(--text)' }}
