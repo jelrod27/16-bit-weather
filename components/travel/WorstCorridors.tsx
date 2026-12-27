@@ -6,7 +6,6 @@
  * Displays ranked list of top 5 worst driving corridors.
  */
 
-import React from 'react';
 import { cn } from '@/lib/utils';
 import { CORRIDOR_LEVEL_LABEL, formatCorridorSample } from '@/lib/services/travel-corridor-service';
 import type { CorridorResult, CorridorLevel } from '@/lib/services/travel-corridor-service';

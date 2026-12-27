@@ -47,7 +47,6 @@ export default function SkyReading({ context, children }: SkyReadingProps): Reac
       const elapsed = Math.max(0, performance.now() - anchor.receivedAt, Date.now() - anchor.receivedWallTime)
       setNow(anchor.serverTimeAtReceipt + elapsed)
     }
-    tick()
     const interval = setInterval(tick, 60_000)
     document.addEventListener('visibilitychange', tick)
     return () => { clearInterval(interval); document.removeEventListener('visibilitychange', tick) }

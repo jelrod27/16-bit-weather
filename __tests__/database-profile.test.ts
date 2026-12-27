@@ -63,10 +63,6 @@ const row = {
 
 beforeEach(() => jest.clearAllMocks())
 
-// ---------------------------------------------------------------------------
-// getProfile
-// ---------------------------------------------------------------------------
-
 describe('getProfile', () => {
   it('returns null for NULL_UUID without calling the DB', async () => {
     const result = await getProfile(NULL_UUID)
@@ -100,7 +96,6 @@ describe('getProfile', () => {
     expect(result?.preferred_units).toBe('imperial')
     expect(result?.email).toBeNull()
     expect(result?.full_name).toBeNull()
-    // Two queries: first attempt + fallback
     expect(supabase.from).toHaveBeenCalledTimes(2)
   })
 
@@ -135,10 +130,6 @@ describe('getProfile', () => {
   })
 })
 
-// ---------------------------------------------------------------------------
-// updateProfile
-// ---------------------------------------------------------------------------
-
 describe('updateProfile', () => {
   it('returns a mock profile for NULL_UUID without calling the DB', async () => {
     const result = await updateProfile(NULL_UUID, { username: 'zoe' })
@@ -161,7 +152,6 @@ describe('updateProfile', () => {
     } as Parameters<typeof updateProfile>[1])
 
     expect(result).toEqual(row)
-    // email must NOT appear in the update payload sent to Supabase
     const updateArg = lastChain.update.mock.calls[0]?.[0] as Record<string, unknown>
     expect(updateArg).not.toHaveProperty('email')
     expect(updateArg).toHaveProperty('username', 'ada')
@@ -179,7 +169,6 @@ describe('updateProfile', () => {
       const result = await updateProfile('user-1', { username: 'ada' })
 
       expect(result).toEqual(row)
-      // Two DB round-trips: first attempt + same-query retry
       expect(supabase.from).toHaveBeenCalledTimes(2)
       expect(captureDbError).toHaveBeenCalledWith(
         'updateProfile',

@@ -1,10 +1,5 @@
-/**
- * Tests for Stargazer Launch Data Fetching
- */
-
 import { fetchUpcomingLaunches } from '@/lib/stargazer/launches';
 
-// Mock global fetch
 const mockFetch = jest.fn();
 global.fetch = mockFetch;
 

@@ -9,7 +9,6 @@
 
 'use client';
 
-import React from 'react';
 import { viewlineFor, isValidKp } from '@/lib/space-weather/kp-scale';
 import { Activity, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -39,7 +38,6 @@ interface KpIndexGaugeProps {
   isLoading?: boolean;
 }
 
-// Get color based on Kp level
 function getKpColor(kp: number): string {
   if (kp < 2) return 'bg-green-500';
   if (kp < 4) return 'bg-green-400';
@@ -59,7 +57,6 @@ function getKpValueColor(kp: number): string {
   return 'bg-purple-800';
 }
 
-// Get activity level text
 function getActivityLevel(kp: number): { text: string; color: string } {
   if (kp < 2) return { text: 'QUIET', color: 'text-[var(--sw-success)]' };
   if (kp < 4) return { text: 'UNSETTLED', color: 'text-[var(--sw-success)]' };
@@ -112,7 +109,6 @@ export default function KpIndexGauge({ data, isLoading = false }: KpIndexGaugePr
         </CardTitle>
       </CardHeader>
       <CardContent className="p-4 space-y-4">
-        {/* Main Kp Value */}
         <div className="flex items-center gap-4">
           <div data-testid="kp-current-value" className={cn(
             'w-20 h-20 flex items-center justify-center text-4xl font-bold font-mono rounded-lg border-4',
@@ -131,7 +127,6 @@ export default function KpIndexGauge({ data, isLoading = false }: KpIndexGaugePr
           </div>
         </div>
 
-        {/* Kp Bar Gauge */}
         <div className="space-y-1">
           <div className="flex justify-between text-xs font-mono">
             <span className={themeClasses.text}>0</span>
@@ -156,7 +151,6 @@ export default function KpIndexGauge({ data, isLoading = false }: KpIndexGaugePr
           </div>
         </div>
 
-        {/* Aurora Visibility */}
         <div className={'p-3 card-inner rounded'}>
           <div className="flex items-center gap-2 mb-1">
             <Sparkles className="w-4 h-4 text-[var(--sw-success)]" />
@@ -169,7 +163,6 @@ export default function KpIndexGauge({ data, isLoading = false }: KpIndexGaugePr
           </div>
         </div>
 
-        {/* Forecast */}
         {data?.forecast && (
           <div className={'p-3 card-inner rounded'}>
             <div className={cn('text-xs font-mono font-bold mb-1', themeClasses.headerText)}>

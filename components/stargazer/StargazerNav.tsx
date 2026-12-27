@@ -1,9 +1,5 @@
 /**
  * 16-Bit Weather Platform - Stargazer Navigation Component
- *
- * Horizontal tab navigation bar for stargazer categories.
- * Terminal-styled with strong visual affordance for clickability.
- * Matches SpaceWeatherNav patterns exactly.
  */
 
 'use client';

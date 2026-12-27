@@ -5,7 +5,6 @@
  * GeocodingResponse shape expected by existing callers.
  */
 
-// Mock Next.js modules before importing the route.
 jest.mock('next/server', () => ({
   NextRequest: class MockNextRequest {
     url: string;
@@ -27,7 +26,6 @@ jest.mock('next/server', () => ({
   },
 }));
 
-// Mock rate limiter to always allow.
 jest.mock('@/lib/services/weather-rate-limiter', () => ({
   rateLimitRequest: jest.fn().mockResolvedValue({
     allowed: true,
@@ -200,7 +198,6 @@ describe('GET /api/weather/geocoding', () => {
       expect(Array.isArray(body)).toBe(true);
       expect(body).toHaveLength(1);
       expect(body[0]).toMatchObject({ name: 'San Francisco', country: 'US', state: 'CA' });
-      // Hit Zippopotam, not the Open-Meteo name endpoint.
       expect(mockFetch).toHaveBeenCalledTimes(1);
       expect(String(mockFetch.mock.calls[0][0])).toContain('zippopotam.us/us/94105');
     });
@@ -221,7 +218,6 @@ describe('GET /api/weather/geocoding', () => {
       expect(res.status).toBe(200);
       const body = await res.json();
       expect(Array.isArray(body)).toBe(true);
-      // Tried Zippopotam first, then fell through to the name search.
       expect(mockFetch).toHaveBeenCalledTimes(2);
     });
   });

@@ -66,8 +66,6 @@ export default function CloudAltitudeStack() {
   const complete = step >= CLOUD_QUIZ_QUESTIONS.length
 
   const handleAnswer = (layer: AltitudeLayer) => {
-    if (complete || !question) return
-
     if (isCorrectCloudLayer(question, layer)) {
       const nextCorrect = correctCount + 1
       setCorrectCount(nextCorrect)

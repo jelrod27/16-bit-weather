@@ -1,12 +1,5 @@
 'use client';
 
-/**
- * 16-Bit Weather Platform - Severe Alerts Panel
- *
- * Client-only leaf: polls /api/weather/alerts every 5 min and renders the
- * filtered severe alert list. Sibling to the SPC outlook map in the parent
- * server page.
- */
 import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { getWarningDetailHref } from '@/lib/warnings/alert-links';

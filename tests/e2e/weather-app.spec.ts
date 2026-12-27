@@ -28,7 +28,6 @@ test('displays home hub discovery cards', async ({ page }) => {
 });
 
 test('responsive layout on mobile', async ({ page }) => {
-  // Set mobile viewport
   await page.setViewportSize({ width: 375, height: 667 });
 
   const trigger = page.getByRole('button', { name: /Change location/ });

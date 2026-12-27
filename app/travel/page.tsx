@@ -182,10 +182,6 @@ function createPlaceholder(): TripScoreResponse {
   };
 }
 
-/* -------------------------------------------------------------------------- */
-/* Fly mode content                                                            */
-/* -------------------------------------------------------------------------- */
-
 function FlyContent(): React.JSX.Element {
   return (
     <div className="space-y-4">
@@ -201,10 +197,6 @@ function FlyContent(): React.JSX.Element {
     </div>
   );
 }
-
-/* -------------------------------------------------------------------------- */
-/* Drive mode content (preserves existing corridor map + outlooks UI)          */
-/* -------------------------------------------------------------------------- */
 
 function DriveContent({ day }: { day: TripDay }): React.JSX.Element {
   const [data, setData] = useState<CorridorsResponse | null>(null);

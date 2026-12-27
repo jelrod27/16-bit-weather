@@ -1,8 +1,3 @@
-/**
- * 16-Bit Weather Platform
- * Cloud types educational content for app/cloud-types
- */
-
 export type CloudData = {
   id: number;
   name: string;
@@ -23,7 +18,6 @@ export type CloudData = {
   funFact: string;
   etymology: string;
   rarity: 'common' | 'uncommon' | 'rare' | 'legendary';
-  emoji: string;
   appearance: string;
   thickness?: string;
   precipitation?: string;
@@ -31,7 +25,6 @@ export type CloudData = {
   lifespan?: string;
 };
 
-// Cloud database
 export const cloudDatabase: CloudData[] = [
   // HIGH CLOUDS
   {
@@ -54,7 +47,6 @@ export const cloudDatabase: CloudData[] = [
     funFact: "Can form 'Virga' - precipitation that evaporates before reaching the ground.",
     etymology: "Latin for 'curl of hair' or 'fringe'",
     rarity: "common",
-    emoji: "cirrus",
     appearance: "Thin, wispy, hair-like streaks"
   },
   {
@@ -78,7 +70,6 @@ export const cloudDatabase: CloudData[] = [
     funFact: "Responsible for 'sun dogs' and 22 degree halos.",
     etymology: "Latin: 'cirrus' (curl) + 'stratus' (layer)",
     rarity: "common",
-    emoji: "cirrostratus",
     appearance: "Thin, sheet-like veil covering entire sky"
   },
   {
@@ -101,7 +92,6 @@ export const cloudDatabase: CloudData[] = [
     funFact: "Forms the 'Mackerel Sky'. Unlike Altocumulus, these clouds cast no shadow.",
     etymology: "Latin: 'cirrus' (curl) + 'cumulus' (heap)",
     rarity: "common",
-    emoji: "cirrocumulus",
     appearance: "Small white patches in rows, 'mackerel sky'"
   },
   // MID-LEVEL CLOUDS
@@ -126,7 +116,6 @@ export const cloudDatabase: CloudData[] = [
     funFact: "If seen in the morning, thunderstorms are likely by late afternoon.",
     etymology: "Latin: 'altus' (high) + 'cumulus' (heap)",
     rarity: "common",
-    emoji: "altocumulus",
     appearance: "Gray/white patches or layers, larger than cirrocumulus"
   },
   {
@@ -150,7 +139,6 @@ export const cloudDatabase: CloudData[] = [
     funFact: "Creates a 'watery sun' or 'frosted glass' look.",
     etymology: "Latin: 'altus' (high) + 'stratus' (layer)",
     rarity: "common",
-    emoji: "altostratus",
     appearance: "Gray/blue sheet, sun visible but dimmed"
   },
   {
@@ -175,7 +163,6 @@ export const cloudDatabase: CloudData[] = [
     funFact: "The quintessential 'rain cloud'. Dark enough to require streetlights.",
     etymology: "Latin: 'nimbus' (rain storm) + 'stratus' (layer)",
     rarity: "common",
-    emoji: "nimbostratus",
     appearance: "Dark, thick, uniform gray layer"
   },
   // LOW CLOUDS
@@ -200,7 +187,6 @@ export const cloudDatabase: CloudData[] = [
     funFact: "Can grow into thunderheads (Cumulonimbus).",
     etymology: "Latin for 'heap' or 'pile'",
     rarity: "common",
-    emoji: "cumulus",
     appearance: "Puffy, cotton-like, flat bases, rounded tops"
   },
   {
@@ -223,7 +209,6 @@ export const cloudDatabase: CloudData[] = [
     funFact: "The most common cloud type on Earth.",
     etymology: "Latin: 'stratus' (layer) + 'cumulus' (heap)",
     rarity: "common",
-    emoji: "stratocumulus",
     appearance: "Low, lumpy gray/white patches or layers"
   },
   {
@@ -247,7 +232,6 @@ export const cloudDatabase: CloudData[] = [
     funFact: "Essentially fog that isn't touching the ground.",
     etymology: "Latin for 'layer' or 'blanket'",
     rarity: "common",
-    emoji: "stratus",
     appearance: "Gray layer, often covering entire sky"
   },
   // VERTICAL DEVELOPMENT
@@ -272,7 +256,6 @@ export const cloudDatabase: CloudData[] = [
     funFact: "The only cloud that can produce hail, thunder, and lightning.",
     etymology: "Latin: 'cumulus' (heap) + 'nimbus' (rain storm)",
     rarity: "uncommon",
-    emoji: "cumulonimbus",
     appearance: "Towering cloud with anvil top, dark base"
   },
   // UNUSUAL SPECIES AND SUPPLEMENTARY FEATURES
@@ -297,7 +280,6 @@ export const cloudDatabase: CloudData[] = [
     funFact: "WMO calls this supplementary feature mamma; it occurs beneath several cloud genera, not only thunderstorm anvils.",
     etymology: "Latin: 'mamma' (udder/breast)",
     rarity: "legendary",
-    emoji: "mammatus",
     appearance: "Pouch-like bulges hanging downward"
   },
   {
@@ -320,7 +302,6 @@ export const cloudDatabase: CloudData[] = [
     funFact: "Glider pilots love them for the 'wave lift' they provide.",
     etymology: "Latin: 'lenticularis' (lens-shaped)",
     rarity: "rare",
-    emoji: "lenticular",
     appearance: "Lens or saucer-shaped, smooth"
   },
   {
@@ -343,7 +324,6 @@ export const cloudDatabase: CloudData[] = [
     funFact: "Asperitas is a supplementary feature with chaotic waves, unlike the more orderly pattern of undulatus.",
     etymology: "Latin: 'asperitas' (roughness)",
     rarity: "legendary",
-    emoji: "asperitas",
     appearance: "Dramatic wave-like undulations on cloud bottom"
   },
   // CLOUD SPECIES
@@ -367,7 +347,6 @@ export const cloudDatabase: CloudData[] = [
     funFact: "Altocumulus castellanus in the morning is one of the strongest visual predictors of afternoon severe thunderstorms.",
     etymology: "Latin: 'castellanus' (pertaining to a castle), for the tower-like protrusions",
     rarity: "uncommon",
-    emoji: "castellanus",
     appearance: "Tower-shaped turrets rising from a cloud base, resembling castle battlements"
   },
   {
@@ -390,7 +369,6 @@ export const cloudDatabase: CloudData[] = [
     funFact: "Floccus elements often look like tiny jellyfish floating in the sky, each with a rounded top and trailing tentacles of virga.",
     etymology: "Latin: 'floccus' (tuft of wool), describing the ragged, tufted appearance",
     rarity: "uncommon",
-    emoji: "floccus",
     appearance: "Ragged tufts with rounded tops and trailing wisps of virga beneath"
   },
   {
@@ -413,7 +391,6 @@ export const cloudDatabase: CloudData[] = [
     funFact: "Cirrus fibratus strands can stretch for hundreds of kilometers across the sky, making them visible from space on satellite imagery.",
     etymology: "Latin: 'fibratus' (fibrous, hair-like), describing the thread-like structure",
     rarity: "common",
-    emoji: "fibratus",
     appearance: "Nearly straight or gently curved hair-like filaments, without hooks or tangles"
   },
   {
@@ -437,7 +414,6 @@ export const cloudDatabase: CloudData[] = [
     funFact: "Spissatus is the only cirrus species dense enough to appear gray when viewed toward the sun, and can completely block direct sunlight.",
     etymology: "Latin: 'spissatus' (thickened, dense), for its unusual opacity among cirrus clouds",
     rarity: "uncommon",
-    emoji: "spissatus",
     appearance: "Dense, opaque patch of cirrus, grayish when backlit, often from old anvil tops"
   },
   {
@@ -461,7 +437,6 @@ export const cloudDatabase: CloudData[] = [
     funFact: "Cumulus humilis are the classic 'fair-weather clouds' and indicate that the atmosphere is too stable for storms. Their flat tops mark the inversion layer.",
     etymology: "Latin: 'humilis' (humble, low), describing their modest vertical extent",
     rarity: "common",
-    emoji: "humilis",
     appearance: "Small, flattened cumulus wider than tall, with well-defined flat bases and gently rounded tops"
   },
   {
@@ -485,7 +460,6 @@ export const cloudDatabase: CloudData[] = [
     funFact: "Mediocris is the transitional stage that meteorologists watch closely -- if the atmosphere destabilizes further, these clouds will rapidly grow into congestus and potentially cumulonimbus.",
     etymology: "Latin: 'mediocris' (moderate, middling), for its intermediate vertical development",
     rarity: "common",
-    emoji: "mediocris",
     appearance: "Moderate-sized cumulus approximately as wide as tall, with sprouting tops and well-defined edges"
   },
   {
@@ -509,7 +483,6 @@ export const cloudDatabase: CloudData[] = [
     funFact: "Towering cumulus (congestus) can produce heavy rain showers despite lacking the anvil and ice-crystal top of a full cumulonimbus. Pilots call these 'TCU'.",
     etymology: "Latin: 'congestus' (heaped up, accumulated), for the towering piled-up appearance",
     rarity: "uncommon",
-    emoji: "congestus",
     appearance: "Tall towering cumulus, much taller than wide, with sharp cauliflower-like tops"
   },
   {
@@ -534,7 +507,6 @@ export const cloudDatabase: CloudData[] = [
     funFact: "Calvus marks the critical transition from cumulus to cumulonimbus. The smooth, bald top means ice crystals are forming -- lightning can begin at this stage.",
     etymology: "Latin: 'calvus' (bald), for the smooth rounded top lacking a fibrous anvil",
     rarity: "uncommon",
-    emoji: "calvus",
     appearance: "Massive cloud tower with a smooth, rounded, bald top losing its cauliflower texture"
   },
   {
@@ -559,7 +531,6 @@ export const cloudDatabase: CloudData[] = [
     funFact: "A single cumulonimbus capillatus can contain energy equivalent to 10 Hiroshima-sized atomic bombs and process 8 million tons of water per hour.",
     etymology: "Latin: 'capillatus' (having hair), for the fibrous, hair-like anvil top",
     rarity: "uncommon",
-    emoji: "capillatus",
     appearance: "Towering storm cloud with a flat, fibrous, hair-like anvil spreading at the tropopause"
   },
   // CLOUD VARIETIES
@@ -583,7 +554,6 @@ export const cloudDatabase: CloudData[] = [
     funFact: "Undulatus clouds are essentially atmospheric ocean waves -- the same physics that governs ocean surface waves creates these beautiful ripple patterns in cloud layers.",
     etymology: "Latin: 'undulatus' (wavy), describing the regular wave-like pattern",
     rarity: "common",
-    emoji: "undulatus",
     appearance: "Cloud layers with regular wave or ripple patterns, like corrugated sheets"
   },
   {
@@ -606,7 +576,6 @@ export const cloudDatabase: CloudData[] = [
     funFact: "Radiatus clouds create one of the most dramatic optical illusions in nature -- truly parallel cloud bands appear to radiate from a single point on the horizon due to perspective.",
     etymology: "Latin: 'radiatus' (having rays), for the apparent radial pattern converging at the horizon",
     rarity: "uncommon",
-    emoji: "radiatus",
     appearance: "Parallel bands or rows of cloud appearing to converge toward one or two points on the horizon"
   },
   {
@@ -629,7 +598,6 @@ export const cloudDatabase: CloudData[] = [
     funFact: "Lacunosus is one of the rarest cloud varieties. The honeycomb pattern forms by the same Rayleigh-Benard convection process that creates hexagonal patterns in heated fluids.",
     etymology: "Latin: 'lacunosus' (full of hollows), describing the net-like holes in the cloud layer",
     rarity: "rare",
-    emoji: "lacunosus",
     appearance: "Cloud layer perforated with regular round holes, creating a honeycomb or net-like pattern"
   },
   // SUPPLEMENTARY FEATURES
@@ -654,7 +622,6 @@ export const cloudDatabase: CloudData[] = [
     funFact: "Heavy virga from thunderstorms can trigger dangerous microbursts -- the evaporative cooling accelerates air downward at speeds exceeding 100 mph, a major aviation hazard.",
     etymology: "Latin: 'virga' (rod, streak), describing the rod-like precipitation streaks hanging from cloud bases",
     rarity: "common",
-    emoji: "virga",
     appearance: "Wispy streaks or curtains of precipitation trailing from cloud bases that fade before reaching the ground"
   },
   {
@@ -677,7 +644,6 @@ export const cloudDatabase: CloudData[] = [
     funFact: "Arcus clouds come in two forms: shelf clouds (attached to the parent storm) and roll clouds (detached, rotating horizontally). Roll clouds are extremely rare and spectacular.",
     etymology: "Latin: 'arcus' (arch, bow), for the arch-like shape along the storm leading edge",
     rarity: "rare",
-    emoji: "arcus",
     appearance: "Low, horizontal wedge or rolling tube along the leading edge of a thunderstorm"
   },
   {
@@ -701,7 +667,6 @@ export const cloudDatabase: CloudData[] = [
     funFact: "A tuba becomes a tornado only when the rotating column of air contacts the ground surface. Many funnel clouds remain aloft and dissipate harmlessly.",
     etymology: "Latin: 'tuba' (trumpet, tube), for the elongated funnel shape extending from the cloud base",
     rarity: "rare",
-    emoji: "tuba",
     appearance: "Cone-shaped or tubular funnel extending downward from the cloud base, sometimes reaching the ground"
   },
   {
@@ -725,7 +690,6 @@ export const cloudDatabase: CloudData[] = [
     funFact: "Storm chasers specifically look for wall clouds because a persistent, rotating wall cloud is the most reliable visual indicator that a tornado may form within minutes.",
     etymology: "Latin: 'murus' (wall), for the wall-like lowering of the cloud base beneath a supercell",
     rarity: "rare",
-    emoji: "murus",
     appearance: "Isolated, persistent lowering of the rain-free cloud base, often rotating visibly"
   },
   // SPECIAL / RARE CLOUDS
@@ -749,7 +713,6 @@ export const cloudDatabase: CloudData[] = [
     funFact: "Noctilucent clouds are the highest clouds on Earth, forming at the edge of space. They were first observed in 1885 after the eruption of Krakatoa and are becoming more frequent, possibly due to increased atmospheric methane.",
     etymology: "Latin: 'noctis' (night) + 'lucens' (shining) -- 'night-shining clouds'",
     rarity: "legendary",
-    emoji: "noctilucent",
     appearance: "Electric blue or silver-white wavy tendrils visible against the twilight sky after sunset or before sunrise"
   },
   {
@@ -772,7 +735,6 @@ export const cloudDatabase: CloudData[] = [
     funFact: "Nacreous clouds are beautiful but destructive: they provide surfaces for chemical reactions that destroy ozone. The Antarctic ozone hole is directly linked to these polar stratospheric clouds.",
     etymology: "French: 'nacre' (mother-of-pearl), for the iridescent pastel colors resembling the inside of an oyster shell",
     rarity: "legendary",
-    emoji: "nacreous",
     appearance: "Vivid iridescent pastel bands of pink, green, blue, and gold in the stratosphere, visible near sunrise or sunset"
   },
   {
@@ -796,7 +758,6 @@ export const cloudDatabase: CloudData[] = [
     funFact: "Kelvin-Helmholtz waves are among the most fleeting cloud formations, typically lasting only 1-2 minutes. The same instability occurs on Jupiter, Saturn, and even in the sun's corona.",
     etymology: "Named for Lord Kelvin and Hermann von Helmholtz, who independently described the fluid dynamics of shear instability in the 1860s-1870s",
     rarity: "legendary",
-    emoji: "kelvinhelmholtz",
     appearance: "Evenly spaced breaking ocean wave shapes curling over along a cloud layer, resembling waves on a beach"
   },
   {
@@ -819,7 +780,6 @@ export const cloudDatabase: CloudData[] = [
     funFact: "Fallstreak holes were once mistaken for UFOs due to their perfectly circular shape. They are almost always triggered by aircraft passing through supercooled altocumulus layers.",
     etymology: "Descriptive English: 'fallstreak' for the precipitation streak falling through the 'hole' in the cloud layer. Also called 'hole-punch clouds' or 'cavum'",
     rarity: "rare",
-    emoji: "fallstreak",
     appearance: "Large circular or elliptical hole in a thin cloud layer, often with wispy virga or ice crystals falling from the center"
   },
   {
@@ -843,7 +803,6 @@ export const cloudDatabase: CloudData[] = [
     funFact: "Persistent contrails can spread to cover large areas of sky as artificial cirrus. Studies estimate contrail cirrus has a greater climate warming effect than all the CO2 emitted by aviation combined.",
     etymology: "Contraction of 'condensation trail', coined during World War II when bomber formations created massive contrail fields",
     rarity: "common",
-    emoji: "contrails",
     appearance: "Narrow white lines trailing behind aircraft that may persist and spread or dissipate quickly"
   },
   {
@@ -867,7 +826,6 @@ export const cloudDatabase: CloudData[] = [
     funFact: "Pyrocumulonimbus clouds can inject smoke into the stratosphere, affecting global climate for months. The 2019-2020 Australian bushfires generated pyroCb events that rivaled moderate volcanic eruptions in stratospheric aerosol loading.",
     etymology: "Greek: 'pyro' (fire) + Latin: 'cumulus' (heap) -- 'fire heap cloud'",
     rarity: "rare",
-    emoji: "pyrocumulus",
     appearance: "Towering brownish-gray or white cumulus/cumulonimbus rising from a wildfire or eruption plume, often with a dirty brownish base"
   }
 ]

@@ -1,9 +1,3 @@
-/**
- * Metadata for /blog: bare titles under the root template, canonical URLs that
- * keep page 1 on /blog, `noindex, follow` on the filter views, and the RSS
- * alternate that made the feed discoverable.
- */
-
 import { notFound } from 'next/navigation'
 import { getAllPosts } from '@/lib/blog'
 import { postDescription } from '@/lib/blog/post-description'
@@ -47,8 +41,6 @@ describe('/blog metadata', () => {
   it('uses a short bare title so the root template adds the brand once', async () => {
     const metadata = await metadataFor({})
     expect(metadata.title).toBe('Weather Blog')
-    expect(String(metadata.title)).not.toContain('16 Bit Weather')
-    expect(String(metadata.title).length).toBeLessThanOrEqual(43)
   })
 
   it('keeps page 1 canonical on /blog', async () => {

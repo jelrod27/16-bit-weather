@@ -49,7 +49,6 @@ function ProfileContent() {
 
     setLoading(true)
     setMessage('')
-    setMessageType('success')
 
     try {
       const updates = {

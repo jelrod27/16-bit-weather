@@ -91,24 +91,13 @@ export default function WeatherSearch({
   }, [error])
 
 
-  // Semantic dark theme classes using CSS variables
   const themeClasses = {
-    background: 'bg-weather-bg-elev',
     cardBg: 'bg-weather-bg-elev',
-    borderColor: 'border-weather-border',
     text: 'text-weather-text',
-    headerText: 'text-weather-primary',
     secondaryText: 'text-weather-text',
-    accentText: 'text-weather-primary',
-    successText: 'text-weather-ok',
     glow: 'glow',
     specialBorder: 'border-weather-primary',
-    buttonHover: 'hover:bg-weather-primary hover:text-weather-bg',
     placeholderText: 'placeholder-weather-muted',
-    hoverBorder: 'hover:border-weather-primary',
-    buttonBg: 'bg-weather-bg-elev',
-    buttonBorder: 'border-weather-border',
-    buttonText: 'text-weather-text',
     errorBg: 'bg-weather-danger/10',
     errorText: 'text-weather-danger',
     warningText: 'text-weather-warn'
@@ -164,17 +153,12 @@ export default function WeatherSearch({
   const handleClearClick = () => {
     if (!isLoading && !isDisabled) {
       setSearchTerm("")
-      setLocationInput("")
       setShowAutocomplete(false)
       clearLocationState()
     }
   }
 
   const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
-      return;
-    }
-
     if (e.key === 'Enter' && !showAutocomplete) {
       e.preventDefault();
       handleSubmit(e as unknown as React.FormEvent);
@@ -214,7 +198,6 @@ export default function WeatherSearch({
         </span>
       </p>}
 
-      {/* Search Form - Mobile optimized */}
       <form onSubmit={handleSubmit} className="mb-3 sm:mb-4 px-2 sm:px-0">
         {compactLocationPrompt && <label htmlFor={inputId} className="mb-2 block text-sm font-semibold">City or ZIP code</label>}
         <div className="relative">
@@ -242,7 +225,6 @@ export default function WeatherSearch({
             )}
           />
           <div className="absolute right-2 sm:right-3 top-1/2 transform -translate-y-1/2 flex items-center gap-1">
-            {/* Clear button */}
             {searchTerm && (
               <Button
                 type="button"
@@ -282,7 +264,6 @@ export default function WeatherSearch({
             </Button>}
           </div>
 
-          {/* City Autocomplete */}
           <CityAutocomplete
             query={searchTerm}
             onSelect={handleCitySelect}
@@ -313,7 +294,6 @@ export default function WeatherSearch({
         </div>
       )}
 
-      {/* Location Button - Mobile friendly */}
       {!hideLocationButton && !compactLocationPrompt && onLocationSearch && (
         <div className="flex justify-center px-2 sm:px-0">
           <Button
@@ -335,12 +315,10 @@ export default function WeatherSearch({
         </div>
       )}
 
-      {/* Error Display - Mobile responsive */}
       {(error || rateLimitError) && (
         <div role="alert" className="mx-2 border-l-2 border-primary px-3 py-1 text-sm text-foreground sm:mx-0">
           <p className="break-words">{error || rateLimitError}</p>
 
-          {/* Interactive suggestions based on error type */}
           {error?.includes('not found') && (
             <div className="space-y-2">
               <div className={`text-xs ${themeClasses.secondaryText} normal-case`}>

@@ -138,7 +138,6 @@ export const cityData: { [key: string]: {
       patterns: 'Austin\'s weather features long, hot summers and short, mild winters. The city experiences severe thunderstorms, flash flooding along creeks, and occasional tornadoes. Spring brings wildflower blooms and variable weather conditions.'
     }
   },
-  // CITIES 11-25 (Medium content)
   'miami-fl': {
     name: 'Miami',
     state: 'FL',
@@ -279,7 +278,6 @@ export const cityData: { [key: string]: {
       patterns: 'Minneapolis experiences Arctic outbreaks in winter with temperatures dropping below -20°F. Severe thunderstorms and tornadoes occur in spring and summer.'
     }
   },
-  // CITIES 26-50 (Concise content)
   'orlando-fl': {
     name: 'Orlando',
     state: 'FL',
@@ -2168,7 +2166,6 @@ export const cityNeighbors: Record<string, string[]> = {
   'chandler-az': ['phoenix-az', 'tucson-az', 'las-vegas-nv', 'albuquerque-nm'],
 }
 
-/** Return rich SEO enrichment for a city, or null if not yet curated. */
 export function getCityEnrichment(slug: string): CitySeoEnrichment | null {
   return cityEnrichments[slug] ?? null
 }

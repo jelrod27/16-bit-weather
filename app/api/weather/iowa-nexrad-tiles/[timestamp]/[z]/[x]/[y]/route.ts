@@ -15,7 +15,6 @@ const ZOOM_RE = /^\d{1,2}$/             // 0..99 (Iowa caps at ~12)
 const COORD_RE = /^\d+$/                // tile x or y, non-negative integer
 
 // Proxy Iowa State RIDGE NEXRAD tile cache
-// GET /api/weather/iowa-nexrad-tiles/{timestamp}/{z}/{x}/{y}.png
 // timestamp format: YYYYMMDD-HHMM (e.g., 20251011-2050)
 export async function GET(request: NextRequest,
   { params }: { params: Promise<{ timestamp: string; z: string; x: string; y: string }> }) {
@@ -32,12 +31,9 @@ export async function GET(request: NextRequest,
       return NextResponse.json({ error: 'Invalid path parameter' }, { status: 400, headers: tileProxyOriginHeaders(request) })
     }
 
-    // Iowa State TMS tile cache URL
     // For current/latest: nexrad-n0q (EPSG:3857 Web Mercator)
-    // For historical with timestamp: nexrad-n0q-{timestamp}
     // timestamp format: YYYYMMDD-HHMM (UTC)
 
-    // Try historical timestamp first, fallback to current if not available
     const iowaUrl = `https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0q-${timestamp}/${z}/${x}/${y}.png`
 
     try {
@@ -67,8 +63,6 @@ export async function GET(request: NextRequest,
 
       const imageBuffer = await response.arrayBuffer()
 
-      // Parse timestamp to determine cache duration
-      // Format: YYYYMMDD-HHMM
       let cacheControl = 'public, max-age=120, s-maxage=240'
     
       try {
@@ -83,13 +77,10 @@ export async function GET(request: NextRequest,
         const ageMinutes = (now - tileTime) / (1000 * 60)
       
         if (ageMinutes < 5) {
-          // Very recent: short cache
           cacheControl = 'public, max-age=30, s-maxage=60, stale-while-revalidate=30'
         } else if (ageMinutes < 30) {
-          // Recent: medium cache
           cacheControl = 'public, max-age=120, s-maxage=240, stale-while-revalidate=120'
         } else {
-          // Older: long cache
           cacheControl = 'public, max-age=600, s-maxage=1200, stale-while-revalidate=600'
         }
       } catch (e) {
@@ -122,7 +113,6 @@ export async function GET(request: NextRequest,
   }, { rateLimitBucket: 'tiles' })
 }
 
-// Handle OPTIONS requests for CORS preflight
 export async function OPTIONS(request: NextRequest) {
   return new NextResponse(null, {
     status: 204,

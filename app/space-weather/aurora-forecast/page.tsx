@@ -103,7 +103,6 @@ export default async function AuroraForecastPage() {
           )
         }
         faqs={FAQS}
-        refreshLabel="every five minutes"
       >
         <p>
           The place list above is the viewline: roughly where the aurora may become visible low on

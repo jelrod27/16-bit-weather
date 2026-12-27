@@ -26,7 +26,6 @@ interface SunspotDisplayProps {
   isLoading?: boolean;
 }
 
-// Get sunspot activity level - using semantic terminal colors
 function getActivityLevel(count: number): { text: string; color: string } {
   if (count < 30) return { text: 'QUIET', color: 'text-[var(--sw-info)]' };
   if (count < 80) return { text: 'LOW', color: 'text-[var(--sw-success)]' };
@@ -67,7 +66,6 @@ export default function SunspotDisplay({ data, isLoading = false }: SunspotDispl
         </CardTitle>
       </CardHeader>
       <CardContent className="p-4 space-y-4">
-        {/* Main Sunspot Count */}
         <div className="flex items-center gap-4">
           <div className="relative">
             <div className={cn(
@@ -76,7 +74,6 @@ export default function SunspotDisplay({ data, isLoading = false }: SunspotDispl
             )}>
               {sunspotCount ?? '--'}
             </div>
-            {/* Animated spots */}
             {sunspotCount !== null && sunspotCount > 50 && (
               <>
                 <div className="absolute top-2 right-2 w-2 h-2 bg-gray-800 rounded-full opacity-70" />
@@ -104,7 +101,6 @@ export default function SunspotDisplay({ data, isLoading = false }: SunspotDispl
 
         {data?.current.date && <p className="text-xs font-mono">Observation month: {data.current.date}</p>}
 
-        {/* F10.7 Solar Radio Flux */}
         {data?.current?.observedF107 != null && (
           <div className={'p-3 card-inner rounded'}>
             <div className="flex items-center justify-between">
@@ -121,7 +117,6 @@ export default function SunspotDisplay({ data, isLoading = false }: SunspotDispl
           </div>
         )}
 
-        {/* Monthly Smoothed */}
         {data?.monthlySmoothed != null && (
           <div className={'p-3 card-inner rounded'}>
             <div className="flex items-center justify-between">

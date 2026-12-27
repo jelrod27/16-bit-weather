@@ -1,9 +1,4 @@
 /**
- * 16-Bit Weather Platform - Dynamic OG Image Generator
- * 
- * Generates Open Graph images dynamically for social sharing.
- * Uses Next.js ImageResponse API for edge-compatible image generation.
- * 
  * Usage: /api/og?title=Page+Title&subtitle=Optional+Subtitle
  */
 
@@ -24,7 +19,6 @@ export async function GET(request: NextRequest) {
   const title = clampOgText(searchParams.get('title') || '16 Bit Weather')
   const subtitle = clampOgText(searchParams.get('subtitle') || 'Retro Terminal Weather Forecast')
   
-  // Theme colors
   const colors = {
     bg: '#0a0a1a',
     primary: '#00d4ff',
@@ -54,7 +48,6 @@ export async function GET(request: NextRequest) {
           position: 'relative',
         }}
       >
-        {/* Top border accent */}
         <div
           style={{
             position: 'absolute',
@@ -66,7 +59,6 @@ export async function GET(request: NextRequest) {
           }}
         />
 
-        {/* Content container */}
         <div
           style={{
             display: 'flex',
@@ -77,7 +69,6 @@ export async function GET(request: NextRequest) {
             textAlign: 'center',
           }}
         >
-          {/* Logo/Brand */}
           <div
             style={{
               display: 'flex',
@@ -98,7 +89,6 @@ export async function GET(request: NextRequest) {
             </span>
           </div>
 
-          {/* Main title */}
           <h1
             style={{
               color: colors.text,
@@ -114,7 +104,6 @@ export async function GET(request: NextRequest) {
             {title}
           </h1>
 
-          {/* Subtitle */}
           <p
             style={{
               color: colors.primary,
@@ -128,7 +117,6 @@ export async function GET(request: NextRequest) {
             {subtitle}
           </p>
 
-          {/* Decorative elements */}
           <div
             style={{
               display: 'flex',
@@ -163,7 +151,6 @@ export async function GET(request: NextRequest) {
           </div>
         </div>
 
-        {/* Bottom border accent */}
         <div
           style={{
             position: 'absolute',

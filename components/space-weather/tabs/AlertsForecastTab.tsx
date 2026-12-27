@@ -10,7 +10,6 @@
 
 'use client';
 
-import React from 'react';
 import { cn } from '@/lib/utils';
 import { themeTokens } from '@/lib/theme-tokens';
 import { Card, CardContent } from '@/components/ui/card';
@@ -20,7 +19,6 @@ import type { SpaceWeatherScalesData } from '../SpaceWeatherScales';
 import type { SpaceWeatherAlert } from '../SpaceWeatherAlertTicker';
 import type { KpIndexData } from '../KpIndexGauge';
 
-// Loading skeleton component
 function LoadingSkeleton({ height = '200px' }: { height?: string }) {
   return (
     <div
@@ -34,7 +32,6 @@ function LoadingSkeleton({ height = '200px' }: { height?: string }) {
   );
 }
 
-// Dynamic imports for heavy components
 const SpaceWeatherScales = dynamic(() => import('../SpaceWeatherScales'), {
   loading: () => <LoadingSkeleton height="200px" />,
   ssr: false
@@ -74,14 +71,12 @@ export default function AlertsForecastTab({
 
   return (
     <div className={cn('space-y-4', themeClasses.background)}>
-      {/* NOAA Space Weather Scales - full detailed version */}
       <Card className={cn('container-primary', themeClasses.background)}>
         <CardContent className="p-4">
           <SpaceWeatherScales scales={scales} isLoading={isLoading} />
         </CardContent>
       </Card>
 
-      {/* Active Alerts */}
       <Card className={cn('container-primary', themeClasses.background)}>
         <CardContent className="p-4">
           <div className={cn('text-sm font-mono font-bold uppercase mb-3', themeClasses.headerText)}>
@@ -91,14 +86,12 @@ export default function AlertsForecastTab({
         </CardContent>
       </Card>
 
-      {/* Solar Flare Timeline */}
       <Card className={cn('container-primary', themeClasses.background)}>
         <CardContent className="p-4">
           <SolarFlareTimeline />
         </CardContent>
       </Card>
 
-      {/* Kp Forecast Section */}
       <Card className={cn('container-primary', themeClasses.background)}>
         <CardContent className="p-4">
           <div className={cn('text-sm font-mono font-bold uppercase mb-3', themeClasses.headerText)}>

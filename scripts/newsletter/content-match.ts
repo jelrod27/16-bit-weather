@@ -192,12 +192,10 @@ function appendToNearestSection(draft: string, block: string): string {
   for (const heading of ['## Roadmap', '## Rearview']) {
     const idx = draft.indexOf(heading);
     if (idx === -1) continue;
-    // Find the next heading or end of draft.
     const nextHeadingIdx = draft.indexOf('\n## ', idx + heading.length);
     const sectionEnd = nextHeadingIdx === -1 ? draft.length : nextHeadingIdx;
     return draft.slice(0, sectionEnd) + '\n\n' + block + '\n' + draft.slice(sectionEnd);
   }
-  // No section heading found — last-resort append at end of draft.
   return draft.trimEnd() + '\n\n' + block + '\n';
 }
 

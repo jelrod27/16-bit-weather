@@ -57,38 +57,29 @@ export default function ShareWeatherModal({
   const [copied, setCopied] = useState(false);
   const [canUseNativeShare, setCanUseNativeShare] = useState(false);
 
-  // Check for native share support on mount
   useEffect(() => {
     setCanUseNativeShare(
       typeof navigator !== "undefined" && "share" in navigator
     );
   }, []);
 
-  // Generate share text
   const generateShareText = useCallback(() => {
     const { location, temperature, unit, condition } = weatherData;
     return `It's ${Math.round(temperature)}${unit} and ${condition.toLowerCase()} in ${location}! Check your forecast at 16bitweather.co`;
   }, [weatherData]);
 
-  // Generate share URL for the location
-  // Format: /weather/city-name-xx where xx is state abbreviation
-  // This matches the route parser in /weather/[city]/page.tsx
   const generateShareUrl = useCallback(() => {
     const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://16bitweather.co";
 
-    // Parse location: "City, State" or "City, State, Country"
     const parts = weatherData.location.split(",").map((p) => p.trim());
     const cityName = parts[0] || "";
 
-    // Extract state - could be full name or abbreviation
     let stateAbbrev = "";
     if (parts.length >= 2) {
       const statePart = parts[1].toUpperCase();
-      // If it's already a 2-letter abbreviation, use it
       if (statePart.length === 2) {
         stateAbbrev = statePart.toLowerCase();
       } else {
-        // Try to convert full state name to abbreviation
         const stateMap: Record<string, string> = {
           ALABAMA: "al", ALASKA: "ak", ARIZONA: "az", ARKANSAS: "ar", CALIFORNIA: "ca",
           COLORADO: "co", CONNECTICUT: "ct", DELAWARE: "de", FLORIDA: "fl", GEORGIA: "ga",
@@ -106,7 +97,6 @@ export default function ShareWeatherModal({
       }
     }
 
-    // Create slug: city-name-xx
     const citySlug = cityName
       .toLowerCase()
       .normalize("NFD")
@@ -118,7 +108,6 @@ export default function ShareWeatherModal({
     return `${baseUrl}/weather/${encodeURIComponent(fullSlug)}`;
   }, [weatherData.location]);
 
-  // Share platforms configuration
   const platforms: SharePlatform[] = [
     {
       id: "x",
@@ -149,7 +138,6 @@ export default function ShareWeatherModal({
     },
   ];
 
-  // Handle platform share
   const handlePlatformShare = (platform: SharePlatform) => {
     // Generate URLs synchronously to avoid popup blocking
     const text = generateShareText();
@@ -160,7 +148,6 @@ export default function ShareWeatherModal({
     const windowFeatures = "width=600,height=400,scrollbars=yes,resizable=yes";
     const popup = window.open(shareUrl, "_blank", windowFeatures);
 
-    // Check if popup was blocked
     if (!popup || popup.closed || typeof popup.closed === "undefined") {
       toast({
         title: "POPUP BLOCKED",
@@ -180,10 +167,7 @@ export default function ShareWeatherModal({
     });
   };
 
-  // Handle native share (mobile)
   const handleNativeShare = async () => {
-    if (!canUseNativeShare) return;
-
     setIsGenerating(true);
 
     // Simulate generating weather card
@@ -206,7 +190,6 @@ export default function ShareWeatherModal({
         className: "font-mono uppercase tracking-wider border-0",
       });
     } catch (error) {
-      // User cancelled or share failed
       if ((error as Error).name !== "AbortError") {
         console.error("Share failed:", error);
       }
@@ -215,7 +198,6 @@ export default function ShareWeatherModal({
     }
   };
 
-  // Handle copy link
   const handleCopyLink = async () => {
     const url = generateShareUrl();
     const text = generateShareText();
@@ -272,7 +254,6 @@ export default function ShareWeatherModal({
           </DialogDescription>
         </DialogHeader>
 
-        {/* Weather Preview Card */}
         <div
           className={cn(
             "p-4 border-0 rounded-lg space-y-2",
@@ -300,7 +281,6 @@ export default function ShareWeatherModal({
           </div>
         </div>
 
-        {/* Loading State */}
         {isGenerating && (
           <div
             className={cn(
@@ -315,10 +295,8 @@ export default function ShareWeatherModal({
           </div>
         )}
 
-        {/* Share Options */}
         {!isGenerating && (
           <div className="space-y-3">
-            {/* Native Share Button (Mobile) */}
             {canUseNativeShare && (
               <Button
                 onClick={handleNativeShare}
@@ -333,13 +311,11 @@ export default function ShareWeatherModal({
               </Button>
             )}
 
-            {/* Platform Buttons */}
             <div className="grid grid-cols-3 gap-2">
               {platforms.map((platform) => (
                 <Button
                   key={platform.id}
                   onClick={() => handlePlatformShare(platform)}
-                  disabled={isGenerating}
                   className={cn(
                     "flex flex-col items-center justify-center gap-1 h-auto py-3",
                     platform.color,
@@ -356,14 +332,12 @@ export default function ShareWeatherModal({
               ))}
             </div>
 
-            {/* Divider */}
             <div className="flex items-center gap-3">
               <div className={cn("flex-1 h-px", themeClasses.borderColor, "bg-current opacity-30")} />
               <span className={cn("text-xs font-mono uppercase", themeClasses.secondary)}>or</span>
               <div className={cn("flex-1 h-px", themeClasses.borderColor, "bg-current opacity-30")} />
             </div>
 
-            {/* Copy Link Button */}
             <Button
               onClick={handleCopyLink}
               variant="outline"
@@ -392,7 +366,6 @@ export default function ShareWeatherModal({
           </div>
         )}
 
-        {/* Info Text */}
         <p className={cn("text-xs font-mono text-center", themeClasses.secondary)}>
           Share includes weather details and a link to 16bitweather.co
         </p>

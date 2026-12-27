@@ -21,7 +21,6 @@ export async function GET(request: NextRequest) {
     try {
       const { searchParams } = new URL(request.url)
 
-      // Validate required WMS parameters
       const requiredParams = ['LAYERS', 'FORMAT']
       for (const param of requiredParams) {
         if (!searchParams.get(param)) {
@@ -32,7 +31,6 @@ export async function GET(request: NextRequest) {
         }
       }
 
-      // Build Iowa State NEXRAD WMS URL with allow-listed parameters only.
       const iowaBaseUrl = 'https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0r.cgi'
       const iowaUrl = new URL(iowaBaseUrl)
 
@@ -68,7 +66,6 @@ export async function GET(request: NextRequest) {
       const contentType = response.headers.get('content-type') || 'image/png'
       const imageBuffer = await response.arrayBuffer()
 
-      // Adaptive caching based on TIME parameter
       const timeParam = searchParams.get('TIME')
       let cacheControl = 'public, max-age=120, s-maxage=240' // Default: 2 min / 4 min (shorter than NOAA)
     
@@ -82,10 +79,8 @@ export async function GET(request: NextRequest) {
             // Very recent tiles: very short cache (data updating rapidly)
             cacheControl = 'public, max-age=30, s-maxage=60, stale-while-revalidate=30'
           } else if (ageMinutes < 30) {
-            // Recent history: short cache
             cacheControl = 'public, max-age=120, s-maxage=240, stale-while-revalidate=120'
           } else {
-            // Older tiles: longer cache
             cacheControl = 'public, max-age=600, s-maxage=1200, stale-while-revalidate=600'
           }
         } catch (e) {
@@ -119,7 +114,6 @@ export async function GET(request: NextRequest) {
   }, { rateLimitBucket: 'tiles' })
 }
 
-// Handle OPTIONS requests for CORS preflight
 export async function OPTIONS(request: NextRequest) {
   return new NextResponse(null, {
     status: 204,

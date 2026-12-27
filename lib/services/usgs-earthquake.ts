@@ -13,7 +13,6 @@ export interface EarthquakeData {
     location: string;
     time: Date;
     depth: number; // km
-    distance?: number; // km from user (if coordinates provided)
     id: string;
     url: string;
     latitude: number;
@@ -23,32 +22,12 @@ export interface EarthquakeData {
 
 export interface EarthquakeResponse {
     recent: EarthquakeData[];
-    significantNearby: boolean;
-    lastSignificant?: EarthquakeData;
     error?: string;
 }
 
 const earthquakeCache = createTtlCache<EarthquakeResponse>({ ttlMs: 5 * 60 * 1000 });
 const FETCH_TIMEOUT_MS = 10000; // 10 second timeout for API calls
 
-/**
- * Calculate distance between two coordinates using Haversine formula
- */
-function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
-    const R = 6371; // Earth's radius in km
-    const dLat = (lat2 - lat1) * Math.PI / 180;
-    const dLon = (lon2 - lon1) * Math.PI / 180;
-    const a =
-        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-        Math.sin(dLon / 2) * Math.sin(dLon / 2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    return Math.round(R * c);
-}
-
-/**
- * Parse USGS GeoJSON response into EarthquakeData array
- */
 function parseUSGSResponse(
     data: {
         features: Array<{
@@ -65,8 +44,6 @@ function parseUSGSResponse(
             };
         }>;
     },
-    userLat?: number,
-    userLon?: number
 ): EarthquakeData[] {
     return data.features
         // Filter out earthquakes with null magnitude (USGS returns null for unanalyzed quakes)
@@ -84,10 +61,6 @@ function parseUSGSResponse(
                 longitude: lon,
                 tsunami: feature.properties.tsunami === 1
             };
-
-            if (userLat !== undefined && userLon !== undefined) {
-                quake.distance = calculateDistance(userLat, userLon, lat, lon);
-            }
 
             return quake;
         }).sort((a, b) => b.time.getTime() - a.time.getTime()); // Sort by most recent first
@@ -153,12 +126,9 @@ export async function fetchGlobalEarthquakes(
 
         const data = await response.json();
         const earthquakes = parseUSGSResponse(data);
-        const significantQuakes = earthquakes.filter(q => q.magnitude >= 4.5);
 
         const result: EarthquakeResponse = {
             recent: earthquakes,
-            significantNearby: significantQuakes.length > 0,
-            lastSignificant: significantQuakes.length > 0 ? significantQuakes[0] : undefined
         };
 
         earthquakeCache.set(cacheKey, result);
@@ -168,7 +138,6 @@ export async function fetchGlobalEarthquakes(
         console.error('[USGS API] Error fetching global earthquakes:', isTimeout ? 'Request timed out' : error);
         return {
             recent: [],
-            significantNearby: false,
             error: isTimeout ? 'Earthquake API request timed out' : 'Failed to fetch earthquake data'
         };
     }

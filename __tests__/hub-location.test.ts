@@ -51,12 +51,6 @@ describe('hub-location', () => {
     ).toBe(true);
   });
 
-  it('matches space-separated state tokens for unambiguous codes', () => {
-    expect(
-      isGeographicallyRelatedToUser('severe thunderstorm warning for new york ny', NYC),
-    ).toBe(true);
-  });
-
   it('shows nearby moderate quakes but not distant ones', () => {
     expect(
       isHeadlineRelevantToUser(

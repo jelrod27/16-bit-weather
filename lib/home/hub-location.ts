@@ -10,9 +10,6 @@ export interface HubUserLocation {
   country: string;
 }
 
-/** Re-export canonical set for existing hub-location imports. */
-export { US_STATE_CODES };
-
 /** State abbreviations that collide with common English words when matched with \\b. */
 const AMBIGUOUS_STATE_CODES = new Set(['OR', 'IN', 'ME', 'OK', 'HI', 'AS']);
 

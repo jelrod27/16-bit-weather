@@ -79,11 +79,9 @@ export interface RateLimitResult {
 }
 
 /**
- * Extract client identifier from request
  * Priority: Supabase user ID, trusted ingress IP, then a shared anonymous quota.
  */
 export async function getClientIdentifier(request: NextRequest): Promise<string> {
-  // Try to get authenticated user first
   try {
     const user = await getServerUser();
     if (user?.id) {
@@ -182,9 +180,6 @@ export function checkRateLimit(
   };
 }
 
-/**
- * Create a 429 Too Many Requests response with Retry-After header
- */
 export function createRateLimitResponse(result: RateLimitResult): NextResponse {
   const retryAfter = Math.ceil((result.burstResetTime - Date.now()) / 1000);
   const hourlyRetryAfter = Math.ceil((result.resetTime - Date.now()) / 1000);
@@ -249,10 +244,6 @@ async function claimSharedQuota(identifier: string, bucket: RateLimitBucket): Pr
   return { ...quota, limit: hourly, burstLimit: burst };
 }
 
-/**
- * Main rate limiting wrapper for weather API routes
- * Usage: Call this at the start of your route handler
- */
 export async function rateLimitRequest(
   request: NextRequest,
   bucket: RateLimitBucket = 'weather',

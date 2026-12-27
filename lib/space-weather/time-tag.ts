@@ -6,11 +6,6 @@
  * offset. All of them mean UTC. `Date.parse` disagrees: given an unzoned tag it
  * falls back to *local* time, which is seven hours off in America/Los_Angeles
  * and a different amount off on every deploy region.
- *
- * This module exists because that normalization had been copied three times
- * (the two feed parsers and the SEO content component) and skipped in a fourth
- * place, so the same string resolved to different instants depending on which
- * code path read it.
  */
 
 /** True when the tag already states a zone, so it must not be given another. */

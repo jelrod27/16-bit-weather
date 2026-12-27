@@ -33,7 +33,6 @@ const RandomCityLinks = dynamic(() => import('@/components/random-city-links'), 
   loading: () => <div className="mt-16 pt-8 h-48 animate-pulse bg-gray-800/30 rounded-lg" />
 })
 
-// PERFORMANCE: WeatherDisplay only shown when weather data exists
 const WeatherDisplay = dynamic(() => import('@/components/weather-display').then(mod => ({ default: mod.WeatherDisplay })), {
   ssr: false,
   loading: () => <div className="animate-pulse bg-gray-800/30 rounded-lg h-96" />
@@ -46,11 +45,6 @@ import { useWeatherController } from "@/hooks/useWeatherController"
 import { usePrecipitationHistory } from "@/hooks/usePrecipitationHistory"
 import { locationInputToSlug } from "@/lib/city-slug"
 import { useHubLocation } from "@/hooks/use-hub-location"
-
-// Note: UV Index data is now only available in One Call API 3.0 (paid subscription required)
-// The main weather API handles UV index estimation for free accounts
-
-// API keys are now handled by internal API routes
 
 interface WeatherAppProps {
   children?: React.ReactNode
@@ -127,7 +121,6 @@ function WeatherApp({ children }: WeatherAppProps): React.ReactElement {
                 isAutoDetecting={isAutoDetecting}
                 compactLocationPrompt={!weather}
                 error={error}
-                rateLimitError=""
                 isDisabled={remainingSearches <= 0}
                 hideLocationButton={true}
               />
@@ -192,7 +185,6 @@ function WeatherApp({ children }: WeatherAppProps): React.ReactElement {
   )
 }
 
-// PERFORMANCE: Memoize the component to prevent unnecessary re-renders
 const MemoizedWeatherApp = memo(WeatherApp)
 export default MemoizedWeatherApp
 export { WeatherApp }

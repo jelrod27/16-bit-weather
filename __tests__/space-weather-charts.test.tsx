@@ -1,7 +1,3 @@
-/**
- * Unit tests for SpaceWeatherCharts component
- */
-
 import React from 'react';
 import { render, screen, waitFor, act, fireEvent } from '@testing-library/react';
 
@@ -25,7 +21,6 @@ jest.mock('recharts', () => ({
   ReferenceLine: () => <g />,
 }));
 
-// Mock fetch globally
 const mockFetch = jest.fn();
 global.fetch = mockFetch;
 
@@ -34,7 +29,6 @@ import SpaceWeatherCharts from '@/components/space-weather/SpaceWeatherCharts';
 describe('SpaceWeatherCharts', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    // Default: all fetches return empty arrays
     mockFetch.mockResolvedValue({
       ok: true,
       json: () => Promise.resolve([]),
@@ -110,7 +104,6 @@ describe('SpaceWeatherCharts', () => {
       expect(mockFetch).toHaveBeenCalledTimes(4);
     });
 
-    // Change range to 6H
     await act(async () => {
       fireEvent.click(screen.getByLabelText('Set time range to 6H'));
     });
@@ -120,7 +113,6 @@ describe('SpaceWeatherCharts', () => {
       expect(mockFetch).toHaveBeenCalledTimes(8);
     });
 
-    // Verify the plasma endpoint was called with the new range
     const plasmaCalls = mockFetch.mock.calls.filter((c: string[]) => c[0].includes('plasma'));
     expect(plasmaCalls[1][0]).toContain('range=6h');
   });
@@ -234,7 +226,6 @@ describe('SpaceWeatherCharts renders live values from real route envelopes', () 
     });
     await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(4));
 
-    // One value per dataset, so a broken envelope on any of the four fails.
     expect(screen.getAllByText(/482/).length).toBeGreaterThan(0); // plasma speed
     expect(screen.getAllByText(/45\.2/).length).toBeGreaterThan(0); // magnetometer hp
     expect(screen.getAllByText(/6\.7/).length).toBeGreaterThan(0); // plasma density

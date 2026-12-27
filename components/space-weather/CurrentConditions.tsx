@@ -3,13 +3,10 @@
  *
  * Copyright (C) 2025 16-Bit Weather
  * Licensed under Fair Source License, Version 0.9
- *
- * Compact grid showing current space weather conditions at a glance
  */
 
 'use client';
 
-import React from 'react';
 import { viewlineFor, isValidKp } from '@/lib/space-weather/kp-scale';
 import { Activity, Wind, Zap, Sun, Sparkles, ArrowUp, ArrowDown, Minus } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -84,7 +81,6 @@ export default function CurrentConditions({
       'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3',
       themeClasses.background
     )}>
-      {/* Kp Index */}
       <div className="p-3 card-inner rounded">
         <div className={cn('flex items-center gap-1 mb-1', themeClasses.text)}>
           <Activity className="w-3 h-3" aria-hidden="true" />
@@ -100,7 +96,6 @@ export default function CurrentConditions({
         </div>
       </div>
 
-      {/* Solar Wind */}
       <div className="p-3 card-inner rounded">
         <div className={cn('flex items-center gap-1 mb-1', themeClasses.text)}>
           <Wind className="w-3 h-3" aria-hidden="true" />
@@ -115,7 +110,6 @@ export default function CurrentConditions({
         </div>
       </div>
 
-      {/* Bz Component */}
       <div className="p-3 card-inner rounded">
         <div className={cn('flex items-center gap-1 mb-1', themeClasses.text)}>
           <Activity className="w-3 h-3" aria-hidden="true" />
@@ -132,7 +126,6 @@ export default function CurrentConditions({
         </div>
       </div>
 
-      {/* X-Ray Flux */}
       <div className="p-3 card-inner rounded">
         <div className={cn('flex items-center gap-1 mb-1', themeClasses.text)}>
           <Zap className="w-3 h-3" aria-hidden="true" />
@@ -150,7 +143,6 @@ export default function CurrentConditions({
         </div>
       </div>
 
-      {/* Sunspots */}
       <div className="p-3 card-inner rounded">
         <div className={cn('flex items-center gap-1 mb-1', themeClasses.text)}>
           <Sun className="w-3 h-3" aria-hidden="true" />
@@ -166,7 +158,6 @@ export default function CurrentConditions({
         </div>
       </div>
 
-      {/* Aurora */}
       <div className="p-3 card-inner rounded">
         <div className={cn('flex items-center gap-1 mb-1', themeClasses.text)}>
           <Sparkles className="w-3 h-3" aria-hidden="true" />

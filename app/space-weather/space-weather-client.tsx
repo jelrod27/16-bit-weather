@@ -54,10 +54,6 @@ export default function SpaceWeatherClient({ children }: { children?: React.Reac
 
   const fetchAllData = useCallback(async () => {
     try {
-      // Don't block initial render - set loading to false early
-      // so skeleton states render immediately
-
-      // Helper to fetch with timeout for better LCP
       const fetchWithTimeout = async (url: string, timeoutMs = 3000): Promise<Response> => {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
@@ -71,7 +67,6 @@ export default function SpaceWeatherClient({ children }: { children?: React.Reac
         }
       };
 
-      // Fetch all space weather data in parallel with timeouts
       const [scalesRes, alertsRes, kpRes, windRes, sunspotsRes, xrayRes, auroraRes] = await Promise.allSettled([
         fetchWithTimeout('/api/space-weather/scales'),
         fetchWithTimeout('/api/space-weather/alerts'),
@@ -82,7 +77,6 @@ export default function SpaceWeatherClient({ children }: { children?: React.Reac
         fetchWithTimeout('/api/space-weather/aurora'),
       ]);
 
-      // Parse results with error handling for each
       const parseResult = async <T,>(result: PromiseSettledResult<Response>, defaultValue: T): Promise<T> => {
         if (result.status === 'fulfilled' && result.value.ok) {
           try {
@@ -132,12 +126,10 @@ export default function SpaceWeatherClient({ children }: { children?: React.Reac
   }, []);
 
   useEffect(() => {
-    // Use startTransition to allow initial paint before data fetching
     startTransition(() => {
       fetchAllData();
     });
 
-    // Refresh data every 5 minutes
     const interval = setInterval(() => {
       startTransition(() => {
         fetchAllData();
@@ -149,7 +141,6 @@ export default function SpaceWeatherClient({ children }: { children?: React.Reac
   return (
     <PageWrapper>
       <div className={cn('container mx-auto px-4 py-8', themeClasses.background, styles.monitor)}>
-        {/* Header Section */}
         <div className="mb-8">
           <SectionTitle scene="space">
             <h1>Space Weather Monitor</h1>
@@ -169,7 +160,6 @@ export default function SpaceWeatherClient({ children }: { children?: React.Reac
           className="mt-3"
         />
 
-        {/* Error Display */}
         {error && (
           <div role="alert" className={cn(
             'mb-6 p-4 border-4 border-red-500 bg-red-500/10 font-mono text-sm',
@@ -179,7 +169,6 @@ export default function SpaceWeatherClient({ children }: { children?: React.Reac
           </div>
         )}
 
-        {/* Main Terminal */}
         <SolarCommandTerminal
           scales={data.scales}
           alerts={data.alerts}

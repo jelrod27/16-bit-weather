@@ -119,8 +119,6 @@ export default function DashboardPage() {
     return <DashboardLoadingShell />
   }
 
-  // Logged-out visitors see a preview with a sign-in CTA instead of being
-  // redirected away (the old ProtectedRoute behavior).
   if (!user) {
     return <DashboardPreview />
   }

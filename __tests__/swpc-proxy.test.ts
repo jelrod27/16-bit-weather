@@ -1,7 +1,3 @@
-/**
- * Unit tests for the NOAA SWPC proxy helpers.
- */
-
 import { fetchSwpc, fetchSwpcJson } from '@/lib/services/swpc-proxy';
 
 describe('swpc-proxy', () => {

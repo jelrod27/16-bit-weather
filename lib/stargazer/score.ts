@@ -1,13 +1,4 @@
-/**
- * Stargazer Score Algorithm
- * Calculates an astrophotography forecast score from weather and astronomical data.
- */
-
 import type { StargazerScore, StargazerSubScores, ScoreLabel } from '@/lib/stargazer/types';
-
-// ============================================================================
-// Sub-Score Functions
-// ============================================================================
 
 /** Non-linear cloud penalty: 0% clouds = 100, heavy penalty for moderate cover */
 export function cloudScore(avgCloudCoverPercent: number): number {
@@ -48,12 +39,10 @@ export function groundScore(
 ): number {
   let score = 100;
 
-  // Wind penalty
   if (windSpeedMph > 10) {
     score -= Math.min(40, (windSpeedMph - 10) * 2.5);
   }
 
-  // Humidity penalty
   if (humidityPercent > 80) {
     score -= Math.min(25, (humidityPercent - 80) * 1.25);
   }
@@ -64,7 +53,6 @@ export function groundScore(
     score -= Math.min(25, (5 - dewDelta) * 5);
   }
 
-  // Cold penalty
   if (tempF < 20) {
     score -= Math.min(10, (20 - tempF) * 0.5);
   }
@@ -72,11 +60,6 @@ export function groundScore(
   return Math.max(0, score);
 }
 
-// ============================================================================
-// Composite Score
-// ============================================================================
-
-/** Weighted composite: cloud 40%, moon 25%, seeing 15%, transparency 15%, ground 5% */
 export function stargazerScore(
   cloud: number,
   moon: number,
@@ -92,10 +75,6 @@ export function stargazerScore(
     ground * 0.05,
   );
 }
-
-// ============================================================================
-// Cirrus Penalty
-// ============================================================================
 
 /**
  * Apply cirrus (high cloud) penalty to a transparency sub-score.
@@ -115,11 +94,6 @@ export function applyCirrusPenalty(
   return { adjusted: transparencySub, cirrusWarning: false };
 }
 
-// ============================================================================
-// Per-Hour Scoring
-// ============================================================================
-
-/** Compute composite score and sub-scores for a single hour. */
 export function scoreHour(
   cloudCoverPercent: number,
   moonIlluminationPercent: number,
@@ -147,10 +121,6 @@ export function scoreHour(
 
   return { score, subScores, cirrusWarning };
 }
-
-// ============================================================================
-// Best Window (sliding 3-hour block)
-// ============================================================================
 
 export interface BestWindowResult {
   startIndex: number;
@@ -185,10 +155,6 @@ export function findBestWindow(hourlyScores: number[], windowSize: number = 3): 
   };
 }
 
-// ============================================================================
-// Limiting Factor
-// ============================================================================
-
 /** Identify the weakest sub-score category from a set of sub-scores. */
 export function findLimitingFactor(
   subScores: StargazerSubScores,
@@ -205,10 +171,6 @@ export function findLimitingFactor(
 
   return { category, score: lowest };
 }
-
-// ============================================================================
-// Labels & Colors
-// ============================================================================
 
 export function getScoreLabel(score: number): ScoreLabel {
   if (score >= 90) return 'Exceptional';
@@ -252,11 +214,6 @@ export function getSubScoreLabel(key: string, value: number): string {
   return labels[0];
 }
 
-
-// ============================================================================
-// Summary Generation
-// ============================================================================
-
 export function generateSummary(
   subScores: StargazerSubScores,
   moonIllumination: number,
@@ -264,12 +221,10 @@ export function generateSummary(
 ): string {
   const { cloud, moon, seeing, transparency, ground } = subScores;
 
-  // Overcast — dominant factor
   if (cloud < 30) {
     return 'Cloud cover may limit photography during the scored period';
   }
 
-  // Clear skies path
   if (cloud >= 80) {
     if (moon >= 85) {
       return 'Low cloud and little moonlight interference favor deep sky photography';
@@ -277,13 +232,11 @@ export function generateSummary(
     if (moon >= 60) {
       return 'Clear skies with moderate moonlight - consider narrowband or lunar targets';
     }
-    // Bright moon
     if (moonIllumination > 60) {
       return 'Low cloud with bright moonlight - consider lunar photography';
     }
   }
 
-  // Moderate cloud
   if (cloud >= 50 && cloud < 80) {
     if (seeing >= 70 && transparency >= 70) {
       return 'Intermittent clouds expected with moderate seeing';
@@ -291,27 +244,20 @@ export function generateSummary(
     return 'Partial cloud cover may disrupt longer exposures';
   }
 
-  // Ground conditions dominant
   if (ground < 40) {
     return 'Poor ground conditions - high wind or dew risk will impact imaging';
   }
 
-  // Seeing/transparency dominant
   if (seeing < 40 || transparency < 40) {
     return 'Atmospheric turbulence or haze will limit resolution tonight';
   }
 
-  // Decent all-around
   if (cloud >= 60 && moon >= 50 && seeing >= 50 && transparency >= 50) {
     return 'Mostly clear with acceptable conditions - good night to image';
   }
 
   return 'Mixed conditions tonight - monitor sky and adapt plans accordingly';
 }
-
-// ============================================================================
-// Full Calculation
-// ============================================================================
 
 export function calculateStargazerScore(
   subScores: StargazerSubScores,

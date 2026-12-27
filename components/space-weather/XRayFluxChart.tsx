@@ -9,7 +9,6 @@
 
 'use client';
 
-import React from 'react';
 import { Zap, TrendingUp, TrendingDown, Minus, AlertTriangle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { themeTokens } from '@/lib/theme-tokens';
@@ -46,7 +45,6 @@ interface XRayFluxChartProps {
   isLoading?: boolean;
 }
 
-// Get classification color
 function getClassificationColor(classification: string): string {
   switch (classification?.toUpperCase()) {
     case 'X': return 'text-[var(--sw-danger)]';
@@ -58,7 +56,6 @@ function getClassificationColor(classification: string): string {
   }
 }
 
-// Get classification background
 function getClassificationBg(classification: string): string {
   switch (classification?.toUpperCase()) {
     case 'X': return 'bg-red-800';
@@ -70,7 +67,6 @@ function getClassificationBg(classification: string): string {
   }
 }
 
-// Get classification description
 function getClassificationDescription(classification: string): string {
   switch (classification?.toUpperCase()) {
     case 'X': return 'Major flare - Radio blackouts, radiation storms possible';
@@ -82,7 +78,6 @@ function getClassificationDescription(classification: string): string {
   }
 }
 
-// Get impact level
 function getImpactLevel(classification: string): { text: string; color: string; severity: number } {
   switch (classification?.toUpperCase()) {
     case 'X': return { text: 'SEVERE', color: 'text-[var(--sw-danger)]', severity: 5 };
@@ -94,7 +89,6 @@ function getImpactLevel(classification: string): { text: string; color: string; 
   }
 }
 
-// Format scientific notation for display
 function formatFlux(value: number): string {
   if (!value || value === 0) return '0';
   const exponent = Math.floor(Math.log10(Math.abs(value)));
@@ -102,7 +96,6 @@ function formatFlux(value: number): string {
   return `${mantissa.toFixed(1)}×10^${exponent}`;
 }
 
-// Trend icon
 function TrendIcon({ trend }: { trend: XRayFluxData['trend'] }) {
   switch (trend) {
     case 'increasing':
@@ -178,7 +171,6 @@ export default function XRayFluxChart({ data, isLoading = false }: XRayFluxChart
         </div>
       </CardHeader>
       <CardContent className="p-4 space-y-4">
-        {/* Main Classification Display */}
         <div className="flex items-center gap-4">
           <div className={cn(
             'w-24 h-24 flex flex-col items-center justify-center rounded-lg border-4',
@@ -202,7 +194,6 @@ export default function XRayFluxChart({ data, isLoading = false }: XRayFluxChart
           </div>
         </div>
 
-        {/* Classification Scale */}
         <div className="space-y-2">
           <div className={cn('text-xs font-mono font-bold', themeClasses.headerText)}>
             FLARE CLASSIFICATION SCALE
@@ -229,7 +220,6 @@ export default function XRayFluxChart({ data, isLoading = false }: XRayFluxChart
           </div>
         </div>
 
-        {/* Flux Values */}
         <div className="grid grid-cols-2 gap-2">
           <div className={'p-3 card-inner rounded'}>
             <div className={cn('text-xs font-mono uppercase mb-1', themeClasses.text)}>
@@ -253,7 +243,6 @@ export default function XRayFluxChart({ data, isLoading = false }: XRayFluxChart
           </div>
         </div>
 
-        {/* 24h Peak */}
         {peak24h && (
           <div className={'p-3 card-inner rounded'}>
             <div className="flex items-center justify-between">
@@ -273,7 +262,6 @@ export default function XRayFluxChart({ data, isLoading = false }: XRayFluxChart
           </div>
         )}
 
-        {/* Background Level */}
         {data?.background && (
           <div className={'p-3 card-inner rounded'}>
             <div className="flex items-center justify-between">
@@ -287,7 +275,6 @@ export default function XRayFluxChart({ data, isLoading = false }: XRayFluxChart
           </div>
         )}
 
-        {/* Impact Info */}
         <div className={cn('text-xs font-mono pt-2 border-t border-gray-700 space-y-1', themeClasses.text, 'opacity-70')}>
           <div><strong>M-class:</strong> HF radio degradation on sunlit side</div>
           <div><strong>X-class:</strong> HF radio blackout, navigation errors</div>

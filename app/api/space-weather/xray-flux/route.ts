@@ -46,7 +46,6 @@ function isLongWavelengthReading(entry: XRayReading): entry is XRayReading & { f
     typeof entry.time_tag === 'string';
 }
 
-// Convert flux value to flare classification
 function getFlareClass(flux: number): { class: string; fullClass: string } {
   if (flux >= 1e-4) {
     const classNum = flux / 1e-4;

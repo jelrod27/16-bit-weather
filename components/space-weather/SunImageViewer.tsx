@@ -120,7 +120,6 @@ export default function SunImageViewer({ className }: SunImageViewerProps): Reac
   const [imageSource, setImageSource] = useState('');
   const [actualBand, setActualBand] = useState('');
 
-  // Set initial time on client mount and auto-refresh every 5 minutes
   useEffect(() => {
     setRequestMeta({ at: new Date(), exactBust: false });
     const interval = setInterval(() => {
@@ -141,7 +140,6 @@ export default function SunImageViewer({ className }: SunImageViewerProps): Reac
   const handleImageError = useCallback(() => {
     if (retryCountRef.current < MAX_RETRIES) {
       retryCountRef.current += 1;
-      // Retry after a short delay
       retryTimerRef.current = setTimeout(() => {
         setRequestMeta({ at: new Date(), exactBust: true });
       }, 1500 * retryCountRef.current);
@@ -231,7 +229,6 @@ export default function SunImageViewer({ className }: SunImageViewerProps): Reac
           </div>
         </CardHeader>
         <CardContent className="p-4 space-y-4">
-          {/* Sun Image */}
           <div className="relative aspect-square w-full max-w-md mx-auto bg-black rounded-lg overflow-hidden">
             {isLoading && (
               <div className="absolute inset-0 flex items-center justify-center bg-muted">
@@ -273,7 +270,6 @@ export default function SunImageViewer({ className }: SunImageViewerProps): Reac
               onError={handleImageError}
             />}
 
-            {/* Wavelength info overlay */}
             <div className="absolute bottom-2 left-2 right-2 flex justify-between items-end">
               <div className={cn('text-xs font-mono px-2 py-1 bg-black/70 rounded', selectedWavelength.color)}>
                 {bandName}
@@ -284,7 +280,6 @@ export default function SunImageViewer({ className }: SunImageViewerProps): Reac
             </div>
           </div>
 
-          {/* Wavelength Selector */}
           <div className="grid grid-cols-4 gap-2">
             {WAVELENGTHS.map((wavelength) => (
               <button
@@ -320,7 +315,6 @@ export default function SunImageViewer({ className }: SunImageViewerProps): Reac
         </CardContent>
       </Card>
 
-      {/* Fullsize Modal */}
       <Dialog open={showFullsize} onOpenChange={setShowFullsize}>
         <DialogContent
           className="max-w-4xl max-h-[95vh] overflow-y-auto"

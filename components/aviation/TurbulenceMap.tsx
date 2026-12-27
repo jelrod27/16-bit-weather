@@ -29,7 +29,6 @@ import { nearestTurbulenceSnapshot } from '@/lib/aviation/turbulence';
 import TurbulenceLegend from './turbulence/TurbulenceLegend';
 import TurbulenceControls, { type AltitudeFilter } from './turbulence/TurbulenceControls';
 
-// OpenLayers imports
 import 'ol/ol.css';
 import OLMap from 'ol/Map';
 import View from 'ol/View';
@@ -79,7 +78,6 @@ function getPirepSeverity(intensity: string | null): TurbulenceSeverity {
   if (upper.includes('EXTRM') || upper.includes('EXTREME')) return 'extreme';
   if (upper.includes('SEV') && !upper.includes('EXTRM')) return 'severe';
   if (upper.includes('MOD') && !upper.includes('SEV')) return 'moderate';
-  if (upper.includes('LGT') && !upper.includes('MOD')) return 'light';
   return 'light';
 }
 
@@ -134,7 +132,6 @@ export default function TurbulenceMap({
     return active.filter(polygon => polygon.validFrom === nearest);
   }, [polygons, currentTime]);
 
-  // Filter PIREPs by age + altitude
   const filteredPireps = useMemo(() => {
     const cutoff = currentTime - hoursBack * 60 * 60 * 1000;
     return pireps.filter((pirep) => {
@@ -156,7 +153,6 @@ export default function TurbulenceMap({
     });
   }, [pireps, hoursBack, altitudeFilter, currentTime]);
 
-  // Initialize map once
   useEffect(() => {
     if (!mapRef.current || mapInstanceRef.current) return;
 
@@ -229,7 +225,6 @@ export default function TurbulenceMap({
     };
   }, []);
 
-  // Close popup if its PIREP is filtered out
   useEffect(() => {
     if (selectedPirep && !filteredPireps.some((p) => p.id === selectedPirep.id)) {
       setSelectedPirep(null);
@@ -237,7 +232,6 @@ export default function TurbulenceMap({
     }
   }, [filteredPireps, selectedPirep]);
 
-  // PIREP point layer
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map) return;
@@ -276,7 +270,6 @@ export default function TurbulenceMap({
     pirepLayerRef.current = layer;
   }, [filteredPireps]);
 
-  // G-AIRMET polygon layer
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map) return;

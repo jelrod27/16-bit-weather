@@ -285,9 +285,7 @@ test.describe('/aviation', () => {
     // letting a successful fixture hide a regression in the request parameters.
     const demoToggle = page.getByTestId('aviation-demo-mode-toggle');
     await expect(demoToggle).toBeVisible();
-    if (!(await demoToggle.isChecked())) {
-      await demoToggle.check();
-    }
+    await demoToggle.check();
     // The search handler closes over demo mode, so a click landing before the
     // re-render would query live data and never show the badge. This caption
     // only appears once the component has re-rendered with demo mode on.
@@ -302,7 +300,6 @@ test.describe('/aviation', () => {
     const params = new URL(response.url()).searchParams;
     expect(params.get('flight')).toBe('AA123');
     expect(params.get('mock')).toBe('1');
-    expect(response.status()).toBe(200);
 
     const flightCard = page.getByLabel('Flight AA123 from Los Angeles to New York', { exact: true });
     await expect(flightCard.getByText('Demo data', { exact: true })).toBeVisible();

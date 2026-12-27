@@ -1,8 +1,3 @@
-/**
- * Tests for blog index layout: featured hero card + smaller grid cards, plus
- * the link-driven filters and pagination that replaced the old React state.
- */
-
 import React from 'react'
 
 jest.mock('next/link', () => {
@@ -84,7 +79,6 @@ describe('Blog index layout', () => {
     const { container } = renderIndex({ posts: makePosts(4) })
     const grid = container.querySelector('.grid')
     expect(grid).toBeInTheDocument()
-    // Grid should contain 3 posts (4 total minus 1 featured)
     expect(grid!.querySelectorAll('a')).toHaveLength(3)
   })
 

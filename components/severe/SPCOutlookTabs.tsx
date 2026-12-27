@@ -1,9 +1,6 @@
 'use client';
 
 /**
- * SPC Outlook Tabs
- *
- * Manages day and outlook type selection for the SPC outlook map.
  * Day 3 only supports categorical (SPC doesn't publish individual hazard
  * outlooks for Day 3).
  */

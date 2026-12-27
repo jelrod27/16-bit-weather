@@ -47,7 +47,6 @@ describe('verifyAgainstSources', () => {
   });
 
   it('downgrades a claim whose quote is nowhere in the sources', () => {
-    // A fabricated justification has to fail mechanically, not persuasively.
     const [checked] = verifyAgainstSources(
       [claim({ sourceId: 'spc-faq', quote: 'winds gusting to 45 mph or higher' })],
       sources,
@@ -70,7 +69,6 @@ describe('verifyAgainstSources', () => {
   });
 
   it('keeps a grounded claim but records the wrong source id', () => {
-    // The prose is fine; the judge filed the evidence under the wrong page.
     const [checked] = verifyAgainstSources(
       [claim({ sourceId: 'spc-faq', quote: 'composed almost entirely of ice crystals' })],
       sources,

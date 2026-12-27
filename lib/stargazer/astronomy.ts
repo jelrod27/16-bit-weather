@@ -1,10 +1,3 @@
-/**
- * Stargazer - Astronomy Engine Wrapper
- *
- * Wraps the astronomy-engine npm package for celestial calculations
- * used by the Stargazer astrophotography forecast.
- */
-
 import {
   Body,
   Observer,
@@ -31,10 +24,6 @@ import type {
   PlanetVisibility,
   SkyEvent,
 } from '@/lib/stargazer/types';
-
-// ============================================================================
-// Helpers
-// ============================================================================
 
 /**
  * Approximate constellation from RA (hours) and Dec (degrees).
@@ -104,12 +93,7 @@ function getPhaseName(phaseAngle: number): string {
   return 'Waning Crescent';
 }
 
-// ============================================================================
-// Dark Window
-// ============================================================================
-
 /**
- * Calculate the dark window for a given location and date.
  * Returns sunset, sunrise, astronomical dusk (sun at -18 deg),
  * and astronomical dawn (sun at -18 deg).
  */
@@ -210,13 +194,6 @@ export function calculateDarkWindow(
   };
 }
 
-// ============================================================================
-// Moon Info
-// ============================================================================
-
-/**
- * Calculate moon information relative to the dark window.
- */
 export function calculateMoonInfo(
   lat: number,
   lon: number,
@@ -231,11 +208,9 @@ export function calculateMoonInfo(
   // Moon phase angle (0-360)
   const phaseAngle = MoonPhase(darkStartTime);
 
-  // Moon illumination
   const illumInfo = Illumination(Body.Moon, darkStartTime);
   const illumination = illumInfo.phase_fraction * 100;
 
-  // Moon rise and set near dark window
   // Check if moon is already above horizon at sunset to choose correct search direction
   const moonEqAtSunset = Equator(Body.Moon, MakeTime(moonSearchStart), observer, true, true);
   const moonHorAtSunset = Horizon(MakeTime(moonSearchStart), observer, moonEqAtSunset.ra, moonEqAtSunset.dec, 'normal');
@@ -248,7 +223,6 @@ export function calculateMoonInfo(
     : SearchRiseSet(Body.Moon, observer, +1, MakeTime(moonSearchStart), 1);
   const moonSet = SearchRiseSet(Body.Moon, observer, -1, MakeTime(moonSearchStart), 1);
 
-  // Calculate what percentage of the dark window the moon is above horizon
   const moonUpPercent = calculateMoonUpPercent(
     observer,
     darkStart,
@@ -311,10 +285,6 @@ function calculateMoonUpPercent(
   return totalSamples > 0 ? Math.round((samplesAbove / totalSamples) * 100) : 0;
 }
 
-// ============================================================================
-// Planet Visibility
-// ============================================================================
-
 const PLANET_BODIES: { name: string; body: Body }[] = [
   { name: 'Mercury', body: Body.Mercury },
   { name: 'Venus', body: Body.Venus },
@@ -343,7 +313,6 @@ export function calculatePlanetVisibility(
   for (const planet of PLANET_BODIES) {
     const startTime = MakeTime(darkWindow.sunset ?? darkStart);
 
-    // Rise and set times
     const rise = SearchRiseSet(planet.body, observer, +1, startTime, 1);
     const set = SearchRiseSet(planet.body, observer, -1, startTime, 1);
 
@@ -370,15 +339,12 @@ export function calculatePlanetVisibility(
     // Only include if peak altitude > 10 degrees during dark window
     if (peakAlt <= 10) continue;
 
-    // Get magnitude from illumination
     const illum = Illumination(planet.body, MakeTime(peakDate));
     const magnitude = illum.mag;
 
-    // Get equatorial coordinates for constellation lookup
     const eq = Equator(planet.body, MakeTime(peakDate), observer, true, true);
     const constellation = getConstellationName(eq.ra, eq.dec);
 
-    // Generate descriptive notes
     let notes = `in ${constellation}`;
     if (magnitude < 0) {
       notes += ', very bright';
@@ -402,15 +368,10 @@ export function calculatePlanetVisibility(
     });
   }
 
-  // Sort by peak altitude descending (most prominent first)
   results.sort((a, b) => b.peakAltitude - a.peakAltitude);
 
   return results;
 }
-
-// ============================================================================
-// Catalog Object Alt/Az
-// ============================================================================
 
 /**
  * Convert catalog RA/Dec (J2000) to horizontal coordinates (altitude/azimuth)
@@ -436,10 +397,6 @@ export function bodyAltAz(body: Body, lat: number, lon: number, time: Date, refr
   const position = Horizon(time, observer, equator.ra, equator.dec, refraction === 'none' ? undefined : refraction);
   return { altitude: position.altitude, azimuth: position.azimuth };
 }
-
-// ============================================================================
-// Upcoming Sky Events
-// ============================================================================
 
 /**
  * Equinox/solstice dates for a given year.
@@ -482,7 +439,6 @@ export function calculateUpcomingSkyEvents(
   const events: SkyEvent[] = [];
   const astroTime = MakeTime(fromDate);
 
-  // Search for next lunar eclipses
   let lunarSearch = astroTime;
   for (let i = 0; i < 4; i++) {
     try {
@@ -494,7 +450,6 @@ export function calculateUpcomingSkyEvents(
           title: `Lunar Eclipse (${eclipse.kind})`,
           description: `A ${eclipse.kind} lunar eclipse. The Moon passes through Earth's shadow.`,
         });
-        // Search from after this eclipse
         lunarSearch = MakeTime(
           new Date(eclipse.peak.date.getTime() + 30 * 86400000)
         );
@@ -506,7 +461,6 @@ export function calculateUpcomingSkyEvents(
     }
   }
 
-  // Search for next solar eclipses
   let solarSearch = astroTime;
   for (let i = 0; i < 4; i++) {
     try {
@@ -529,7 +483,6 @@ export function calculateUpcomingSkyEvents(
     }
   }
 
-  // Add equinoxes and solstices for current and next year
   const currentYear = fromDate.getFullYear();
   const eqSolEvents = [
     ...getEquinoxSolsticeDates(currentYear),
@@ -537,7 +490,6 @@ export function calculateUpcomingSkyEvents(
   ].filter((e) => e.date.getTime() > fromDate.getTime());
   events.push(...eqSolEvents);
 
-  // Sort by date and return the requested count
   events.sort((a, b) => a.date.getTime() - b.date.getTime());
 
   return events.slice(0, count);

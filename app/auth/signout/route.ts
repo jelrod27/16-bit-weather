@@ -44,10 +44,8 @@ export async function POST(request: Request) {
         }
     )
 
-    // Sign out on the server side (clears cookies)
     await supabase.auth.signOut()
 
-    // Redirect to home page
     return NextResponse.redirect(new URL('/', request.url), {
         status: 302,
     })

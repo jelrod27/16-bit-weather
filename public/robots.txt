@@ -14,7 +14,6 @@
 User-agent: *
 Allow: /
 Allow: /api/og
-Allow: /api/og/
 Disallow: /api/
 
 Sitemap: https://www.16bitweather.co/sitemap.xml
@@ -30,7 +29,6 @@ Allow: /
 User-agent: OAI-SearchBot
 Allow: /
 Allow: /api/og
-Allow: /api/og/
 Disallow: /api/
 Disallow: /auth/
 Disallow: /dashboard

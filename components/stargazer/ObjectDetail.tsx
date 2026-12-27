@@ -27,7 +27,6 @@ export default function ObjectDetail({ object: obj, related }: ObjectDetailProps
 
   return (
     <div className="mx-auto max-w-4xl space-y-4 p-4 font-mono">
-      {/* Header */}
       <div className={cn('container-primary p-4', styles)}>
         <nav aria-label="Breadcrumb" className="flex flex-wrap gap-2 text-xs uppercase tracking-wider text-primary">
           <Suspense fallback={<Link href="/stargazer" prefetch={false}>Back to Stargazer</Link>}>
@@ -51,7 +50,6 @@ export default function ObjectDetail({ object: obj, related }: ObjectDetailProps
         )}
       </div>
 
-      {/* Quick Facts + Description */}
       <div className="grid gap-4 md:grid-cols-3">
         <div className={cn('container-primary p-4 md:col-span-1', styles)}>
           <h2 className="border-b border-subtle pb-2 mb-3 text-xs uppercase tracking-wider text-muted-foreground">
@@ -149,12 +147,10 @@ export default function ObjectDetail({ object: obj, related }: ObjectDetailProps
         </p>
       </section>
 
-      {/* Tonight's Visibility */}
       <Suspense fallback={<p>Loading observing location…</p>}>
         <TonightVisibility ra={obj.ra} dec={obj.dec} objectId={obj.id} objectName={obj.name} />
       </Suspense>
 
-      {/* Imaging Tips */}
       <div className={cn('container-primary p-4', styles)}>
         <h2 className="border-b border-subtle pb-2 mb-3 text-xs uppercase tracking-wider text-muted-foreground">
           Imaging Tips
@@ -162,7 +158,6 @@ export default function ObjectDetail({ object: obj, related }: ObjectDetailProps
         <p className="text-xs leading-relaxed">{obj.imagingTips}</p>
       </div>
 
-      {/* Notable Features */}
       {obj.notableFeatures && (
         <div className={cn('container-primary p-4', styles)}>
           <h2 className="border-b border-subtle pb-2 mb-3 text-xs uppercase tracking-wider text-muted-foreground">
@@ -174,7 +169,6 @@ export default function ObjectDetail({ object: obj, related }: ObjectDetailProps
 
       <ObjectGuideLinks id={obj.id} related={related} />
 
-      {/* Wikipedia link */}
       {obj.wikipediaSlug && (
         <div className="text-xs">
           <a

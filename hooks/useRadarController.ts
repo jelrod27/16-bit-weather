@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react'
 import type { RefObject } from 'react'
-import type { ThemeType } from '@/lib/theme-config'
 import type { NWSAlertDetail } from '@/lib/services/nws-alerts-service'
 import type {
   RadarFeatureCollection,
@@ -40,7 +39,6 @@ export interface UseRadarControllerProps {
   locationName?: string
   /** IANA timezone for location-local "updated" labels. */
   timeZone?: string
-  theme?: ThemeType
   displayMode?: 'full-page' | 'widget'
   onLocationSearch?: (location: string) => void
   searchError?: string
@@ -118,7 +116,6 @@ export function useRadarController({
   markerLocation,
   locationName,
   timeZone,
-  theme: _theme = 'nord',
   displayMode = 'full-page',
   onLocationSearch,
   searchError,

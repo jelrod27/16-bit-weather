@@ -18,7 +18,6 @@ const OG_IMAGE = `/api/og?title=${encodeURIComponent('Deep-Sky Catalog')}&subtit
 const DESCRIPTION = `Observing guides for ${OBJECTS.length} deep-sky objects: every Messier target plus NGC, IC and Sharpless nebulae, clusters and galaxies, with best months, magnitude and imaging tips.`;
 
 export const metadata: Metadata = {
-  // The root layout's title template appends the brand.
   title: 'Deep-Sky Object Catalog',
   description: DESCRIPTION,
   alternates: { canonical: PAGE_URL },

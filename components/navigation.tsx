@@ -40,12 +40,6 @@ interface NavigationItem {
   prefetch?: boolean
 }
 
-/**
- * 16-Bit Weather Education Platform Navigation
- * 
- * Features authentic retro styling with pixel-perfect borders
- * and three-theme support (Dark/Miami/Tron) for the expanded education platform
- */
 export default function Navigation({ weatherLocation, weatherTemperature, weatherUnit }: NavigationProps) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [weatherMenuOpen, setWeatherMenuOpen] = useState(false)
@@ -93,7 +87,6 @@ export default function Navigation({ weatherLocation, weatherTemperature, weathe
     { href: "/about", label: "ABOUT", icon: Info },
   ]
 
-  // All items flat for mobile menu
   const allNavItems: NavigationItem[] = [
     ...topNavItems,
     ...weatherItems,
@@ -112,9 +105,7 @@ export default function Navigation({ weatherLocation, weatherTemperature, weathe
         "forecast-nav"
       )}>
 
-        {/* Desktop Navigation */}
         <div className="nav-desktop hidden xl:flex items-center justify-between px-6 py-3 max-w-7xl mx-auto">
-          {/* Logo/Brand with Weather Data - TOP LEFT */}
           <div className="flex items-center space-x-3">
             {/* The brand is not the page heading: each page owns its single <h1>. */}
             <div className="text-xl font-extrabold tracking-tight text-foreground flex items-center gap-2">
@@ -127,9 +118,7 @@ export default function Navigation({ weatherLocation, weatherTemperature, weathe
             </div>
           </div>
 
-          {/* Main Navigation Links - TOP CENTER */}
           <div className="nav-pages flex items-center space-x-1">
-            {/* Home */}
             {topNavItems.map((item) => {
               const Icon = item.icon
               const isActive = isPathActive(item.href)
@@ -143,7 +132,6 @@ export default function Navigation({ weatherLocation, weatherTemperature, weathe
               )
             })}
 
-            {/* Weather Dropdown */}
             <div className="relative"
               onMouseEnter={() => setWeatherMenuOpen(true)}
               onMouseLeave={() => setWeatherMenuOpen(false)}
@@ -182,7 +170,6 @@ export default function Navigation({ weatherLocation, weatherTemperature, weathe
               )}
             </div>
 
-            {/* Education, Blog, News, About */}
             {rightNavItems.map((item) => {
               const Icon = item.icon
               const isActive = isPathActive(item.href)
@@ -205,9 +192,7 @@ export default function Navigation({ weatherLocation, weatherTemperature, weathe
           </div>
         </div>
 
-        {/* Mobile Navigation */}
         <div className="forecast-header xl:hidden flex items-center justify-between px-4 py-1">
-          {/* Mobile Logo with Weather Data */}
           <div className="flex items-center space-x-2 flex-1 min-w-0">
             <div className="text-lg font-extrabold tracking-tight text-foreground truncate flex flex-col leading-tight">
               {brand}
@@ -235,7 +220,6 @@ export default function Navigation({ weatherLocation, weatherTemperature, weathe
           </Button>
         </div>
 
-        {/* Mobile Menu Dropdown */}
         {isMobileMenuOpen && (
           <div
             id="mobile-menu"
@@ -247,7 +231,6 @@ export default function Navigation({ weatherLocation, weatherTemperature, weathe
               {weatherLocation && weatherTemperature != null && (
                 <p className="px-3 text-sm [overflow-wrap:anywhere]">{weatherLocation} · {Math.round(weatherTemperature)}{weatherUnit}</p>
               )}
-              {/* All main nav items */}
               {allNavItems.map((item) => {
                 const Icon = item.icon
                 const isActive = isPathActive(item.href)
@@ -269,7 +252,6 @@ export default function Navigation({ weatherLocation, weatherTemperature, weathe
                 )
               })}
 
-              {/* Mobile Auth */}
               <div className="flex items-center justify-start gap-2 pt-4 border-t mt-4 flex-wrap">
                 <AuthButton />
               </div>

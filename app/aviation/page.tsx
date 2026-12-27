@@ -1,9 +1,3 @@
-/**
- * 16-Bit Weather Platform - Aviation Page
- *
- * FlightAware-style live sky map (ADS-B) + weather brief + demoted explorers.
- */
-
 'use client';
 
 import { SectionTitle } from '@/components/section-title'

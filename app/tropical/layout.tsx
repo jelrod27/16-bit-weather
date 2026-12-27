@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  // The root layout's title template appends the brand.
   title: 'Tropical Tracker: Atlantic Satellite & NHC',
   description:
     'Track Atlantic tropical weather with live NHC outlooks, tropical Atlantic satellite imagery, and sea surface temperatures in a retro terminal UI.',

@@ -3,8 +3,6 @@
  *
  * Copyright (C) 2025 16-Bit Weather
  * Licensed under Fair Source License, Version 0.9
- *
- * Displays NOAA aurora forecast visualization with viewline overlay
  */
 
 'use client';
@@ -32,13 +30,11 @@ interface AuroraForecastMapProps {
   isLoading?: boolean;
 }
 
-// NOAA SWPC aurora forecast image URLs
 const AURORA_IMAGES = {
   north: 'https://services.swpc.noaa.gov/images/aurora-forecast-northern-hemisphere.jpg',
   south: 'https://services.swpc.noaa.gov/images/aurora-forecast-southern-hemisphere.jpg',
 };
 
-// Get color based on Kp level
 function getKpColor(kp: number): string {
   if (kp < 3) return 'text-[var(--sw-success)]';
   if (kp < 5) return 'text-[var(--sw-warning)]';
@@ -75,7 +71,6 @@ export default function AuroraForecastMap({ data, isLoading = false }: AuroraFor
     }
   }, [data?.hemisphere]);
 
-  // Reset image state when hemisphere changes
   useEffect(() => {
     setImageLoaded(false);
     setImageError(false);
@@ -129,7 +124,6 @@ export default function AuroraForecastMap({ data, isLoading = false }: AuroraFor
         </div>
       </CardHeader>
       <CardContent className="p-4 space-y-4">
-        {/* Hemisphere Selector */}
         <div className="grid grid-cols-2 gap-2">
           <button
             onClick={() => setHemisphere('north')}
@@ -157,7 +151,6 @@ export default function AuroraForecastMap({ data, isLoading = false }: AuroraFor
           </button>
         </div>
 
-        {/* Aurora Forecast Image */}
         <div className="relative aspect-square bg-black rounded-lg overflow-hidden" style={{ minHeight: '200px' }}>
           {!imageLoaded && !imageError && (
             <div className="absolute inset-0 flex items-center justify-center bg-muted z-10">
@@ -203,13 +196,11 @@ export default function AuroraForecastMap({ data, isLoading = false }: AuroraFor
             </div>
           )}
 
-          {/* Hemisphere label */}
           <div className="absolute top-2 left-2 text-xs font-mono px-2 py-1 bg-black/70 rounded text-white">
             {hemisphere === 'north' ? 'NORTH' : 'SOUTH'} POLE VIEW
           </div>
         </div>
 
-        {/* Viewline Info */}
         <div className={'p-3 card-inner rounded'}>
           <div className="flex items-center gap-2 mb-2">
             <MapPin className="w-4 h-4 text-[var(--sw-success)]" />
@@ -235,7 +226,6 @@ export default function AuroraForecastMap({ data, isLoading = false }: AuroraFor
           </div>
         </div>
 
-        {/* Legend */}
         <div className={'p-3 card-inner rounded'}>
           <div className={cn('text-xs font-mono font-bold mb-2', themeClasses.headerText)}>
             AURORA INTENSITY
@@ -254,7 +244,6 @@ export default function AuroraForecastMap({ data, isLoading = false }: AuroraFor
           </div>
         </div>
 
-        {/* Info */}
         <div className={cn('text-xs font-mono text-center pt-2 border-t border-gray-700', themeClasses.text, 'opacity-70')}>
           NOAA SWPC 30-min aurora image. Latitude guidance is a rough Kp estimate; longitude, darkness, clouds and local activity affect visibility.
         </div>

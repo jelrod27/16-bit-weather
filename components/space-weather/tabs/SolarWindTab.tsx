@@ -10,7 +10,6 @@
 
 'use client';
 
-import React from 'react';
 import { cn } from '@/lib/utils';
 import { themeTokens } from '@/lib/theme-tokens';
 import { Card, CardContent } from '@/components/ui/card';
@@ -18,7 +17,6 @@ import dynamic from 'next/dynamic';
 
 import type { SolarWindData } from '../SolarWindStats';
 
-// Loading skeleton component
 function LoadingSkeleton({ height = '200px' }: { height?: string }) {
   return (
     <div
@@ -32,7 +30,6 @@ function LoadingSkeleton({ height = '200px' }: { height?: string }) {
   );
 }
 
-// Dynamic imports for heavy components
 const EnlilModelViewer = dynamic(() => import('../EnlilModelViewer'), {
   loading: () => <LoadingSkeleton height="500px" />,
   ssr: false
@@ -61,21 +58,18 @@ export default function SolarWindTab({
 
   return (
     <div className={cn('space-y-4', themeClasses.background)}>
-      {/* ENLIL Model - prominent at top */}
       <Card className={cn('container-primary', themeClasses.background)}>
         <CardContent className="p-4">
           <EnlilModelViewer />
         </CardContent>
       </Card>
 
-      {/* Solar Wind Stats */}
       <Card className={cn('container-primary', themeClasses.background)}>
         <CardContent className="p-4">
           <SolarWindStats data={solarWind} isLoading={isLoading} />
         </CardContent>
       </Card>
 
-      {/* Time Series Charts */}
       <Card className={cn('container-primary', themeClasses.background)}>
         <CardContent className="p-4">
           <SpaceWeatherCharts />

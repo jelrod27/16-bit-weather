@@ -1,8 +1,3 @@
-/**
- * Tests for Open Graph metadata configuration
- * Ensures OG images point to valid dynamic endpoints, not missing static files
- */
-
 import { metadata } from '@/app/layout'
 
 describe('Root layout OG metadata', () => {

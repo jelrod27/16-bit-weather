@@ -93,7 +93,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
   const sources = WAVELENGTH_CONFIG[wavelength];
 
-  // Try primary source (NOAA SWPC), then fallback (NASA SDO)
   for (const { url, source, wavelength: actualWavelength } of sources) {
     try {
       const response = await fetchSwpc(url, {
@@ -126,7 +125,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     }
   }
 
-  // Both sources failed
   console.error(`[sdo-image] All sources failed for wavelength=${wavelength}`);
   return NextResponse.json(
     { error: 'Unable to reach solar imagery servers' },

@@ -3,9 +3,6 @@
  *
  * Copyright (C) 2025 16-Bit Weather
  * Licensed under Fair Source License, Version 0.9
- *
- * Main space weather dashboard with tabbed navigation.
- * Organizes 13 space weather components into 5 themed tabs.
  */
 
 'use client';
@@ -28,7 +25,6 @@ import type { XRayFluxData } from './XRayFluxChart';
 import type { AuroraForecastData } from './AuroraForecastMap';
 import type { SpaceWeatherScalesData } from './SpaceWeatherScales';
 
-// Lazy load tab panels
 const SolarActivityTab = dynamic(() => import('./tabs/SolarActivityTab'), {
   loading: () => <TabSkeleton />,
   ssr: false,
@@ -126,7 +122,6 @@ export default function SolarCommandTerminal({
 
   return (
     <div className={cn('space-y-4', themeClasses.background)}>
-      {/* Terminal Header + Status Bar */}
       <Card className={cn('container-primary', themeClasses.background)}>
         <CardHeader className="border-b border-subtle py-3">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
@@ -164,10 +159,8 @@ export default function SolarCommandTerminal({
         </CardContent>
       </Card>
 
-      {/* Tab Navigation */}
       <SpaceWeatherNav activeTab={activeTab} onTabChange={(tab) => setActiveTab(tab)} />
 
-      {/* Tab Content */}
       <div className="min-h-[500px]">
         {activeTab === 'command' && (
           <div id="panel-command" role="tabpanel" aria-labelledby="tab-command">
@@ -223,7 +216,6 @@ export default function SolarCommandTerminal({
         )}
       </div>
 
-      {/* Footer */}
       <div className={cn(
         'text-center text-xs font-mono py-3 border-t border-subtle',
         themeClasses.text

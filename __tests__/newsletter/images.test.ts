@@ -162,7 +162,6 @@ describe('selectImages', () => {
   it('falls back to neighboring topics when the primary pool is starved', () => {
     const primary: ImageEntry[] = IMAGES.filter((i) => i.topic_tags.includes('paleoclimate'));
     expect(primary.length).toBeGreaterThanOrEqual(3);
-    // Exclude every primary image. Selection must reach for neighbors.
     const excludeIds = new Set(primary.map((p) => p.id));
     const picked = selectImages({
       topic: 'paleoclimate',
@@ -328,7 +327,6 @@ describe('selectImages', () => {
       excludeIds: new Set(),
       rng: seedRng(99),
     });
-    // The two seeds should produce at least one differing pick across the trio.
     const sameOrder = a.every((p, i) => p.id === b[i].id);
     expect(sameOrder).toBe(false);
   });

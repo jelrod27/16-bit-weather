@@ -44,14 +44,8 @@ function polygonsToPath(polygons) {
   return polygons.map((poly) => poly.map(ringToPath).join('')).join('')
 }
 
-const geometries = land.type === 'GeometryCollection' ? land.geometries : [land]
 const pathParts = []
-for (const g of geometries) {
-  if (g.type === 'Polygon') pathParts.push(ringToPath(g.coordinates[0]), ...g.coordinates.slice(1).map(ringToPath))
-  if (g.type === 'MultiPolygon') pathParts.push(polygonsToPath(g.coordinates))
-}
 
-// features can have properties that route us here too
 for (const f of land.features ?? []) {
   const g = f.geometry
   if (!g) continue

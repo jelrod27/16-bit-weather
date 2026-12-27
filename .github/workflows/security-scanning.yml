@@ -35,13 +35,11 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_CONFIG: .gitleaks.toml
           GITLEAKS_ENABLE_COMMENTS: false
-        continue-on-error: false
 
       - name: Check for common secret patterns
         run: |
           echo "Checking for hardcoded secrets in tracked files..."
 
-          # Patterns that should never appear in code
           PATTERNS=(
             'sntryu_[a-zA-Z0-9]+'
             'sntrys_[a-zA-Z0-9]+'

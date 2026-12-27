@@ -1,13 +1,5 @@
 import { test, expect } from './fixtures';
 
-/**
- * Smoke coverage for /news (Earth & Space News).
- *
- * The page fetches its feed from /api/news/rss on mount. We stub both the
- * section feed with a deterministic ok payload (no items)
- * and assert on the static shell (title, heading, category filter, search
- * input) and the freshness indicator.
- */
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/news/rss**', route =>
     route.fulfill({
@@ -33,7 +25,6 @@ test('renders the Earth & Space News shell', async ({ page }) => {
 });
 
 test('exposes category filters', async ({ page }) => {
-  // The filter bar always renders the canonical categories.
   await expect(page.getByText(/QUAKES/i).first()).toBeVisible({ timeout: 30000 });
   await expect(page.getByText(/VOLCANOES/i).first()).toBeVisible({ timeout: 30000 });
 });

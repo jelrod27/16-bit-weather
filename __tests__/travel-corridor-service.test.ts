@@ -1,7 +1,3 @@
-/**
- * Unit tests for Travel Corridor Service
- */
-
 import { scoreWeatherSeverity, getSeverityLevel, SEVERITY_COLORS, getWorstCorridors, getHazardDescription, fetchWeatherForWaypoints, type CorridorResult } from '@/lib/services/travel-corridor-service';
 
 describe('Travel Corridor Service', () => {

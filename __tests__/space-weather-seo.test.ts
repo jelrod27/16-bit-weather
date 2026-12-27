@@ -1,7 +1,3 @@
-/**
- * SEO tests for space-weather page crawlable content.
- */
-
 import fs from 'fs'
 import path from 'path'
 import {

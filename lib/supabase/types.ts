@@ -180,29 +180,6 @@ export interface Database {
           updated_at?: string
         }
       },
-      user_ai_memory: {
-        Row: {
-          user_id: string
-          memory_notes: string
-          recent_locations: string[]
-          created_at: string
-          updated_at: string
-        }
-        Insert: {
-          user_id: string
-          memory_notes?: string
-          recent_locations?: string[]
-          created_at?: string
-          updated_at?: string
-        }
-        Update: {
-          user_id?: string
-          memory_notes?: string
-          recent_locations?: string[]
-          created_at?: string
-          updated_at?: string
-        }
-      }
       alert_subscriptions: {
         Row: {
           id: string
@@ -589,14 +566,6 @@ export interface Database {
         Args: { p_recipient_hash: string }
         Returns: boolean
       }
-      append_user_ai_memory_fact: {
-        Args: { p_fact: string; p_user_id: string }
-        Returns: undefined
-      }
-      add_user_ai_memory_location: {
-        Args: { p_location: string; p_user_id: string }
-        Returns: undefined
-      }
     }
     Enums: {
       [_ in never]: never
@@ -607,7 +576,6 @@ export interface Database {
   }
 }
 
-// Helper types for easier usage
 export type Profile = Database['public']['Tables']['profiles']['Row']
 export type ProfileUpdate = Database['public']['Tables']['profiles']['Update']
 

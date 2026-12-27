@@ -98,7 +98,6 @@ describe('getKeyPhraseDenyList', () => {
       expect.arrayContaining(['sulfate aerosol', 'vaac bulletin', 'tropospheric cooling', 'plume height']),
     );
     expect(denyList).not.toContain('rearview-only-phrase');
-    // Deduped despite case difference.
     expect(denyList.filter((p) => p === 'sulfate aerosol')).toHaveLength(1);
   });
 

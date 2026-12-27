@@ -1,7 +1,3 @@
-/* PERFORMANCE: Moved font loading to next/font for non-blocking loading */
-/* Google Fonts CSS import removed - see app/layout.tsx for font configuration */
-
-/* Terminal Design System - Feature Flag: NEXT_PUBLIC_TERMINAL_DESIGN */
 /* NOTE: @import must come before other at-rules like @config */
 @import "../styles/fonts.css";
 
@@ -86,7 +82,6 @@ body {
   transition: background-color 0.3s ease, color 0.3s ease;
 }
 
-/* Better scrollbar styling */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -220,28 +215,11 @@ body {
     font-variant-numeric: tabular-nums;
   }
 
-  /* Weather-specific card styling (use .weather-card class) */
-  .weather-card {
-    background-color: var(--bg-elev);
-    border: 2px solid hsl(var(--border));
-    border-radius: var(--radius);
-  }
-
-  /* Pixel border effect for retro elements */
-  .pixel-border {
-    border-style: solid;
-    image-rendering: pixelated;
-    image-rendering: -moz-crisp-edges;
-    image-rendering: crisp-edges;
-  }
-
-  /* Pixel font for retro text */
   .pixel-font {
     font-family: 'Inconsolata', monospace;
     letter-spacing: 0.5px;
   }
 
-  /* Retro glow effects */
   .pixel-glow {
     text-shadow: 0 0 5px currentColor, 0 0 10px currentColor, 0 0 15px currentColor;
   }
@@ -258,49 +236,15 @@ body {
     text-shadow: 0 0 10px hsl(var(--primary) / 0.55), 0 0 26px hsl(var(--primary) / 0.30);
   }
 
-  .pixel-shadow {
-    box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.8), 8px 8px 0 hsl(var(--primary) / 0.3);
-  }
-
-  /* Weather temperature styling */
-  .weather-temp {
-    color: hsl(var(--primary));
-    font-weight: bold;
-    text-shadow: 0 0 10px hsl(var(--primary) / 0.5);
-  }
-
-  /* Animation utility classes */
-  .animate-pulse-glow {
-    animation: pulseGlow 2s ease-in-out infinite;
-    will-change: text-shadow;
-  }
-
   .animate-slide-in {
     animation: slideIn 0.5s ease-out forwards;
     will-change: transform, opacity;
-  }
-
-  /* Hover effects */
-  .hover-scale:hover {
-    transform: scale(1.05);
   }
 }
 
 /* ═══════════════════════════════════════════════════════════
    KEYFRAME ANIMATIONS
    ═══════════════════════════════════════════════════════════ */
-
-@keyframes pulseGlow {
-
-  0%,
-  100% {
-    text-shadow: 0 0 8px currentColor, 0 0 16px currentColor;
-  }
-
-  50% {
-    text-shadow: 0 0 12px currentColor, 0 0 24px currentColor, 0 0 36px currentColor;
-  }
-}
 
 @keyframes slideIn {
   from {
@@ -326,157 +270,17 @@ body {
   }
 }
 
-/* Shimmer effect for radar loading */
-@keyframes shimmer {
-  0% {
-    background-position: -200% 0;
-  }
-  100% {
-    background-position: 200% 0;
-  }
-}
-
-.animate-shimmer {
-  animation: shimmer 2s ease-in-out infinite;
-}
-
 /* ═══════════════════════════════════════════════════════════
    UTILITY CLASSES
    ═══════════════════════════════════════════════════════════ */
 
 @layer utilities {
-  .text-balance {
-    text-wrap: balance;
-  }
-
-  /* Responsive font sizing utilities */
-  .text-responsive-sm {
-    font-size: clamp(0.75rem, 2vw, 0.875rem);
-  }
-
-  .text-responsive-base {
-    font-size: clamp(0.875rem, 2.5vw, 1rem);
-  }
-
-  .text-responsive-lg {
-    font-size: clamp(1rem, 3vw, 1.25rem);
-  }
-
-  .text-responsive-xl {
-    font-size: clamp(1.25rem, 4vw, 1.5rem);
-  }
-
-  .text-responsive-2xl {
-    font-size: clamp(1.5rem, 5vw, 2rem);
-  }
-
-  /* Responsive spacing utilities */
-  .space-responsive {
-    gap: clamp(0.5rem, 2vw, 1rem);
-  }
-
-  .padding-responsive {
-    padding: clamp(0.75rem, 3vw, 1.5rem);
-  }
-
-  .margin-responsive {
-    margin: clamp(0.5rem, 2vw, 1rem);
-  }
-
-  /* Touch-optimized components */
-  .touch-target {
-    min-height: 44px;
-    min-width: 44px;
-    touch-action: manipulation;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  /* Container width utilities */
-  .container-responsive {
-    width: 100%;
-    max-width: min(100% - 2rem, 1200px);
-    margin-left: auto;
-    margin-right: auto;
-  }
-
-  /* Grid responsive patterns */
-  .grid-responsive-1-2 {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: clamp(0.75rem, 2vw, 1.5rem);
-  }
-
-  @media (min-width: 641px) {
-    .grid-responsive-1-2 {
-      grid-template-columns: 1fr 1fr;
-    }
-  }
-
-  .grid-responsive-1-3 {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: clamp(0.75rem, 2vw, 1.5rem);
-  }
-
-  @media (min-width: 641px) {
-    .grid-responsive-1-3 {
-      grid-template-columns: repeat(2, 1fr);
-    }
-  }
-
-  @media (min-width: 1025px) {
-    .grid-responsive-1-3 {
-      grid-template-columns: repeat(3, 1fr);
-    }
-  }
-
-  /* Weather card animations */
   .weather-card-enter {
     animation: fadeInUp 0.4s ease-out forwards;
   }
 
-  .weather-card-stagger-1 {
-    animation-delay: 50ms;
-  }
-
-  .weather-card-stagger-2 {
-    animation-delay: 100ms;
-  }
-
-  .weather-card-stagger-3 {
-    animation-delay: 150ms;
-  }
-
-  .weather-card-stagger-4 {
-    animation-delay: 200ms;
-  }
-
-  .weather-card-stagger-5 {
-    animation-delay: 250ms;
-  }
-
-  /* ═══════════════════════════════════════════════════════════
-     CONSOLIDATED UTILITY CLASSES - UI Improvements Sprint
-     ═══════════════════════════════════════════════════════════ */
-
-  /* Glow effects using theme colors */
-  .glow-primary {
-    box-shadow: 0 0 20px hsl(var(--primary) / 0.3);
-  }
-
   .glow-subtle {
     box-shadow: 0 0 10px hsl(var(--primary) / 0.15);
-  }
-
-  /* Terminal-style borders */
-  .border-terminal {
-    border: 1px solid hsl(var(--border));
-    border-radius: var(--radius);
-  }
-
-  .border-terminal-glow {
-    border: 1px solid hsl(var(--primary) / 0.5);
-    box-shadow: 0 0 10px hsl(var(--primary) / 0.2);
   }
 
   /* ═══════════════════════════════════════════════════════════
@@ -514,13 +318,6 @@ body {
     background: var(--card-bg-hover);
   }
 
-  /* METRIC/DATA elements - transparent, no border */
-  .metric-element {
-    background: transparent;
-    border: none;
-  }
-
-  /* Interactive glow on hover/focus */
   .glow-interactive {
     transition: box-shadow 0.2s ease, border-color 0.2s ease, background 0.2s ease;
   }
@@ -537,47 +334,12 @@ body {
     outline-offset: 2px;
   }
 
-  /* Border tier utilities for direct use */
-  .border-invisible {
-    border-color: var(--border-invisible);
-  }
-
   .border-subtle {
     border-color: var(--border-subtle);
   }
 
-  .border-hover {
-    border-color: var(--border-hover);
-  }
-
-  .border-focus {
-    border-color: var(--border-focus);
-  }
-
-  /* Shadow glow utilities */
-  .shadow-glow-container {
-    box-shadow: var(--glow-container);
-  }
-
   .shadow-glow-subtle {
     box-shadow: var(--glow-subtle);
-  }
-
-  .shadow-glow-medium {
-    box-shadow: var(--glow-medium);
-  }
-
-  .shadow-glow-strong {
-    box-shadow: var(--glow-strong);
-  }
-
-  /* Card background utilities */
-  .bg-card-tint {
-    background: var(--card-bg-tint);
-  }
-
-  .bg-card-hover {
-    background: var(--card-bg-hover);
   }
 
   /* Weather dashboard: lifted panels (inset highlight + soft ambient shadow + accent hairline) */
@@ -589,7 +351,6 @@ body {
       0 0 0 1px rgba(var(--theme-accent-rgb), 0.1);
   }
 
-  /* Interactive card styles with accessibility */
   .card-interactive {
     transition: all 0.2s ease;
     cursor: pointer;
@@ -602,25 +363,6 @@ body {
   .card-interactive:focus-visible {
     outline: none;
     box-shadow: 0 0 0 2px hsl(var(--primary)), 0 0 0 4px hsl(var(--background));
-  }
-
-  /* Status indicator dots */
-  .status-dot {
-    width: 0.5rem;
-    height: 0.5rem;
-    border-radius: 9999px;
-  }
-
-  .status-dot-success {
-    background-color: hsl(142 71% 45%);
-  }
-
-  .status-dot-warning {
-    background-color: hsl(38 92% 50%);
-  }
-
-  .status-dot-error {
-    background-color: hsl(var(--destructive));
   }
 
   /* Weather metric card glow — demoted to a quiet ambient halo at rest so
@@ -642,11 +384,6 @@ body {
     background: linear-gradient(135deg, hsl(var(--card)) 0%, hsl(var(--background)) 100%);
   }
 
-  /* Loading spinner animation */
-  .loading-spin {
-    animation: spin 1s linear infinite;
-  }
-
   @keyframes spin {
     from {
       transform: rotate(0deg);
@@ -661,7 +398,6 @@ body {
    MOBILE RESPONSIVE STYLES
    ═══════════════════════════════════════════════════════════ */
 
-/* Mobile touch improvements */
 button {
   min-height: 44px;
   -webkit-tap-highlight-color: transparent;
@@ -715,7 +451,6 @@ button {
    ACCESSIBILITY
    ═══════════════════════════════════════════════════════════ */
 
-/* Improved focus states */
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
@@ -724,7 +459,6 @@ input:focus-visible,
   outline-offset: 2px;
 }
 
-/* Respect reduced motion preferences */
 @media (prefers-reduced-motion: reduce) {
 
   *,
@@ -736,7 +470,6 @@ input:focus-visible,
   }
 }
 
-/* Prevent text selection on interactive elements */
 .select-none {
   -webkit-user-select: none;
   -moz-user-select: none;
@@ -744,7 +477,6 @@ input:focus-visible,
   user-select: none;
 }
 
-/* Better overflow handling */
 .break-words {
   word-wrap: break-word;
   word-break: break-word;
@@ -769,8 +501,6 @@ input:focus-visible,
     hsl(42 72% 95%) 46%,
     hsl(28 88% 88%) 100%
   );
-  /* Drop the dark-theme left accent bar — it reads as generic "AI dashboard"
-     slop on cream. A warm top hairline + soft shadow gives structure instead. */
   border-left-width: 0;
   border-top: 2px solid hsl(28 58% 74%);
   box-shadow:
@@ -781,13 +511,6 @@ input:focus-visible,
 /* Location heading: plain primary text, no neon glow on a light surface. */
 [data-theme="daybreak"] .hero-weather-card h1 {
   text-shadow: none;
-}
-
-/* Metric cards (moon phase, etc.): top accent instead of left stripe. */
-[data-theme="daybreak"] .weather-card-enter.border-l-4:not(.hero-weather-card) {
-  border-left-width: 0;
-  border-top-width: 2px;
-  border-top-color: hsl(var(--primary) / 0.28);
 }
 
 /* Sun-embossed hero number instead of a muddy blue halo: a crisp white top
@@ -814,7 +537,6 @@ input:focus-visible,
   text-shadow: none;
 }
 
-/* Hero + metric cards: skip the hover "lift" micro-interaction (overused template trope). */
 [data-theme="daybreak"] .hero-weather-card:hover,
 [data-theme="daybreak"] .weather-metric-card:hover,
 [data-theme="daybreak"] .hourly-forecast-card:hover,
@@ -835,15 +557,6 @@ input:focus-visible,
   box-shadow: 0 2px 8px rgba(60, 45, 30, 0.08);
 }
 
-[data-theme="daybreak"] .weather-metric-card.weather-metric-glow,
-[data-theme="daybreak"] .weather-metric-card.weather-metric-glow:hover {
-  box-shadow: 0 1px 2px rgba(60, 45, 30, 0.05);
-}
-
-[data-theme="daybreak"] .weather-metric-card.weather-metric-glow:hover {
-  box-shadow: 0 2px 8px rgba(60, 45, 30, 0.08);
-}
-
 /* Hourly strip: warm shadows instead of heavy dark drop shadows. */
 [data-theme="daybreak"] .hourly-forecast-card {
   box-shadow: 0 1px 3px rgba(60, 45, 30, 0.07);
@@ -858,7 +571,6 @@ input:focus-visible,
   box-shadow: 0 2px 8px rgba(60, 45, 30, 0.10);
 }
 
-/* 7-day forecast day tiles */
 [data-theme="daybreak"] .forecast-day-card {
   box-shadow: 0 1px 3px rgba(60, 45, 30, 0.06);
   background: hsl(var(--card) / 0.92);
@@ -872,7 +584,6 @@ input:focus-visible,
   box-shadow: 0 0 0 1px hsl(var(--primary) / 0.35);
 }
 
-/* Wet-day tiles: top strip instead of left accent (matches AQI panel pattern) */
 [data-theme="daybreak"] .forecast-day-card[data-precip-tier="light"] {
   background: hsl(200 45% 97% / 0.95);
 }
@@ -885,7 +596,6 @@ input:focus-visible,
   background: hsl(200 55% 93% / 1);
 }
 
-/* Radar / AQI panels */
 [data-theme="daybreak"] .dashboard-surface {
   border: 1px solid var(--border-subtle);
   box-shadow: 0 1px 3px rgba(60, 45, 30, 0.07);
@@ -914,12 +624,10 @@ input:focus-visible,
 
 /* ═══════════════════════════════════════════════════════════
    RADAR/MAP EXCLUSIONS
-   These elements should not inherit theme text/border colors
    ═══════════════════════════════════════════════════════════ */
 
 [data-radar-container],
 [data-radar-container] * {
-  /* Reset inherited styles for map elements */
   image-rendering: auto;
 }
 
@@ -1095,49 +803,4 @@ input:focus-visible,
     right: 4rem;
     max-width: calc(100% - 4.75rem);
   }
-}
-
-/* ═══════════════════════════════════════════════════════════
-   Terminal Design System - Backward Compatibility Bridge
-   Maps terminal semantic variables to shadcn variables when
-   terminal design is active (data-palette attribute present)
-   ═══════════════════════════════════════════════════════════ */
-
-[data-palette] {
-  /* Map terminal variables to shadcn variables */
-  --background: var(--terminal-bg-primary);
-  --foreground: var(--terminal-text-primary);
-  --card: var(--terminal-bg-secondary);
-  --card-foreground: var(--terminal-text-primary);
-  --popover: var(--terminal-bg-elevated);
-  --popover-foreground: var(--terminal-text-primary);
-  --primary: var(--terminal-accent-primary);
-  --primary-foreground: var(--terminal-text-primary);
-  --secondary: var(--terminal-accent-secondary);
-  --secondary-foreground: var(--terminal-text-primary);
-  --muted: var(--terminal-bg-surface);
-  --muted-foreground: var(--terminal-text-muted);
-  --accent: var(--terminal-accent-secondary);
-  --accent-foreground: var(--terminal-text-primary);
-  --destructive: var(--terminal-accent-danger);
-  --destructive-foreground: var(--terminal-text-primary);
-  --border: var(--terminal-border);
-  --input: var(--terminal-bg-surface);
-  --ring: var(--terminal-accent-primary);
-
-  /* Shorthand aliases for inline styles */
-  --terminal-accent: var(--terminal-accent-primary);
-  --terminal-selection: var(--terminal-bg-elevated);
-  --terminal-bg-tertiary: var(--terminal-bg-elevated);
-
-  /* Legacy variables */
-  --bg: var(--terminal-bg-primary);
-  --bg-elev: var(--terminal-bg-secondary);
-  --text: var(--terminal-text-primary);
-  --text-muted: var(--terminal-text-muted);
-  --weather-primary: var(--terminal-accent-primary);
-  --weather-accent: var(--terminal-accent-secondary);
-  --ok: var(--terminal-accent-success);
-  --warn: var(--terminal-accent-warning);
-  --danger: var(--terminal-accent-danger);
 }

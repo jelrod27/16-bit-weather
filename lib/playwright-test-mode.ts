@@ -1,9 +1,5 @@
 import type { NextRequest } from 'next/server';
 
-/**
- * Mirrors middleware.ts test-mode rules so API routes can align with middleware bypass.
- * Never true in production NODE_ENV unless CI/preview + explicit header/cookie (see middleware).
- */
 export function isPlaywrightTestModeRequest(request: NextRequest): boolean {
   const testModeHeader = request.headers.get('x-playwright-test-mode');
   const testModeCookie = request.cookies.get('playwright-test-mode');

@@ -1,16 +1,3 @@
-/**
- * Search-cache and last-displayed behaviour of lib/weather-session-cache.
- *
- * These assertions used to run through lib/weather-search-cache, an
- * @deprecated shim that delegated here. The shim had no production importers
- * and knip 6.29 flagged its exports as dead, so the tests were repointed at the
- * real module and the shim removed. Coverage is unchanged — the search-cache
- * round-trip, unit-scoped keys, expiry and corrupted-JSON recovery are still
- * only asserted here, not in weather-session-cache.test.ts.
- *
- * Seeds localStorage directly (same technique as the referee suite).
- */
-
 import {
     weatherSessionCache,
     LAST_LOCATION_KEY,
@@ -111,6 +98,5 @@ describe('addSearch / getSearch', () => {
     it('recovers gracefully from corrupted JSON in localStorage', () => {
         localStorage.setItem(SEARCH_CACHE_KEY, 'not-json')
         expect(weatherSessionCache.getSearch('Boston', 'imperial')).toBeNull()
-        // Should not throw
     })
 })

@@ -177,7 +177,6 @@ describe('buildGuideSegments', () => {
   })
 
   it('matches across a hard-wrapped line break', () => {
-    // The anchor is one phrase in the source; markdown wrapping splits it.
     const wrapped = 'a cloud that crosses all\nthree at once, base to anvil.'
     const segments = buildGuideSegments(wrapped, [
       { id: 'x', insertAfter: 'crosses all three at once' },

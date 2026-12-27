@@ -4,7 +4,6 @@
  * Shared glossary entry card for metrics and meteorological concepts.
  */
 
-import React from 'react'
 import type { LucideIcon } from 'lucide-react'
 import { BarChart3, Lightbulb, Ruler } from 'lucide-react'
 import { cn } from '@/lib/utils'

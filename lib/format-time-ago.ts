@@ -1,10 +1,3 @@
-/**
- * Shared relative "time ago" formatter
- *
- * Consolidates the near-identical formatTimeAgo helpers previously
- * duplicated across earth-sciences, aviation, and space-weather UI.
- */
-
 export interface FormatTimeAgoOptions {
   /**
    * 'compact' (default) renders "5m ago" / "3h 24m ago" / "2d ago".
@@ -33,7 +26,6 @@ export function formatTimeAgo(
   if (!Number.isFinite(then)) return 'unknown';
 
   const diffMs = now - then;
-  if (diffMs < 0) return 'just now';
 
   const mins = Math.floor(diffMs / 60_000);
   if (mins < 1) return 'just now';

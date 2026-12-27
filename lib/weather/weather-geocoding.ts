@@ -1,19 +1,5 @@
-/**
- * Weather Geocoding Module
- *
- * Contains functions for:
- * - Location parsing and validation
- * - Geocoding (location to coordinates)
- * - Error message generation
- */
-
 import { getApiUrl, normalizeInput } from './weather-utils'
 import { isUsState } from '@/lib/us-states'
-import { normalizeCountryHint } from '@/lib/geocoding/country-hints'
-
-// ============================================================================
-// Types
-// ============================================================================
 
 export interface LocationQuery {
   query: string;
@@ -26,7 +12,6 @@ export interface LocationQuery {
 
 export interface GeocodingResponse {
   name: string;
-  local_names?: { [key: string]: string };
   lat: number;
   lon: number;
   country: string;
@@ -46,17 +31,9 @@ export interface GeocodedLocation {
   country?: string;
 }
 
-// ============================================================================
-// Location Parsing
-// ============================================================================
-
-/**
- * Parse location input into structured query
- */
 export const parseLocationInput = (input: string): LocationQuery => {
   const cleanInput = normalizeInput(input);
 
-  // Enhanced ZIP code patterns
   const usZipPattern = /^\d{5}(-\d{4})?$/;
   const ukPostcodePattern = /^[A-Z]{1,2}\d[A-Z\d]?\s?\d[A-Z]{2}$/i;
   const canadaPostalPattern = /^[A-Z]\d[A-Z]\s?\d[A-Z]\d$/i;
@@ -65,7 +42,6 @@ export const parseLocationInput = (input: string): LocationQuery => {
   // already matched above (US/UK/CA) contains a digit.
   const generalPostalPattern = /^(?=[A-Z0-9]*\d)[A-Z0-9]{3,10}$/i;
 
-  // Check for US ZIP code
   if (usZipPattern.test(cleanInput)) {
     return {
       query: cleanInput,
@@ -75,7 +51,6 @@ export const parseLocationInput = (input: string): LocationQuery => {
     };
   }
 
-  // Check for UK postcode
   if (ukPostcodePattern.test(cleanInput)) {
     return {
       query: cleanInput,
@@ -85,7 +60,6 @@ export const parseLocationInput = (input: string): LocationQuery => {
     };
   }
 
-  // Check for Canada postal code
   if (canadaPostalPattern.test(cleanInput)) {
     return {
       query: cleanInput,
@@ -95,7 +69,6 @@ export const parseLocationInput = (input: string): LocationQuery => {
     };
   }
 
-  // Check for other international postal codes
   if (generalPostalPattern.test(cleanInput) && cleanInput.length >= 3) {
     return {
       query: cleanInput,
@@ -104,7 +77,6 @@ export const parseLocationInput = (input: string): LocationQuery => {
     };
   }
 
-  // Parse comma-separated formats
   if (cleanInput.includes(',')) {
     const parts = cleanInput.split(',').map(part => part.trim()).filter(part => part.length > 0);
 
@@ -131,7 +103,6 @@ export const parseLocationInput = (input: string): LocationQuery => {
         };
       }
 
-      // Check if it's a US state (canonical list in lib/us-states)
       if (isUsState(regionOrCountry)) {
         return {
           query: cleanInput,
@@ -139,18 +110,6 @@ export const parseLocationInput = (input: string): LocationQuery => {
           city: cleanCity,
           state: regionOrCountry,
           country: 'US'
-        };
-      }
-
-      // Check if it's a known country
-      const isCountry = normalizeCountryHint(regionOrCountry) !== null;
-
-      if (isCountry) {
-        return {
-          query: cleanInput,
-          type: 'city_country',
-          city: cleanCity,
-          country: regionOrCountry
         };
       }
 
@@ -164,7 +123,6 @@ export const parseLocationInput = (input: string): LocationQuery => {
     }
   }
 
-  // Default: treat as city only
   const cleanCity = cleanInput.replace(/[^\w\s\-'.]/g, '').trim();
   return {
     query: cleanInput,
@@ -173,13 +131,6 @@ export const parseLocationInput = (input: string): LocationQuery => {
   };
 };
 
-// ============================================================================
-// Error Messages
-// ============================================================================
-
-/**
- * Generate helpful error messages based on location type
- */
 export const getLocationNotFoundError = (locationQuery: LocationQuery): string => {
   switch (locationQuery.type) {
     case 'zip':
@@ -195,19 +146,12 @@ export const getLocationNotFoundError = (locationQuery: LocationQuery): string =
   }
 };
 
-// ============================================================================
-// Geocoding
-// ============================================================================
-
 // The initial document hint and the client fetch must use the exact same URL.
 export function cityLookupPath(location: LocationQuery): string {
   const query = [location.city || location.query, location.state, location.country].filter(Boolean).join(',');
   return `/api/weather/geocoding?q=${encodeURIComponent(query)}&limit=1`;
 }
 
-/**
- * Geocode location query to coordinates
- */
 export const geocodeLocation = async (
   locationQuery: LocationQuery
 ): Promise<GeocodedLocation> => {
@@ -282,9 +226,6 @@ export const geocodeLocation = async (
   }
 };
 
-/**
- * Reverse geocode coordinates to location metadata
- */
 export const reverseGeocodeLocation = async (
   lat: number,
   lon: number

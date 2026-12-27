@@ -1,15 +1,4 @@
-/**
- * Environment Variable Validation
- * Validates required environment variables at startup
- */
-
 interface EnvConfig {
-  required: {
-    [key: string]: {
-      name: string;
-      description: string;
-    };
-  };
   optional: {
     [key: string]: {
       name: string;
@@ -19,7 +8,6 @@ interface EnvConfig {
 }
 
 const envConfig: EnvConfig = {
-  required: {},
   optional: {
     NEXT_PUBLIC_SUPABASE_URL: {
       name: 'NEXT_PUBLIC_SUPABASE_URL',
@@ -129,31 +117,13 @@ const envConfig: EnvConfig = {
   },
 };
 
-/**
- * Validate environment variables
- * Logs warnings for missing optional vars and errors for missing required vars
- */
 export function validateEnv(): void {
   if (typeof window !== 'undefined') {
-    // Client-side: only validate NEXT_PUBLIC_* vars
     return;
   }
 
-  const isPlaywright = process.env.PLAYWRIGHT_TEST_MODE === 'true';
-
-  const missingRequired: string[] = [];
   const missingOptional: string[] = [];
 
-  // Check required variables
-  for (const [key, config] of Object.entries(envConfig.required)) {
-    if (!process.env[key]) {
-      missingRequired.push(key);
-      console.error(`❌ Missing required environment variable: ${config.name}`);
-      console.error(`   Description: ${config.description}`);
-    }
-  }
-
-  // Check optional variables (log warnings)
   for (const [key, config] of Object.entries(envConfig.optional)) {
     if (!process.env[key]) {
       missingOptional.push(key);
@@ -162,15 +132,6 @@ export function validateEnv(): void {
     }
   }
 
-  // Throw error if required vars are missing (but not in test / Playwright environment)
-  if (missingRequired.length > 0 && process.env.NODE_ENV !== 'test' && !isPlaywright) {
-    throw new Error(
-      `Missing required environment variables: ${missingRequired.join(', ')}\n` +
-      'Please check your .env.local file or environment configuration.'
-    );
-  }
-
-  // Log summary
   if (missingOptional.length > 0) {
     console.info(
       `ℹ️  ${missingOptional.length} optional environment variable(s) not set. ` +

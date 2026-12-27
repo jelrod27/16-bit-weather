@@ -35,7 +35,6 @@ interface PrecipitationResponse {
   dataQuality: 'full' | 'partial';
 }
 
-// Convert mm to inches
 function mmToInches(mm: number): number {
   return Math.round((mm / 25.4) * 100) / 100;
 }
@@ -83,7 +82,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       const daily = forecast.daily;
       const hourly = forecast.hourly;
 
-      // Current precipitation rate
       const currentPrecipMm = current?.precipitation ?? 0;
       const currentTempF = current?.temperature_2m ?? 40;
       const isSnow = currentTempF <= 32;
@@ -91,7 +89,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       const currentRain = isSnow ? 0 : mmToInches(currentPrecipMm);
       const currentSnow = isSnow ? mmToInches(currentPrecipMm) : 0;
 
-      // Daily totals from Open-Meteo daily.precipitation_sum
       // With past_days=1, forecast_days=1: index 0 = yesterday, index 1 = today
       const yesterdayPrecipMm = daily?.precipitation_sum?.[0] ?? 0;
       const todayPrecipMm = daily?.precipitation_sum?.[1] ?? 0;
@@ -125,12 +122,10 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         const nowMs = now.getTime();
         const oneDayAgo = nowMs - 24 * 60 * 60 * 1000;
         for (let i = 0; i < hourly.time.length; i++) {
-          // Convert location-local timestamp to true UTC epoch
           const hourMs = new Date(hourly.time[i] + 'Z').getTime() - utcOffsetMs;
           if (hourMs >= oneDayAgo && hourMs <= nowMs) {
             const precipMm = hourly.precipitation[i];
             if (!Number.isFinite(precipMm)) continue;
-            // Per-hour snow classification using hourly temperature if available
             const hourTempF = hourly.temperature_2m?.[i];
             const hourIsSnow = hourTempF != null ? hourTempF <= 32 : currentTempF <= 32;
             if (hourIsSnow) {
@@ -151,7 +146,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       let snow24h: number;
 
       if (hourlyHasFullCoverage) {
-        // Primary path: true rolling 24h sum from hourly data
         rain24h = mmToInches(hourly24hPrecipMm);
         snow24h = mmToInches(hourlySnow24hMm);
       } else {

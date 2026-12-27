@@ -33,7 +33,6 @@ export default function NewsHero({ item, className }: NewsHeroProps): React.Reac
   const target = resolveNewsCardTarget(item);
   const activeWarning = isVerifiedActiveWarning(item);
 
-  // Calculate time ago
   const timeAgo = getTimeAgo(new Date(item.timestamp));
   const ariaLabel = `${item.title} from ${item.source}, ${timeAgo}. ${
     target?.external === false ? 'View in Warning Center' : 'Opens in new tab'
@@ -65,7 +64,6 @@ export default function NewsHero({ item, className }: NewsHeroProps): React.Reac
       <div className="flex flex-col lg:flex-row">
         <NewsVisual item={item} variant="hero" className="w-full lg:w-1/2 shrink-0" />
 
-        {/* Content */}
         <CardContent className="flex-1 p-6 lg:p-8 flex flex-col justify-between">
           <div>
             <div className="flex items-center gap-2 mb-4 flex-wrap">
@@ -134,9 +132,6 @@ export default function NewsHero({ item, className }: NewsHeroProps): React.Reac
   );
 }
 
-/**
- * Calculate time ago string
- */
 function getTimeAgo(date: Date): string {
   const now = new Date();
   const diffMs = now.getTime() - date.getTime();

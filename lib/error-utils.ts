@@ -62,14 +62,6 @@ export function captureError(
 }
 
 /**
- * True when an error is a fetch aborted by our own AbortController timeout
- * rather than a genuine failure. The abort reason surfaces as an AbortError
- * (a DOMException in some runtimes, an Error in others), so match on `name`
- * instead of `instanceof Error`. These are transient upstream-latency events,
- * not defects, and callers that already degrade gracefully should treat them
- * as noise rather than opening a Sentry issue.
- */
-/**
  * Record a transient upstream timeout as a Sentry breadcrumb (warning level)
  * instead of capturing it as an exception. Use for expected third-party
  * slowness that the caller already handles gracefully — it keeps the context
@@ -109,9 +101,6 @@ export function logRouteError(
   captureError(error, context, extra)
 }
 
-/**
- * Capture a database error with structured context
- */
 export function captureDbError(
   operation: string,
   error: { message?: string; code?: string; details?: string; hint?: string },

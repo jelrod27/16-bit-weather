@@ -1,7 +1,3 @@
-/**
- * Tests for Stargazer Location Display Features
- */
-
 import type { StargazerData } from '@/lib/stargazer/types';
 
 describe('StargazerData location type', () => {

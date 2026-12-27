@@ -1,26 +1,12 @@
 /**
  * @jest-environment node
  *
- * The space-weather group had no tests at all. One mocked SWPC adapter now
- * covers the shared series handler and both routes built on it.
- *
- * Runs in the node environment so the real NextResponse is exercised rather
- * than a hand-rolled stand-in for it.
- */
-
-/**
- * @jest-environment node
- *
- * The space-weather group had no tests at all. One mocked SWPC adapter now
- * covers the shared series handler and both routes built on it.
- *
  * Runs in the node environment so the real NextResponse is exercised rather
  * than a hand-rolled stand-in for it.
  */
 
 jest.mock('@/lib/services/swpc-proxy', () => ({
   fetchSwpcJson: jest.fn(),
-  fetchSwpc: jest.fn(),
 }));
 
 jest.mock('@/lib/error-utils', () => ({

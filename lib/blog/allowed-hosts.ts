@@ -40,7 +40,6 @@ export const ALLOWED_BLOG_LINK_HOSTS: ReadonlySet<string> = new Set([
   'arctic.noaa.gov',
   'galvestontx.gov',
   'earthquake.usgs.gov',
-  'www.spc.noaa.gov',
   'www.nhc.noaa.gov',
 
   // Aviation explainers and their source-coverage topic outline.

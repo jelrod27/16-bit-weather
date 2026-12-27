@@ -293,11 +293,6 @@ export const TOPICS: Record<TopicSlug, Topic> = {
   },
 };
 
-export interface TopicHistoryEntry {
-  slug: TopicSlug;
-  weeksSince: number;
-}
-
 const NEVER_USED_SCORE = 99;
 
 export interface SelectionResult {

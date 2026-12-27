@@ -1,10 +1,3 @@
-/**
- * 16-Bit Weather Platform - Theme Configuration
- * 
- * Defines all available themes including premium themes for registered users
- * Colors are defined in globals.css as CSS custom properties
- */
-
 export type ThemeType = 'clear-sky' | 'nord' | 'daybreak' | 'synthwave84' | 'dracula' | 'cyberpunk' | 'matrix';
 
 export interface ThemeDefinition {
@@ -15,7 +8,6 @@ export interface ThemeDefinition {
 }
 
 export const THEME_DEFINITIONS: Record<ThemeType, ThemeDefinition> = {
-  // Free themes
   'clear-sky': {
     name: 'clear-sky',
     displayName: 'Clear Sky',
@@ -34,7 +26,6 @@ export const THEME_DEFINITIONS: Record<ThemeType, ThemeDefinition> = {
     isPremium: false,
     description: 'Warm dawn light theme with a sunrise horizon'
   },
-  // Premium themes - only for registered users
   synthwave84: {
     name: 'synthwave84',
     displayName: 'Synthwave \'84 🌆',
@@ -65,10 +56,8 @@ export const THEME_DEFINITIONS: Record<ThemeType, ThemeDefinition> = {
 // fallback when a premium theme is dropped on logout. Must be a free theme.
 export const DEFAULT_THEME: ThemeType = 'clear-sky';
 
-// Get list of all theme names
 export const THEME_LIST = Object.keys(THEME_DEFINITIONS) as ThemeType[];
 
-// Get list of free themes
 export const FREE_THEMES = THEME_LIST.filter(
   theme => !THEME_DEFINITIONS[theme].isPremium
 );

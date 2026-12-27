@@ -15,11 +15,6 @@ import type { FeedSource } from './feedSources';
  * Report an unhealthy feed to Sentry so a dead source is visible within one
  * refresh cycle instead of silently emptying its category (see PRD §12 / G3 —
  * this is what the decommissioned NWS alerts feed lacked).
- *
- * Real fetch/HTTP/timeout failures emit a warning-level message (creates an
- * issue). A feed that fetched OK but parsed to zero items emits a breadcrumb
- * only — high-priority feeds like nws-alerts can legitimately be empty during
- * calm weather, so we avoid raising a noisy issue for that case.
  */
 export function reportFeedHealth(
   source: FeedSource,
@@ -43,9 +38,6 @@ export function reportFeedHealth(
   }
 }
 
-/**
- * Fetch and parse a single RSS/Atom feed
- */
 export interface FeedResult { items: RSSItem[]; health: NewsSourceHealth }
 
 interface StoredSource {

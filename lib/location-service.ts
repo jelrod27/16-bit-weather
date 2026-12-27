@@ -12,17 +12,6 @@
  * Report issues: https://github.com/jelrod27/Weather-application-/issues
  */
 
-/**
- * Location Detection Service
- *
- * This service provides comprehensive location detection capabilities with:
- * - Browser geolocation API with high accuracy
- * - IP-based location fallback detection
- * - Comprehensive error handling
- * - Permission management
- * - Reverse geocoding to get human-readable location names
- */
-
 import { toStateAbbr } from './us-states';
 
 export interface LocationData {
@@ -81,9 +70,6 @@ export class LocationService {
     return LocationService.instance;
   }
 
-  /**
-   * Check if geolocation is supported by the browser
-   */
   isGeolocationSupported(): boolean {
     return !!navigator.geolocation;
   }
@@ -125,9 +111,6 @@ export class LocationService {
     };
   }
 
-  /**
-   * Request user's current location using browser geolocation
-   */
   async getCurrentLocation(options?: {
     enableHighAccuracy?: boolean;
     timeout?: number;
@@ -142,7 +125,6 @@ export class LocationService {
       ...options
     };
 
-    // Return cached position if available and not expired
     if (defaultOptions.useCache && this.currentPosition &&
       Date.now() - this.lastRequestTime < this.CACHE_DURATION) {
       return this.currentPosition;
@@ -165,7 +147,6 @@ export class LocationService {
         );
       });
 
-      // Get human-readable location name
       const locationData = await this.reverseGeocode(
         position.coords.latitude,
         position.coords.longitude
@@ -439,9 +420,6 @@ export class LocationService {
     this.lastRequestTime = 0;
   }
 
-  /**
-   * Handle geolocation API errors
-   */
   private handleGeolocationError(error: GeolocationPositionError): LocationError {
     // NOTE: messages are lowercased where substring matching matters —
     // components/weather-search.tsx checks `error?.includes('location')`
@@ -478,9 +456,6 @@ export class LocationService {
     }
   }
 
-  /**
-   * Create standardized location error
-   */
   private createLocationError(
     code: LocationError['code'],
     message: string,
@@ -526,5 +501,4 @@ export class LocationService {
   }
 }
 
-// Export singleton instance
 export const locationService = LocationService.getInstance();

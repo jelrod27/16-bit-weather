@@ -1,8 +1,3 @@
-/**
- * 16-Bit Weather Platform - Weather Systems Layout
- * SEO metadata for weather systems educational content
- */
-
 import type { Metadata } from 'next'
 import { weatherSystemsDatabase } from '@/data/weather-systems'
 import { getEducationDetailHref, systemSlug } from '@/lib/education/entries'
@@ -15,7 +10,6 @@ const OG_IMAGE = `/api/og?title=Weather+Systems&subtitle=${SYSTEM_COUNT}+Storm+T
 const DESCRIPTION = `Guide to ${SYSTEM_COUNT} weather systems: cyclones, anticyclones, warm, cold and occluded fronts, jet streams, hurricanes and tornadoes, and the weather each brings.`
 
 export const metadata: Metadata = {
-  // The root layout's title template appends the brand.
   title: `Weather Systems: ${SYSTEM_COUNT} Storm Types Explained`,
   description: DESCRIPTION,
   keywords: 'weather systems, cyclones, anticyclones, cold front, warm front, hurricanes, tornadoes, storm types, atmospheric pressure, meteorology education, weather patterns, low pressure system, high pressure system',

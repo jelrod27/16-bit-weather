@@ -14,9 +14,6 @@
 
 "use client"
 
-// This implementation uses a simplified toast hook
-// For a full implementation, you might want to use a library like sonner or implement a full toast system
-
 import * as React from "react"
 
 import type {
@@ -36,7 +33,6 @@ type ToasterToast = ToastProps & {
 
 type ActionType = {
   ADD_TOAST: "ADD_TOAST"
-  UPDATE_TOAST: "UPDATE_TOAST"
   DISMISS_TOAST: "DISMISS_TOAST"
   REMOVE_TOAST: "REMOVE_TOAST"
 }
@@ -52,10 +48,6 @@ type Action =
   | {
       type: ActionType["ADD_TOAST"]
       toast: ToasterToast
-    }
-  | {
-      type: ActionType["UPDATE_TOAST"]
-      toast: Partial<ToasterToast>
     }
   | {
       type: ActionType["DISMISS_TOAST"]
@@ -96,19 +88,9 @@ export const reducer = (state: State, action: Action): State => {
         toasts: [action.toast, ...state.toasts].slice(0, TOAST_LIMIT),
       }
 
-    case "UPDATE_TOAST":
-      return {
-        ...state,
-        toasts: state.toasts.map((t) =>
-          t.id === action.toast.id ? { ...t, ...action.toast } : t
-        ),
-      }
-
     case "DISMISS_TOAST": {
       const { toastId } = action
 
-      // ! Side effects ! - This could be extracted into a dismissToast() action,
-      // but I'll keep it here for simplicity
       if (toastId) {
         addToRemoveQueue(toastId)
       } else {
@@ -159,11 +141,6 @@ type Toast = Omit<ToasterToast, "id">
 function toast({ ...props }: Toast) {
   const id = genId()
 
-  const update = (props: ToasterToast) =>
-    dispatch({
-      type: "UPDATE_TOAST",
-      toast: { ...props, id },
-    })
   const dismiss = () => dispatch({ type: "DISMISS_TOAST", toastId: id })
 
   dispatch({
@@ -181,7 +158,6 @@ function toast({ ...props }: Toast) {
   return {
     id: id,
     dismiss,
-    update,
   }
 }
 

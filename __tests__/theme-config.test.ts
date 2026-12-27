@@ -1,7 +1,3 @@
-/**
- * Unit tests for theme configuration
- */
-
 import {
   DEFAULT_THEME,
   THEME_DEFINITIONS,

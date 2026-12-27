@@ -32,11 +32,9 @@ describe('updateProfile nil UUID returns mock success (E2E compatibility)', () =
 
     const result = await updateProfile(NULL_UUID, { username: 'testuser' });
 
-    // Should return a mock profile (truthy), not null
     expect(result).toBeTruthy();
     expect(result!.id).toBe(NULL_UUID);
     expect(result!.username).toBe('testuser');
-    // Must not hit the database
     expect(mockUpdate).not.toHaveBeenCalled();
   });
 });

@@ -1,12 +1,5 @@
 'use client'
 
-/**
- * Enhanced Theme Selector with Freemium Strategy
- * - Free themes for everyone
- * - Premium themes with preview for non-registered users
- * - Upgrade prompts and CTAs
- */
-
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
@@ -69,7 +62,6 @@ function ThemeCard({
       )}
       onClick={() => onSelect(theme.id)}
     >
-      {/* Theme Preview Background */}
       <div 
         className="absolute inset-0 opacity-20"
         style={{
@@ -78,7 +70,6 @@ function ThemeCard({
       />
 
       <CardContent className="p-4 relative z-10">
-        {/* Header with badges */}
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
             {getCategoryIcon()}
@@ -109,7 +100,6 @@ function ThemeCard({
           </div>
         </div>
 
-        {/* Color Preview */}
         <div className="flex gap-1 mb-3 h-6">
           <div
             className="flex-1 rounded-sm border-0"
@@ -125,12 +115,10 @@ function ThemeCard({
           />
         </div>
 
-        {/* Description */}
         <p className="text-xs text-muted-foreground mb-3 line-clamp-2">
           {theme.description}
         </p>
 
-        {/* Action Buttons */}
         <div className="space-y-2">
           {isActive && (
             <Badge variant="default" className="w-full justify-center py-1">
@@ -207,7 +195,6 @@ export function ThemeSelectorEnhanced() {
 
   return (
     <div className="space-y-8">
-      {/* Header */}
       <div className="text-center space-y-2">
         <h2 className="text-2xl font-bold font-mono uppercase tracking-wider">
           Choose Your Style
@@ -220,7 +207,6 @@ export function ThemeSelectorEnhanced() {
         </p>
       </div>
 
-      {/* Preview Status */}
       {isPreviewActive && (
         <div className="bg-gradient-to-r from-orange-100 to-pink-100 dark:from-orange-900/20 dark:to-pink-900/20 p-4 rounded-lg border-0">
           <div className="flex items-center justify-between">
@@ -247,7 +233,6 @@ export function ThemeSelectorEnhanced() {
         </div>
       )}
 
-      {/* Free Themes */}
       <div>
         <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
           <span className="text-green-600">🆓</span>
@@ -266,7 +251,6 @@ export function ThemeSelectorEnhanced() {
         </div>
       </div>
 
-      {/* Premium Themes */}
       <div>
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-semibold flex items-center gap-2">
@@ -308,7 +292,6 @@ export function ThemeSelectorEnhanced() {
         </div>
       </div>
 
-      {/* CTA Section */}
       {!user && (
         <div className="bg-gradient-to-r from-purple-600 to-pink-600 text-white p-6 rounded-lg text-center">
           <Crown className="w-12 h-12 mx-auto mb-4" />

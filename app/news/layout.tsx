@@ -1,8 +1,3 @@
-/**
- * 16-Bit Weather Platform - News Page Layout
- * SEO metadata for weather news aggregation
- */
-
 import type { Metadata } from 'next'
 import { safeJsonLd } from '@/lib/utils'
 
@@ -20,7 +15,6 @@ const newsJsonLd = {
 }
 
 export const metadata: Metadata = {
-  // The root layout's title template appends the brand.
   title: 'Weather News: Quakes, Volcanoes & Climate',
   description: 'Live weather news from USGS, NASA and NOAA: earthquakes, volcanic activity, severe weather, space weather and climate updates in one retro terminal feed.',
   keywords: 'weather news, earthquake news, volcano updates, severe weather alerts, climate news, NOAA updates, NASA weather, space weather, natural disasters, weather alerts',

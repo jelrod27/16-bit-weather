@@ -96,7 +96,6 @@ export default function UpdatePasswordPage() {
   return (
     <div className="min-h-screen flex items-center justify-center px-4">
       <div className={`w-full max-w-md p-8 border-4 ${themeClasses.background} ${themeClasses.borderColor} ${themeClasses.glow}`}>
-        {/* Header */}
         <div className="text-center mb-8">
           <div className="mb-4"><AuthHomeLink onNavigate={() => { leaving.current = true }} /></div>
           <h1 className={`text-2xl font-bold uppercase tracking-wider font-mono mb-2 ${themeClasses.text}`}>
@@ -107,7 +106,6 @@ export default function UpdatePasswordPage() {
           </p>
         </div>
 
-        {/* Error/Success Messages */}
         {error && (
           <div className="p-3 mb-4 border-2 border-red-500 bg-red-100 text-red-700 text-sm font-mono" data-testid="update-password-error">
             {error}
@@ -184,7 +182,6 @@ export default function UpdatePasswordPage() {
           </form>
         )}
 
-        {/* Back to Login */}
         <div className="mt-6 text-center">
           <Link
             prefetch={false}

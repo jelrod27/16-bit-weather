@@ -49,7 +49,6 @@ interface FlareApiResponse {
   error?: string;
 }
 
-// Color mapping by class letter
 function getClassColors(classLetter: string): { text: string; bg: string; border: string } {
   switch (classLetter) {
     case 'X':
@@ -158,7 +157,6 @@ export default function SolarFlareTimeline({ className }: SolarFlareTimelineProp
       </CardHeader>
 
       <CardContent className="p-4">
-        {/* Loading skeleton */}
         {isLoading && (
           <div className="space-y-3">
             {Array.from({ length: 5 }).map((_, i) => (
@@ -170,7 +168,6 @@ export default function SolarFlareTimeline({ className }: SolarFlareTimelineProp
           </div>
         )}
 
-        {/* Error state */}
         {!isLoading && error && (
           <div role="alert" className={cn('text-center font-mono text-sm py-6', themeClasses.text, 'opacity-70')}>
             {error}
@@ -178,14 +175,12 @@ export default function SolarFlareTimeline({ className }: SolarFlareTimelineProp
           </div>
         )}
 
-        {/* Empty state */}
         {!isLoading && !error && events.length === 0 && (
           <div className={cn('text-center font-mono text-sm py-6', themeClasses.text, 'opacity-70')}>
             No cataloged flares in the last 7 days
           </div>
         )}
 
-        {/* Flare list */}
         {!isLoading && events.length > 0 && (
           <div className="max-h-[400px] overflow-y-auto space-y-1 pr-1" data-testid="flare-list">
             {events.map((event) => {
@@ -200,7 +195,6 @@ export default function SolarFlareTimeline({ className }: SolarFlareTimelineProp
                     'font-mono text-xs'
                   )}
                 >
-                  {/* Class badge */}
                   <span
                     className={cn(
                       'inline-flex items-center justify-center min-w-[56px] px-2 py-1 rounded border font-bold text-sm',
@@ -212,7 +206,6 @@ export default function SolarFlareTimeline({ className }: SolarFlareTimelineProp
                     {event.classification}
                   </span>
 
-                  {/* Time and date */}
                   <div className="flex-1 flex items-center justify-between gap-2">
                     <span className={cn(themeClasses.text)}>
                       {formatLocalTime(event.peakTime)}
@@ -227,7 +220,6 @@ export default function SolarFlareTimeline({ className }: SolarFlareTimelineProp
           </div>
         )}
 
-        {/* Summary bar */}
         {!isLoading && summary && summary.total > 0 && (
           <div className={cn(
             'flex items-center justify-between mt-4 pt-3 border-t border-gray-700 font-mono text-xs',

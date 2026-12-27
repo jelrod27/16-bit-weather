@@ -26,7 +26,6 @@ import { cloudSlug, FEATURED_DETAIL_SLUGS, getEducationDetailHref } from "@/lib/
 import { themeTokens } from '@/lib/theme-tokens'
 import { cn } from '@/lib/utils'
 
-// Shadcn UI components
 import { Card, CardHeader, CardContent, CardTitle, CardDescription } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -41,14 +40,11 @@ export default function CloudTypesPage() {
 
   const themeClasses = themeTokens.card
 
-  // Filter clouds by category or cloudType
   const filteredClouds = (() => {
     if (selectedCategory === 'all') return cloudDatabase
-    // Altitude-based categories
     if (['high', 'mid', 'low', 'vertical', 'rare'].includes(selectedCategory)) {
       return cloudDatabase.filter(cloud => cloud.category === selectedCategory)
     }
-    // Cloud type classifications
     return cloudDatabase.filter(cloud => cloud.cloudType === selectedCategory)
   })()
 
@@ -94,7 +90,6 @@ export default function CloudTypesPage() {
         />
         <EducationBackLink />
 
-        {/* Header */}
         <div className="mb-6">
           <SectionTitle scene="clouds">
             <h1>16-Bit Cloud Atlas</h1>
@@ -103,7 +98,6 @@ export default function CloudTypesPage() {
             Comprehensive meteorological database - {cloudDatabase.length} cloud types loaded
           </p>
 
-          {/* Stats Display */}
           <Card className="inline-block container-nested">
             <CardContent className="p-4">
               <div className={`text-xs font-mono mb-2 font-bold ${themeClasses.accentText}`}>BY ALTITUDE</div>
@@ -156,7 +150,6 @@ export default function CloudTypesPage() {
           </Card>
         </div>
 
-        {/* Category Filter using Tabs */}
         <Tabs defaultValue="all" value={selectedCategory} onValueChange={setSelectedCategory} className="mb-8">
           <TabsList className="flex flex-wrap justify-center gap-2 h-auto bg-transparent">
             <TabsTrigger
@@ -167,7 +160,6 @@ export default function CloudTypesPage() {
               ALL
             </TabsTrigger>
 
-            {/* Divider label for altitude filters */}
             <span className={`px-2 py-2 text-xs font-mono ${themeClasses.mutedText} self-center`}>|</span>
 
             {(['high', 'mid', 'low', 'vertical', 'rare'] as const).map((category) => (
@@ -188,7 +180,6 @@ export default function CloudTypesPage() {
               </TabsTrigger>
             ))}
 
-            {/* Divider label for classification filters */}
             <span className={`px-2 py-2 text-xs font-mono ${themeClasses.mutedText} self-center`}>|</span>
 
             {(['genus', 'species', 'variety', 'feature', 'special'] as const).map((cloudType) => (
@@ -207,11 +198,9 @@ export default function CloudTypesPage() {
           </TabsList>
         </Tabs>
 
-        {/* Cloud Grid */}
         <div id="cloud-results" role="tabpanel" aria-label="Filtered clouds" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-7xl mx-auto mb-12">
           {filteredClouds.map((cloud) => (
             <React.Fragment key={cloud.id}>
-              {/* Cloud Card */}
               <Card
                 className={cn('transition-all duration-300 container-primary', expandedCloudId === cloud.id && themeClasses.glow)}
               >
@@ -249,14 +238,12 @@ export default function CloudTypesPage() {
                     </div>
                   </div>
 
-                  {/* 16-bit Description */}
                   <div className="mt-3 p-2 card-inner rounded bg-opacity-50">
                     <p className={`font-mono text-xs italic ${themeClasses.text}`}>
                       &ldquo;{cloud.description16bit}&rdquo;
                     </p>
                   </div>
 
-                  {/* Expand/Collapse Indicator */}
                   <button
                     id={`cloud-trigger-${cloud.id}`}
                     type="button"
@@ -274,7 +261,6 @@ export default function CloudTypesPage() {
                 </CardContent>
               </Card>
 
-              {/* Expanded Details */}
               {expandedCloudId === cloud.id && (
                 <Card id={`cloud-details-${cloud.id}`} role="region" aria-label={`${cloud.name} details`} className={cn('col-span-full mt-6 container-primary', themeClasses.glow)}>
                   <CardHeader>
@@ -287,7 +273,6 @@ export default function CloudTypesPage() {
                   </CardHeader>
                   <CardContent>
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                      {/* Technical Specifications */}
                       <div>
                         <h4 className={`text-lg font-bold mb-4 font-mono ${themeClasses.accentText} border-b pb-2 border-subtle`}>
                           TECHNICAL SPECIFICATIONS
@@ -348,7 +333,6 @@ export default function CloudTypesPage() {
                         </div>
                       </div>
 
-                      {/* Visual & Formation Info */}
                       <div>
                         <h4 className={`text-lg font-bold mb-4 font-mono ${themeClasses.accentText} border-b pb-2 border-subtle`}>
                           VISUAL & FORMATION
@@ -371,7 +355,6 @@ export default function CloudTypesPage() {
                         </div>
                       </div>
 
-                      {/* Weather Impact & Facts */}
                       <div>
                         <h4 className={`text-lg font-bold mb-4 font-mono ${themeClasses.accentText} border-b pb-2 border-subtle`}>
                           WEATHER IMPACT & DATA
@@ -409,7 +392,6 @@ export default function CloudTypesPage() {
                       </div>
                     </div>
 
-                    {/* Close Button */}
                     <div className="mt-8 flex flex-wrap justify-center gap-4">
                       {FEATURED_DETAIL_SLUGS.cloud.includes(cloudSlug(cloud)) && (
                         <Link
@@ -437,7 +419,6 @@ export default function CloudTypesPage() {
           ))}
         </div>
 
-        {/* Educational Section */}
         <Card className="mt-16 max-w-6xl mx-auto container-primary">
           <CardHeader>
             <CardTitle className={`text-2xl font-mono uppercase tracking-wider text-center ${themeClasses.accentText}`}>

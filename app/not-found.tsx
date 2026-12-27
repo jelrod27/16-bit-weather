@@ -20,8 +20,6 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 }
 
-// export const runtime = 'nodejs';
-
 export default function NotFound() {
   return (
     <div className="min-h-screen bg-background p-4 flex items-center justify-center">

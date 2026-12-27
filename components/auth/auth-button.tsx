@@ -11,14 +11,12 @@ export default function AuthButton() {
   const { user, profile, isInitialized, signOut } = useAuth()
   const [isDropdownOpen, setIsDropdownOpen] = useState(false)
 
-  // Handle click to toggle dropdown
   const handleButtonClick = (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
     setIsDropdownOpen(!isDropdownOpen)
   }
 
-  // Handle click outside to close dropdown
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       const target = event.target as HTMLElement
@@ -33,7 +31,6 @@ export default function AuthButton() {
     }
   }, [isDropdownOpen])
 
-  // Show loading spinner only when not initialized
   if (!isInitialized) {
     return (
       <Button variant="outline" size="sm" disabled aria-label="Loading account" className="min-w-[80px]">
@@ -71,7 +68,6 @@ export default function AuthButton() {
         <ChevronDown className={`w-3 h-3 ml-1 transition-transform duration-200 ${isDropdownOpen ? 'rotate-180' : ''}`} />
       </Button>
 
-      {/* User Dropdown Menu */}
       {isDropdownOpen && (
         <div className="absolute top-full right-0 mt-1 w-44 rounded-md border bg-popover text-popover-foreground shadow-md z-50">
           <Link

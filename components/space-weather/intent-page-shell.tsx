@@ -13,13 +13,6 @@ const BASE_URL = 'https://www.16bitweather.co'
 
 /**
  * Metadata for an intent page, from the registry entry alone.
- *
- * The four pages carried a hand-maintained copy of this block each — the same
- * canonical, openGraph and twitter fields, differing only in the OG image
- * wording. That is precisely the drift the registry exists to prevent, and
- * metadata is the part of these pages that the whole exercise is about: a
- * canonical or a title that silently diverges on one page is a ranking bug
- * nothing in CI would catch.
  */
 export function buildIntentMetadata(
   intent: SpaceWeatherIntent,

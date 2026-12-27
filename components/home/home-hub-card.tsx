@@ -15,7 +15,6 @@ export interface HomeHubCardProps {
   detail?: string;
   href: string;
   accentColor?: string;
-  loading?: boolean;
   className?: string;
 }
 
@@ -26,7 +25,6 @@ export default function HomeHubCard({
   detail,
   href,
   accentColor = 'hsl(var(--primary))',
-  loading = false,
   className,
 }: HomeHubCardProps) {
   const external = isExternalHubHref(href);
@@ -46,9 +44,7 @@ export default function HomeHubCard({
           <span>{title}</span>
           {detail && <span className="update-detail">{detail}</span>}
         </div>
-        {loading ? <div className="mt-1 h-4 w-3/4 bg-muted motion-safe:animate-pulse" aria-hidden /> : (
-          <p className="mt-0.5 text-sm font-semibold text-foreground group-hover:text-primary sm:text-base">{value}</p>
-        )}
+        <p className="mt-0.5 text-sm font-semibold text-foreground group-hover:text-primary sm:text-base">{value}</p>
       </div>
       {external ? <ArrowUpRight size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden />}
     </>

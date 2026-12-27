@@ -33,8 +33,6 @@ interface CityAutocompleteProps {
 export default function CityAutocomplete({
   query,
   onSelect,
-  onQueryChange: _onQueryChange,
-  theme: _theme = 'nord',
   isVisible,
   onVisibilityChange
 }: CityAutocompleteProps) {
@@ -43,7 +41,6 @@ export default function CityAutocomplete({
   const router = useRouter();
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Theme-aware classes using CSS variables
   const themeClasses = {
     dropdown: "bg-popover border-primary text-popover-foreground",
     item: "hover:bg-accent hover:text-accent-foreground",
@@ -53,7 +50,6 @@ export default function CityAutocomplete({
     pageIndicator: "text-primary"
   };
 
-  // Update suggestions when query changes
   useEffect(() => {
     if (query.length >= 2) {
       const results = searchCities(query, 4);
@@ -67,30 +63,22 @@ export default function CityAutocomplete({
     }
   }, [query, onVisibilityChange]);
 
-  // Handle city selection
   const handleCitySelect = useCallback((city: CityData) => {
     if (city.hasPage && city.pageSlug) {
-      // Navigate to dedicated page
       router.push(`/weather/${city.pageSlug}`);
     } else {
-      // Use search term for weather API
       onSelect(city);
     }
     onVisibilityChange(false);
     setSelectedIndex(-1);
   }, [router, onSelect, onVisibilityChange]);
 
-  // Handle keyboard navigation - only for autocomplete-specific keys
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Only handle keys when autocomplete is visible and has suggestions
       if (!isVisible || suggestions.length === 0) return;
 
-      // Only prevent default for navigation keys we specifically handle
-      // Let all other keys (including backspace, delete, typing) pass through naturally
       switch (e.key) {
         case 'ArrowDown':
-          // Only prevent default if we're actually in the search input
           const activeElement = document.activeElement as HTMLInputElement;
           if (activeElement && (activeElement.type === 'text' || activeElement.tagName === 'INPUT')) {
             e.preventDefault();
@@ -100,7 +88,6 @@ export default function CityAutocomplete({
           }
           break;
         case 'ArrowUp':
-          // Only prevent default if we're actually in the search input
           const activeElementUp = document.activeElement as HTMLInputElement;
           if (activeElementUp && (activeElementUp.type === 'text' || activeElementUp.tagName === 'INPUT')) {
             e.preventDefault();
@@ -108,7 +95,6 @@ export default function CityAutocomplete({
           }
           break;
         case 'Enter':
-          // Only handle Enter if we have a selected item and we're in the search input
           const activeElementEnter = document.activeElement as HTMLInputElement;
           if (activeElementEnter && (activeElementEnter.type === 'text' || activeElementEnter.tagName === 'INPUT') &&
               selectedIndex >= 0 && selectedIndex < suggestions.length) {
@@ -117,14 +103,9 @@ export default function CityAutocomplete({
           }
           break;
         case 'Escape':
-          // Always handle Escape to close autocomplete
           e.preventDefault();
           onVisibilityChange(false);
           setSelectedIndex(-1);
-          break;
-        // Explicitly DO NOT handle any other keys - let them pass through to the input
-        default:
-          // Do nothing - let the browser handle all other keys naturally
           break;
       }
     };
@@ -133,7 +114,6 @@ export default function CityAutocomplete({
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [isVisible, suggestions, selectedIndex, onVisibilityChange, handleCitySelect]);
 
-  // Handle click outside to close
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
@@ -185,7 +165,6 @@ export default function CityAutocomplete({
             </div>
           </div>
 
-          {/* Page indicator */}
           {city.hasPage && (
             <div className={cn(
               "ml-2 text-xs font-bold flex-shrink-0",
@@ -197,7 +176,6 @@ export default function CityAutocomplete({
         </div>
       ))}
 
-      {/* Footer hint */}
       <div className={cn(
         "px-4 py-2 text-xs opacity-60 border-t border-border/20",
         "text-center",

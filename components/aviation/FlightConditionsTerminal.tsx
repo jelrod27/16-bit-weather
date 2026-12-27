@@ -18,7 +18,6 @@ import type { AviationAlert } from './AlertTicker';
 import AlertTicker from './AlertTicker';
 import dynamic from 'next/dynamic';
 
-// Lazy load TurbulenceMap to optimize performance
 const TurbulenceMap = dynamic(() => import('./TurbulenceMap'), {
   loading: () => (
     <div className="h-[350px] flex items-center justify-center bg-card border-2 border-dashed border-border rounded">
@@ -30,7 +29,6 @@ const TurbulenceMap = dynamic(() => import('./TurbulenceMap'), {
   ssr: false
 });
 
-// Lazy load FlightRouteLookup
 const FlightRouteLookup = dynamic(() => import('./FlightRouteLookup'), {
   loading: () => (
     <div className="h-[200px] flex items-center justify-center bg-card border-2 border-dashed border-border rounded">
@@ -62,7 +60,6 @@ function formatAlertsAge(fetchedAt: number | null | undefined, now: number): str
 export default function FlightConditionsTerminal({ alerts, isLoading = false, alertsFetchedAt = null }: FlightConditionsTerminalProps) {
   const themeClasses = themeTokens.weather;
   const [currentTime, setCurrentTime] = useState<Date | null>(null);
-  // PRD Section 14.1: Map visible by default, alerts expanded by default
   const [expandedSection, setExpandedSection] = useState<string | null>('turbulence');
 
   // Initialize time on client only to avoid hydration mismatch
@@ -84,7 +81,6 @@ export default function FlightConditionsTerminal({ alerts, isLoading = false, al
     return date.toLocaleTimeString('en-US', { hour12: false });
   };
 
-  // Calculate alert statistics
   const alertStats = {
     total: alerts.length,
     sigmet: alerts.filter(a => a.type === 'SIGMET').length,
@@ -98,7 +94,6 @@ export default function FlightConditionsTerminal({ alerts, isLoading = false, al
 
   return (
     <div className={cn('space-y-4', themeClasses.background)}>
-      {/* Terminal Header */}
       <Card className={cn('container-primary', themeClasses.background)}>
         <CardHeader className={'border-b border-subtle py-3'}>
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
@@ -121,7 +116,6 @@ export default function FlightConditionsTerminal({ alerts, isLoading = false, al
           </div>
         </CardHeader>
 
-        {/* Status Bar */}
         <CardContent className="py-3">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div className={'text-center p-2 container-nested'}>
@@ -200,7 +194,6 @@ export default function FlightConditionsTerminal({ alerts, isLoading = false, al
         )}
       </Card>
 
-      {/* Flight Route Lookup - Search turbulence along flight paths */}
       <Card className={cn('container-primary', themeClasses.background)}>
         <button
           onClick={() => toggleSection('route')}
@@ -308,7 +301,6 @@ export default function FlightConditionsTerminal({ alerts, isLoading = false, al
         </button>
         {expandedSection === 'info' && (
           <CardContent className="p-4 space-y-4" id="aviation-info-panel">
-            {/* Data Sources */}
             <div>
               <div className={cn('text-xs font-mono font-bold mb-2 flex items-center gap-2', themeClasses.headerText)}>
                 <Radio
@@ -332,7 +324,6 @@ export default function FlightConditionsTerminal({ alerts, isLoading = false, al
               </div>
             </div>
 
-            {/* Turbulence Guide */}
             <div className={cn('pt-4 border-t', themeClasses.borderColor)}>
               <div className={cn('text-xs font-mono font-bold mb-2 flex items-center gap-2', themeClasses.headerText)}>
                 <Wind
@@ -400,7 +391,6 @@ export default function FlightConditionsTerminal({ alerts, isLoading = false, al
         )}
       </Card>
 
-      {/* Footer */}
       <div className={cn(
         'text-center text-xs font-mono py-3 border-t-2',
         themeClasses.borderColor,

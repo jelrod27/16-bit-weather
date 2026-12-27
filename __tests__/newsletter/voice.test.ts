@@ -62,7 +62,6 @@ The pattern relaxes by Wednesday as a Pacific ridge rebuilds.
 
   it('does NOT flag mid-sentence "now" or "meanwhile"', () => {
     const draft = `The pressure is now falling rapidly. Meanwhile is a word but also a moment.`;
-    // The pattern requires paragraph-start position. Mid-sentence "now" should pass.
     const violations = sweepVoice(draft).filter(
       (v) => v.label === 'paragraph starts with filler transition',
     );

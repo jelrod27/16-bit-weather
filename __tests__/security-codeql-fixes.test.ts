@@ -1,8 +1,3 @@
-/**
- * Security tests for CodeQL alert fixes
- * Covers: Log injection sanitization (Alerts #7-13)
- */
-
 describe('Log injection sanitization (Alerts #7-13)', () => {
   it('should strip newlines from logged values to prevent log forging', () => {
     const { sanitizeLogValue } = require('@/lib/sanitize-log');

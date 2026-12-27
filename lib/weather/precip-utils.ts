@@ -1,10 +1,3 @@
-/**
- * Precipitation severity helper for 7-day forecast tiles.
- *
- * Uses a symmetric top strip + faint wash (same pattern as AQI panels on
- * daybreak) so wet days stand out without a lopsided left border.
- */
-
 export type PrecipTier = 'none' | 'light' | 'moderate' | 'heavy'
 
 export interface PrecipSeverity {

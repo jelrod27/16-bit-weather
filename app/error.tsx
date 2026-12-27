@@ -17,7 +17,6 @@
 import { HomeLink } from '@/components/home-link'
 
 export default function Error({
-  error: _error,
   reset,
 }: {
   error: Error & { digest?: string }

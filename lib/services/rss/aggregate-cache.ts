@@ -39,9 +39,6 @@ export function cacheControlForCategories(_categories?: FeedCategory[]): string 
   return 'no-store';
 }
 
-/**
- * Main aggregation function
- */
 interface AggregateOptions {
   categories?: FeedCategory[];
   maxItems?: number;
@@ -49,15 +46,12 @@ interface AggregateOptions {
 }
 
 async function collectFeedItems(categories: FeedCategory[] | undefined, maxAge: number) {
-  // Filter feeds by category if specified
   const feeds = categories
     ? FEED_SOURCES.filter(f => f.enabled && categories.includes(f.category))
     : FEED_SOURCES.filter(f => f.enabled);
 
-  // Fetch all feeds in parallel
   const results = await Promise.all(feeds.map(fetchFeed));
 
-  // Collect items and errors
   let allItems: RSSItem[] = [];
   const bySource: Record<string, number> = {};
   const sources: NewsSourceHealth[] = [];
@@ -76,10 +70,8 @@ async function collectFeedItems(categories: FeedCategory[] | undefined, maxAge: 
     (item) => item.sourceId === 'usgs-volcanoes' || item.sourceId === 'nws-alerts' || item.timestamp.getTime() >= cutoff
   );
 
-  // Deduplicate
   allItems = deduplicateItems(allItems);
 
-  // Sort by priority then timestamp
   allItems.sort((a, b) => {
     const pDiff = PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority];
     if (pDiff !== 0) return pDiff;
@@ -137,7 +129,6 @@ export async function aggregateFeeds(options: AggregateOptions = {}): Promise<Ag
   const happeningNow = selectHappeningNow(allItems);
   const featured = selectFeaturedItem(allItems, happeningNow);
 
-  // Calculate stats by category
   const byCategory: Record<FeedCategory, number> = {
     earthquakes: 0,
     volcanoes: 0,
@@ -172,16 +163,10 @@ export async function aggregateFeeds(options: AggregateOptions = {}): Promise<Ag
   return result;
 }
 
-/**
- * Clear the cache
- */
 export function clearCache(): void {
   clearFeedSnapshots();
 }
 
-/**
- * Get category configuration
- */
 export function getCategoryConfig() {
   return CATEGORY_CONFIG;
 }

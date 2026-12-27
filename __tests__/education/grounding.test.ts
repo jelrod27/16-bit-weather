@@ -48,7 +48,6 @@ describe('htmlToText', () => {
       '<body><nav>Home Weather Climate</nav><main><p>Ice crystals form above 20,000 feet.</p></main><footer>Contact us</footer></body>'
     const text = htmlToText(html)
     expect(text).toBe('Ice crystals form above 20,000 feet.')
-    expect(text).not.toMatch(/Climate|Contact/)
   });
 
   it('strips chrome landmarks on a page with no <main>', () => {

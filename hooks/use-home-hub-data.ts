@@ -48,11 +48,7 @@ export interface HomeHubData {
     loading: boolean;
     title: string | null;
     category: RSSItem['category'] | null;
-    description: string | null;
-    priority: RSSItem['priority'] | null;
     url: string | null;
-    id: string | null;
-    lastUpdated: Date | null;
     lastUpdatedLabel: string | null;
   };
   loading: boolean;
@@ -310,11 +306,7 @@ export function useHomeHubData(userLocation?: HubUserLocation | null): HomeHubDa
       loading: headlineLoading,
       title: headlineItem?.title ?? null,
       category: headlineItem?.category ?? null,
-      description: headlineItem?.description ?? null,
-      priority: headlineItem?.priority ?? null,
       url: headlineItem?.url ?? null,
-      id: headlineItem?.id ?? null,
-      lastUpdated,
       lastUpdatedLabel: lastUpdated ? formatUpdatedAgo(lastUpdated) : null,
     },
   };

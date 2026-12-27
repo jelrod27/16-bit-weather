@@ -80,16 +80,12 @@ const xmlParser = new XMLParser({
   trimValues: true,
 });
 
-// Minimal structural types for the parsed feed tree (avoids `any`).
 type XmlValue = string | number | boolean | null | undefined | XmlNode | XmlNode[];
 interface XmlNode {
   [key: string]: XmlValue;
   '#text'?: string;
 }
 
-/**
- * Simple hash function for generating unique IDs
- */
 function simpleHash(str: string): string {
   let hash = 0;
   for (let i = 0; i < str.length; i++) {
@@ -97,7 +93,6 @@ function simpleHash(str: string): string {
     hash = ((hash << 5) - hash) + char;
     hash = hash & hash; // Convert to 32bit integer
   }
-  // Convert to base36 and ensure positive
   return Math.abs(hash).toString(36);
 }
 
@@ -184,7 +179,6 @@ function nwsAlertReadableUrl(entry: XmlNode, fallbackUrl: string | undefined): s
 // point at a YouTube embed (medium="video"); shoved into <img> the browser
 // blocks it (ERR_BLOCKED_BY_ORB) and the card flashes a broken image.
 const NON_IMAGE_HOSTS = ['youtube.com/embed', 'youtu.be', 'player.vimeo.com'];
-// Extensions that are definitely not still images.
 const NON_IMAGE_EXT = /\.(mp4|webm|mov|m4v|avi|mkv|mp3|m4a|wav|pdf|html?)(?:[?#]|$)/i;
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|avif|bmp|svg)(?:[?#]|$)/i;
 

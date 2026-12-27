@@ -20,7 +20,6 @@ import { themeTokens } from '@/lib/theme-tokens';
 import { resolveRouteAirport } from '@/lib/aviation/route-airport';
 import { fetchWithTimeout } from '@/lib/fetch-with-timeout';
 
-// Lazy load FlightNumberInput for performance
 const FlightNumberInput = dynamic(() => import('./FlightNumberInput'), {
   loading: () => (
     <div className="h-[60px] flex items-center justify-center bg-card border-2 border-dashed border-border rounded">
@@ -32,7 +31,6 @@ const FlightNumberInput = dynamic(() => import('./FlightNumberInput'), {
   ssr: false
 });
 
-// Flight data from lookup API
 export interface FlightData {
   flightNumber: string;
   airline: {
@@ -61,7 +59,6 @@ export interface FlightData {
   mock?: boolean;
 }
 
-// PIREP data for route display
 interface RoutePIREP {
   id: string;
   latitude: number;
@@ -100,7 +97,6 @@ function isPointNearRoute(
   arrLon: number,
   corridorWidth: number = 100 // miles
 ): boolean {
-  // Simple approach: check if point is within corridor
   const routeDist = calculateDistance(depLat, depLon, arrLat, arrLon);
   const distToDep = calculateDistance(pointLat, pointLon, depLat, depLon);
   const distToArr = calculateDistance(pointLat, pointLon, arrLat, arrLon);
@@ -129,7 +125,6 @@ function isPointNearRoute(
   return Math.abs(crossTrack) <= corridorWidth;
 }
 
-// Get turbulence severity CSS variable for the given intensity
 function getTurbulenceSeverityVar(intensity: string | null): string {
   if (!intensity) return '--severity-light';
   const upper = intensity.toUpperCase();
@@ -142,12 +137,10 @@ function getTurbulenceSeverityVar(intensity: string | null): string {
 export default function FlightRouteLookup({ initialFlight, onRouteSearch }: FlightRouteLookupProps): React.JSX.Element {
   const themeClasses = themeTokens.weather;
 
-  // Form state
   const [departureCode, setDepartureCode] = useState('');
   const [arrivalCode, setArrivalCode] = useState('');
   const [flightData, setFlightData] = useState<FlightData | null>(initialFlight || null);
 
-  // Search state
   const [isSearching, setIsSearching] = useState(false);
   const [routePireps, setRoutePireps] = useState<RoutePIREP[]>([]);
   const [searchError, setSearchError] = useState<string | null>(null);
@@ -163,7 +156,6 @@ export default function FlightRouteLookup({ initialFlight, onRouteSearch }: Flig
     setMounted(true);
   }, []);
 
-  // Search for PIREPs along route - defined before useEffect that uses it
   // Note: flight parameter is required to avoid circular dependency with flightData state
   const handleRouteSearch = useCallback(async (depCode: string, arrCode: string, flight?: FlightData | null) => {
     requestRef.current?.abort();
@@ -190,7 +182,6 @@ export default function FlightRouteLookup({ initialFlight, onRouteSearch }: Flig
     setSearchError(null);
 
     try {
-      // Fetch PIREPs
       const response = await fetchWithTimeout('/api/aviation/pireps?hours=4&turbulenceOnly=false', { signal: controller.signal, timeoutMs: 15000, maxRetries: 0 });
 
       if (!response.ok) {
@@ -203,7 +194,6 @@ export default function FlightRouteLookup({ initialFlight, onRouteSearch }: Flig
         throw new Error(result.error || 'Unknown error');
       }
 
-      // Filter PIREPs along route
       const filteredPireps: RoutePIREP[] = result.data.pireps
         .filter((pirep: RoutePIREP) => {
           return isPointNearRoute(
@@ -222,7 +212,6 @@ export default function FlightRouteLookup({ initialFlight, onRouteSearch }: Flig
       setRoutePireps(filteredPireps);
       setHasSearched(true);
 
-      // Notify parent if callback provided
       if (onRouteSearch) {
         onRouteSearch(dep, arr);
       }
@@ -235,24 +224,20 @@ export default function FlightRouteLookup({ initialFlight, onRouteSearch }: Flig
     }
   }, [onRouteSearch]);
 
-  // Update form when initialFlight changes
   useEffect(() => {
     if (initialFlight) {
       setFlightData(initialFlight);
       setDepartureCode(initialFlight.departure.icao);
       setArrivalCode(initialFlight.arrival.icao);
-      // Auto-search when flight data is provided
       handleRouteSearch(initialFlight.departure.icao, initialFlight.arrival.icao, initialFlight);
     }
   }, [initialFlight, handleRouteSearch]);
 
-  // Handle flight found from FlightNumberInput
   const handleFlightFound = useCallback((data: FlightData) => {
     if (routeRevision !== routeRevisionRef.current) return;
     setFlightData(data);
     setDepartureCode(data.departure.icao);
     setArrivalCode(data.arrival.icao);
-    // Auto-search when flight is found
     handleRouteSearch(data.departure.icao, data.arrival.icao, data);
   }, [handleRouteSearch, routeRevision]);
 
@@ -270,7 +255,6 @@ export default function FlightRouteLookup({ initialFlight, onRouteSearch }: Flig
     setSearchError(null);
   };
 
-  // Handle manual form submission
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     invalidateFlightLookup();
@@ -278,7 +262,6 @@ export default function FlightRouteLookup({ initialFlight, onRouteSearch }: Flig
     handleRouteSearch(departureCode, arrivalCode, flightData);
   };
 
-  // Clear flight data and form
   const handleClear = () => {
     clearResults();
     setFlightData(null);
@@ -286,7 +269,6 @@ export default function FlightRouteLookup({ initialFlight, onRouteSearch }: Flig
     setArrivalCode('');
   };
 
-  // Format altitude
   const formatAltitude = (ft: number): string => {
     if (ft >= 18000) {
       return `FL${Math.round(ft / 100)}`;
@@ -296,7 +278,6 @@ export default function FlightRouteLookup({ initialFlight, onRouteSearch }: Flig
 
   return (
     <div className={cn('space-y-4', themeClasses.background)}>
-      {/* Flight Number Lookup Section */}
       <div className={cn('p-4 border-2 rounded', themeClasses.borderColor)}>
         <div className={cn('flex items-center gap-2 mb-3', themeClasses.headerText)}>
           <Plane className="w-4 h-4 text-primary" aria-hidden="true" />
@@ -309,7 +290,6 @@ export default function FlightRouteLookup({ initialFlight, onRouteSearch }: Flig
         />
       </div>
 
-      {/* Flight Info Display */}
       {flightData && (
         <div
           className={cn('p-4 border-2 rounded bg-primary/10', themeClasses.borderColor)}
@@ -375,7 +355,6 @@ export default function FlightRouteLookup({ initialFlight, onRouteSearch }: Flig
         </div>
       )}
 
-      {/* Manual Route Entry */}
       <div className={cn('p-4 border-2 rounded', themeClasses.borderColor)}>
         <div className={cn('flex items-center gap-2 mb-3', themeClasses.headerText)}>
           <Route className="w-4 h-4 text-primary" aria-hidden="true" />
@@ -384,7 +363,6 @@ export default function FlightRouteLookup({ initialFlight, onRouteSearch }: Flig
         <p className="text-xs font-mono text-muted-foreground mb-3">Manual entry supports major US hubs. Flight lookup can supply other airports.</p>
         <form onSubmit={handleSubmit} className="space-y-3">
           <div className="flex flex-col sm:flex-row gap-3">
-            {/* Departure Input */}
             <div className="flex-1">
               <label htmlFor="departure-code" className={cn('block text-xs font-mono mb-1 uppercase', themeClasses.text)}>
                 Departure (IATA or ICAO)
@@ -410,7 +388,6 @@ export default function FlightRouteLookup({ initialFlight, onRouteSearch }: Flig
               <ArrowRight className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
             </div>
 
-            {/* Arrival Input */}
             <div className="flex-1">
               <label htmlFor="arrival-code" className={cn('block text-xs font-mono mb-1 uppercase', themeClasses.text)}>
                 Arrival (IATA or ICAO)
@@ -433,7 +410,6 @@ export default function FlightRouteLookup({ initialFlight, onRouteSearch }: Flig
             </div>
           </div>
 
-          {/* Search Button */}
           <button
             type="submit"
             disabled={isSearching || !departureCode || !arrivalCode}
@@ -461,7 +437,6 @@ export default function FlightRouteLookup({ initialFlight, onRouteSearch }: Flig
         </form>
       </div>
 
-      {/* Error Display */}
       {searchError && (
         <div
           className={cn('p-3 border-2 rounded', themeClasses.borderColor)}
@@ -482,7 +457,6 @@ export default function FlightRouteLookup({ initialFlight, onRouteSearch }: Flig
         </div>
       )}
 
-      {/* Results Display */}
       {hasSearched && !searchError && (
         <div className={cn('p-4 border-2 rounded', themeClasses.borderColor)}>
           <div className="flex items-center justify-between mb-3">
@@ -569,7 +543,6 @@ export default function FlightRouteLookup({ initialFlight, onRouteSearch }: Flig
         </div>
       )}
 
-      {/* Info Footer */}
       <div className={cn('text-xs font-mono opacity-60 text-center', themeClasses.text)}>
         PIREP data from NOAA Aviation Weather Center - Updated every 5 minutes
       </div>

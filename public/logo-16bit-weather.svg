@@ -1,6 +1,4 @@
 <svg width="120" height="120" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <!-- 16-bit retro terminal style logo -->
-  <!-- Outer border/frame -->
   <rect x="4" y="4" width="112" height="112" stroke="currentColor" stroke-width="2" fill="none"/>
   <rect x="8" y="8" width="104" height="104" stroke="currentColor" stroke-width="2" fill="none"/>
 
@@ -49,7 +47,6 @@
     <rect x="4" y="36" width="36" height="4" fill="currentColor"/>
   </g>
 
-  <!-- "WEATHER" text in small pixel font -->
   <g transform="translate(18, 100)" style="font-size: 8px; font-family: monospace; font-weight: bold;">
     <text x="0" y="8" fill="currentColor" style="letter-spacing: 2px;">WEATHER</text>
   </g>

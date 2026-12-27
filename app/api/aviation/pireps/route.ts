@@ -14,7 +14,6 @@ import { fetchWithTimeout } from '@/lib/fetch-with-timeout';
 import { logRouteError } from '@/lib/error-utils'
 import { withApiRoute } from '@/lib/api/with-api-route'
 
-// PIREP data structure
 export interface PIREPData {
   id: string;
   receiptTime: string;
@@ -79,14 +78,12 @@ function parseCSVRow(row: string): string[] {
   return values;
 }
 
-// Parse a numeric value, return null if invalid
 function parseNum(val: string): number | null {
   if (!val || val === '') return null;
   const num = parseFloat(val);
   return isNaN(num) ? null : num;
 }
 
-// Filter PIREPs within CONUS bounds
 const CONUS_BOUNDS = {
   north: 50,
   south: 24,
@@ -98,13 +95,11 @@ export async function GET(request: NextRequest) {
   return withApiRoute(request, async () => {
     const { searchParams } = new URL(request.url);
 
-    // Parse and validate query parameters
     const hoursParam = parseInt(searchParams.get('hours') || '2', 10);
     const minAltParam = parseInt(searchParams.get('minAltitude') || '0', 10);
     const maxAltParam = parseInt(searchParams.get('maxAltitude') || '60000', 10);
     const turbulenceOnly = searchParams.get('turbulenceOnly') === 'true';
 
-    // Validate hours parameter
     if (isNaN(hoursParam) || hoursParam < 1 || hoursParam > 6) {
       return NextResponse.json({
         success: false,
@@ -114,7 +109,6 @@ export async function GET(request: NextRequest) {
       }, { status: 400 });
     }
 
-    // Validate altitude parameters
     if (isNaN(minAltParam) || isNaN(maxAltParam) || minAltParam < 0 || maxAltParam < 0) {
       return NextResponse.json({
         success: false,
@@ -124,7 +118,6 @@ export async function GET(request: NextRequest) {
       }, { status: 400 });
     }
 
-    // Validate altitude range (min must be <= max)
     if (minAltParam > maxAltParam) {
       return NextResponse.json({
         success: false,
@@ -139,7 +132,6 @@ export async function GET(request: NextRequest) {
     const maxAltitude = maxAltParam;
 
     try {
-      // Fetch PIREP cache file (15 second timeout)
       const response = await fetchWithTimeout(PIREP_CACHE_URL, {
         timeoutMs: 15000,
         headers: {
@@ -152,7 +144,6 @@ export async function GET(request: NextRequest) {
         throw new Error(`NOAA API returned ${response.status}`);
       }
 
-      // Decompress gzip response
       const decompressedStream = response.body?.pipeThrough(new DecompressionStream('gzip'));
       const reader = decompressedStream?.getReader();
 
@@ -160,7 +151,6 @@ export async function GET(request: NextRequest) {
         throw new Error('Failed to read PIREP data stream');
       }
 
-      // Read and decode the CSV data
       const decoder = new TextDecoder();
       let csvText = '';
       let reading = true;
@@ -175,12 +165,10 @@ export async function GET(request: NextRequest) {
       // Flush any remaining bytes in the decoder buffer
       csvText += decoder.decode();
 
-      // Parse CSV
       const lines = csvText.split('\n');
       // Use parseCSVRow for headers to handle quoted values consistently
       const headers = lines[0] ? parseCSVRow(lines[0]) : [];
 
-      // Find column indices
       const colIndex: Record<string, number> = {};
       headers.forEach((h, i) => {
         colIndex[h.trim()] = i;
@@ -189,14 +177,12 @@ export async function GET(request: NextRequest) {
       const pireps: PIREPData[] = [];
       const cutoffTime = new Date(Date.now() - hoursBack * 60 * 60 * 1000);
 
-      // Parse data rows
       for (let i = 1; i < lines.length; i++) {
         const line = lines[i]?.trim();
         if (!line) continue;
 
         const values = parseCSVRow(line);
 
-        // Extract values by column index
         const lat = parseNum(values[colIndex['latitude']]);
         const lon = parseNum(values[colIndex['longitude']]);
         const alt = parseNum(values[colIndex['altitude_ft_msl']]);
@@ -204,25 +190,20 @@ export async function GET(request: NextRequest) {
         const turbIntensity = values[colIndex['turbulence_intensity']] || null;
         const turbType = values[colIndex['turbulence_type']] || null;
 
-        // Skip if missing required fields
         if (lat === null || lon === null) continue;
 
-        // Filter by CONUS bounds
         if (lat < CONUS_BOUNDS.south || lat > CONUS_BOUNDS.north ||
             lon < CONUS_BOUNDS.west || lon > CONUS_BOUNDS.east) {
           continue;
         }
 
-        // Filter by time - skip PIREPs with missing or invalid observation times
         if (!obsTimeStr) continue;
         const obsTime = new Date(obsTimeStr);
         if (isNaN(obsTime.getTime()) || obsTime < cutoffTime) continue;
 
-        // Filter by altitude
         const altitude = alt ?? 0;
         if (altitude < minAltitude || altitude > maxAltitude) continue;
 
-        // Filter turbulence only if requested
         if (turbulenceOnly && !turbIntensity) continue;
 
         // Generate stable ID from PIREP data to maintain identity across refreshes

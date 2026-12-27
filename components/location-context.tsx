@@ -27,7 +27,6 @@ interface LocationContextType {
   setLocationInput: (location: string) => void
   setCurrentLocation: (location: string) => void
   clearLocationState: () => void
-  shouldClearOnRouteChange: boolean
   setShouldClearOnRouteChange: (should: boolean) => void
 }
 
@@ -45,7 +44,6 @@ export function LocationProvider({ children }: LocationProviderProps) {
 
   const pathname = usePathname()
 
-  // Clear location state function
   const clearLocationState = useCallback(() => {
     setLocationInput("")
     setCurrentLocation("")
@@ -54,16 +52,9 @@ export function LocationProvider({ children }: LocationProviderProps) {
     // weather caches and the search cache are TTL-bounded and keyed by
     // location; wiping them on a routine home<->city navigation forced a
     // full refetch of data that was still fresh.
-    if (typeof window !== 'undefined') {
-      try {
-        weatherSessionCache.clearLastDisplayed()
-      } catch (error) {
-        console.warn('[LocationProvider] Failed to clear location cache:', error)
-      }
-    }
+    weatherSessionCache.clearLastDisplayed()
   }, [])
 
-  // Cleanup legacy keys on mount
   useEffect(() => {
     try {
       const legacyKey = 'weather-app-last-location'
@@ -75,7 +66,6 @@ export function LocationProvider({ children }: LocationProviderProps) {
     }
   }, [])
 
-  // Route change detection and state clearing
   useEffect(() => {
     if (!pathname || pathname === lastPathname) {
       return
@@ -98,20 +88,12 @@ export function LocationProvider({ children }: LocationProviderProps) {
     setLastPathname(pathname)
   }, [pathname, lastPathname, shouldClearOnRouteChange, clearLocationState])
 
-  // Initialize last pathname on mount
-  useEffect(() => {
-    if (pathname && !lastPathname) {
-      setLastPathname(pathname)
-    }
-  }, [pathname, lastPathname])
-
   const value: LocationContextType = {
     locationInput,
     currentLocation,
     setLocationInput,
     setCurrentLocation,
     clearLocationState,
-    shouldClearOnRouteChange,
     setShouldClearOnRouteChange
   }
 

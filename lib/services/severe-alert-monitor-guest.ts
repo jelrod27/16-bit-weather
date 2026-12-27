@@ -101,7 +101,6 @@ export async function processGuestPlace(
       subscriber,
       alert,
       phase,
-      result,
       hooks,
     })
     if (delivered && (phase === 'new' || phase === 'upgrade')) {
@@ -139,7 +138,6 @@ export async function processGuestPlace(
       subscriber,
       alert: resolved,
       phase: 'ended',
-      result,
       hooks,
     })
     if (delivered) result.guestEndedAlerts += 1
@@ -153,7 +151,6 @@ export async function processGuestPlace(
         subscriber,
         alert: hit.source,
         phase: 'scout',
-        result,
         hooks,
         scout: {
           minutesAhead: hit.minutesAhead,
@@ -174,7 +171,6 @@ async function deliverGuestPhase(input: {
   subscriber: GuestAlertSubscriber
   alert: NWSAlertDetail
   phase: DeliveryPhase
-  result: SevereMonitorRunResult
   hooks: SevereMonitorHooks
   scout?: { minutesAhead: number; nowcastWet: boolean }
 }): Promise<boolean> {

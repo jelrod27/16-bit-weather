@@ -11,8 +11,6 @@ export interface WelcomeEmailUser {
   emailConfirmedAt: string | null
 }
 
-export type { WelcomeEmailProfile } from '@/lib/services/welcome-email-db'
-
 export function isEligibleForWelcomeEmail(
   user: WelcomeEmailUser,
   profile: WelcomeEmailProfile | null,

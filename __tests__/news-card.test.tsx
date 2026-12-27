@@ -1,7 +1,3 @@
-/**
- * Unit tests for NewsCard (default & compact variants) native links and routing.
- */
-import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 
 import NewsCard from '@/components/news/NewsCard';

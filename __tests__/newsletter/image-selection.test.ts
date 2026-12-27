@@ -96,7 +96,6 @@ describe('imageGateFor', () => {
     // The aurora/solar keywords live only inside the stripped image block, so
     // the seismic lead must still reject solar imagery.
     expect(imageGateFor(draft).accepts(byId('sdo-current-193'))).toBe(false);
-    // And on-topic imagery is unaffected.
     expect(imageGateFor(draft).accepts(byId('mesocyclone-diagram'))).toBe(true);
   });
 });

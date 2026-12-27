@@ -86,8 +86,6 @@ function getCellColor(metric: MetricKey, value: number | string | null): string 
 function formatCellValue(metric: MetricKey, value: number | string | null): string {
   if (value == null) return 'Unavailable';
   if (metric === 'dewRisk') return String(value);
-  if (metric === 'temperature') return `${Math.round(value as number)}°`;
-  if (metric === 'windSpeed') return `${Math.round(value as number)}`;
   if (metric === 'humidity' || metric.startsWith('cloudCover'))
     return `${Math.round(value as number)}%`;
   return String(Math.round(value as number));
@@ -172,7 +170,6 @@ export default function HourlyTimeline({ timeZone = 'UTC',
             </tr>
           </thead>
           <tbody>
-            {/* Per-hour composite score row — guide rail at the top */}
             <tr className="font-bold">
               <td className="sticky left-0 bg-inherit px-2 py-1.5 text-xs font-mono font-bold uppercase tracking-wider text-foreground">
                 Photography /100

@@ -3,13 +3,10 @@
  *
  * Copyright (C) 2025 16-Bit Weather
  * Licensed under Fair Source License, Version 0.9
- *
- * Displays real-time solar wind parameters (speed, density, Bz)
  */
 
 'use client';
 
-import React from 'react';
 import { Wind, ArrowUp, ArrowDown, Minus, AlertTriangle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { themeTokens } from '@/lib/theme-tokens';
@@ -31,7 +28,6 @@ interface SolarWindStatsProps {
   isLoading?: boolean;
 }
 
-// Get speed status
 function getSpeedStatus(speed: number): { text: string; color: string } {
   if (speed < 350) return { text: 'SLOW', color: 'text-[var(--sw-success)]' };
   if (speed < 450) return { text: 'NORMAL', color: 'text-[var(--sw-success)]' };
@@ -49,7 +45,6 @@ function getBzStatus(bz: number): { text: string; color: string; isWarning: bool
   return { text: 'EXTREME SOUTH', color: 'text-[var(--sw-danger)]', isWarning: true };
 }
 
-// Get density status
 function getDensityStatus(density: number): { text: string; color: string } {
   if (density < 3) return { text: 'LOW', color: 'text-muted-foreground' };
   if (density < 8) return { text: 'NORMAL', color: 'text-[var(--sw-success)]' };
@@ -57,7 +52,6 @@ function getDensityStatus(density: number): { text: string; color: string } {
   return { text: 'HIGH', color: 'text-[var(--sw-orange)]' };
 }
 
-// Get trend icon
 function TrendIcon({ trend }: { trend: SolarWindData['trend'] }) {
   switch (trend) {
     case 'increasing':
@@ -123,7 +117,6 @@ export default function SolarWindStats({ data, isLoading = false }: SolarWindSta
         </div>
       </CardHeader>
       <CardContent className="p-4 space-y-3">
-        {/* Speed */}
         <div className={'p-3 card-inner rounded flex items-center justify-between'}>
           <div>
             <div className={cn('text-xs font-mono uppercase mb-1', themeClasses.text)}>
@@ -141,7 +134,6 @@ export default function SolarWindStats({ data, isLoading = false }: SolarWindSta
           </div>
         </div>
 
-        {/* Density */}
         <div className={'p-3 card-inner rounded flex items-center justify-between'}>
           <div>
             <div className={cn('text-xs font-mono uppercase mb-1', themeClasses.text)}>
@@ -196,7 +188,6 @@ export default function SolarWindStats({ data, isLoading = false }: SolarWindSta
           </div>
         </div>
 
-        {/* Explanation */}
         <div className={cn('text-xs font-mono pt-2 border-t border-gray-700', themeClasses.text, 'opacity-70')}>
           <strong>Bz South</strong> (negative) = energy transfer into magnetosphere = aurora activity
         </div>

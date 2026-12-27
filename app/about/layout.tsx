@@ -1,8 +1,3 @@
-/**
- * 16-Bit Weather Platform - About Page Layout
- * SEO metadata for about page
- */
-
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {

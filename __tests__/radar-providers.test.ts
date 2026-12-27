@@ -18,10 +18,6 @@ describe('radar providers', () => {
     json: async () => sampleManifest,
   })) as unknown as typeof fetch
 
-  beforeEach(() => {
-    fetchMock.mockClear()
-  })
-
   it('selects RainViewer for all coverage regions', () => {
     expect(selectRadarProvider(40.7128, -74.006).selectedProvider.id).toBe('rainviewer')
     expect(selectRadarProvider(53.5461, -113.4938).selectedProvider.id).toBe('rainviewer')

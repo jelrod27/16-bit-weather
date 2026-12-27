@@ -3,8 +3,6 @@
  *
  * Copyright (C) 2025 16-Bit Weather
  * Licensed under Fair Source License, Version 0.9
- *
- * Scrolling ticker for space weather alerts (similar to aviation AlertTicker)
  */
 
 'use client';
@@ -32,7 +30,6 @@ interface SpaceWeatherAlertTickerProps {
   unavailable?: boolean;
 }
 
-// Get icon based on alert type
 function getAlertIcon(type: SpaceWeatherAlert['type']) {
   switch (type) {
     case 'warning':
@@ -47,7 +44,6 @@ function getAlertIcon(type: SpaceWeatherAlert['type']) {
   }
 }
 
-// Get color based on severity - using semantic terminal colors
 function getSeverityColors(severity: SpaceWeatherAlert['severity']): string {
   switch (severity) {
     case 'extreme':
@@ -79,14 +75,12 @@ export default function SpaceWeatherAlertTicker({ alerts, isLoading = false, una
     return () => clearInterval(timer);
   }, []);
 
-  // Reset currentIndex if it goes out of bounds when alerts array changes
   useEffect(() => {
     if (alerts.length > 0 && currentIndex >= alerts.length) {
       setCurrentIndex(0);
     }
   }, [alerts.length, currentIndex]);
 
-  // Auto-scroll alerts
   useEffect(() => {
     if (isAutoScrolling && alerts.length > 1) {
       intervalRef.current = setInterval(() => {
@@ -189,7 +183,6 @@ export default function SpaceWeatherAlertTicker({ alerts, isLoading = false, una
       </CardHeader>
       <CardContent className="p-4">
         <div className={cn('p-4 border-2', severityColors)}>
-          {/* Alert Header */}
           <div className="flex items-start justify-between gap-4 mb-2">
             <div className="flex items-center gap-2">
               <Icon className={cn('w-5 h-5 shrink-0', severityColors.split(' ')[0])} />
@@ -207,12 +200,10 @@ export default function SpaceWeatherAlertTicker({ alerts, isLoading = false, una
             </span>
           </div>
 
-          {/* Alert Title */}
           <div className={cn('font-mono text-sm font-bold mb-2', themeClasses.text)}>
             {currentAlert.title}
           </div>
 
-          {/* Alert Summary */}
           <div className={cn('font-mono text-xs', themeClasses.text, 'opacity-90 line-clamp-3')}>
             {currentAlert.summary}
           </div>
@@ -221,7 +212,6 @@ export default function SpaceWeatherAlertTicker({ alerts, isLoading = false, una
         <p className="mt-3 text-xs font-mono text-muted-foreground">
           Messages may be expired or superseded. Check the <a href="https://www.swpc.noaa.gov/products/alerts-watches-and-warnings" target="_blank" rel="noopener noreferrer" className="underline">official NOAA bulletin</a> for validity.
         </p>
-        {/* Progress indicators */}
         {alerts.length > 1 && (
           <div className="flex flex-wrap justify-center gap-1 mt-3" aria-label="Choose NOAA message">
             {alerts.map((_, index) => (

@@ -1,8 +1,3 @@
-/**
- * Unit tests for AirQualityDisplay pollutant breakdown
- */
-
-import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { AirQualityDisplay } from '@/components/air-quality-display';
 

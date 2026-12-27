@@ -1,32 +1,9 @@
 /**
- * Weather Utilities Module
- *
- * Contains helper functions for:
- * - Temperature conversions and formatting
- * - Wind direction calculations
- * - Time formatting with timezone support
- * - Pressure formatting by region
- * - Moon phase calculations
- * - Weather condition mapping
- */
-
-// ============================================================================
-// Types
-// ============================================================================
-
-
-
-// ============================================================================
-// API URL Helper
-// ============================================================================
-
-/**
  * Helper function to get proper API URL for server-side/client-side rendering
  * Handles the difference between build-time static generation and client-side fetching
  */
 export const getApiUrl = (path: string): string => {
   if (typeof window === 'undefined') {
-    // Server-side/build time
     const baseUrl = process.env.VERCEL_URL
       ? `https://${process.env.VERCEL_URL}`
       : process.env.NEXT_PUBLIC_VERCEL_URL
@@ -34,13 +11,8 @@ export const getApiUrl = (path: string): string => {
       : process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
     return `${baseUrl}${path}`;
   }
-  // Client-side
   return path;
 };
-
-// ============================================================================
-// Unit System Detection
-// ============================================================================
 
 /**
  * Determine if country should use metric units
@@ -67,10 +39,6 @@ export const shouldUseInchesOfMercury = (countryCode: string): boolean => {
   const inHgCountries = ['US', 'CA', 'PR', 'VI', 'GU', 'AS', 'MP'];
   return inHgCountries.includes(countryCode);
 };
-
-// ============================================================================
-// Temperature Functions
-// ============================================================================
 
 export const celsiusToFahrenheit = (celsius: number): number =>
   Math.round((celsius * 9/5) + 32);
@@ -121,10 +89,6 @@ export const calculateDewPoint = (tempF: number, humidity: number): number => {
   return Math.round(dewPointF);
 };
 
-// ============================================================================
-// Wind Functions
-// ============================================================================
-
 /**
  * Convert wind degrees to 8-point compass direction
  */
@@ -160,14 +124,6 @@ export const getWindDirection = (degrees: number): string => {
 };
 
 /**
- * Enhanced wind display formatting with proper unit handling
- */
-
-// ============================================================================
-// Time Functions
-// ============================================================================
-
-/**
  * Format Unix timestamp to readable time with timezone offset
  */
 export const formatTime = (timestamp: number, timezoneOffset?: number): string => {
@@ -185,15 +141,6 @@ export const formatTime = (timestamp: number, timezoneOffset?: number): string =
   return `${displayHours}:${paddedMinutes} ${ampm}`;
 };
 
-// ============================================================================
-// Pressure Functions
-// ============================================================================
-
-
-
-/**
- * Enhanced pressure formatting with regional support
- */
 export const formatPressureByRegion = (
   pressureHPa: number,
   countryCode: string,
@@ -210,10 +157,6 @@ export const formatPressureByRegion = (
   }
 };
 
-// ============================================================================
-// UV Index Functions
-// ============================================================================
-
 export const getUVDescription = (uvIndex: number): string => {
   if (uvIndex <= 2) return 'Low';
   if (uvIndex <= 5) return 'Moderate';
@@ -222,17 +165,6 @@ export const getUVDescription = (uvIndex: number): string => {
   return 'Extreme';
 };
 
-/**
- * Estimate current UV from daily maximum based on time of day
- */
-
-// ============================================================================
-// Weather Condition Mapping
-// ============================================================================
-
-/**
- * Map free-text weather conditions to custom condition names
- */
 export const mapWeatherCondition = (condition: string): string => {
   const conditionLower = condition.toLowerCase();
 
@@ -246,13 +178,6 @@ export const mapWeatherCondition = (condition: string): string => {
   return 'sunny';
 };
 
-// ============================================================================
-// Input Normalization
-// ============================================================================
-
-/**
- * Normalize input by trimming whitespace and handling special characters
- */
 export const normalizeInput = (input: string): string => {
   return input
     .trim()

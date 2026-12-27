@@ -123,7 +123,6 @@ export async function generateGuide(
       continue;
     }
 
-    // Form is clean; now ask whether the prose says only what the sources say.
     facts = await factCheck({ body, sources, model });
     console.log(
       `[education] fact check: ${facts.claims.length - facts.unsupported.length}/${facts.claims.length} claims quoted from source` +

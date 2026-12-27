@@ -1,11 +1,6 @@
 "use client"
 
 /**
- * Metric Info Popover
- *
- * Small info icon that appears in the corner of weather metric cards.
- * Click to show a brief definition and a link to the glossary.
- *
  * Uses Radix Popover (NOT Tooltip) because the content contains an
  * interactive "Learn more" link. Radix Tooltip is designed for
  * non-interactive descriptive text only — keyboard users cannot Tab

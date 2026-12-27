@@ -1,8 +1,3 @@
-/**
- * Unit tests for CurrentConditions component
- */
-
-import React from 'react';
 import { render, screen } from '@testing-library/react';
 
 import CurrentConditions from '@/components/space-weather/CurrentConditions';

@@ -2,10 +2,6 @@
  * @jest-environment node
  */
 
-/**
- * Tests for Sentry error fixes
- */
-
 import { getApiUrl } from '@/lib/weather/weather-utils';
 
 describe('getApiUrl localhost fallback (JAVASCRIPT-NEXTJS-P)', () => {

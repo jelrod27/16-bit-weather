@@ -1,7 +1,3 @@
-/**
- * Tests for robots.txt AI crawler policy (search/browse vs training bots).
- */
-
 import fs from 'fs'
 import path from 'path'
 

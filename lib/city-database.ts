@@ -21,7 +21,6 @@ export interface CityData {
   pageSlug?: string;
 }
 
-// Cities with dedicated pages
 const CITIES_WITH_PAGES: CityData[] = [
   { name: "New York", state: "NY", country: "US", searchTerm: "New York, NY", hasPage: true, pageSlug: "new-york-ny" },
   { name: "Los Angeles", state: "CA", country: "US", searchTerm: "Los Angeles, CA", hasPage: true, pageSlug: "los-angeles-ca" },
@@ -35,9 +34,7 @@ const CITIES_WITH_PAGES: CityData[] = [
   { name: "Austin", state: "TX", country: "US", searchTerm: "Austin, TX", hasPage: true, pageSlug: "austin-tx" },
 ];
 
-// Major US cities (top 100+)
 const MAJOR_US_CITIES: CityData[] = [
-  // Additional major US cities beyond the ones with pages
   { name: "Jacksonville", state: "FL", country: "US", searchTerm: "Jacksonville, FL" },
   { name: "Fort Worth", state: "TX", country: "US", searchTerm: "Fort Worth, TX" },
   { name: "Columbus", state: "OH", country: "US", searchTerm: "Columbus, OH" },
@@ -144,7 +141,6 @@ const MAJOR_US_CITIES: CityData[] = [
   { name: "Washington", state: "DC", country: "US", searchTerm: "Washington, DC" },
 ];
 
-// Major international cities
 const MAJOR_INTERNATIONAL_CITIES: CityData[] = [
   // Europe
   { name: "London", country: "United Kingdom", searchTerm: "London, United Kingdom" },
@@ -231,34 +227,28 @@ const MAJOR_INTERNATIONAL_CITIES: CityData[] = [
   { name: "Doha", country: "Qatar", searchTerm: "Doha, Qatar" },
 ];
 
-// Combined city database
 export const CITY_DATABASE: CityData[] = [
   ...CITIES_WITH_PAGES,
   ...MAJOR_US_CITIES,
   ...MAJOR_INTERNATIONAL_CITIES,
 ];
 
-// Search function for autocomplete
 export function searchCities(query: string, maxResults: number = 4): CityData[] {
   if (!query || query.length < 2) return [];
   
   const normalizedQuery = query.toLowerCase().trim();
   
-  // First priority: exact name matches
   const exactMatches = CITY_DATABASE.filter(city =>
     city.name.toLowerCase().startsWith(normalizedQuery)
   );
   
-  // Second priority: partial name matches
   const partialMatches = CITY_DATABASE.filter(city =>
     city.name.toLowerCase().includes(normalizedQuery) &&
     !city.name.toLowerCase().startsWith(normalizedQuery)
   );
   
-  // Combine and limit results
   const results = [...exactMatches, ...partialMatches].slice(0, maxResults);
   
-  // Sort cities with pages first
   return results.sort((a, b) => {
     if (a.hasPage && !b.hasPage) return -1;
     if (!a.hasPage && b.hasPage) return 1;

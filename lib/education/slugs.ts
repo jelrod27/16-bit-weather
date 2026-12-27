@@ -1,5 +1,3 @@
-/** Slug helpers for education encyclopedia entries. */
-
 export function toEducationSlug(name: string): string {
   return name
     .toLowerCase()

@@ -1,11 +1,5 @@
 /**
  * Unwrapping a chart series from a space-weather API response.
- *
- * Every route under app/api/space-weather answers with a `{ data, source }`
- * envelope, but SpaceWeatherCharts read the parsed body *as* the series and
- * gated on `Array.isArray`. An object is not an array, so the plasma, proton
- * flux and magnetometer charts resolved to `[]` on every load and had never
- * plotted a point on the site's highest-impression page.
  */
 
 import { chartSeries, xrayChartSeries } from '@/lib/space-weather/chart-series'

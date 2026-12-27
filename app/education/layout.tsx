@@ -5,7 +5,6 @@ const BASE_URL = 'https://www.16bitweather.co'
 const EDUCATION_URL = `${BASE_URL}/education`
 
 export const metadata: Metadata = {
-  // The root layout's title template appends the brand.
   title: 'Weather Education Hub: Learn Meteorology',
   description: 'Learn meteorology with interactive lessons on weather systems, cloud types, weather phenomena, and extreme weather. Free educational resources.',
   keywords: 'weather education, learn meteorology, cloud types, weather systems, weather phenomena, weather science',

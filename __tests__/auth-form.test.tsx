@@ -1,8 +1,3 @@
-/**
- * Unit tests for AuthForm signup success vs error alerts
- */
-
-import React from 'react'
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react'
 
 const mockPush = jest.fn()

@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  // The root layout's title template appends the brand.
   title: 'Travel Weather & Interstate Corridors',
   description: 'Travel weather forecasts with interstate corridor conditions. Plan your route with driving hazard maps and WPC daily outlooks.',
   keywords: 'travel weather, interstate weather, driving conditions, corridor forecast, road weather, WPC outlook',

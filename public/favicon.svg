@@ -1,12 +1,10 @@
 <svg width="32" height="32" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" style="image-rendering: pixelated;">
-  <!-- 16-bit retro weather terminal favicon -->
   <defs>
     <style>
       .pixel { shape-rendering: crispEdges; }
     </style>
   </defs>
   
-  <!-- Dark terminal background -->
   <rect width="32" height="32" fill="#0a0a1a"/>
   
   <!-- Terminal frame border (retro green - solid pixels for better visibility) -->

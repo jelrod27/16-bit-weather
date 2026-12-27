@@ -9,7 +9,6 @@
 
 'use client';
 
-import React from 'react';
 import { Radio, Zap, Globe } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { themeTokens } from '@/lib/theme-tokens';
@@ -26,7 +25,6 @@ interface SpaceWeatherScalesProps {
   isLoading?: boolean;
 }
 
-// Get color based on scale level
 function getScaleColor(scale: number): string {
   if (scale === 0) return 'text-[var(--sw-success)] bg-green-500/10 border-green-500';
   if (scale === 1) return 'text-[var(--sw-warning)] bg-yellow-500/10 border-yellow-500';
@@ -36,7 +34,6 @@ function getScaleColor(scale: number): string {
   return 'text-[var(--sw-purple)] bg-purple-500/10 border-purple-500'; // 5 = Extreme
 }
 
-// Get label for scale
 function getScaleLabel(scale: number): string {
   if (scale === 0) return 'NONE';
   if (scale === 1) return 'MINOR';
@@ -117,7 +114,6 @@ export default function SpaceWeatherScales({ scales, isLoading = false }: SpaceW
                   'p-4 card-inner'
                 )}
               >
-                {/* Scale Letter and Value */}
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center gap-2">
                     <Icon className={cn('w-4 h-4', colorClass.split(' ')[0])} />
@@ -133,17 +129,14 @@ export default function SpaceWeatherScales({ scales, isLoading = false }: SpaceW
                   </div>
                 </div>
 
-                {/* Scale Label */}
                 <div className={cn('text-xs font-mono font-bold mb-1', colorClass.split(' ')[0])}>
                   {scaleLabel}
                 </div>
 
-                {/* Description */}
                 <div className={cn('text-xs font-mono', themeClasses.text)}>
                   {label}
                 </div>
 
-                {/* Full description on hover/focus */}
                 {data?.description && (
                   <div className={cn('text-xs font-mono mt-2 pt-2 border-t border-gray-700', themeClasses.text)}>
                     {data.description}
@@ -154,7 +147,6 @@ export default function SpaceWeatherScales({ scales, isLoading = false }: SpaceW
           })}
         </div>
 
-        {/* Scale Legend */}
         <div className={cn('mt-4 pt-4 border-t border-gray-700 text-xs font-mono', themeClasses.text)}>
           <div className="flex flex-wrap gap-4 justify-center">
             <span className="flex items-center gap-1">

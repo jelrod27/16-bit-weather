@@ -13,7 +13,6 @@ export async function GET(request: NextRequest) {
     try {
       const { searchParams } = new URL(request.url)
     
-      // Validate required WMS parameters
       const requiredParams = ['REQUEST', 'SERVICE', 'VERSION', 'LAYERS', 'WIDTH', 'HEIGHT', 'CRS', 'BBOX']
       for (const param of requiredParams) {
         if (!searchParams.get(param)) {
@@ -24,7 +23,6 @@ export async function GET(request: NextRequest) {
         }
       }
 
-      // Build NOAA WMS URL with all parameters
       const noaaBaseUrl = 'https://nowcoast.noaa.gov/arcgis/services/nowcoast/radar_meteo_imagery_nexrad_time/MapServer/WMSServer'
       const noaaUrl = new URL(noaaBaseUrl)
     
@@ -62,7 +60,6 @@ export async function GET(request: NextRequest) {
       const contentType = response.headers.get('content-type') || 'image/png'
       const imageBuffer = await response.arrayBuffer()
 
-      // Adaptive caching based on TIME parameter
       const timeParam = searchParams.get('TIME')
       let cacheControl = 'public, max-age=300, s-maxage=600' // Default: 5 min / 10 min
     
@@ -76,7 +73,6 @@ export async function GET(request: NextRequest) {
             // Recent tiles: shorter cache (data still updating)
             cacheControl = 'public, max-age=60, s-maxage=120, stale-while-revalidate=60'
           } else if (ageMinutes < 60) {
-            // Recent history: medium cache
             cacheControl = 'public, max-age=300, s-maxage=600, stale-while-revalidate=300'
           } else {
             // Older tiles: longer cache (data unlikely to change)
@@ -113,7 +109,6 @@ export async function GET(request: NextRequest) {
   }, { rateLimitBucket: 'tiles' })
 }
 
-// Handle OPTIONS requests for CORS preflight
 export async function OPTIONS(request: NextRequest) {
   return new NextResponse(null, {
     status: 204,

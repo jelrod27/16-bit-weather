@@ -7,7 +7,6 @@
 
 'use client';
 
-import React from 'react';
 import { Clock, Mountain, RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { themeTokens } from '@/lib/theme-tokens';

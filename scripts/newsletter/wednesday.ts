@@ -226,11 +226,6 @@ async function generate(opts: GenerateOpts): Promise<string> {
     sections.push(`DO NOT use these specific phrases or near-paraphrases (recent posts have already used them):\n${denyPhrases.slice(0, 30).map((p) => `- ${p}`).join('\n')}`);
   }
 
-  // Images are NOT embedded by the model. A separate content-aware
-  // judge (see content-match.ts) splices them in after this draft is
-  // final, so we don't pre-commit to subtopics the prose ends up
-  // de-emphasizing.
-
   sections.push(`STRUCTURE:
 - Open with a concrete specific hook — a number, a place, a date, a measurement.
 - 2 or 3 ## section headers within the body. Make the first a complete, descriptive heading that also works as a headline. Keep it within ${MAX_TITLE_LENGTH - topic.title.length - 2} characters. Do NOT include any images or image markdown.

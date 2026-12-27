@@ -1,7 +1,4 @@
 /**
- * Weather Metric Definitions
- *
- * Centralized educational content for weather metrics.
  * Used by metric info tooltips (brief) and the glossary page (full content).
  */
 
@@ -224,7 +221,6 @@ export function getMetricDefinition(id: string): WeatherMetricDefinition | undef
   return WEATHER_METRICS[id]
 }
 
-/** Get all metric definitions as an ordered array. */
 export function getAllMetrics(): WeatherMetricDefinition[] {
   return Object.values(WEATHER_METRICS)
 }

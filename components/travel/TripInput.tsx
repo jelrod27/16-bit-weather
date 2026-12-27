@@ -2,8 +2,6 @@
  * TripInput - controlled origin/destination form for the trip planner.
  *
  * Mode, day, requests and result state are owned by the travel page.
- * Autocomplete is sourced from MAJOR_US_AIRPORTS; in drive mode
- * a small set of major US cities is appended for convenience.
  */
 
 'use client';
@@ -85,7 +83,6 @@ function buildAutocompleteOptions(mode: TripMode): AutocompleteOption[] {
     label: `${c.city}, ${c.state}`,
   }));
 
-  // De-dupe on value so airport-city overlap doesn't render twice.
   const seen = new Set<string>();
   return [...airportOptions, ...cityOptions].filter((opt) => {
     if (seen.has(opt.value)) return false;
@@ -117,7 +114,6 @@ export default function TripInput({
         }}
         className="space-y-3"
       >
-        {/* Origin / destination inputs */}
         <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-2">
           <div className="relative">
             <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -186,7 +182,6 @@ export default function TripInput({
           : 'Enter cities or airport codes. Driving scores cover supported U.S. interstate corridors.'}
       </p>
 
-      {/* Datalist (shared between both inputs) */}
       <datalist id={datalistId}>
         {options.map((opt) => (
           <option key={opt.value} value={opt.value}>
@@ -195,7 +190,6 @@ export default function TripInput({
         ))}
       </datalist>
 
-      {/* Error */}
       {error && (
         <div
           className="flex items-center gap-2 p-2 text-sm leading-relaxed rounded-lg border"

@@ -1,10 +1,5 @@
 /**
  * Metadata and JSON-LD for the shareable Guide pages.
- *
- * The three detail routes used to build these by hand and had drifted: only
- * weather systems set an Open Graph image, none set `datePublished` or
- * `image` on the Article, and none emitted a BreadcrumbList although every
- * Guide renders visible crumbs. One builder keeps the three in step.
  */
 
 import type { Metadata } from 'next'

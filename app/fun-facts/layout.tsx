@@ -1,15 +1,9 @@
-/**
- * 16-Bit Weather Platform - Fun Facts Layout
- * SEO metadata for weather fun facts and phenomena
- */
-
 import type { Metadata } from 'next'
 import { safeJsonLd } from '@/lib/utils'
 
 const FUN_FACTS_URL = 'https://www.16bitweather.co/fun-facts'
 
 export const metadata: Metadata = {
-  // The root layout's title template appends the brand.
   title: 'Weather Fun Facts & Rare Phenomena',
   description: 'Amazing weather facts and rare phenomena: ball lightning, thundersnow, fire rainbows and other atmospheric events, explained in 16-bit style.',
   keywords: 'weather facts, weather trivia, ball lightning, thundersnow, fire rainbow, weather phenomena, strange weather, rare weather events, atmospheric phenomena, cool weather facts, weird weather',

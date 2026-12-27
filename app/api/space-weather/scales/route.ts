@@ -22,13 +22,6 @@ interface NOAAScalesResponse {
     S: { Scale: string; Text: string };
     G: { Scale: string; Text: string };
   };
-  '-1'?: {
-    DateStamp: string;
-    TimeStamp: string;
-    R: { Scale: string; Text: string };
-    S: { Scale: string; Text: string };
-    G: { Scale: string; Text: string };
-  };
 }
 
 export interface SpaceWeatherScales {
@@ -40,7 +33,6 @@ export interface SpaceWeatherScales {
   G: { scale: number; text: string; description: string };
 }
 
-// Scale descriptions
 const R_DESCRIPTIONS: Record<number, string> = {
   0: 'No significant radio blackouts',
   1: 'Minor: Weak HF radio degradation on sunlit side',

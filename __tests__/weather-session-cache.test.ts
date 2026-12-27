@@ -1,6 +1,3 @@
-/**
- * Facade tests for lib/weather-session-cache.ts
- */
 import {
   weatherSessionCache,
   LAST_LOCATION_KEY,

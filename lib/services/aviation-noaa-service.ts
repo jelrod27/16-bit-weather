@@ -6,9 +6,6 @@
  * don't have to self-fetch through `/api/aviation/metar` and `/api/aviation/alerts`
  * (which is fragile when NEXT_PUBLIC_BASE_URL is misconfigured on Vercel and
  * would otherwise spawn 30 cold-start serverless invocations per board refresh).
- *
- * The existing /api/aviation/{metar,alerts} HTTP routes are unchanged; they
- * still serve other callers (FlightConditionsTerminal, AI context, etc.).
  */
 import type { NwsGeometry } from '@/lib/services/nws-alerts-service';
 import { parseGairmetRing } from '@/lib/aviation/turbulence';
@@ -163,10 +160,6 @@ export function parseMetarRaw(raw: string): MetarObservation | null {
     clouds: result.clouds ?? [],
   };
 }
-
-/* -------------------------------------------------------------------------- */
-/* Public fetchers                                                             */
-/* -------------------------------------------------------------------------- */
 
 async function fetchWithTimeout(url: string, ms: number = DEFAULT_TIMEOUT_MS): Promise<Response> {
   const controller = new AbortController();

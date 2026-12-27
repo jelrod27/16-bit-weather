@@ -40,7 +40,6 @@ export default function PreferencesPanel({ locations }: PreferencesPanelProps) {
   const [message, setMessage] = useState<string | null>(null)
   const [messageType, setMessageType] = useState<'success' | 'error'>('success')
 
-  // Seed from loaded preferences / profile
   useEffect(() => {
     if (preferences) {
       setTemperatureUnit(preferences.temperature_unit)
@@ -98,7 +97,6 @@ export default function PreferencesPanel({ locations }: PreferencesPanelProps) {
 
       userCacheService.mirrorServerPreferences(prefsResult)
 
-      // Only hit the profile endpoint if the default-location value changed
       if ((profile?.default_location ?? '') !== defaultLocation) {
         const updated = await updateProfile(user.id, {
           default_location: defaultLocation?.trim() || null,
@@ -141,7 +139,6 @@ export default function PreferencesPanel({ locations }: PreferencesPanelProps) {
       </CardHeader>
 
       <CardContent className="space-y-8">
-        {/* Temperature Unit */}
         <div className="space-y-3">
           <Label
             className={`flex items-center gap-2 font-mono uppercase tracking-wider ${themeClasses.text}`}
@@ -177,7 +174,6 @@ export default function PreferencesPanel({ locations }: PreferencesPanelProps) {
           </div>
         </div>
 
-        {/* Wind Unit */}
         <div className="space-y-3">
           <Label
             htmlFor="wind-unit"
@@ -205,7 +201,6 @@ export default function PreferencesPanel({ locations }: PreferencesPanelProps) {
           </select>
         </div>
 
-        {/* Auto-detect Location */}
         <div className="flex items-center justify-between p-4 border-2 rounded-lg bg-secondary/40 border-[var(--weather-border)]">
           <div className="space-y-0.5">
             <Label className={`flex items-center gap-2 font-mono uppercase tracking-wider ${themeClasses.text}`}>
@@ -223,7 +218,6 @@ export default function PreferencesPanel({ locations }: PreferencesPanelProps) {
           />
         </div>
 
-        {/* Notifications (UI only until Condition Watch ships) */}
         <div className="flex items-center justify-between p-4 border-2 rounded-lg bg-secondary/40 border-[var(--weather-border)]">
           <div className="space-y-0.5">
             <Label className={`flex items-center gap-2 font-mono uppercase tracking-wider ${themeClasses.text}`}>
@@ -242,7 +236,6 @@ export default function PreferencesPanel({ locations }: PreferencesPanelProps) {
           />
         </div>
 
-        {/* Default Location */}
         <div className="space-y-3">
           <Label
             htmlFor="default-location"
@@ -279,7 +272,6 @@ export default function PreferencesPanel({ locations }: PreferencesPanelProps) {
           )}
         </div>
 
-        {/* Save */}
         <div className="flex items-center gap-4 pt-2">
           <Button
             onClick={handleSave}

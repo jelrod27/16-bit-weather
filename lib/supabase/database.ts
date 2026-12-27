@@ -16,7 +16,6 @@ const getSupabaseClient = () => {
 // Null UUID used for mock/test sessions - no profile exists for this
 const NULL_UUID = '00000000-0000-0000-0000-000000000000'
 
-// Profile operations
 export const getProfile = async (userId: string): Promise<Profile | null> => {
   // Guard: Skip database query for null UUID (used in Playwright test mode)
   // This prevents "Cannot coerce the result to a single JSON object" errors
@@ -26,7 +25,6 @@ export const getProfile = async (userId: string): Promise<Profile | null> => {
 
   const supabase = getSupabaseClient()
 
-  // Try with all columns first, fallback to essential columns only
   let { data, error } = await supabase
     .from('profiles')
     .select('id, username, full_name, email, default_location, avatar_url, preferred_units, timezone, created_at, updated_at')
@@ -35,7 +33,6 @@ export const getProfile = async (userId: string): Promise<Profile | null> => {
 
   if (error && error.message.includes('does not exist')) {
     console.warn('Some profile columns missing, using fallback query:', error.message)
-    // Fallback to only columns we know exist
     const { data: fallbackData, error: fallbackError } = await supabase
       .from('profiles')
       .select('id, username, created_at, updated_at')
@@ -47,7 +44,6 @@ export const getProfile = async (userId: string): Promise<Profile | null> => {
       return null
     }
     
-    // Return with default values for missing columns
     data = {
       ...fallbackData,
       full_name: null,
@@ -95,7 +91,6 @@ export const updateProfile = async (userId: string, updates: ProfileUpdate): Pro
     'username' | 'full_name' | 'default_location' | 'avatar_url' | 'preferred_units' | 'timezone'
   >> = {}
 
-  // Include all common profile fields in safe updates
   if (updates.username !== undefined) safeUpdates.username = updates.username
   if (updates.full_name !== undefined) safeUpdates.full_name = updates.full_name
   if (updates.default_location !== undefined) safeUpdates.default_location = updates.default_location
@@ -103,7 +98,6 @@ export const updateProfile = async (userId: string, updates: ProfileUpdate): Pro
   if (updates.preferred_units !== undefined) safeUpdates.preferred_units = updates.preferred_units
   if (updates.timezone !== undefined) safeUpdates.timezone = updates.timezone
 
-  // Explicitly select all columns to ensure we get complete data back
   const selectColumns = 'id, username, full_name, email, default_location, avatar_url, preferred_units, timezone, created_at, updated_at'
 
   // Use the field-allowlist for both attempts. Phase 1 L4 noted the first
@@ -118,7 +112,6 @@ export const updateProfile = async (userId: string, updates: ProfileUpdate): Pro
     .single()
 
   if (error) {
-    // Capture detailed error information in Sentry
     captureDbError('updateProfile', error, { userId, updates })
 
     // Check if error is due to missing columns
@@ -150,7 +143,6 @@ export const updateProfile = async (userId: string, updates: ProfileUpdate): Pro
     }
   }
 
-  // Validate that we got data back
   if (!data) {
     captureDbError('updateProfile', { message: 'No data returned' }, { userId })
     return null
@@ -159,7 +151,6 @@ export const updateProfile = async (userId: string, updates: ProfileUpdate): Pro
   return data
 }
 
-// Saved locations operations
 export const getSavedLocations = async (userId: string): Promise<SavedLocation[]> => {
   const supabase = getSupabaseClient()
   const { data, error } = await supabase

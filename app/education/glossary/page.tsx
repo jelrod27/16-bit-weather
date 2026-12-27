@@ -1,7 +1,6 @@
 "use client"
 
 import { SectionTitle } from '@/components/section-title'
-import React from "react"
 import PageWrapper from "@/components/page-wrapper"
 import { themeTokens } from '@/lib/theme-tokens'
 import { Card, CardContent } from "@/components/ui/card"

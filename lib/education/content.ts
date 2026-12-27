@@ -43,7 +43,6 @@ const ALLOWED_SOURCE_HOSTS: ReadonlySet<string> = new Set([
   'cloudatlas.wmo.int',
 ])
 
-/** Whether a Guide may cite this URL. Exported so tests assert the real rule. */
 export function isAllowedSourceUrl(url: string): boolean {
   let parsed: URL
   try {
@@ -104,7 +103,6 @@ function readDiagrams(raw: unknown): GuideDiagram[] {
     if (!item || typeof item !== 'object') return []
     const { id, insertAfter } = item as Record<string, unknown>
     if (typeof id !== 'string' || typeof insertAfter !== 'string') return []
-    // The registry is the gate: an id nobody registered never reaches render.
     if (!isKnownDiagramId(id)) return []
     return [{ id, insertAfter }]
   })
@@ -129,7 +127,6 @@ function readDate(raw: unknown): string {
  * Whether a string is a real `YYYY-MM-DD` date. V8 rolls `2026-02-30` over to
  * March 1 rather than rejecting it, so a typo in frontmatter would otherwise
  * publish a sitemap lastmod and a `dateModified` the Guide never declared.
- * Exported so tests assert the real rule.
  */
 export function isCalendarDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
@@ -173,7 +170,6 @@ export function getGuideContent(kind: EducationEntryKind, slug: string): GuideCo
  */
 export function getGuideLastModified(kind: EducationEntryKind, slug: string): Date | null {
   const guide = getGuideContent(kind, slug)
-  // readDate has already rejected anything that is not a real calendar date.
   const stamp = guide?.reviewed || guide?.generated
   return stamp ? new Date(`${stamp}T00:00:00Z`) : null
 }

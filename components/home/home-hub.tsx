@@ -98,7 +98,6 @@ export default function HomeHub({ userLocation, className, data }: HomeHubProps)
             detail={skyDetail === data.stargazer.label ? undefined : skyDetail}
             href={getHubStargazerHref(userLocation)}
             accentColor={stargazerAccent(data.stargazer.score)}
-            loading={data.stargazer.loading}
           />
         ) : null}
       </div>

@@ -71,7 +71,6 @@ export default function CityWeatherClient({ city, citySlug, catalogLocation, hea
     loading,
     error,
     retry,
-    handleLocationSearch,
   } = useCityWeatherSession(
     routedLocation || city.searchTerm,
     routedLocation ? undefined : catalogLocation,
@@ -139,10 +138,8 @@ export default function CityWeatherClient({ city, citySlug, catalogLocation, hea
           >
             <WeatherSearch
               onSearch={handleSearch}
-              onLocationSearch={handleLocationSearch}
               isLoading={loading}
               error={error}
-              hideLocationButton
             />
             {error && !loading && (
               <button

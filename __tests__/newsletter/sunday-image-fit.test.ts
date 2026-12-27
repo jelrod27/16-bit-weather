@@ -38,7 +38,6 @@ const idsTagged = (topic: TopicSlug): string[] =>
 
 describe('pickLaneImage narrative-fit gate', () => {
   it('never returns a narrative-fit failure for the severe lane when on-topic + neighbor pools are starved', () => {
-    // Starve severe and its neighbors (tropical, aviation) — and marine for good measure.
     const recent = new Set([
       ...idsTagged('severe_storms'),
       ...idsTagged('tropical'),
@@ -79,13 +78,11 @@ describe('pickLaneImage narrative-fit gate', () => {
       const firstPick = pickLaneImage(lane, SEVERE_QUAKE_DRAFT, new Set(), new Set());
       expect(firstPick).not.toBeNull();
 
-      // Block the fresh-pool winner via the reuse window — must return a different image.
       const recent = new Set([firstPick!.id]);
       const secondPick = pickLaneImage(lane, SEVERE_QUAKE_DRAFT, recent, new Set());
       expect(secondPick).not.toBeNull();
       expect(secondPick!.id).not.toBe(firstPick!.id);
 
-      // Block that one via used-ids too — must avoid BOTH, still narrative-fit-safe.
       const used = new Set([secondPick!.id]);
       const thirdPick = pickLaneImage(lane, SEVERE_QUAKE_DRAFT, recent, used);
       expect(thirdPick).not.toBeNull();
@@ -95,8 +92,6 @@ describe('pickLaneImage narrative-fit gate', () => {
   });
 
   it('skips the slot (returns null) when every catalog image is already used in this post', () => {
-    // Exercises the new "leave the slot empty rather than embed a mismatch" branch:
-    // with the whole catalog consumed by earlier slots, no candidate remains.
     const allUsed = new Set(IMAGES.map((img) => img.id));
     const picked = pickLaneImage('severe', SEVERE_QUAKE_DRAFT, new Set(), allUsed);
     expect(picked).toBeNull();
@@ -110,8 +105,6 @@ describe('pickLaneImage narrative-fit gate', () => {
   });
 });
 
-// A severe-led week with a significant quake, so the lead lanes resolve to
-// severe (primary) + forecast + earthquake (secondary).
 function makeOpts(
   draft: string,
   judge: SundayImagePlanOpts['judge'],
@@ -158,12 +151,10 @@ describe('buildSundayImagePlan (hybrid lane + judge)', () => {
     expect(plan.audit).toHaveLength(EXPECTED_PLACEMENTS);
     const meso = plan.placements.find((p) => p.image.id === 'mesocyclone-diagram');
     expect(meso?.insertAfter).toBe('long-track EF3 supercell');
-    // The judge covered 'severe'; the fallback fills the other two lead lanes.
     expect(new Set(plan.audit.map((a) => a.lane))).toEqual(new Set(LEAD_LANES));
   });
 
   it('drops a judge pick that fails narrative fit and still fills every lead lane', async () => {
-    // The judge wrongly returns tropical art under a severe/seismic lead.
     const judge: SundayImagePlanOpts['judge'] = async () => [
       { image: byId('hurricane-katrina-2005'), insertAfter: 'defining number is 216' },
     ];
@@ -191,7 +182,6 @@ describe('buildSundayImagePlan (hybrid lane + judge)', () => {
   });
 
   it('never embeds a narrative-fit failure or a synthetic anchor, and emits a complete audit', async () => {
-    // Judge returns nothing usable; the lane fallback takes over.
     const judge: SundayImagePlanOpts['judge'] = async () => [] as ImagePlacement[];
     const plan = await buildSundayImagePlan(makeOpts(SEVERE_QUAKE_DRAFT, judge));
     expect(plan.placements).toHaveLength(EXPECTED_PLACEMENTS);

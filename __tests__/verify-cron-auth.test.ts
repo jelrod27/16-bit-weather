@@ -1,7 +1,3 @@
-/**
- * Cron bearer auth — unit tests for verifyCronBearer.
- */
-
 import { verifyCronBearer } from '@/lib/cron/verify-cron-auth'
 
 function reqWithAuth(authorization?: string) {

@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  // The root layout's title template appends the brand.
   title: 'Stargazer: Tonight’s Sky and Beginner Guide',
   description:
     "Plan a beginner stargazing hour with local weather, realistic targets, direction diagrams and observing guides. Explore detailed photography conditions too.",

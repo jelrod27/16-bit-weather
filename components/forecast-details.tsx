@@ -6,13 +6,11 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import type { ReactElement } from "react"
-import type { ThemeType } from "@/lib/theme-config"
 import type { ForecastDay } from "@/lib/types"
 
 interface ForecastDetailsProps {
   forecast: ForecastDay[];
   tempUnit?: string;
-  theme?: ThemeType; // Kept for api compatibility
   selectedDay: number | null;
 }
 

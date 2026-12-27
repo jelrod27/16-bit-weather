@@ -169,10 +169,6 @@ export function scoreAirportMisery(input: AirportMiseryInput): MiseryScore {
   };
 }
 
-/**
- * Score a road segment using the same model travel-corridor-service uses,
- * but produce drivers + label so it renders identically to airport misery.
- */
 export function scoreRoadMisery(input: RoadMiseryInput): MiseryScore {
   const drivers: MiseryDriver[] = [];
   let score = 0;
@@ -235,7 +231,6 @@ export function scoreRoadMisery(input: RoadMiseryInput): MiseryScore {
 
 /**
  * Combine multiple segment scores into a single trip score.
- * Trip score = max(worst, weighted avg) so a single brutal segment dominates.
  */
 export function combineMiseryScores(
   scores: MiseryScore[],

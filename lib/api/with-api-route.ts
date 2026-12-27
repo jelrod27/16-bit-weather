@@ -2,10 +2,6 @@
  * Shared API route ceremony: rate-limit, run the handler, and turn anything it
  * throws into a logged, Sentry-visible, consistently shaped error response.
  *
- * This module existed with only the rate-limit gate and three adopters while 20
- * other routes hand-rolled the identical three-line gate and 55 of 56 route
- * files that log errors reached only `console.error` — invisible to Sentry.
- *
  * Deliberately does NOT normalize each route's status code or message: those
  * are part of a route's existing contract with its callers, so they are passed
  * in per route. The mechanism is shared; the wording is not.

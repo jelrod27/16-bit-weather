@@ -27,7 +27,6 @@ export async function GET(request: NextRequest) {
   const run = searchParams.get('run'); // e.g., "18z"
   const region = searchParams.get('region'); // e.g., "us", "wus", "eus", "tropatl", "epac"
 
-  // Validate parameters
   if (!run || !region) {
     return NextResponse.json(
       { error: 'Missing required parameters: run and region' },
@@ -35,7 +34,6 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  // Validate run format (00z, 06z, 12z, 18z)
   const validRuns = ['00z', '06z', '12z', '18z'];
   if (!validRuns.includes(run)) {
     return NextResponse.json(
@@ -44,7 +42,6 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  // Validate region format (security measure)
   const validRegions = ['us', 'wus', 'eus', 'tropatl', 'epac', 'conus'];
   if (!validRegions.includes(region)) {
     return NextResponse.json(
@@ -53,11 +50,9 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  // Construct NOAA image URL
   const imageUrl = `https://mag.ncep.noaa.gov/data/gfs/${run}/gfs_mslp_precip_${region}_1.gif`;
 
   try {
-    // Fetch image from NOAA
     const response = await fetch(imageUrl, {
       headers: {
         'User-Agent': '16BitWeather/1.0 (https://www.16bitweather.co)',
@@ -73,7 +68,6 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Get image data
     const imageData = await response.arrayBuffer();
 
     // Return image with appropriate headers. s-maxage lets the CDN absorb

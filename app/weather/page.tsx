@@ -13,7 +13,6 @@ const OG_IMAGE = `/api/og?title=${encodeURIComponent('City Climate Guides')}&sub
 const DESCRIPTION = `Climate guides for ${CITY_COUNT} US cities: monthly averages, seasonal patterns, best time to visit and live forecasts, grouped by climate type.`
 
 export const metadata: Metadata = {
-  // The root layout's title template appends the brand.
   title: 'US City Climate Guides',
   description: DESCRIPTION,
   keywords:

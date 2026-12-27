@@ -106,7 +106,6 @@ export default function DashboardPreview() {
         open={gateOpen}
         onOpenChange={setGateOpen}
         title="Set up your dashboard"
-        description="One account for saved locations, themes, and severe weather alerts."
         next="/dashboard"
       />
     </div>

@@ -124,11 +124,6 @@ function makeSupabaseMock(
 
       if (table === 'guest_alert_deliveries') {
         return {
-          select: () => ({
-            eq: () => ({
-              maybeSingle: async () => ({ data: null, error: null }),
-            }),
-          }),
           insert: () => ({
             select: () => ({
               single: async () => ({ data: { id: 'guest-delivery' }, error: null }),
@@ -1064,16 +1059,6 @@ describe('runSevereAlertMonitor', () => {
               current -= 1
               return { error: null }
             },
-          }
-        }
-        if (table === 'bitwatch_deliveries') {
-          return {
-            insert: () => ({
-              select: () => ({
-                single: async () => ({ data: { id: 'outbox' }, error: null }),
-              }),
-            }),
-            update: () => ({ eq: async () => ({ error: null }) }),
           }
         }
         throw new Error(`Unexpected table ${table}`)

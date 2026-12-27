@@ -10,7 +10,6 @@
 
 'use client';
 
-import React from 'react';
 import { cn } from '@/lib/utils';
 import { themeTokens } from '@/lib/theme-tokens';
 import { Card, CardContent } from '@/components/ui/card';
@@ -19,7 +18,6 @@ import dynamic from 'next/dynamic';
 import type { KpIndexData } from '../KpIndexGauge';
 import type { AuroraForecastData } from '../AuroraForecastMap';
 
-// Loading skeleton component
 function LoadingSkeleton({ height = '200px' }: { height?: string }) {
   return (
     <div
@@ -33,7 +31,6 @@ function LoadingSkeleton({ height = '200px' }: { height?: string }) {
   );
 }
 
-// Dynamic imports for heavy components
 const KpIndexGauge = dynamic(() => import('../KpIndexGauge'), {
   loading: () => <LoadingSkeleton height="250px" />,
   ssr: false
@@ -64,7 +61,6 @@ export default function GeomagneticTab({
 
   return (
     <div className={cn('space-y-4', themeClasses.background)}>
-      {/* Kp Index and Aurora side by side on desktop */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card className={cn('container-primary', themeClasses.background)}>
           <CardContent className="p-4">

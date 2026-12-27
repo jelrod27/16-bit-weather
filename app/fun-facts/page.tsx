@@ -113,7 +113,6 @@ export default function FunFactsPage() {
                   </div>
                 </CardHeader>
 
-                {/* Card Body */}
                 <CardContent>
                   <p className={`${themeClasses.text} font-mono text-sm mb-4`}>
                     {phenomenon.description}
@@ -133,7 +132,6 @@ export default function FunFactsPage() {
 
                   {isExpanded && (
                     <div id={`phenomenon-details-${phenomenon.id}`} role="region" aria-label={`${phenomenon.name} details`} className="space-y-4">
-                      {/* Danger Level */}
                       <div>
                         <h4 className={`font-mono font-bold text-sm uppercase mb-2 ${themeClasses.headerText}`}>
                           Informal Hazard Rating:
@@ -168,7 +166,6 @@ export default function FunFactsPage() {
                         </div>
                       </div>
 
-                      {/* Scientific Facts */}
                       <div>
                         <h4 className={`font-mono font-bold text-sm uppercase mb-2 ${themeClasses.headerText}`}>
                           Evidence and Observations:
@@ -183,7 +180,6 @@ export default function FunFactsPage() {
                         </ul>
                       </div>
 
-                      {/* Scientific Mechanism */}
                       {phenomenon.scientificMechanism && (
                         <div className="mt-4">
                           <h4 className={`font-mono font-bold text-sm uppercase mb-2 ${themeClasses.headerText}`}>
@@ -195,7 +191,6 @@ export default function FunFactsPage() {
                         </div>
                       )}
 
-                      {/* How To Spot */}
                       <div className="mt-4">
                         <h4 className={`font-mono font-bold text-sm uppercase mb-2 ${themeClasses.headerText}`}>
                           How to Spot It:
@@ -205,7 +200,6 @@ export default function FunFactsPage() {
                         </p>
                       </div>
 
-                      {/* Where & When */}
                       <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                           <h4 className={`font-mono font-bold text-sm uppercase mb-2 ${themeClasses.headerText}`}>
@@ -225,7 +219,6 @@ export default function FunFactsPage() {
                         </div>
                       </div>
 
-                      {/* Historical Occurrence */}
                       {phenomenon.historicalOccurrence && (
                         <div className="mt-4">
                           <h4 className={`font-mono font-bold text-sm uppercase mb-2 ${themeClasses.headerText}`}>
@@ -237,7 +230,6 @@ export default function FunFactsPage() {
                         </div>
                       )}
 
-                      {/* 16-Bit Take */}
                       <div className="card-inner p-3 mt-4 rounded"
                         style={{ backgroundColor: getRarityColor(phenomenon.rarity) + '10' }}>
                         <h4 className={`font-mono font-bold text-sm uppercase mb-2 ${themeClasses.headerText}`}>

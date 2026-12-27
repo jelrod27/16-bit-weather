@@ -363,7 +363,6 @@ export async function fetchNwsAlertSnapshot(startUrl: string, maxPages = 8): Pro
             !alert.id || !alert.event || !alert.areaDesc || alert.status !== 'Actual' ||
             !Number.isFinite(Date.parse(alert.sent)) || Date.parse(alert.sent) > Date.now() + 60_000 ||
             (alert.ends && !Number.isFinite(Date.parse(alert.ends))) ||
-            !['Alert', 'Update', 'Cancel'].includes(alert.messageType) ||
             (!terminal && (!Number.isFinite(Date.parse(alert.effective)) || !Number.isFinite(Date.parse(alert.expires))))) {
           result.rejected++; continue
         }

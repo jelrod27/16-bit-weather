@@ -1,11 +1,3 @@
-/**
- * 16-Bit Weather Platform - Earth Sciences Page
- *
- * Public surface for USGS seismic data. The USGS earthquake service was
- * already wired into the AI chat tool layer; this page exposes the same
- * data to users who don't open the chat. Server component wraps a client
- * leaf that handles filter tabs, sorting, and fetch orchestration.
- */
 import { SectionTitle } from '@/components/section-title'
 import type { Metadata } from 'next';
 import PageWrapper from '@/components/page-wrapper';

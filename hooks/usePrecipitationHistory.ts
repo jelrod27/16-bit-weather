@@ -15,9 +15,6 @@ type PrecipitationResponse = {
 
 /**
  * Shared 24h precipitation fetch for home and city weather views.
- *
- * Cancellation, staleness and error handling come from useRemoteData — this
- * hook only says what to request and how to read the response.
  */
 export function usePrecipitationHistory(
   lat?: number | null,

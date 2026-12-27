@@ -60,7 +60,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
     session: null
   })
 
-  // Fetch user profile with race condition protection
   const fetchProfile = useCallback(async (userId: string) => {
     const gen = ++profileGenRef.current
     try {
@@ -80,7 +79,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
   }, [])
 
-  // Fetch user preferences with race condition protection
   const fetchPreferences = useCallback(async (userId: string) => {
     const gen = ++preferencesGenRef.current
     try {
@@ -100,21 +98,18 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
   }, [])
 
-  // Refresh profile data
   const refreshProfile = useCallback(async () => {
     if (user) {
       await fetchProfile(user.id)
     }
   }, [user, fetchProfile])
 
-  // Refresh preferences data
   const refreshPreferences = useCallback(async () => {
     if (user) {
       await fetchPreferences(user.id)
     }
   }, [user, fetchPreferences])
 
-  // Handle authentication state changes
   const handleAuthState = useCallback(async (event: AuthChangeEvent, session: Session | null) => {
     // Update refs immediately to prevent race conditions
     authStateRef.current = {
@@ -126,7 +121,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
     setSession(session)
     setUser(session?.user ?? null)
 
-    // CRITICAL FIX: Mark auth as initialized IMMEDIATELY after session is confirmed
     // This prevents the timeout from firing while we wait for slow profile/preferences fetches
     if (!hasInitializedRef.current) {
       hasInitializedRef.current = true
@@ -166,13 +160,11 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
   }, [fetchProfile, fetchPreferences])
 
-  // Sign out function
   const handleSignOut = useCallback(async () => {
     const { supabase } = await import('@/lib/supabase/client')
     try {
       setLoading(true)
 
-      // 1. Clear local state immediately
       authStateRef.current = { user: null, session: null }
       setUser(null)
       setSession(null)
@@ -180,8 +172,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
       setPreferences(null)
       userCacheService.resetMirroredSettings()
 
-      // 2. Clear client-side session (localStorage) - Aggressive Cleanup
-      // Manually remove all Supabase-related items from localStorage to ensure clean state
       if (typeof window !== 'undefined') {
         Object.keys(window.localStorage).forEach(key => {
           if (key.startsWith('sb-') || key.includes('supabase')) {
@@ -192,7 +182,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
       await supabase.auth.signOut()
 
-      // 3. Call server-side sign out route to clear cookies
       const response = await fetch('/auth/signout', {
         method: 'POST',
       })
@@ -201,7 +190,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
         throw new Error('Sign out failed on server')
       }
 
-      // 4. Force router refresh to update server components
       if (typeof window !== 'undefined') {
         window.location.href = '/'
       }
@@ -229,10 +217,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
     let isMounted = true
     let subscription: { unsubscribe: () => void } | undefined
 
-    // Initialize authentication
     const initializeAuth = async () => {
       try {
-        // Check if Supabase is properly configured
         if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
           console.warn('Supabase not configured - running in anonymous mode')
           if (isMounted) {
@@ -307,7 +293,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
       void initializeAuth()
     }
 
-    // Cleanup function
     return () => {
       isMounted = false
       clearTimeout(timeoutId)

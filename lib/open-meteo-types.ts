@@ -1,9 +1,6 @@
 import type { WeatherData } from '@/lib/types';
 
 /**
- * Open-Meteo API Response Types
- *
- * TypeScript interfaces for the Open-Meteo Forecast API and Air Quality API responses.
  * See: https://open-meteo.com/en/docs
  */
 

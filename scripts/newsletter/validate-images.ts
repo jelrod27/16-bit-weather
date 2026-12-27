@@ -31,7 +31,6 @@ async function checkOne(entry: ImageEntry): Promise<CheckResult> {
   const headers = { 'User-Agent': USER_AGENT };
   try {
     // Wikimedia rate-limits HEAD aggressively but accepts ranged GET.
-    // Use ranged GET as the canonical check across all hosts.
     const res = await fetch(entry.url, {
       method: 'GET',
       signal: controller.signal,

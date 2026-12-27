@@ -88,7 +88,6 @@ const TAG_TO_CATEGORY: Record<string, BlogCategoryId> = {
   'roadmap': 'weekly-dispatch',
 }
 
-/** Lowercase, collapse hyphen/whitespace runs to a single space, trim. */
 function normalizeTag(tag: string): string {
   return tag.toLowerCase().replace(/[\s-]+/g, ' ').trim()
 }

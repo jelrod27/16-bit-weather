@@ -48,9 +48,7 @@ export interface ImageAuditEntry {
  * (e.g. a sea-ice photo covers both `cryosphere` and `paleoclimate`).
  */
 export const IMAGES: ImageEntry[] = [
-  // ============================================================
   // volcanoes
-  // ============================================================
   {
     id: 'st-helens-eruption-1980',
     url: 'https://commons.wikimedia.org/wiki/Special:FilePath/MSH80_eruption_mount_st_helens_05-18-80.jpg?width=1280',
@@ -82,9 +80,7 @@ export const IMAGES: ImageEntry[] = [
     archival_year: 2010,
   },
 
-  // ============================================================
   // ocean_currents
-  // ============================================================
   {
     id: 'enso-sst-anomaly',
     url: 'https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso_advisory/figure01.gif',
@@ -118,9 +114,7 @@ export const IMAGES: ImageEntry[] = [
     license: 'PD-USGov',
   },
 
-  // ============================================================
   // cryosphere
-  // ============================================================
   {
     id: 'arctic-sea-ice-extent',
     url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Arctic_sea_ice_loss_animation.gif?width=1280',
@@ -148,9 +142,7 @@ export const IMAGES: ImageEntry[] = [
     license: 'CC-BY-SA-3.0',
   },
 
-  // ============================================================
   // severe_storms
-  // ============================================================
   {
     id: 'lightning-noaa',
     url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Lightning_NOAA.jpg?width=1280',
@@ -220,9 +212,7 @@ export const IMAGES: ImageEntry[] = [
     license: 'PD-USGov',
   },
 
-  // ============================================================
   // earthquakes
-  // ============================================================
   {
     id: 'fault-types-usgs',
     url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Fault_types.svg?width=1280',
@@ -248,9 +238,7 @@ export const IMAGES: ImageEntry[] = [
     license: 'PD',
   },
 
-  // ============================================================
   // tropical
-  // ============================================================
   {
     id: 'hurricane-katrina-2005',
     url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Hurricane_Katrina_August_28_2005_NASA.jpg?width=1280',
@@ -288,9 +276,7 @@ export const IMAGES: ImageEntry[] = [
     kind: 'live',
   },
 
-  // ============================================================
   // atmosphere_layers
-  // ============================================================
   {
     id: 'atmosphere-layers-diagram',
     url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Atmosphere_layers-en.svg?width=1280',
@@ -308,9 +294,7 @@ export const IMAGES: ImageEntry[] = [
     license: 'PD-USGov',
   },
 
-  // ============================================================
   // space_weather
-  // ============================================================
   {
     id: 'aurora-borealis-classic',
     url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Northern_Lights_02.jpg?width=1280',
@@ -377,9 +361,7 @@ export const IMAGES: ImageEntry[] = [
     kind: 'live',
   },
 
-  // ============================================================
   // historical_events
-  // ============================================================
   {
     id: 'dust-bowl-storm',
     url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Dust-storm-Texas-1935.png?width=1280',
@@ -401,9 +383,7 @@ export const IMAGES: ImageEntry[] = [
     license: 'CC-BY-SA-3.0',
   },
 
-  // ============================================================
   // biometeorology
-  // ============================================================
   {
     id: 'pollen-grains-sem',
     url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Misc_pollen.jpg?width=1280',
@@ -413,9 +393,7 @@ export const IMAGES: ImageEntry[] = [
     license: 'PD',
   },
 
-  // ============================================================
   // urban_climate
-  // ============================================================
   {
     id: 'urban-heat-island-thermal',
     url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Urban_heat_island_%28Celsius%29.png?width=1280',
@@ -425,9 +403,7 @@ export const IMAGES: ImageEntry[] = [
     license: 'PD',
   },
 
-  // ============================================================
   // aviation
-  // ============================================================
   {
     id: 'contrails-over-land',
     url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Contrails.jpg?width=1280',
@@ -437,9 +413,7 @@ export const IMAGES: ImageEntry[] = [
     license: 'PD-USGov',
   },
 
-  // ============================================================
   // marine
-  // ============================================================
   {
     id: 'wave-breaking',
     url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Big_wave_breaking_in_Santa_Cruz.jpg?width=1280',
@@ -449,9 +423,7 @@ export const IMAGES: ImageEntry[] = [
     license: 'CC0',
   },
 
-  // ============================================================
   // agricultural
-  // ============================================================
   {
     id: 'drought-cracked-soil',
     url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Drought.jpg?width=1280',
@@ -461,9 +433,7 @@ export const IMAGES: ImageEntry[] = [
     license: 'PD-USGov',
   },
 
-  // ============================================================
   // paleoclimate
-  // ============================================================
   {
     id: 'tree-ring-cross-section',
     url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Tree_rings.jpg?width=1280',
@@ -473,9 +443,7 @@ export const IMAGES: ImageEntry[] = [
     license: 'PD-USGov',
   },
 
-  // ============================================================
   // tech_and_models
-  // ============================================================
   {
     id: 'supercomputer-rack',
     url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Cray-1-deutsches-museum.jpg?width=1280',
@@ -485,10 +453,8 @@ export const IMAGES: ImageEntry[] = [
     license: 'CC-BY-4.0',
   },
 
-  // ============================================================
   // Operational live products — fill thin topics
   // (NOAA NESDIS, NWS, SWPC, NCEP — all PD-USGov, stable URLs)
-  // ============================================================
   {
     id: 'goes16-water-vapor',
     url: 'https://cdn.star.nesdis.noaa.gov/GOES16/ABI/CONUS/09/1250x750.jpg',
@@ -588,13 +554,6 @@ export const IMAGES: ImageEntry[] = [
     license: 'PD-USGov',
     kind: 'live',
   },
-
-  // ============================================================
-  // Catalog expansion (2026-06) — deepen the thin Sunday lanes
-  // (earthquakes, forecast/atmosphere, severe/winter/flood, tropical)
-  // so content-matched selection always has an on-topic option.
-  // Every URL HTTP-validated (200/206) before commit.
-  // ============================================================
 
   // --- earthquakes ---
   {
