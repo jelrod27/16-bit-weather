@@ -1,0 +1,606 @@
+{
+  "version": 1,
+  "cadence": "sunday_rearview",
+  "generatedAt": "2026-12-27T12:22:05.744Z",
+  "window": {
+    "start": "2026-12-20T12:00:00.000Z",
+    "end": "2026-12-27T12:00:00.000Z"
+  },
+  "sources": [
+    {
+      "id": "iem-warnings",
+      "label": "IEM polygon warnings issued (TO/SV/FF/MA/EW.W only)",
+      "url": "https://mesonet.agron.iastate.edu/api/1/vtec/sbw_interval.json?begints=2026-12-20T12%3A00%3A00.000Z&endts=2026-12-27T12%3A00%3A00.000Z",
+      "retrievedAt": "2026-12-27T12:22:06.336Z",
+      "requested": {
+        "start": "2026-12-20T12:00:00.000Z",
+        "end": "2026-12-27T12:00:00.000Z"
+      },
+      "covered": [
+        {
+          "start": "2026-12-20T12:00:00.000Z",
+          "end": "2026-12-27T12:00:00.000Z"
+        }
+      ],
+      "status": "complete",
+      "usable": true,
+      "records": 460,
+      "observationStart": "2026-12-20T13:05:00.000Z",
+      "observationEnd": "2026-12-27T10:40:00.000Z",
+      "expectedUnits": 1,
+      "observedUnits": 1,
+      "unit": "archive queries (unique warning events)",
+      "reasons": []
+    },
+    {
+      "id": "spc-2026-12-20",
+      "label": "SPC preliminary reports 2026-12-20",
+      "url": "https://www.spc.noaa.gov/climo/reports/261220_rpts.csv",
+      "retrievedAt": "2026-12-27T12:22:06.038Z",
+      "requested": {
+        "start": "2026-12-20T12:00:00.000Z",
+        "end": "2026-12-21T12:00:00.000Z"
+      },
+      "covered": [
+        {
+          "start": "2026-12-20T12:00:00.000Z",
+          "end": "2026-12-21T12:00:00.000Z"
+        }
+      ],
+      "status": "complete",
+      "usable": true,
+      "records": 0,
+      "observationStart": null,
+      "observationEnd": null,
+      "expectedUnits": 1,
+      "observedUnits": 1,
+      "unit": "complete report days",
+      "reasons": [],
+      "snapshot": "{\"kind\":\"spc-local-clocks-v1\",\"localHours\":[],\"utcHours\":[],\"localDates\":[],\"unknownTimeZones\":0}"
+    },
+    {
+      "id": "spc-2026-12-21",
+      "label": "SPC preliminary reports 2026-12-21",
+      "url": "https://www.spc.noaa.gov/climo/reports/261221_rpts.csv",
+      "retrievedAt": "2026-12-27T12:22:06.653Z",
+      "requested": {
+        "start": "2026-12-21T12:00:00.000Z",
+        "end": "2026-12-22T12:00:00.000Z"
+      },
+      "covered": [
+        {
+          "start": "2026-12-21T12:00:00.000Z",
+          "end": "2026-12-22T12:00:00.000Z"
+        }
+      ],
+      "status": "complete",
+      "usable": true,
+      "records": 1,
+      "observationStart": "2026-12-22T06:04:00.000Z",
+      "observationEnd": "2026-12-22T06:04:00.000Z",
+      "expectedUnits": 1,
+      "observedUnits": 1,
+      "unit": "complete report days",
+      "reasons": [],
+      "snapshot": "{\"kind\":\"spc-local-clocks-v1\",\"localHours\":[0],\"utcHours\":[6],\"localDates\":[\"2026-12-22\"],\"unknownTimeZones\":0}"
+    },
+    {
+      "id": "spc-2026-12-22",
+      "label": "SPC preliminary reports 2026-12-22",
+      "url": "https://www.spc.noaa.gov/climo/reports/261222_rpts.csv",
+      "retrievedAt": "2026-12-27T12:22:06.770Z",
+      "requested": {
+        "start": "2026-12-22T12:00:00.000Z",
+        "end": "2026-12-23T12:00:00.000Z"
+      },
+      "covered": [
+        {
+          "start": "2026-12-22T12:00:00.000Z",
+          "end": "2026-12-23T12:00:00.000Z"
+        }
+      ],
+      "status": "complete",
+      "usable": true,
+      "records": 167,
+      "observationStart": "2026-12-22T18:24:00.000Z",
+      "observationEnd": "2026-12-23T11:52:00.000Z",
+      "expectedUnits": 1,
+      "observedUnits": 1,
+      "unit": "complete report days",
+      "reasons": [],
+      "snapshot": "{\"kind\":\"spc-local-clocks-v1\",\"localHours\":[0,1,2,4,5,18,19,21,22,23],\"utcHours\":[0,1,2,3,4,5,6,7,8,9,10,11,18,19,20,21,22,23],\"localDates\":[\"2026-12-22\",\"2026-12-23\"],\"unknownTimeZones\":111}"
+    },
+    {
+      "id": "spc-2026-12-23",
+      "label": "SPC preliminary reports 2026-12-23",
+      "url": "https://www.spc.noaa.gov/climo/reports/261223_rpts.csv",
+      "retrievedAt": "2026-12-27T12:22:06.873Z",
+      "requested": {
+        "start": "2026-12-23T12:00:00.000Z",
+        "end": "2026-12-24T12:00:00.000Z"
+      },
+      "covered": [
+        {
+          "start": "2026-12-23T12:00:00.000Z",
+          "end": "2026-12-24T12:00:00.000Z"
+        }
+      ],
+      "status": "complete",
+      "usable": true,
+      "records": 32,
+      "observationStart": "2026-12-23T12:16:00.000Z",
+      "observationEnd": "2026-12-24T09:35:00.000Z",
+      "expectedUnits": 1,
+      "observedUnits": 1,
+      "unit": "complete report days",
+      "reasons": [],
+      "snapshot": "{\"kind\":\"spc-local-clocks-v1\",\"localHours\":[4,6,8,10,11,12,14,15,18],\"utcHours\":[0,1,2,9,12,13,14,15,16,17,18,19,20,21],\"localDates\":[\"2026-12-23\",\"2026-12-24\"],\"unknownTimeZones\":10}"
+    },
+    {
+      "id": "spc-2026-12-24",
+      "label": "SPC preliminary reports 2026-12-24",
+      "url": "https://www.spc.noaa.gov/climo/reports/261224_rpts.csv",
+      "retrievedAt": "2026-12-27T12:22:06.996Z",
+      "requested": {
+        "start": "2026-12-24T12:00:00.000Z",
+        "end": "2026-12-25T12:00:00.000Z"
+      },
+      "covered": [
+        {
+          "start": "2026-12-24T12:00:00.000Z",
+          "end": "2026-12-25T12:00:00.000Z"
+        }
+      ],
+      "status": "complete",
+      "usable": true,
+      "records": 1,
+      "observationStart": "2026-12-24T17:45:00.000Z",
+      "observationEnd": "2026-12-24T17:45:00.000Z",
+      "expectedUnits": 1,
+      "observedUnits": 1,
+      "unit": "complete report days",
+      "reasons": [],
+      "snapshot": "{\"kind\":\"spc-local-clocks-v1\",\"localHours\":[12],\"utcHours\":[17],\"localDates\":[\"2026-12-24\"],\"unknownTimeZones\":0}"
+    },
+    {
+      "id": "spc-2026-12-25",
+      "label": "SPC preliminary reports 2026-12-25",
+      "url": "https://www.spc.noaa.gov/climo/reports/261225_rpts.csv",
+      "retrievedAt": "2026-12-27T12:22:07.098Z",
+      "requested": {
+        "start": "2026-12-25T12:00:00.000Z",
+        "end": "2026-12-26T12:00:00.000Z"
+      },
+      "covered": [
+        {
+          "start": "2026-12-25T12:00:00.000Z",
+          "end": "2026-12-26T12:00:00.000Z"
+        }
+      ],
+      "status": "complete",
+      "usable": true,
+      "records": 0,
+      "observationStart": null,
+      "observationEnd": null,
+      "expectedUnits": 1,
+      "observedUnits": 1,
+      "unit": "complete report days",
+      "reasons": [],
+      "snapshot": "{\"kind\":\"spc-local-clocks-v1\",\"localHours\":[],\"utcHours\":[],\"localDates\":[],\"unknownTimeZones\":0}"
+    },
+    {
+      "id": "spc-2026-12-26",
+      "label": "SPC preliminary reports 2026-12-26",
+      "url": "https://www.spc.noaa.gov/climo/reports/261226_rpts.csv",
+      "retrievedAt": "2026-12-27T12:22:07.187Z",
+      "requested": {
+        "start": "2026-12-26T12:00:00.000Z",
+        "end": "2026-12-27T12:00:00.000Z"
+      },
+      "covered": [
+        {
+          "start": "2026-12-26T12:00:00.000Z",
+          "end": "2026-12-27T12:00:00.000Z"
+        }
+      ],
+      "status": "complete",
+      "usable": true,
+      "records": 5,
+      "observationStart": "2026-12-26T23:45:00.000Z",
+      "observationEnd": "2026-12-27T00:53:00.000Z",
+      "expectedUnits": 1,
+      "observedUnits": 1,
+      "unit": "complete report days",
+      "reasons": [],
+      "snapshot": "{\"kind\":\"spc-local-clocks-v1\",\"localHours\":[],\"utcHours\":[0,23],\"localDates\":[],\"unknownTimeZones\":5}"
+    },
+    {
+      "id": "swpc-kp",
+      "label": "NOAA SWPC planetary Kp",
+      "url": "https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json",
+      "retrievedAt": "2026-12-27T12:22:06.127Z",
+      "requested": {
+        "start": "2026-12-20T12:00:00.000Z",
+        "end": "2026-12-27T12:00:00.000Z"
+      },
+      "covered": [
+        {
+          "start": "2026-12-20T12:00:00.000Z",
+          "end": "2026-12-27T12:00:00.000Z"
+        }
+      ],
+      "status": "complete",
+      "usable": true,
+      "records": 56,
+      "observationStart": "2026-12-20T12:00:00.000Z",
+      "observationEnd": "2026-12-27T09:00:00.000Z",
+      "expectedUnits": 56,
+      "observedUnits": 56,
+      "unit": "three-hour blocks",
+      "reasons": []
+    },
+    {
+      "id": "swpc-xray",
+      "label": "NOAA GOES primary 0.1–0.8 nm X-ray flux",
+      "url": "https://services.swpc.noaa.gov/json/goes/primary/xrays-7-day.json",
+      "retrievedAt": "2026-12-27T12:22:06.137Z",
+      "requested": {
+        "start": "2026-12-20T12:00:00.000Z",
+        "end": "2026-12-27T12:00:00.000Z"
+      },
+      "covered": [
+        {
+          "start": "2026-12-20T12:21:00.000Z",
+          "end": "2026-12-27T12:00:00.000Z"
+        }
+      ],
+      "status": "partial",
+      "usable": true,
+      "records": 10059,
+      "observationStart": "2026-12-20T12:21:00.000Z",
+      "observationEnd": "2026-12-27T11:59:00.000Z",
+      "expectedUnits": 10080,
+      "observedUnits": 10059,
+      "unit": "one-minute samples",
+      "reasons": [
+        "Missing 21 of 10080 expected intervals; peak is only for observed coverage"
+      ]
+    },
+    {
+      "id": "usgs-significant",
+      "label": "USGS significant (significance > 600) earthquakes",
+      "url": "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=2026-12-20T12%3A00%3A00.000Z&endtime=2026-12-27T11%3A59%3A59.999Z&orderby=time&limit=20000&minsig=601",
+      "retrievedAt": "2026-12-27T12:22:06.548Z",
+      "requested": {
+        "start": "2026-12-20T12:00:00.000Z",
+        "end": "2026-12-27T12:00:00.000Z"
+      },
+      "covered": [
+        {
+          "start": "2026-12-20T12:00:00.000Z",
+          "end": "2026-12-27T12:00:00.000Z"
+        }
+      ],
+      "status": "complete",
+      "usable": true,
+      "records": 0,
+      "observationStart": null,
+      "observationEnd": null,
+      "expectedUnits": 1,
+      "observedUnits": 1,
+      "unit": "catalog queries",
+      "reasons": []
+    },
+    {
+      "id": "usgs-m45",
+      "label": "USGS M4.5+ earthquakes",
+      "url": "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=2026-12-20T12%3A00%3A00.000Z&endtime=2026-12-27T11%3A59%3A59.999Z&orderby=time&limit=20000&minmagnitude=4.5",
+      "retrievedAt": "2026-12-27T12:22:06.595Z",
+      "requested": {
+        "start": "2026-12-20T12:00:00.000Z",
+        "end": "2026-12-27T12:00:00.000Z"
+      },
+      "covered": [
+        {
+          "start": "2026-12-20T12:00:00.000Z",
+          "end": "2026-12-27T12:00:00.000Z"
+        }
+      ],
+      "status": "complete",
+      "usable": true,
+      "records": 82,
+      "observationStart": "2026-12-20T13:09:25.881Z",
+      "observationEnd": "2026-12-27T11:47:22.498Z",
+      "expectedUnits": 1,
+      "observedUnits": 1,
+      "unit": "catalog queries",
+      "reasons": []
+    },
+    {
+      "id": "forecast-40.71--74",
+      "label": "Open-Meteo point forecast: Northeast (NYC area)",
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=40.71&longitude=-74&daily=temperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_sum%2Cprecipitation_probability_max%2Cweather_code&temperature_unit=fahrenheit&precipitation_unit=inch&timezone=UTC&start_date=2026-12-27&end_date=2027-01-02",
+      "retrievedAt": "2026-12-27T12:22:06.422Z",
+      "requested": {
+        "start": "2026-12-27T00:00:00.000Z",
+        "end": "2027-01-03T00:00:00.000Z"
+      },
+      "covered": [
+        {
+          "start": "2026-12-27T00:00:00.000Z",
+          "end": "2027-01-03T00:00:00.000Z"
+        }
+      ],
+      "status": "complete",
+      "usable": true,
+      "records": 7,
+      "observationStart": "2026-12-27T00:00:00.000Z",
+      "observationEnd": "2027-01-02T00:00:00.000Z",
+      "expectedUnits": 7,
+      "observedUnits": 7,
+      "unit": "UTC forecast days",
+      "reasons": [],
+      "snapshot": "{\"kind\":\"forecast-daily-v1\",\"daily\":[{\"date\":\"2026-12-27\",\"tMaxF\":47.2,\"tMinF\":33.7,\"precipIn\":0,\"precipProb\":5,\"weatherCode\":3},{\"date\":\"2026-12-28\",\"tMaxF\":48.3,\"tMinF\":41.4,\"precipIn\":1.976,\"precipProb\":100,\"weatherCode\":63},{\"date\":\"2026-12-29\",\"tMaxF\":46.8,\"tMinF\":40.7,\"precipIn\":0.35,\"precipProb\":93,\"weatherCode\":63},{\"date\":\"2026-12-30\",\"tMaxF\":44.2,\"tMinF\":38.1,\"precipIn\":0.008,\"precipProb\":9,\"weatherCode\":85},{\"date\":\"2026-12-31\",\"tMaxF\":45.4,\"tMinF\":34.2,\"precipIn\":0,\"precipProb\":0,\"weatherCode\":3},{\"date\":\"2027-01-01\",\"tMaxF\":45.8,\"tMinF\":36.3,\"precipIn\":0,\"precipProb\":2,\"weatherCode\":3},{\"date\":\"2027-01-02\",\"tMaxF\":43.7,\"tMinF\":35.9,\"precipIn\":0.059,\"precipProb\":7,\"weatherCode\":51}]}"
+    },
+    {
+      "id": "forecast-33.75--84.39",
+      "label": "Open-Meteo point forecast: Southeast (Atlanta area)",
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=33.75&longitude=-84.39&daily=temperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_sum%2Cprecipitation_probability_max%2Cweather_code&temperature_unit=fahrenheit&precipitation_unit=inch&timezone=UTC&start_date=2026-12-27&end_date=2027-01-02",
+      "retrievedAt": "2026-12-27T12:22:06.426Z",
+      "requested": {
+        "start": "2026-12-27T00:00:00.000Z",
+        "end": "2027-01-03T00:00:00.000Z"
+      },
+      "covered": [
+        {
+          "start": "2026-12-27T00:00:00.000Z",
+          "end": "2027-01-03T00:00:00.000Z"
+        }
+      ],
+      "status": "complete",
+      "usable": true,
+      "records": 7,
+      "observationStart": "2026-12-27T00:00:00.000Z",
+      "observationEnd": "2027-01-02T00:00:00.000Z",
+      "expectedUnits": 7,
+      "observedUnits": 7,
+      "unit": "UTC forecast days",
+      "reasons": [],
+      "snapshot": "{\"kind\":\"forecast-daily-v1\",\"daily\":[{\"date\":\"2026-12-27\",\"tMaxF\":46.2,\"tMinF\":39.5,\"precipIn\":0.146,\"precipProb\":84,\"weatherCode\":61},{\"date\":\"2026-12-28\",\"tMaxF\":44.6,\"tMinF\":34,\"precipIn\":0,\"precipProb\":3,\"weatherCode\":3},{\"date\":\"2026-12-29\",\"tMaxF\":50,\"tMinF\":35.7,\"precipIn\":0,\"precipProb\":0,\"weatherCode\":3},{\"date\":\"2026-12-30\",\"tMaxF\":49.9,\"tMinF\":35.9,\"precipIn\":0,\"precipProb\":0,\"weatherCode\":3},{\"date\":\"2026-12-31\",\"tMaxF\":54.6,\"tMinF\":37.7,\"precipIn\":0,\"precipProb\":2,\"weatherCode\":3},{\"date\":\"2027-01-01\",\"tMaxF\":60.4,\"tMinF\":43.3,\"precipIn\":0,\"precipProb\":3,\"weatherCode\":3},{\"date\":\"2027-01-02\",\"tMaxF\":62.6,\"tMinF\":48.7,\"precipIn\":0,\"precipProb\":4,\"weatherCode\":3}]}"
+    },
+    {
+      "id": "forecast-41.88--87.63",
+      "label": "Open-Meteo point forecast: Midwest (Chicago area)",
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=41.88&longitude=-87.63&daily=temperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_sum%2Cprecipitation_probability_max%2Cweather_code&temperature_unit=fahrenheit&precipitation_unit=inch&timezone=UTC&start_date=2026-12-27&end_date=2027-01-02",
+      "retrievedAt": "2026-12-27T12:22:06.434Z",
+      "requested": {
+        "start": "2026-12-27T00:00:00.000Z",
+        "end": "2027-01-03T00:00:00.000Z"
+      },
+      "covered": [
+        {
+          "start": "2026-12-27T00:00:00.000Z",
+          "end": "2027-01-03T00:00:00.000Z"
+        }
+      ],
+      "status": "complete",
+      "usable": true,
+      "records": 7,
+      "observationStart": "2026-12-27T00:00:00.000Z",
+      "observationEnd": "2027-01-02T00:00:00.000Z",
+      "expectedUnits": 7,
+      "observedUnits": 7,
+      "unit": "UTC forecast days",
+      "reasons": [],
+      "snapshot": "{\"kind\":\"forecast-daily-v1\",\"daily\":[{\"date\":\"2026-12-27\",\"tMaxF\":42.7,\"tMinF\":35,\"precipIn\":0,\"precipProb\":36,\"weatherCode\":3},{\"date\":\"2026-12-28\",\"tMaxF\":41.2,\"tMinF\":30.8,\"precipIn\":0,\"precipProb\":0,\"weatherCode\":3},{\"date\":\"2026-12-29\",\"tMaxF\":39.4,\"tMinF\":32.5,\"precipIn\":0,\"precipProb\":1,\"weatherCode\":3},{\"date\":\"2026-12-30\",\"tMaxF\":40.6,\"tMinF\":31.8,\"precipIn\":0,\"precipProb\":0,\"weatherCode\":3},{\"date\":\"2026-12-31\",\"tMaxF\":41.3,\"tMinF\":36.2,\"precipIn\":0,\"precipProb\":10,\"weatherCode\":3},{\"date\":\"2027-01-01\",\"tMaxF\":43.1,\"tMinF\":39.6,\"precipIn\":0,\"precipProb\":10,\"weatherCode\":3},{\"date\":\"2027-01-02\",\"tMaxF\":40.1,\"tMinF\":37.9,\"precipIn\":0,\"precipProb\":5,\"weatherCode\":3}]}"
+    },
+    {
+      "id": "forecast-39.74--104.99",
+      "label": "Open-Meteo point forecast: Mountain West (Denver area)",
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=39.74&longitude=-104.99&daily=temperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_sum%2Cprecipitation_probability_max%2Cweather_code&temperature_unit=fahrenheit&precipitation_unit=inch&timezone=UTC&start_date=2026-12-27&end_date=2027-01-02",
+      "retrievedAt": "2026-12-27T12:22:06.415Z",
+      "requested": {
+        "start": "2026-12-27T00:00:00.000Z",
+        "end": "2027-01-03T00:00:00.000Z"
+      },
+      "covered": [
+        {
+          "start": "2026-12-27T00:00:00.000Z",
+          "end": "2027-01-03T00:00:00.000Z"
+        }
+      ],
+      "status": "complete",
+      "usable": true,
+      "records": 7,
+      "observationStart": "2026-12-27T00:00:00.000Z",
+      "observationEnd": "2027-01-02T00:00:00.000Z",
+      "expectedUnits": 7,
+      "observedUnits": 7,
+      "unit": "UTC forecast days",
+      "reasons": [],
+      "snapshot": "{\"kind\":\"forecast-daily-v1\",\"daily\":[{\"date\":\"2026-12-27\",\"tMaxF\":54.5,\"tMinF\":24,\"precipIn\":0,\"precipProb\":1,\"weatherCode\":3},{\"date\":\"2026-12-28\",\"tMaxF\":49.8,\"tMinF\":23.6,\"precipIn\":0,\"precipProb\":1,\"weatherCode\":3},{\"date\":\"2026-12-29\",\"tMaxF\":42.7,\"tMinF\":30.4,\"precipIn\":0,\"precipProb\":0,\"weatherCode\":3},{\"date\":\"2026-12-30\",\"tMaxF\":47.6,\"tMinF\":33.4,\"precipIn\":0,\"precipProb\":0,\"weatherCode\":3},{\"date\":\"2026-12-31\",\"tMaxF\":50.4,\"tMinF\":37.4,\"precipIn\":0,\"precipProb\":0,\"weatherCode\":3},{\"date\":\"2027-01-01\",\"tMaxF\":52,\"tMinF\":37.8,\"precipIn\":0,\"precipProb\":0,\"weatherCode\":3},{\"date\":\"2027-01-02\",\"tMaxF\":47,\"tMinF\":37.6,\"precipIn\":0,\"precipProb\":17,\"weatherCode\":3}]}"
+    },
+    {
+      "id": "forecast-37.77--122.42",
+      "label": "Open-Meteo point forecast: Pacific (San Francisco area)",
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=37.77&longitude=-122.42&daily=temperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_sum%2Cprecipitation_probability_max%2Cweather_code&temperature_unit=fahrenheit&precipitation_unit=inch&timezone=UTC&start_date=2026-12-27&end_date=2027-01-02",
+      "retrievedAt": "2026-12-27T12:22:06.436Z",
+      "requested": {
+        "start": "2026-12-27T00:00:00.000Z",
+        "end": "2027-01-03T00:00:00.000Z"
+      },
+      "covered": [
+        {
+          "start": "2026-12-27T00:00:00.000Z",
+          "end": "2027-01-03T00:00:00.000Z"
+        }
+      ],
+      "status": "complete",
+      "usable": true,
+      "records": 7,
+      "observationStart": "2026-12-27T00:00:00.000Z",
+      "observationEnd": "2027-01-02T00:00:00.000Z",
+      "expectedUnits": 7,
+      "observedUnits": 7,
+      "unit": "UTC forecast days",
+      "reasons": [],
+      "snapshot": "{\"kind\":\"forecast-daily-v1\",\"daily\":[{\"date\":\"2026-12-27\",\"tMaxF\":55.5,\"tMinF\":45.4,\"precipIn\":0,\"precipProb\":14,\"weatherCode\":45},{\"date\":\"2026-12-28\",\"tMaxF\":55.3,\"tMinF\":48.8,\"precipIn\":0.882,\"precipProb\":100,\"weatherCode\":63},{\"date\":\"2026-12-29\",\"tMaxF\":54.6,\"tMinF\":48.1,\"precipIn\":0.54,\"precipProb\":100,\"weatherCode\":80},{\"date\":\"2026-12-30\",\"tMaxF\":57.6,\"tMinF\":54.6,\"precipIn\":2.059,\"precipProb\":99,\"weatherCode\":82},{\"date\":\"2026-12-31\",\"tMaxF\":58.6,\"tMinF\":54.5,\"precipIn\":1.146,\"precipProb\":99,\"weatherCode\":81},{\"date\":\"2027-01-01\",\"tMaxF\":54.5,\"tMinF\":50.2,\"precipIn\":0.618,\"precipProb\":94,\"weatherCode\":80},{\"date\":\"2027-01-02\",\"tMaxF\":54.2,\"tMinF\":48.3,\"precipIn\":0.012,\"precipProb\":75,\"weatherCode\":51}]}"
+    },
+    {
+      "id": "forecast-32.78--96.8",
+      "label": "Open-Meteo point forecast: South Plains (Dallas area)",
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=32.78&longitude=-96.8&daily=temperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_sum%2Cprecipitation_probability_max%2Cweather_code&temperature_unit=fahrenheit&precipitation_unit=inch&timezone=UTC&start_date=2026-12-27&end_date=2027-01-02",
+      "retrievedAt": "2026-12-27T12:22:06.432Z",
+      "requested": {
+        "start": "2026-12-27T00:00:00.000Z",
+        "end": "2027-01-03T00:00:00.000Z"
+      },
+      "covered": [
+        {
+          "start": "2026-12-27T00:00:00.000Z",
+          "end": "2027-01-03T00:00:00.000Z"
+        }
+      ],
+      "status": "complete",
+      "usable": true,
+      "records": 7,
+      "observationStart": "2026-12-27T00:00:00.000Z",
+      "observationEnd": "2027-01-02T00:00:00.000Z",
+      "expectedUnits": 7,
+      "observedUnits": 7,
+      "unit": "UTC forecast days",
+      "reasons": [],
+      "snapshot": "{\"kind\":\"forecast-daily-v1\",\"daily\":[{\"date\":\"2026-12-27\",\"tMaxF\":62.8,\"tMinF\":40.7,\"precipIn\":0,\"precipProb\":0,\"weatherCode\":0},{\"date\":\"2026-12-28\",\"tMaxF\":62,\"tMinF\":32.4,\"precipIn\":0,\"precipProb\":0,\"weatherCode\":0},{\"date\":\"2026-12-29\",\"tMaxF\":58.4,\"tMinF\":44.1,\"precipIn\":0,\"precipProb\":0,\"weatherCode\":3},{\"date\":\"2026-12-30\",\"tMaxF\":65.4,\"tMinF\":46.2,\"precipIn\":0,\"precipProb\":0,\"weatherCode\":3},{\"date\":\"2026-12-31\",\"tMaxF\":73.1,\"tMinF\":54.5,\"precipIn\":0,\"precipProb\":0,\"weatherCode\":3},{\"date\":\"2027-01-01\",\"tMaxF\":76.9,\"tMinF\":59.6,\"precipIn\":0,\"precipProb\":0,\"weatherCode\":3},{\"date\":\"2027-01-02\",\"tMaxF\":74.4,\"tMinF\":61.8,\"precipIn\":0,\"precipProb\":23,\"weatherCode\":3}]}"
+    },
+    {
+      "id": "forecast-51.5--0.13",
+      "label": "Open-Meteo point forecast: London",
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=51.5&longitude=-0.13&daily=temperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_sum%2Cprecipitation_probability_max%2Cweather_code&temperature_unit=fahrenheit&precipitation_unit=inch&timezone=UTC&start_date=2026-12-27&end_date=2027-01-02",
+      "retrievedAt": "2026-12-27T12:22:06.465Z",
+      "requested": {
+        "start": "2026-12-27T00:00:00.000Z",
+        "end": "2027-01-03T00:00:00.000Z"
+      },
+      "covered": [
+        {
+          "start": "2026-12-27T00:00:00.000Z",
+          "end": "2027-01-03T00:00:00.000Z"
+        }
+      ],
+      "status": "complete",
+      "usable": true,
+      "records": 7,
+      "observationStart": "2026-12-27T00:00:00.000Z",
+      "observationEnd": "2027-01-02T00:00:00.000Z",
+      "expectedUnits": 7,
+      "observedUnits": 7,
+      "unit": "UTC forecast days",
+      "reasons": [],
+      "snapshot": "{\"kind\":\"forecast-daily-v1\",\"daily\":[{\"date\":\"2026-12-27\",\"tMaxF\":51.9,\"tMinF\":41.7,\"precipIn\":0,\"precipProb\":6,\"weatherCode\":3},{\"date\":\"2026-12-28\",\"tMaxF\":50.8,\"tMinF\":43.1,\"precipIn\":0.008,\"precipProb\":10,\"weatherCode\":51},{\"date\":\"2026-12-29\",\"tMaxF\":52.3,\"tMinF\":41.9,\"precipIn\":0,\"precipProb\":60,\"weatherCode\":3},{\"date\":\"2026-12-30\",\"tMaxF\":51.4,\"tMinF\":42.5,\"precipIn\":0.295,\"precipProb\":88,\"weatherCode\":61},{\"date\":\"2026-12-31\",\"tMaxF\":42.5,\"tMinF\":38.6,\"precipIn\":0,\"precipProb\":10,\"weatherCode\":3},{\"date\":\"2027-01-01\",\"tMaxF\":42.8,\"tMinF\":36.1,\"precipIn\":0.402,\"precipProb\":39,\"weatherCode\":61},{\"date\":\"2027-01-02\",\"tMaxF\":38,\"tMinF\":33.8,\"precipIn\":0.012,\"precipProb\":28,\"weatherCode\":51}]}"
+    },
+    {
+      "id": "forecast-35.68-139.69",
+      "label": "Open-Meteo point forecast: Tokyo",
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=35.68&longitude=139.69&daily=temperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_sum%2Cprecipitation_probability_max%2Cweather_code&temperature_unit=fahrenheit&precipitation_unit=inch&timezone=UTC&start_date=2026-12-27&end_date=2027-01-02",
+      "retrievedAt": "2026-12-27T12:22:06.453Z",
+      "requested": {
+        "start": "2026-12-27T00:00:00.000Z",
+        "end": "2027-01-03T00:00:00.000Z"
+      },
+      "covered": [
+        {
+          "start": "2026-12-27T00:00:00.000Z",
+          "end": "2027-01-03T00:00:00.000Z"
+        }
+      ],
+      "status": "complete",
+      "usable": true,
+      "records": 7,
+      "observationStart": "2026-12-27T00:00:00.000Z",
+      "observationEnd": "2027-01-02T00:00:00.000Z",
+      "expectedUnits": 7,
+      "observedUnits": 7,
+      "unit": "UTC forecast days",
+      "reasons": [],
+      "snapshot": "{\"kind\":\"forecast-daily-v1\",\"daily\":[{\"date\":\"2026-12-27\",\"tMaxF\":45.9,\"tMinF\":30.6,\"precipIn\":0,\"precipProb\":0,\"weatherCode\":0},{\"date\":\"2026-12-28\",\"tMaxF\":49.8,\"tMinF\":35,\"precipIn\":0,\"precipProb\":0,\"weatherCode\":0},{\"date\":\"2026-12-29\",\"tMaxF\":50.8,\"tMinF\":34.3,\"precipIn\":0,\"precipProb\":2,\"weatherCode\":0},{\"date\":\"2026-12-30\",\"tMaxF\":47.7,\"tMinF\":33.6,\"precipIn\":0,\"precipProb\":3,\"weatherCode\":3},{\"date\":\"2026-12-31\",\"tMaxF\":54.1,\"tMinF\":35.7,\"precipIn\":0.862,\"precipProb\":100,\"weatherCode\":63},{\"date\":\"2027-01-01\",\"tMaxF\":54.2,\"tMinF\":26.4,\"precipIn\":0,\"precipProb\":14,\"weatherCode\":1},{\"date\":\"2027-01-02\",\"tMaxF\":45.4,\"tMinF\":29,\"precipIn\":0,\"precipProb\":0,\"weatherCode\":1}]}"
+    },
+    {
+      "id": "forecast--33.87-151.21",
+      "label": "Open-Meteo point forecast: Sydney",
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=-33.87&longitude=151.21&daily=temperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_sum%2Cprecipitation_probability_max%2Cweather_code&temperature_unit=fahrenheit&precipitation_unit=inch&timezone=UTC&start_date=2026-12-27&end_date=2027-01-02",
+      "retrievedAt": "2026-12-27T12:22:06.476Z",
+      "requested": {
+        "start": "2026-12-27T00:00:00.000Z",
+        "end": "2027-01-03T00:00:00.000Z"
+      },
+      "covered": [
+        {
+          "start": "2026-12-27T00:00:00.000Z",
+          "end": "2027-01-03T00:00:00.000Z"
+        }
+      ],
+      "status": "complete",
+      "usable": true,
+      "records": 7,
+      "observationStart": "2026-12-27T00:00:00.000Z",
+      "observationEnd": "2027-01-02T00:00:00.000Z",
+      "expectedUnits": 7,
+      "observedUnits": 7,
+      "unit": "UTC forecast days",
+      "reasons": [],
+      "snapshot": "{\"kind\":\"forecast-daily-v1\",\"daily\":[{\"date\":\"2026-12-27\",\"tMaxF\":81.8,\"tMinF\":65.5,\"precipIn\":0.035,\"precipProb\":99,\"weatherCode\":51},{\"date\":\"2026-12-28\",\"tMaxF\":80.6,\"tMinF\":66.1,\"precipIn\":0,\"precipProb\":0,\"weatherCode\":45},{\"date\":\"2026-12-29\",\"tMaxF\":94,\"tMinF\":76.1,\"precipIn\":0,\"precipProb\":0,\"weatherCode\":3},{\"date\":\"2026-12-30\",\"tMaxF\":100.6,\"tMinF\":68.6,\"precipIn\":0,\"precipProb\":53,\"weatherCode\":3},{\"date\":\"2026-12-31\",\"tMaxF\":71.6,\"tMinF\":61.1,\"precipIn\":0.354,\"precipProb\":92,\"weatherCode\":81},{\"date\":\"2027-01-01\",\"tMaxF\":70.5,\"tMinF\":60.4,\"precipIn\":0,\"precipProb\":49,\"weatherCode\":3},{\"date\":\"2027-01-02\",\"tMaxF\":78.3,\"tMinF\":63.6,\"precipIn\":0.024,\"precipProb\":37,\"weatherCode\":51}]}"
+    },
+    {
+      "id": "wpc-short-range",
+      "label": "NOAA/WPC Short Range Forecast Discussion",
+      "url": "https://www.wpc.ncep.noaa.gov/discussions/pmdspdbody.txt",
+      "retrievedAt": "2026-12-27T12:22:06.606Z",
+      "requested": {
+        "start": "2026-12-27T12:22:05.744Z",
+        "end": "2026-12-29T00:22:05.744Z"
+      },
+      "covered": [
+        {
+          "start": "2026-12-27T12:22:05.744Z",
+          "end": "2026-12-29T00:22:05.744Z"
+        }
+      ],
+      "status": "complete",
+      "usable": true,
+      "records": 1,
+      "observationStart": "2026-12-27T08:27:00.000Z",
+      "observationEnd": "2026-12-27T08:27:00.000Z",
+      "expectedUnits": 1,
+      "observedUnits": 1,
+      "unit": "forecast discussion",
+      "reasons": [],
+      "snapshot": "Short Range Forecast Discussion\nNWS Weather Prediction Center College Park MD\n327 AM EST Sun Dec 27 2026\n\nValid 12Z Sun Dec 27 2026 - 12Z Tue Dec 29 2026\n\n...Strong nor'easter to impact the Mid-Atlantic and New England\nSunday night to Tuesday with heavy rain, strong winds, areas of\ncoastal flooding, along with heavy snow across the higher terrain\nof the Appalachians...\n\n...The precursor of the strong nor'easter is bringing showers and\nthunderstorms across the Mid-South and the Southeast with wet snow\ndeveloping over the southern Appalachians today...\n\n...A lull in the precipitation for the West Coast today will be\nfollowed by the next round of locally heavy rain and high-\nelevation heavy snow mainly for northern to central California on\nMonday...\n\nA low pressure system developing and tracking swiftly eastward\nacross the south-central U.S. is bringing a quick round of showers\nand thunderstorms across the Mid-Mississippi Valley and the Deep\nSouth early Sunday morning. This system is the precursor of a\nstrong nor'easter forecast to impact areas from the Mid-Atlantic to\nNew England from Sunday night to Tuesday. The Weather Prediction\nCenter (WPC) continues to monitor the potential for this system to\nexplosively intensify tonight as it reaches coastal North Carolina\nbefore moving into the warm waters prevailing in the western\nAtlantic. Weather conditions are expected to deteriorate very\nrapidly tonight especially near the Mid-Atlantic coast. Meanwhile,\nheavy rain and strong gusty winds are expected east of the\nAppalachians and especially the coastal plain area from the\nDelmarva up through southern and eastern New England. This will\ninclude the I-95 urban corridor along with major cities including\nWashington D.C., Philadelphia, New York City, and Boston. As much\nas 1 to 3 inches of rain with locally higher amounts are expected.\nThis will raise the risk for flash flooding, especially given\nhydrologic sensitivities in the wake of the most recent storm\nsystem that hit the region just before Christmas. WPC is\nmaintaining a Slight Risk (level 2/4) of excessive rainfall for the\nMid-Atlantic tonight into Monday morning. A combination of strong\nwinds gusty over 40 mph and high tides will also result in areas of\nmoderate coastal flooding and beach erosion. The strong winds may\nresult in scattered areas of power outages and tree damage.\n\nMonday should see impacts from this nor'easter to spread further\nup the East Coast through New England, with heavy rain for the\nlower elevations and moderate to heavy snow for the higher\nelevations across the interior sections. Heavy wet snow is forecast\nto develop in the southern Appalachians later today, spreading up\nthrough interior New England into Tuesday with over a foot possible\nacross upstate New York. Some areas of the Catskills and\nAdirondacks may see as much as 12 to 16 inches of snowfall. This\ncombined with the strong winds will likely result in whiteout\nconditions and snow covered roads which will make any travel\nhazardous.\n\nMeanwhile, drier and tranquil weather is in store for the\nremainder of the holiday weekend across the northern Plains and\nMidwest, with temperatures running well above normal given the\npresence of a mild, Pacific airmass across the region. Some areas\nwill see high temperatures reaching over 20 degrees above normal.\n\nAcross the West, the latest round of precipitation associated with\nthe ongoing active weather pattern has moved well inland into the\nIntermountain region this morning. A lull in the precipitation is\nexpected to prevail for the West Coast today before heavy rainfall\nfrom the next potent Pacific front arrives on Monday. Locally\nheavy rain and high-elevation heavy snow from this system is\nforecast mainly for northern to central California on Monday, along\nwith rain lingering over coastal Pacific Northwest. By Tuesday\nmorning, the outer edge of the next potent Pacific system is poised\nto impact northern California as the center of the nor'easter\nreaches the Cape Cod region in southeastern New England. Please\nrefer to the latest Key Messages from WPC and forecasts from your\nlocal NWS offices for the latest information on this nor'easter.\n\nKong/Orrison\n\n\nGraphics available at\n<a href=\"https://www.wpc.ncep.noaa.gov/basicwx/basicwx_ndfd.php\"><u>https://www.wpc.ncep.noaa.gov/basicwx/basicwx_ndfd.php</u></a>"
+    },
+    {
+      "id": "wpc-medium-range",
+      "label": "NOAA/WPC Extended Forecast Discussion",
+      "url": "https://www.wpc.ncep.noaa.gov/discussions/pmdepdbody.txt",
+      "retrievedAt": "2026-12-27T12:22:06.599Z",
+      "requested": {
+        "start": "2026-12-30T12:22:05.744Z",
+        "end": "2027-01-02T12:22:05.744Z"
+      },
+      "covered": [
+        {
+          "start": "2026-12-30T12:22:05.744Z",
+          "end": "2027-01-02T12:22:05.744Z"
+        }
+      ],
+      "status": "complete",
+      "usable": true,
+      "records": 1,
+      "observationStart": "2026-12-27T08:07:00.000Z",
+      "observationEnd": "2026-12-27T08:07:00.000Z",
+      "expectedUnits": 1,
+      "observedUnits": 1,
+      "unit": "forecast discussion",
+      "reasons": [],
+      "snapshot": "Extended Forecast Discussion\nNWS Weather Prediction Center College Park MD\n307 AM EST Sun Dec 27 2026\n\nValid 12Z Wed Dec 30 2026 - 12Z Sun Jan 03 2027\n\n\n...Powerful Nor'easter exiting coastal New England Tuesday offers\nlingering high winds/waves and wrap-back and Lake Effect snows...\n\n..Major multi-day Excessive Rainfall/Flooding and Heavy Mountain\nSnow/Wind event focus to shift gradually southward and inland from\nthe West Coast/California to the Great Basin/Southwest this week...\n\n\n...Overview and Guidance/Predictability Assessment...\n\nDeep, amplified troughing in the East Pacific will trigger a\nsignificant atmospheric river event over the West Coast and\ninterior beginning on Tuesday. Heavy to excessive rain, heavy\nmountain snow and high winds are expected from this system. The\nAiGFS and AiGEFS cluster well with the evolution of the mid-level\ntrough. The day 3 blend is focused mostly on the departing upper\ntrough as it moves from the Northeast and into the Canadian\nmaritime. Most of the available guidance comes into good agreement\nregarding the Western trough as it moves through the interior West\nand into the Plains next weekend.\n\n\n...Weather/Hazards Highlights...\n\nThe medium range period kicks off this Wednesday with an ongoing\natmospheric river event in the West. Heavy rainfall is expected to\ngradually spread down the West Coast between Wednesday and Friday.\nModerate risks (at least 40% chance) of excessive rainfall are in\neffect for portions of the Central/Southern California coast and\nSierra Nevada foothills on Wednesday and Thursday. Urban areas and\nburn scars will be especially susceptible to flash flooding.\nMudslides/landslides are also possible. There'll be enough warm air\ninvolved with this system to confine the heaviest snowfall to the\nhigher elevations of the Sierra Nevada and Northern Rockies, where\nmoderate to major impacts are likely. Strong winds may also\ncontribute to travel delays and damaged infrastructure.\n\nThe heavy rain threat shifts into Southern California and the\nSouthwest by Friday. The surface wave redevelops into a dynamic and\nsprawling mid-latitude cyclone in the lee of the Southern Rockies,\nexpanding the heavy rain and wind potential into the Plains on\nSaturday. Temperatures drop below average over the West later this\nweek as the upper trough pushes through the region. Elsewhere, lake\neffect snow, high winds/waves linger on the backside of this early\nweek Nor'easter.\n\n\nKebede\n\n\nAdditional 3-7 Day Hazard information can be found on the WPC\nmedium range hazards outlook chart at:\n<a href=\"https://www.wpc.ncep.noaa.gov/threats/threats.php\"><u>https://www.wpc.ncep.noaa.gov/threats/threats.php</u></a>\n\nWPC medium range 500mb heights, surface systems, weather grids,\nquantitative precipitation forecast, excessive rainfall outlook,\nwinter weather outlook probabilities, heat indices and Key Messages\nare at:\n\n<a href=\"https://www.wpc.ncep.noaa.gov/medr/5dayfcst500_wbg.gif\"><u>https://www.wpc.ncep.noaa.gov/medr/5dayfcst500_wbg.gif</u></a>\n<a href=\"https://www.wpc.ncep.noaa.gov/medr/5dayfcst_wbg_conus.gif\"><u>https://www.wpc.ncep.noaa.gov/medr/5dayfcst_wbg_conus.gif</u></a>\n<a href=\"https://www.wpc.ncep.noaa.gov/5km_grids/5km_gridsbody.html\"><u>https://www.wpc.ncep.noaa.gov/5km_grids/5km_gridsbody.html</u></a>\n<a href=\"https://www.wpc.ncep.noaa.gov/qpf/day4-7.shtml\"><u>https://www.wpc.ncep.noaa.gov/qpf/day4-7.shtml</u></a>\n<a href=\"https://www.wpc.ncep.noaa.gov/#page=ero\"><u>https://www.wpc.ncep.noaa.gov/#page=ero</u></a>\n<a href=\"https://www.wpc.ncep.noaa.gov/wwd/pwpf_d47/pwpf_medr.php?day=4\"><u>https://www.wpc.ncep.noaa.gov/wwd/pwpf_d47/pwpf_medr.php?day=4</u></a>\n<a href=\"https://www.wpc.ncep.noaa.gov/heat_index.shtml\"><u>https://www.wpc.ncep.noaa.gov/heat_index.shtml</u></a>\n<a href=\"https://www.wpc.ncep.noaa.gov/#page=ovw\"><u>https://www.wpc.ncep.noaa.gov/#page=ovw</u></a>"
+    }
+  ]
+}
