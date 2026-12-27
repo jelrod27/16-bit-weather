@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "postSha256": "78a26a02a441292125ac6b8323e1183a32853f9c63f221adc1be95400ce65fd7",
+  "auditSha256": "9c6080b2a2c53c863a83e2f2087e704d0e6645417103745092d58c226c882efc",
+  "decision": "disclosed-partial",
+  "reviewer": "newsletter-automation",
+  "acknowledged": true,
+  "reviewedAt": "2026-12-27T12:22:52.174Z",
+  "gapDispositions": {
+    "swpc-xray": "Published with partial coverage disclosed to readers: Missing 21 of 10080 expected intervals; peak is only for observed coverage"
+  }
+}
