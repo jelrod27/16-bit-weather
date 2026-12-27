@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "postSha256": "78a26a02a441292125ac6b8323e1183a32853f9c63f221adc1be95400ce65fd7",
+  "postSha256": "0a0e88f5cb4b76f4c5aedf8ea0638f03fb1dceafbcf0bc9c3c2341826f97a015",
   "auditSha256": "9c6080b2a2c53c863a83e2f2087e704d0e6645417103745092d58c226c882efc",
   "decision": "disclosed-partial",
   "reviewer": "newsletter-automation",
   "acknowledged": true,
-  "reviewedAt": "2026-12-27T12:22:52.174Z",
+  "reviewedAt": "2026-12-27T17:14:05.706Z",
   "gapDispositions": {
     "swpc-xray": "Published with partial coverage disclosed to readers: Missing 21 of 10080 expected intervals; peak is only for observed coverage"
   }
