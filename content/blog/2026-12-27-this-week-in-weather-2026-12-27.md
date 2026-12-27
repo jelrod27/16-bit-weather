@@ -19,9 +19,9 @@ cadence: sunday_rearview
 opener_hash: f9deb8b6
 key_phrases:
   - 206 preliminary reports across seven complete UTC report days
-  - December 22 accounted for 167 reports
+  - December 22 log accounted for 167 reports
   - "a fatal tornado near Evadale, Texas"
-  - "warning counts describe issued polygons, not confirmed damage or unique storms"
+  - "each warning event is counted once, even if its polygon changed"
   - a tornado warning issued by the San Francisco Bay Area office for San Mateo County
   - the next wet period develops across California burn scars and urban areas
   - an atmospheric-river event affecting the West
@@ -34,27 +34,27 @@ images_used:
   - atmosphere-layers-diagram
   - earthquake-wave-paths
 image_audit:
-  - "id=mesocyclone-diagram; lane=severe; anchor=17-tornado total remains a preliminary SPC count.; tags=severe_storms; caption=Schematic of mesocyclone structure within a supercell."
+  - "id=mesocyclone-diagram; lane=severe; anchor=Multiple reports can describe the same tornado.; tags=severe_storms; caption=Schematic of mesocyclone structure within a supercell."
   - "id=atmosphere-layers-diagram; lane=forecast; anchor=Roadmap; tags=atmosphere_layers; caption=Vertical structure of Earth's atmosphere."
   - "id=earthquake-wave-paths; lane=forecast; anchor=Among available space-weather observations, planetary Kp; tags=earthquakes,atmosphere_layers; caption=Seismic wave paths through Earth after an earthquake."
 spotlight_active: null
 generation_retries: 0
-word_count: 1051
+word_count: 1083
 closer_used: what-to-watch
 ---
 
 ## Rearview
 
-A severe-weather signal persisted well into late December: the supplied SPC logs contain 206 preliminary reports across seven complete UTC report days, including 17 tornado, 65 hail, and 124 wind reports. The distribution was sharply uneven. December 22 accounted for 167 reports, while December 20 and December 25 had none in the available logs. Those are report-day counts, not a complete account of every storm occurring on those dates.
+A severe-weather signal persisted well into late December: the supplied SPC logs contain 206 preliminary reports across seven complete UTC report days, including 17 tornado, 65 hail, and 124 wind reports. Each SPC report day runs from noon UTC to noon the following day. The December 22 log accounted for 167 reports, while the December 20 and December 25 logs had none.
 
-The individual reports include a fatal tornado near Evadale, Texas, on December 22. SPC listed one death and seven injuries in its preliminary description. Additional tornado reports that UTC day came from Jasper and Newton counties, Texas, and from the Tulsa area, where damage included roofs, power poles, outbuildings, and large tree limbs. Survey information later identified an EF1 tornado near Bay, Georgia, and EF0 tornadoes near Eldorado and Ashton, Georgia, on December 23. The survey ratings are confirmed observations; the 17-tornado total remains a preliminary SPC count.
+A fatal tornado near Evadale, Texas, touched down around 6:34 p.m. CST on December 22 (00:34 UTC on December 23). SPC listed one death and seven injuries in its preliminary report. The tornado continued from Jasper County into Newton County. The same SPC reporting day included tornado damage to roofs, power poles, outbuildings, and trees in the Tulsa area. Survey information later identified an EF1 tornado near Bay, Georgia, and EF0 tornadoes near Eldorado and Ashton, Georgia, on December 23. The weekly total counts 17 preliminary tornado reports. Multiple reports can describe the same tornado.
 
 ![Schematic of mesocyclone structure within a supercell.](https://www.spc.noaa.gov/faq/tornado/mesof.gif)
 *NOAA SPC*
 
-The warning archive contains 460 tracked polygon warnings during the interval: 174 severe thunderstorm, 132 marine, 82 flash-flood, and 72 tornado warnings. One notable tornado warning was issued by the San Francisco Bay Area office for San Mateo County on December 26 from 19:48 to 20:01 UTC. Other warning activity included coastal Georgia and North Carolina on December 23-24. Warning counts describe issued polygons, not confirmed damage or unique storms.
+The warning archive contains 460 tracked polygon warnings during the interval: 174 severe thunderstorm, 132 marine, 82 flash-flood, and 72 tornado warnings. One notable tornado warning was issued by the San Francisco Bay Area office for San Mateo County on December 26 from 19:48 to 20:01 UTC. Other warning activity included coastal Georgia and North Carolina on December 23-24. Each warning event is counted once, even if its polygon changed. One storm can prompt several warnings.
 
-Among available space-weather observations, planetary Kp reached 5.67. The highest X-ray classification among the available observations was C2.4. No notable flares were listed. The first 21 one-minute samples were missing, so C2.4 is the peak only for the observed portion of the week. The earthquake catalog contained 82 magnitude-4.5-or-greater events and no events meeting the supplied significance threshold. The largest was magnitude 5.5, 190 kilometers south-southeast of Baubau, Indonesia, at a depth of 639 kilometers on December 26.
+Among available space-weather observations, planetary Kp reached 5.67. The highest X-ray classification among the available observations was C2.4. No notable flares were listed. The first 21 one-minute samples were missing, so C2.4 is the peak only for the observed portion of the week. The USGS catalog snapshot retrieved at 12:22 UTC on December 27 contained 82 magnitude-4.5-or-greater events and no events meeting the supplied significance threshold. The largest was magnitude 5.5, 190 kilometers south-southeast of Baubau, Indonesia, at a depth of 639 kilometers on December 26.
 
 ![Seismic wave paths through Earth after an earthquake.](https://commons.wikimedia.org/wiki/Special:FilePath/Earthquake_wave_paths.svg?width=1280)
 *USGS / Wikimedia Commons*
