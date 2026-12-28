@@ -138,9 +138,25 @@ function LessonDiagram({ lesson, step }: LessonDiagramProps): ReactElement {
           {[{ label: 'High', y: 55 }, { label: 'Middle', y: 115 }, { label: 'Low', y: 175 }].map(({ label, y }) => (
             <g key={label}><path d={`M 78 ${y + 30} H 335`} stroke="hsl(var(--border))" strokeDasharray="4 4" /><text x="16" y={y + 4} fill="currentColor" fontSize="14">{label}</text></g>
           ))}
-          {step === 0 && <path d="M 106 164 Q 135 150 157 165 Q 195 153 229 165 Q 268 151 315 165 L 315 189 H 106 Z" fill="var(--weather-primary)" fillOpacity="0.2" stroke="var(--weather-primary)" strokeWidth="2" />}
-          {step === 1 && <g fill="none" stroke="var(--weather-primary)" strokeWidth="3" strokeLinecap="round"><path d="M 115 60 Q 159 49 183 37 M 165 72 Q 218 62 249 44 M 242 70 Q 277 61 311 43" /></g>}
-          {step === 2 && <path d="M 163 195 L 163 113 Q 135 91 157 68 L 111 54 Q 195 28 321 49 Q 288 72 245 69 L 239 195 Z" fill="var(--weather-primary)" fillOpacity="0.2" stroke="var(--weather-primary)" strokeWidth="2" />}
+          <g fill="var(--weather-primary)" fillOpacity="0.18" stroke="var(--weather-primary)" strokeWidth="2">
+            {step === 0 && <>
+              <path d="M100 188V168H120V160H148V164H176V156H216V160H240V164H260V160H300V168H316V188Z" />
+              <path d="M100 180H156V176H204V180H276V176H316V188H100Z" stroke="none" />
+            </>}
+            {/* Cirrus wisps have no outline, so keep the thin leading edges opaque at phone sizes. */}
+            {step === 1 && <g stroke="none" fillOpacity="1">
+              {[0, 1, 2].map(i => (
+                <g key={i} transform={`translate(${92 + i * 72} ${i === 1 ? 76 : 64})`}>
+                  <path d="M0 0H20V-4H36V-8H48V-12H60V-16H68V-20H76V-24H80V-16H72V-12H64V-8H56V-4H44V0H24V4H0Z" />
+                  <path opacity=".55" d="M4 -8H16V-12H32V-16H44V-20H52V-16H48V-12H36V-8H20V-4H4Z" />
+                </g>
+              ))}
+            </g>}
+            {step === 2 && <>
+              <path d="M144 196V180H156V148H164V120H148V92H156V72H136V64H112V56H100V48H136V44H168V36H204V40H240V44H316V52H304V60H284V68H248V84H240V116H248V148H240V180H256V196Z" />
+              <path d="M144 196V180H156V152H176V168H208V160H240V180H256V196Z" stroke="none" />
+            </>}
+          </g>
           <text x="205" y="236" textAnchor="middle" fill="currentColor" fontSize="14">{CLOUD_NAMES[step]}</text>
         </>
       ) : (

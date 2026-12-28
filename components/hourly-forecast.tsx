@@ -18,7 +18,7 @@ import { useEffect, useRef, useState } from "react"
 import { ChevronRight, Droplets } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
-import { formatLocationTime } from '@/lib/format-location-time'
+import { formatLocationTime, formatLocationZone } from '@/lib/format-location-time'
 import ForecastIcon from "./weather-icon-modern"
 import type { ThemeType } from "@/lib/theme-config"
 import type { EnhancedHourlyForecast } from '@/lib/types'
@@ -74,7 +74,7 @@ export default function HourlyForecast({
         <CardTitle className="text-base sm:text-lg font-semibold tracking-tight text-foreground">
           Your day, hour by hour
         </CardTitle>
-        <span className="text-xs text-muted-foreground">{timezone}</span>
+        <span title={timezone} className="text-sm text-muted-foreground">{formatLocationZone(timezone)}</span>
       </CardHeader>
 
       <CardContent className="p-0">

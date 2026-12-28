@@ -390,7 +390,10 @@ export function useWeatherSession({
     } catch (err: unknown) {
       if (isStale(loadId)) return
       console.error('Location error:', err)
-      setError(err instanceof Error ? err.message : 'Failed to get your location')
+      // The location service rejects with a structured LocationError as well as native errors.
+      const message = err && typeof err === 'object' && 'message' in err && typeof err.message === 'string'
+        ? err.message : null
+      setError(message || 'Failed to get your location. Enter a city or ZIP code.')
     } finally {
       if (locationTimer !== undefined) clearTimeout(locationTimer)
       if (!isStale(loadId)) {

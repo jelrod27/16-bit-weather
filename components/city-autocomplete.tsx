@@ -22,6 +22,7 @@ import { searchCities, type CityData } from "@/lib/cities"
 import type { ThemeType } from "@/lib/theme-config"
 
 interface CityAutocompleteProps {
+  inputId: string;
   query: string;
   onSelect: (city: CityData) => void;
   onQueryChange: (query: string) => void;
@@ -31,6 +32,7 @@ interface CityAutocompleteProps {
 }
 
 export default function CityAutocomplete({
+  inputId,
   query,
   onSelect,
   isVisible,
@@ -116,14 +118,17 @@ export default function CityAutocomplete({
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
+      // Focus reopens suggestions before the input's click reaches the document.
+      if (event.target instanceof HTMLInputElement && event.target.id === inputId) return;
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
         onVisibilityChange(false);
       }
     };
 
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [onVisibilityChange]);
+    // Let the clicked control receive its click before collapsing the list moves it.
+    document.addEventListener('click', handleClickOutside);
+    return () => document.removeEventListener('click', handleClickOutside);
+  }, [inputId, onVisibilityChange]);
 
   if (!isVisible || suggestions.length === 0) {
     return null;
@@ -133,7 +138,7 @@ export default function CityAutocomplete({
     <div
       ref={containerRef}
       className={cn(
-        "absolute top-full left-0 right-0 z-50 mt-1 border-0 rounded glow-subtle",
+        "mt-2 border rounded",
         "font-mono text-sm max-h-64 overflow-y-auto",
         themeClasses.dropdown
       )}
@@ -177,9 +182,8 @@ export default function CityAutocomplete({
       ))}
 
       <div className={cn(
-        "px-4 py-2 text-xs opacity-60 border-t border-border/20",
-        "text-center",
-        themeClasses.location
+        "hidden sm:pointer-fine:block px-4 py-2 text-xs border-t border-border/20",
+        "text-center text-muted-foreground"
       )}>
         ↑↓ Navigate • Enter Select • Esc Close
       </div>

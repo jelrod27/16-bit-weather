@@ -263,16 +263,16 @@ export default function WeatherSearch({
               )}
             </Button>}
           </div>
-
-          <CityAutocomplete
-            query={searchTerm}
-            onSelect={handleCitySelect}
-            onQueryChange={setSearchTerm}
-            theme={theme}
-            isVisible={showAutocomplete}
-            onVisibilityChange={setShowAutocomplete}
-          />
         </div>
+        <CityAutocomplete
+          inputId={inputId}
+          query={searchTerm}
+          onSelect={handleCitySelect}
+          onQueryChange={setSearchTerm}
+          theme={theme}
+          isVisible={showAutocomplete}
+          onVisibilityChange={setShowAutocomplete}
+        />
         {compactLocationPrompt && <Button type="submit" aria-label={isLoading ? 'Searching...' : 'Search for weather'}
           disabled={controlsDisabled || !searchTerm.trim()} className="mt-4 min-h-12 w-full bg-primary text-base text-primary-foreground disabled:opacity-100">
           {isLoading ? 'Searching…' : 'Search for weather →'}
@@ -365,12 +365,6 @@ export default function WeatherSearch({
                   London, UK
                 </Button>
               </div>
-            </div>
-          )}
-
-          {error?.includes('location') && error?.includes('denied') && (
-            <div className={`text-xs ${themeClasses.secondaryText} normal-case mt-2 break-words`}>
-              Location access was denied. Try searching manually or enable location permissions.
             </div>
           )}
 

@@ -39,7 +39,7 @@
   padding:.125rem .375rem;
 }
 .forecast-brief dl > div + div { border-left:1px solid var(--border-subtle); }
-.forecast-brief dt { font-size:.75rem; line-height:1.2; margin:auto 0; text-wrap:balance; }
+.forecast-brief dt { font-size:.8125rem; font-weight:500; line-height:1.25; margin:auto 0; text-wrap:balance; }
 .forecast-brief dd { font-weight:700; font-variant-numeric:tabular-nums; }
 .forecast-brief dd span { font-weight:400; }
 @media (max-width:359px) {

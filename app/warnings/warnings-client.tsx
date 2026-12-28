@@ -150,12 +150,12 @@ export default function WarningsClient({ outlookEnabled }: { outlookEnabled: boo
         <h2 className="text-lg font-bold">{loading ? 'Checking national activity…' : changed ? 'National activity has updated. Choose a current headline.' : scopeLabel}</h2>
         <Button variant="outline" onClick={() => browse('')}>Back to US activity</Button>
       </div> : <>
-      <div className="flex flex-wrap gap-2 items-center justify-end">
-        {pin && <span className="text-xs text-muted-foreground">Filters apply to nearby and national alerts only.</span>}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 md:flex md:flex-wrap md:justify-end">
+        {pin && <span className="col-span-full text-xs text-muted-foreground">Filters apply to nearby and national alerts only.</span>}
         <select
           aria-label="Filter by warning type"
           data-testid="warning-event-filter"
-          className="min-h-11 max-w-full font-mono text-xs border border-border bg-background rounded-md px-2 py-2"
+          className="min-h-11 min-w-0 max-w-full font-mono text-sm border border-border bg-background rounded-md px-2 py-2"
           value={eventFilter}
           onChange={(e) => setEventFilter(e.target.value as DeskEventFilter)}
         >
@@ -168,7 +168,7 @@ export default function WarningsClient({ outlookEnabled }: { outlookEnabled: boo
         <select
           aria-label="Filter by state"
           data-testid="warning-state-filter"
-          className="min-h-11 max-w-full font-mono text-xs border border-border bg-background rounded-md px-2 py-2"
+          className="min-h-11 min-w-0 max-w-full font-mono text-sm border border-border bg-background rounded-md px-2 py-2"
           value={stateFilter}
           onChange={(e) => setStateFilter(e.target.value)}
         >
@@ -180,19 +180,20 @@ export default function WarningsClient({ outlookEnabled }: { outlookEnabled: boo
           ))}
         </select>
         <Input
-          placeholder="Filter by event, area, headline…"
-          className="font-mono w-64 max-w-full min-h-11"
+          placeholder="Filter alerts"
+          aria-label="Filter by event, area, or headline"
+          className="font-mono min-w-0 w-full md:w-64 max-w-full min-h-11"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        {(search || stateFilter || eventFilter !== 'all') && <Button variant="outline" onClick={() => {
+        <Button type="button" variant="outline" className="min-h-11 font-mono" onClick={() => void load()}>
+          Refresh now
+        </Button>
+        {(search || stateFilter || eventFilter !== 'all') && <Button variant="outline" className="col-span-full min-h-11" onClick={() => {
           setSearch('')
           setEventFilter('all')
           setStateFilter('')
         }}>Clear filters</Button>}
-        <Button type="button" variant="outline" className="font-mono" onClick={() => void load()}>
-          Refresh now
-        </Button>
       </div>
 
       </>}

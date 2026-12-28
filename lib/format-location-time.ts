@@ -35,3 +35,14 @@ export function formatLocationTimeWithZone(
     timeZoneName: timeZone ? 'short' : undefined,
   });
 }
+
+/** The city in an IANA identifier may differ from the selected place. */
+export function formatLocationZone(timeZone?: string): string | undefined {
+  if (!timeZone) return undefined;
+  try {
+    return new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'longGeneric' })
+      .formatToParts().find(part => part.type === 'timeZoneName')?.value;
+  } catch {
+    return undefined;
+  }
+}
