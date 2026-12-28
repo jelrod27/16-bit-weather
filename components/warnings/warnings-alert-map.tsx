@@ -17,7 +17,9 @@ import type { FeatureLike } from 'ol/Feature'
 import type OlFeature from 'ol/Feature'
 import { CARTO_VOYAGER_XYZ_URL } from '@/lib/maps/carto-basemap'
 
-const CONUS_CENTER: [number, number] = [-98.5795, 39.8283]
+function fitNationalOverview(map: OLMap) {
+  map.getView().fit([...fromLonLat([-125, 24]), ...fromLonLat([-66, 50])], { padding: [24, 16, 16, 16] })
+}
 
 export interface MapPoint {
   id: string
@@ -96,13 +98,11 @@ export default function WarningsAlertMap({
     const map = new OLMap({
       target: mapRef.current,
       layers: [baseLayer],
-      view: new View({
-        center: fromLonLat(CONUS_CENTER),
-        zoom: 4,
-      }),
+      view: new View(),
     })
 
     mapInstanceRef.current = map
+    fitNationalOverview(map)
 
     map.on('click', (evt) => {
       const hit = map.forEachFeatureAtPixel(evt.pixel, (f) => f)
@@ -153,7 +153,7 @@ export default function WarningsAlertMap({
   const resetOverview = useCallback(() => {
     const map = mapInstanceRef.current
     if (!map) return
-    map.getView().fit([...fromLonLat([-125, 24]), ...fromLonLat([-66, 50])], { padding: [24, 16, 16, 16] })
+    fitNationalOverview(map)
     setPopup(null)
   }, [])
 

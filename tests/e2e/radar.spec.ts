@@ -260,6 +260,8 @@ test.describe('Radar Map', () => {
 
   test('shows Loading while slow scrubbed tiles are in flight and clears once resolved', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.clock.setFixedTime(freshRadarTime);
     let releaseSlowTiles!: () => void;
     const slowTileGate = new Promise<void>((resolve) => { releaseSlowTiles = resolve; });
     let markSlowTileSeen!: () => void;
@@ -283,10 +285,20 @@ test.describe('Radar Map', () => {
     // Frame index 6 corresponds to epoch 1718838000 in stubRadarApis.
     await page.getByRole('slider', { name: 'Radar timeline' }).fill('6');
     await slowTileSeen;
-    await expect(page.getByTestId('radar-frame-status')).toContainText(/^Loading ·/);
+    const status = page.getByTestId('radar-frame-status');
+    await expect(status).toContainText(/^Loading ·/);
+    const dock = page.getByTestId('radar-player-dock');
+    await expect(status).toBeInViewport({ ratio: 1 });
+    await expect(status).toHaveCSS('font-weight', '700');
+    expect(await status.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(13);
+    expect(await dock.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+    const latest = dock.getByRole('button', { name: 'Latest', exact: true });
+    await expect(latest).toBeInViewport({ ratio: 1 });
+    const whileLoading = await latest.boundingBox();
 
     releaseSlowTiles();
-    await expect(page.getByTestId('radar-frame-status')).not.toContainText(/Loading/);
+    await expect(status).not.toContainText(/Loading/);
+    expect(await latest.boundingBox()).toEqual(whileLoading);
   });
 
   test('distinguishes fresh Latest, 30-minute Delayed boundary, and Forecast timestamps', async ({ page }) => {

@@ -15,7 +15,7 @@
  */
 
 import { useEffect, useRef, useState } from "react"
-import { ChevronRight, Droplets } from "lucide-react"
+import { Check, ChevronRight, Droplets } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 import { formatLocationTime, formatLocationZone } from '@/lib/format-location-time'
@@ -48,19 +48,28 @@ export default function HourlyForecast({
   const [now, setNow] = useState<number | null>(null);
 
   useEffect(() => {
-    setNow(Date.now());
+    const tick = () => setNow(Date.now())
+    tick()
+    const timer = window.setInterval(tick, 60_000)
+    return () => window.clearInterval(timer)
   }, []);
+
+  const currentHour = now === null ? undefined : hourly?.find(hour =>
+    hour.dt * 1000 <= now && now < (hour.dt + 3600) * 1000
+  )?.dt
+  const scrollHour = selectedHour ?? currentHour
 
   // Scroll only the hours, keeping the surrounding page and planner in place.
   useEffect(() => {
     const container = scrollContainerRef.current
-    const target = container?.querySelector(selectedHour === undefined ? '.current-hour' : `[data-hour="${selectedHour}"]`)
+    if (scrollHour === undefined) return
+    const target = container?.querySelector(`[data-hour="${scrollHour}"]`)
     if (!container || !target) return
     const bounds = container.getBoundingClientRect()
     const card = target.getBoundingClientRect()
     if (card.top < bounds.top || card.bottom > bounds.bottom) container.scrollTop += card.top - bounds.top
     if (card.left < bounds.left || card.right > bounds.right) container.scrollLeft += card.left - bounds.left
-  }, [now, selectedHour])
+  }, [scrollHour])
 
   if (!hourly || hourly.length === 0) {
     return null;
@@ -90,29 +99,25 @@ export default function HourlyForecast({
           }}
         >
           <div className="sm:flex sm:w-max">
-            {displayHours.map((hour) => {
-              const hourTime = new Date(hour.dt * 1000);
-              const isCurrentHour =
-                now !== null && hourTime.getTime() <= now && now < hourTime.getTime() + 3600000;
-
-              return (
-                <HourlyCard
-                  key={hour.dt}
-                  hour={hour}
-                  isCurrentHour={isCurrentHour}
-                  tempUnit={tempUnit}
-                  timezone={timezone}
-                  selected={selectedHour === hour.dt}
-                  onSelect={onSelectHour ? () => onSelectHour(hour.dt) : undefined}
-                />
-              );
-            })}
+            {displayHours.map((hour, index) => (
+              <HourlyCard
+                key={hour.dt}
+                hour={hour}
+                isStart={index === 0}
+                isCurrentHour={hour.dt === currentHour}
+                tempUnit={tempUnit}
+                timezone={timezone}
+                selected={selectedHour === hour.dt}
+                onSelect={onSelectHour ? () => onSelectHour(hour.dt) : undefined}
+              />
+            ))}
           </div>
         </div>
 
-        <div className="text-center mt-2 text-xs text-muted-foreground/90">
-          Scroll for more hours · Times are local to the forecast
-        </div>
+        <p className="mt-2 text-center text-[13px] text-muted-foreground">
+          <span className="font-medium">Starts {formatLocationTime(hourly[0].dt * 1000, timezone, { weekday: 'short', hour: 'numeric' })}</span>
+          {' · '}Scroll for more hours
+        </p>
       </CardContent>
     </Card>
   );
@@ -120,6 +125,7 @@ export default function HourlyForecast({
 
 function HourlyCard({
   hour,
+  isStart,
   isCurrentHour,
   tempUnit,
   timezone,
@@ -127,6 +133,7 @@ function HourlyCard({
   onSelect,
 }: {
   hour: HourlyForecastData;
+  isStart: boolean;
   isCurrentHour: boolean;
   tempUnit: string;
   timezone: string;
@@ -146,9 +153,11 @@ function HourlyCard({
         selected && "bg-secondary",
       )}
     >
-      <div className="text-xs font-semibold sm:min-h-10 sm:text-center sm:text-sm">
+      <div className="text-[13px] font-semibold leading-4 sm:min-h-10 sm:text-center sm:text-sm">
         <span className="block">{localTime}</span>
-        {isCurrentHour && <span className="block text-primary">NOW</span>}
+        {(isStart || isCurrentHour) && (
+          <span className="block text-xs font-bold text-primary">{isCurrentHour ? 'NOW' : 'Start'}</span>
+        )}
         {isMidnight && <span className="block text-primary">{new Date(hour.dt * 1000).toLocaleDateString('en-US', { weekday: 'short', timeZone: timezone })}</span>}
       </div>
       <span className="w-6 sm:w-10">
@@ -172,13 +181,17 @@ function HourlyCard({
       {onSelect && <button
         type="button"
         aria-pressed={selected}
+        aria-description={isStart ? 'Start of forecast' : undefined}
         aria-controls="selected-hour-details"
         aria-label={`Details for ${formatLocationTime(hour.dt * 1000, timezone, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric' })}`}
         onClick={onSelect}
-        className="flex min-h-11 items-center justify-end text-xs font-semibold text-primary after:absolute after:inset-0 sm:underline sm:underline-offset-4"
+        className={cn(
+          "flex min-h-11 items-center justify-end gap-1 text-[13px] font-semibold text-primary after:absolute after:inset-0",
+          !selected && "sm:underline sm:underline-offset-4",
+        )}
       >
-        <span className="hidden sm:inline">Details</span>
-        <ChevronRight size={15} className="sm:hidden" aria-hidden="true" />
+        {selected ? <Check size={16} strokeWidth={3} aria-hidden="true" /> : <ChevronRight size={15} className="sm:hidden" aria-hidden="true" />}
+        <span className="hidden sm:inline">{selected ? 'Selected' : 'Details'}</span>
       </button>}
     </Card>
   )

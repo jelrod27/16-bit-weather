@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import HourlyForecast from '@/components/hourly-forecast';
 import Forecast from '@/components/forecast';
 
@@ -17,6 +17,41 @@ describe('forecast time and missing readings', () => {
     expect(day.innerHTML).not.toEqual(night.innerHTML);
     expect(screen.getByText('12 AM')).toBeInTheDocument();
     expect(screen.getByText('7 AM')).toBeInTheDocument();
+  });
+
+  it('marks the start independently of selection without calling a future hour current', () => {
+    const first = Date.parse('2099-09-25T23:00:00Z') / 1000;
+    const hour = { dt: first, time: '', temp: 19, condition: 'Clear', description: 'clear', precipChance: 5 };
+    const hourly = [hour, { ...hour, dt: first + 3600 }];
+    const props = { hourly, timezone: 'UTC', onSelectHour: jest.fn() };
+    const { rerender } = render(<HourlyForecast {...props} selectedHour={first} />);
+    const [start, midnight] = screen.getAllByRole('button');
+    expect(start).toHaveAccessibleDescription('Start of forecast');
+    expect(start).toHaveAttribute('aria-pressed', 'true');
+    rerender(<HourlyForecast {...props} selectedHour={hourly[1].dt} />);
+    expect(start).toHaveAccessibleDescription('Start of forecast');
+    expect(screen.getByText('Start')).toBeVisible();
+    expect(screen.queryByText('NOW')).not.toBeInTheDocument();
+    expect(start).toHaveAttribute('aria-pressed', 'false');
+    expect(midnight).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('12 AM')).toBeVisible();
+  });
+
+  it('updates the current hour without moving the selection at midnight', () => {
+    jest.useFakeTimers();
+    try {
+      const midnight = Date.parse('2026-09-26T00:00:00Z') / 1000;
+      jest.setSystemTime(midnight * 1000 - 30_000);
+      const hour = { dt: midnight, time: '', temp: 19, condition: 'Clear', description: 'clear', precipChance: 5 };
+      const next = { ...hour, dt: midnight + 3600 };
+      render(<HourlyForecast hourly={[hour, next]} timezone="UTC" selectedHour={next.dt} onSelectHour={jest.fn()} />);
+      expect(screen.getByText('Start')).toBeVisible();
+      act(() => { jest.advanceTimersByTime(60_000); });
+      expect(screen.getByText('NOW')).toBeVisible();
+      expect(screen.getByRole('button', { name: /1 AM/ })).toHaveAttribute('aria-pressed', 'true');
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('preserves legacy nighttime icons and rainy conditions', () => {

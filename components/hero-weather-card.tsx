@@ -39,7 +39,7 @@ export function HeroWeatherCard({ weather }: HeroWeatherCardProps): React.JSX.El
         <ForecastScene area={forecastLandscape(weather.coordinates)} kind={/unknown|unavailable/i.test(summary) ? null : getIconType(summary)} night={night} />
         <div className="forecast-readout relative [overflow-wrap:anywhere]">
           {timezone ? (
-            <p data-testid="location-local-time" className="text-xs text-[#c5e1ff] sm:text-sm">
+            <p data-testid="location-local-time" className="text-balance text-[13px] font-medium text-[#daeaff] sm:text-sm">
               <span className="sr-only">Local time </span>
               {formatLocationTime(now, timezone, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })}
             </p>
@@ -64,10 +64,10 @@ export function HeroWeatherCard({ weather }: HeroWeatherCardProps): React.JSX.El
           )}
         </dl>
       </div>
-      <section aria-label="Sun times" className="relative flex flex-wrap items-center gap-x-3 gap-y-1 py-3 pl-4 pr-10 text-xs sm:gap-x-5 sm:pl-7 sm:text-sm">
+      <section aria-label="Sun times" className="relative flex flex-wrap items-center gap-x-2 gap-y-1 py-3 pl-4 pr-10 text-[13px] font-medium sm:gap-x-5 sm:pl-7 sm:text-sm">
         <span className="inline-flex flex-wrap items-center gap-1"><Sunrise size={17} className="text-[#ffd187]" aria-hidden="true" />Sunrise <b className="text-white">{sunrise && sunrise !== 'N/A' ? sunrise : 'Unavailable'}</b></span>
         <span className="inline-flex flex-wrap items-center gap-1"><Sunset size={17} className="text-[#ffd187]" aria-hidden="true" />Sunset <b className="text-white">{sunset && sunset !== 'N/A' ? sunset : 'Unavailable'}</b></span>
-        {zoneLabel && <span title={timezone} className="min-w-0 [overflow-wrap:anywhere]">{zoneLabel}</span>}
+        {zoneLabel && <span title={timezone} className="min-w-0 text-sm text-[#daeaff] [overflow-wrap:anywhere] max-sm:basis-full">{zoneLabel}</span>}
         <MetricInfoTooltip metricId="sun-times" timeZone={timezone} />
       </section>
     </Card>

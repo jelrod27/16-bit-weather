@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Cloud, Radar, Wind } from 'lucide-react'
 import PageWrapper from '@/components/page-wrapper'
 import CloudAltitudePlot from '@/components/education/diagrams/cloud-altitude-plot'
@@ -181,7 +181,32 @@ interface WeatherSkillsProps {
 
 export default function WeatherSkills({ initialLesson = 'clouds', returnHref }: WeatherSkillsProps): ReactElement {
   const [step, setStep] = useState(0)
-  const focusCompletionOnMount = useRef(false)
+  const activeStep = useRef<HTMLButtonElement>(null)
+  const completionLink = useRef<HTMLAnchorElement>(null)
+  const pendingControl = useRef<HTMLButtonElement | null>(null)
+
+  function moveStep(control: HTMLButtonElement, direction: -1 | 1) {
+    pendingControl.current = control
+    setStep(step + direction)
+  }
+
+  useLayoutEffect(() => {
+    const control = pendingControl.current
+    if (!control || !activeStep.current) return
+    pendingControl.current = null
+    const target = completionLink.current ?? control
+    // Keep the page still when the entire step is already in view.
+    if (activeStep.current.getBoundingClientRect().top < 0 || target.getBoundingClientRect().bottom > window.innerHeight) {
+      activeStep.current.scrollIntoView?.({ block: 'start', behavior: 'instant' })
+    }
+    // Short screens may not fit both the diagram and the bottom controls.
+    if (control.disabled || target.getBoundingClientRect().bottom > window.innerHeight) {
+      activeStep.current.focus({ preventScroll: true })
+    } else {
+      target.focus({ preventScroll: true })
+    }
+  }, [step])
+
   const lesson = LESSONS[initialLesson]
   const current = lesson.steps[step]
   const cloud = cloudDatabase.find((entry) => entry.name === CLOUD_NAMES[step])
@@ -232,11 +257,12 @@ export default function WeatherSkills({ initialLesson = 'clouds', returnHref }: 
               <li key={item.label}>
                 <button
                   type="button"
+                  ref={index === step ? activeStep : null}
                   onClick={() => setStep(index)}
                   aria-current={index === step ? 'step' : undefined}
                   aria-controls="lesson-step"
                   className={cn(
-                    'min-h-11 w-full rounded-md border px-2 py-2 text-xs sm:text-sm',
+                    'min-h-11 w-full scroll-mt-18 md:scroll-mt-32 rounded-md border px-2 py-2 text-xs sm:text-sm',
                     index === step
                       ? 'border-[var(--weather-primary)] font-semibold text-[var(--weather-primary)]'
                       : 'border-border text-[var(--text-muted)]',
@@ -277,7 +303,7 @@ export default function WeatherSkills({ initialLesson = 'clouds', returnHref }: 
           <div className="mt-6 flex items-center justify-between gap-3">
             <button
               type="button"
-              onClick={() => setStep((previous) => previous - 1)}
+              onClick={event => moveStep(event.currentTarget, -1)}
               disabled={step === 0}
               className={cn('inline-flex min-h-11 items-center gap-2 rounded-md border border-border px-4 py-2 text-sm disabled:opacity-40', FOCUS_STYLE)}
             >
@@ -286,22 +312,14 @@ export default function WeatherSkills({ initialLesson = 'clouds', returnHref }: 
             {step < 2 ? (
               <button
                 type="button"
-                onClick={() => {
-                  focusCompletionOnMount.current = step === 1
-                  setStep((previous) => previous + 1)
-                }}
+                onClick={event => moveStep(event.currentTarget, 1)}
                 className={cn('inline-flex min-h-11 items-center gap-2 rounded-md border border-[var(--weather-primary)] px-4 py-2 text-sm font-semibold text-[var(--weather-primary)]', FOCUS_STYLE)}
               >
                 Next step<ArrowRight aria-hidden="true" className="h-4 w-4" />
               </button>
             ) : (
               <Link
-                ref={(link) => {
-                  if (link && focusCompletionOnMount.current) {
-                    focusCompletionOnMount.current = false
-                    link.focus()
-                  }
-                }}
+                ref={completionLink}
                 href={returnHref ?? '/'}
                 className={cn('inline-flex min-h-11 items-center gap-2 rounded-md border border-[var(--weather-primary)] px-4 py-2 text-sm font-semibold text-[var(--weather-primary)]', FOCUS_STYLE)}
               >

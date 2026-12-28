@@ -1,4 +1,4 @@
-import { act, render } from '@testing-library/react'
+import { act, fireEvent, render } from '@testing-library/react'
 import WarningsAlertMap, { type AlertsFeatureCollection } from '@/components/warnings/warnings-alert-map'
 
 jest.mock('ol/View', () => jest.fn())
@@ -25,12 +25,15 @@ const mockMaps: Array<{
   layers: object[]
   click: () => void
   dispose: jest.Mock
+  fit: jest.Mock
 }> = []
 
 jest.mock('ol/Map', () => class {
   layers: object[]
   click = () => {}
   dispose = jest.fn()
+  fit = jest.fn()
+  getView() { return { fit: this.fit } }
   constructor(options: { layers: object[] }) {
     this.layers = options.layers
     mockMaps.push(this)
@@ -68,6 +71,23 @@ it('keeps the warning overlay selectable with the latest callback after a parent
     expect(map.dispose).not.toHaveBeenCalled()
     view.unmount()
     expect(map.dispose).toHaveBeenCalledTimes(1)
+  } finally {
+    global.ResizeObserver = observer
+  }
+})
+
+it('fits the same national extent on open and reset, without recentering on data refresh', () => {
+  const observer = global.ResizeObserver
+  global.ResizeObserver = jest.fn(() => ({ observe: jest.fn(), unobserve: jest.fn(), disconnect: jest.fn() }))
+  try {
+    const view = render(<WarningsAlertMap geoJson={null} />)
+    const map = mockMaps[mockMaps.length - 1]
+    expect(map.fit).toHaveBeenCalledWith([-125, 24, -66, 50], expect.any(Object))
+    view.rerender(<WarningsAlertMap geoJson={{ type: 'FeatureCollection', features: [] }} />)
+    expect(map.fit).toHaveBeenCalledTimes(1)
+    fireEvent.click(view.getByRole('button', { name: 'Reset overview' }))
+    expect(map.fit).toHaveBeenCalledTimes(2)
+    expect(map.fit.mock.calls[1]).toEqual(map.fit.mock.calls[0])
   } finally {
     global.ResizeObserver = observer
   }
