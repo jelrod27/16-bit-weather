@@ -205,6 +205,27 @@ describe('RadarShell retained-data status UI', () => {
     }
   })
 
+  it('keeps the live region quiet across quick autoplay frames', () => {
+    const playing = { ...retainedRadar, isPlaying: true, isLiveFrame: false }
+    mockUseRadarController.mockReturnValue({ ...playing, isFrameLoading: true })
+    const view = render(<RadarShell displayMode="full-page" />)
+    const announcement = screen.getByTestId('radar-live-announcement')
+    const update = (frameIndex: number, isFrameLoading: boolean) => {
+      mockUseRadarController.mockReturnValue({ ...playing, frameIndex, isFrameLoading })
+      view.rerender(<RadarShell displayMode="full-page" />)
+    }
+    update(0, false)
+    const observer = new MutationObserver(() => {})
+    observer.observe(announcement, { childList: true, characterData: true, subtree: true })
+    for (const index of [1, 2]) {
+      update(index, true)
+      update(index, false)
+    }
+    const changes = observer.takeRecords()
+    observer.disconnect()
+    expect(changes).toHaveLength(0)
+  })
+
   it('does not announce an earlier load when playback pauses during buffering', () => {
     jest.useFakeTimers()
     try {

@@ -61,11 +61,16 @@ export function RadarPlayerDock({
   onLiveTap,
 }: RadarPlayerDockProps): React.JSX.Element {
   const [showPlayHint, setShowPlayHint] = useState(false)
+  const [announcement, setAnnouncement] = useState('')
   const [buffering, setBuffering] = useState(false)
   // Keep normal tile swaps quiet. A slow frame still gets its full transport retry window.
   useEffect(() => {
     if (!isPlaying || !isFrameLoading) return
-    const timer = window.setTimeout(() => setBuffering(true), 1200)
+    const timer = window.setTimeout(() => {
+      // Once the waiting notice replaces it, don't replay the prior completion on pause.
+      setAnnouncement('')
+      setBuffering(true)
+    }, 1200)
     return () => {
       window.clearTimeout(timer)
       setBuffering(false)
@@ -113,7 +118,6 @@ export function RadarPlayerDock({
       ? 'Latest (delayed)'
       : 'Latest available'
   const hintVisible = showPlayHint && canHint
-  const [announcement, setAnnouncement] = useState('')
   const prevLoadingRef = useRef(isFrameLoading)
   const prevDelayedRef = useRef(false)
 
@@ -133,9 +137,6 @@ export function RadarPlayerDock({
     }
     if (!wasDelayed && isDelayedLatest) {
       setAnnouncement(`Latest radar frame is delayed, ${relativeTime}.`)
-    } else if (!wasLoading && isFrameLoading) {
-      // Pausing hides the buffering notice, but the previous frame's load is no longer relevant.
-      setAnnouncement('')
     }
   }, [isFrameLoading, isDelayedLatest, relativeTime])
 
