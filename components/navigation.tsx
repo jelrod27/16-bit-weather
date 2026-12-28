@@ -193,10 +193,8 @@ export default function Navigation({ weatherLocation, weatherTemperature, weathe
         </div>
 
         <div className="forecast-header xl:hidden flex items-center justify-between px-4 py-1">
-          <div className="flex items-center space-x-2 flex-1 min-w-0">
-            <div className="text-lg font-extrabold tracking-tight text-foreground truncate flex flex-col leading-tight">
-              {brand}
-            </div>
+          <div className="@container min-w-0 flex-1 text-lg font-extrabold leading-tight text-foreground">
+            {brand}
           </div>
 
           <div className="flex items-center gap-2">

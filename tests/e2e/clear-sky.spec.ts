@@ -128,6 +128,19 @@ for (const width of [320, 390, 768, 1024, 1200, 1280, 1440]) {
       // Keyboard order moves from radar directly to the first daily forecast on desktop.
       // The forecast is a separate lazy chunk; wait for its focus target before tabbing.
       await expect(page.locator('.forecast-day-card').first()).toBeVisible()
+      const dates = page.locator('.forecast-day-card time')
+      await expect(dates.first()).toBeVisible()
+      for (const labels of [dates, sunTimes.locator('[title]'), brief.locator('time')]) {
+        const sizes = await labels.evaluateAll(nodes => nodes.map(node => ({
+          font: parseFloat(getComputedStyle(node).fontSize),
+          overflow: node.scrollWidth - node.clientWidth,
+        })))
+        expect(sizes.length).toBeGreaterThan(0)
+        for (const size of sizes) {
+          expect(size.font).toBeGreaterThanOrEqual(13)
+          expect(size.overflow).toBeLessThanOrEqual(1)
+        }
+      }
       await radarLink.focus()
       await page.keyboard.press('Tab')
       if (width >= 1200) {

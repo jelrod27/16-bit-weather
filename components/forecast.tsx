@@ -31,7 +31,7 @@ export default function Forecast({ forecast, onDayClick, selectedDay, tempUnit =
     <Card className="forecast-panel dashboard-surface bg-card px-3 py-2 sm:p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-2 py-1 lg:mb-2">
         <h2 className="forecast-title lowercase">{days.length}-DAY FORECAST</h2>
-        <span className="text-xs text-muted-foreground">Precip. · Low / High {tempUnit}</span>
+        <span className="text-[13px] font-medium text-muted-foreground">Precip. · Low / High {tempUnit}</span>
       </div>
       <div className="week-strip lg:grid" style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}>
         {days.map((day, index) => {
@@ -58,7 +58,7 @@ export default function Forecast({ forecast, onDayClick, selectedDay, tempUnit =
                   <span className="sr-only">Forecast for </span>
                   <span aria-hidden="true" className="sm:hidden">{day.day.slice(0, 3)}</span>
                   <span className="sr-only sm:not-sr-only">{day.day}</span>
-                  <span className="block text-xs font-normal text-muted-foreground">{date}</span>
+                  {date && <time dateTime={day.date} className="block text-[13px] font-medium leading-4 text-muted-foreground">{date}</time>}
                 </span>
                 <span aria-hidden="true" className="day-glyph w-7 lg:w-14"><ForecastIcon condition={day.condition} /></span>
                 <span className="first-letter:uppercase [overflow-wrap:anywhere]">{day.description}</span>

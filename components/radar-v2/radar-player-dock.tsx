@@ -108,9 +108,8 @@ export function RadarPlayerDock({
         ? `Latest · ${relativeTime}`
         : relativeTime
   const loadingLabel = buffering ? 'Buffering' : 'Loading'
-  const visibleStatusText = isFrameLoading
-    ? `${loadingLabel} · ${isDelayedLatest ? `Delayed · ${relativeTime}` : relativeTime}`
-    : frameStatusText
+  const loadingDetail = isDelayedLatest ? `Delayed · ${relativeTime}` : relativeTime
+  const visibleStatusText = isFrameLoading ? `${loadingLabel} · ${loadingDetail}` : frameStatusText
   const frameDescription = [frameTimeLabel, visibleStatusText].filter(Boolean).join(' · ')
   const timelineEndLabel = hasForecastFrames
     ? 'Forecast'
@@ -179,20 +178,29 @@ export function RadarPlayerDock({
             <RadarPlaybackSpeed speed={speed} onSpeedChange={onSpeedChange} />
           </div>
 
-          <div className="min-w-0 flex-1 text-center leading-tight tabular-nums sm:w-40 sm:flex-none">
-            {frameTimeLabel ? <time dateTime={frameIsoTime} className="block truncate text-[13px] font-bold sm:text-sm">{frameTimeLabel}</time> : null}
+          <div className="@container flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center text-center tabular-nums sm:w-44 sm:flex-none">
+            {frameTimeLabel ? <time dateTime={frameIsoTime} className="text-sm font-bold leading-4">{frameTimeLabel}</time> : null}
             <span
               data-testid="radar-frame-status"
               className={cn(
-                'block text-xs leading-[15px]',
-                isDelayedLatest
-                  ? 'font-medium text-amber-800 dark:text-amber-400'
-                  : isForecastFrame
-                    ? 'font-semibold text-[color:var(--radar-forecast)]'
-                    : 'font-medium text-[var(--text-muted)]',
+                'max-w-full rounded-sm px-1 py-0.5 text-[13px] leading-4 text-balance',
+                isFrameLoading
+                  ? buffering
+                    ? 'bg-[var(--text)] font-bold text-[color:var(--bg-elev)]'
+                    : 'bg-primary/10 font-bold text-[color:var(--text)]'
+                  : isDelayedLatest
+                    ? 'font-semibold text-amber-800 dark:text-amber-400'
+                    : isForecastFrame
+                      ? 'font-semibold text-[color:var(--radar-forecast)]'
+                      : 'font-medium text-[var(--text-muted)]',
               )}
             >
-              {visibleStatusText}
+              {isFrameLoading ? (
+                <>
+                  {loadingLabel}<span className="@max-[8rem]:sr-only"> · </span>
+                  <span className="@max-[8rem]:block">{loadingDetail}</span>
+                </>
+              ) : frameStatusText}
             </span>
           </div>
 
@@ -202,7 +210,7 @@ export function RadarPlayerDock({
             title="Latest observation"
             aria-pressed={isLiveFrame}
             className={cn(
-              'inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg border px-2 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:px-2.5',
+              'inline-flex min-h-11 min-w-15 shrink-0 items-center justify-center rounded-lg border px-2 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:px-2.5',
               isDelayedLatest
                 ? 'border-amber-500/50 bg-amber-500/15 text-amber-800 dark:text-amber-300'
                 : isLiveFrame

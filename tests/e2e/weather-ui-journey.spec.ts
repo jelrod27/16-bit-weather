@@ -107,3 +107,18 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
     })
   })
 }
+
+test('the narrow phone header fits the full wordmark alongside alerts and menu', async ({ page }) => {
+  await page.goto('/education/weather-skills')
+  const nav = page.getByRole('navigation', { name: 'Main navigation' })
+  const brand = nav.getByRole('link', { name: '16-Bit Weather home' })
+  await expect(brand).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  for (const width of [320, 360, 375, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    await expect(brand).toHaveText('16-BIT WEATHER')
+    expect(await brand.evaluate(link => link.scrollWidth - link.clientWidth), String(width)).toBeLessThanOrEqual(0)
+    await expect(nav.getByRole('link', { name: 'US alerts' })).toBeInViewport({ ratio: 1 })
+    await expect(nav.getByRole('button', { name: 'Toggle navigation menu' })).toBeInViewport({ ratio: 1 })
+  }
+})
