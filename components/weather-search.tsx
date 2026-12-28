@@ -265,6 +265,7 @@ export default function WeatherSearch({
           </div>
         </div>
         <CityAutocomplete
+          inputId={inputId}
           query={searchTerm}
           onSelect={handleCitySelect}
           onQueryChange={setSearchTerm}

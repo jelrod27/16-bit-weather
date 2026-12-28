@@ -67,11 +67,16 @@ test.describe('first-visit home', () => {
       await expect(suggestion).toBeVisible();
       const result = await suggestion.boundingBox();
       expect(result!.y + result!.height).toBeLessThan((await submit.boundingBox())!.y);
+      const heading = page.getByRole('heading', { name: 'Find your forecast' });
+      await heading.click();
+      await expect(suggestion).toBeHidden();
+      await input.click();
+      await expect(suggestion).toBeVisible();
       await input.press('Escape');
       await expect(suggestion).toBeHidden();
       await expect(input).toBeFocused();
-      await input.fill('New Yor');
-      await input.fill('New York');
+      await heading.click();
+      await input.click();
       await expect(suggestion).toBeVisible();
       await submit.click();
       await expect(page).toHaveURL(/\/weather\/new-york/);

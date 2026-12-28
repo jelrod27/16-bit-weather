@@ -143,6 +143,7 @@ function LessonDiagram({ lesson, step }: LessonDiagramProps): ReactElement {
               <path d="M100 188V168H120V160H148V164H176V156H216V160H240V164H260V160H300V168H316V188Z" />
               <path d="M100 180H156V176H204V180H276V176H316V188H100Z" stroke="none" />
             </>}
+            {/* Cirrus wisps have no outline, so keep the thin leading edges opaque at phone sizes. */}
             {step === 1 && <g stroke="none" fillOpacity="1">
               {[0, 1, 2].map(i => (
                 <g key={i} transform={`translate(${92 + i * 72} ${i === 1 ? 76 : 64})`}>

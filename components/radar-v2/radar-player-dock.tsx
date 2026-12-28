@@ -133,6 +133,9 @@ export function RadarPlayerDock({
     }
     if (!wasDelayed && isDelayedLatest) {
       setAnnouncement(`Latest radar frame is delayed, ${relativeTime}.`)
+    } else if (!wasLoading && isFrameLoading) {
+      // Pausing hides the buffering notice, but the previous frame's load is no longer relevant.
+      setAnnouncement('')
     }
   }, [isFrameLoading, isDelayedLatest, relativeTime])
 

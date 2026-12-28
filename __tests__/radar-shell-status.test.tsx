@@ -205,6 +205,32 @@ describe('RadarShell retained-data status UI', () => {
     }
   })
 
+  it('does not announce an earlier load when playback pauses during buffering', () => {
+    jest.useFakeTimers()
+    try {
+      const loading = { ...retainedRadar, isPlaying: true, isFrameLoading: true }
+      mockUseRadarController.mockReturnValue(loading)
+      const view = render(<RadarShell displayMode="full-page" />)
+      const announcement = screen.getByTestId('radar-live-announcement')
+      const update = (isPlaying: boolean, isFrameLoading: boolean) => {
+        mockUseRadarController.mockReturnValue({ ...loading, isPlaying, isFrameLoading })
+        view.rerender(<RadarShell displayMode="full-page" />)
+      }
+      update(true, false)
+      expect(announcement).toHaveTextContent('Radar frame loaded.')
+      update(true, true)
+      act(() => { jest.advanceTimersByTime(1500) })
+      expect(announcement).toHaveTextContent('Waiting for imagery')
+      update(false, true)
+      expect(screen.getByTestId('radar-frame-status')).toHaveTextContent('Loading')
+      expect(announcement).not.toHaveTextContent('Radar frame loaded.')
+      update(false, false)
+      expect(announcement).toHaveTextContent('Radar frame loaded.')
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
   it('distinguishes forecast frames from observed frames when present', () => {
     mockUseRadarController.mockReturnValue({
       ...retainedRadar,

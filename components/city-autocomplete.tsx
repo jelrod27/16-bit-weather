@@ -22,6 +22,7 @@ import { searchCities, type CityData } from "@/lib/cities"
 import type { ThemeType } from "@/lib/theme-config"
 
 interface CityAutocompleteProps {
+  inputId: string;
   query: string;
   onSelect: (city: CityData) => void;
   onQueryChange: (query: string) => void;
@@ -31,6 +32,7 @@ interface CityAutocompleteProps {
 }
 
 export default function CityAutocomplete({
+  inputId,
   query,
   onSelect,
   isVisible,
@@ -116,6 +118,8 @@ export default function CityAutocomplete({
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
+      // Focus reopens suggestions before the input's click reaches the document.
+      if (event.target instanceof HTMLInputElement && event.target.id === inputId) return;
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
         onVisibilityChange(false);
       }
@@ -124,7 +128,7 @@ export default function CityAutocomplete({
     // Let the clicked control receive its click before collapsing the list moves it.
     document.addEventListener('click', handleClickOutside);
     return () => document.removeEventListener('click', handleClickOutside);
-  }, [onVisibilityChange]);
+  }, [inputId, onVisibilityChange]);
 
   if (!isVisible || suggestions.length === 0) {
     return null;
