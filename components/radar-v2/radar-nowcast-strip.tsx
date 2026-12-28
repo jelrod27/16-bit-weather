@@ -55,7 +55,7 @@ export function RadarNowcastStrip({ nowcast }: RadarNowcastStripProps): React.JS
                   : 'bg-emerald-400',
             )}
           />
-          <p className="truncate text-xs font-medium text-[var(--text)]">
+          <p className="text-pretty text-xs font-medium text-[var(--text)]">
             {nowcast.summary}
           </p>
         </div>

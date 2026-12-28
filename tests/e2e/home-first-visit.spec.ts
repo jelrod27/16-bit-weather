@@ -54,12 +54,37 @@ test.describe('first-visit home', () => {
     await expect(page.locator(`a[href="${supportUrl}"]`)).toHaveCount(0);
   });
 
+  for (const width of [390, 1440]) {
+    test(`suggestions leave the search actions usable at ${width}px`, async ({ page, context }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await context.grantPermissions([]);
+      await page.goto('/');
+      await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
+      const input = page.getByTestId('location-search-input');
+      const submit = page.getByRole('button', { name: 'Search for weather' });
+      await input.fill('New York');
+      const suggestion = page.getByText('New York', { exact: true });
+      await expect(suggestion).toBeVisible();
+      const result = await suggestion.boundingBox();
+      expect(result!.y + result!.height).toBeLessThan((await submit.boundingBox())!.y);
+      await input.press('Escape');
+      await expect(suggestion).toBeHidden();
+      await expect(input).toBeFocused();
+      await input.fill('New Yor');
+      await input.fill('New York');
+      await expect(suggestion).toBeVisible();
+      await submit.click();
+      await expect(page).toHaveURL(/\/weather\/new-york/);
+    });
+  }
+
   test('denied location leaves one error, location retry and city search available', async ({ page, context }) => {
     await context.grantPermissions([]);
     await page.goto('/');
     const error = page.getByRole('main').getByRole('alert');
     await expect(error).toBeVisible();
     await expect(error).toHaveCount(1);
+    await expect(error).toContainText(/city or ZIP code/i);
     await expect(page.getByRole('button', { name: 'Use my location', exact: true })).toBeEnabled();
     await expect(page.getByRole('main').getByTestId('location-search-input')).toBeEnabled();
     await expect(page.getByRole('contentinfo')).toHaveCount(0);

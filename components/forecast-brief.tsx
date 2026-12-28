@@ -37,7 +37,7 @@ export function ForecastBrief({ weather, hourlyHref }: ForecastBriefProps): Reac
       <div className="flex flex-wrap items-baseline justify-between gap-x-2">
         <h2 className="forecast-title">Next few hours</h2>
         <p className="sr-only">{weather.location}</p>
-        {brief && <p className="text-xs leading-relaxed text-muted-foreground">
+        {brief && <p className="text-[13px] font-medium leading-relaxed text-muted-foreground">
           {formatLocationTimeWithZone(brief.hours[0].dt * 1000, timeZone)} – {formatLocationTimeWithZone(brief.hours[brief.hours.length - 1].dt * 1000, timeZone)}
           {timeZone === 'UTC' && weather.timezone !== 'UTC' ? ' (location time zone unavailable)' : ''}
         </p>}

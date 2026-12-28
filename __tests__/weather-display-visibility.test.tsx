@@ -16,6 +16,14 @@ const weather: WeatherData = {
   forecast: [{ day: 'Friday', date: '2026-09-25', highTemp: 70, lowTemp: 50, condition: 'Clouds', description: 'Cloudy' }],
 };
 
+it('shows one condition and distinguishes today’s forecast range from the current reading', () => {
+  render(<WeatherDisplay weather={{ ...weather, temperature: 45, description: 'Partly cloudy' }} theme="clear-sky" selectedDay={null} onDayClick={() => {}} />);
+  expect(screen.getByRole('heading', { name: 'Partly cloudy' })).toBeVisible();
+  expect(screen.getByTestId('temperature-value')).toHaveTextContent('45°F');
+  expect(screen.getByText('Today’s forecast')).toBeVisible();
+  expect(screen.getByText('50°')).toBeVisible();
+});
+
 it.each([
   [undefined, 'Unavailable', 'N/A'],
   [NaN, 'Unavailable', 'N/A'],

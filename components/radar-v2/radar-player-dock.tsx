@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useId, useRef, useState } from 'react'
-import { Pause, Play, SkipBack, SkipForward, SlidersHorizontal } from 'lucide-react'
+import { LoaderCircle, Pause, Play, SkipBack, SkipForward, SlidersHorizontal } from 'lucide-react'
 import { formatRainViewerHistoryLabel } from '@/lib/radar/rainviewer'
 import { safeStorage } from '@/lib/safe-storage'
 import { cn } from '@/lib/utils'
@@ -61,6 +61,16 @@ export function RadarPlayerDock({
   onLiveTap,
 }: RadarPlayerDockProps): React.JSX.Element {
   const [showPlayHint, setShowPlayHint] = useState(false)
+  const [buffering, setBuffering] = useState(false)
+  // Keep normal tile swaps quiet. A slow frame still gets its full transport retry window.
+  useEffect(() => {
+    if (!isPlaying || !isFrameLoading) return
+    const timer = window.setTimeout(() => setBuffering(true), 1200)
+    return () => {
+      window.clearTimeout(timer)
+      setBuffering(false)
+    }
+  }, [isPlaying, isFrameLoading, frameIndex])
   const hintId = useId()
   const canHint = isLiveFrame && !isPlaying && !isLatestFrameDelayed && frameCount > 1
 
@@ -92,19 +102,11 @@ export function RadarPlayerDock({
       : isLiveFrame && normalizedRelative !== 'latest'
         ? `Latest · ${relativeTime}`
         : relativeTime
+  const loadingLabel = buffering ? 'Buffering' : 'Loading'
   const visibleStatusText = isFrameLoading
-    ? `Loading · ${isDelayedLatest ? `Delayed · ${relativeTime}` : relativeTime}`
+    ? `${loadingLabel} · ${isDelayedLatest ? `Delayed · ${relativeTime}` : relativeTime}`
     : frameStatusText
-  const frameDescription = [
-    frameTimeLabel,
-    isFrameLoading
-      ? `Loading · ${isDelayedLatest ? `Delayed · ${relativeTime}` : relativeTime}`
-      : isForecastFrame
-        ? `Forecast · ${relativeTime}`
-        : isDelayedLatest
-          ? `Delayed · ${relativeTime}`
-          : relativeTime,
-  ].filter(Boolean).join(' · ')
+  const frameDescription = [frameTimeLabel, visibleStatusText].filter(Boolean).join(' · ')
   const timelineEndLabel = hasForecastFrames
     ? 'Forecast'
     : isLatestFrameDelayed
@@ -160,7 +162,8 @@ export function RadarPlayerDock({
               'max-[390px]:min-w-20 max-[390px]:gap-1 max-[390px]:px-1 max-[390px]:text-sm',
             )}
           >
-            {isPlaying ? <Pause className="size-5 fill-current" aria-hidden="true" /> : <Play className="size-5 fill-current" aria-hidden="true" />}
+            {buffering ? <LoaderCircle className="size-5 motion-safe:animate-spin" aria-hidden="true" />
+              : isPlaying ? <Pause className="size-5 fill-current" aria-hidden="true" /> : <Play className="size-5 fill-current" aria-hidden="true" />}
             {isPlaying ? 'Pause' : 'Play'}
           </button>
 
@@ -203,7 +206,7 @@ export function RadarPlayerDock({
                   : 'border-[var(--border-subtle)] bg-[var(--bg)] text-[var(--text-muted)] hover:bg-[var(--bg-elev)] hover:text-[var(--text)]',
             )}
           >
-            Latest
+            {buffering && !isLiveFrame ? <span className="leading-tight">Back to<br />latest</span> : 'Latest'}
           </button>
 
           {onOpenControls ? (
@@ -275,7 +278,7 @@ export function RadarPlayerDock({
           </span>
         </p>
         <span className="sr-only" aria-live="polite" aria-atomic="true" data-testid="radar-live-announcement">
-          {announcement}
+          {buffering ? `Waiting for imagery for frame ${frameIndex + 1}.` : announcement}
         </span>
       </div>
     </div>

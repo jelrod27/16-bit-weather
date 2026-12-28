@@ -421,36 +421,33 @@ export class LocationService {
   }
 
   private handleGeolocationError(error: GeolocationPositionError): LocationError {
-    // NOTE: messages are lowercased where substring matching matters —
-    // components/weather-search.tsx checks `error?.includes('location')`
-    // with case-sensitive .includes() to decide whether to show the
-    // "enter a ZIP below" fallback hint and auto-focus the search input.
+    // WeatherSearch looks for lowercase 'location' to focus the manual search field.
     switch (error.code) {
       case error.PERMISSION_DENIED:
         return this.createLocationError(
           'PERMISSION_DENIED',
-          'Your location access was denied — enter a ZIP or city below',
+          'Access to your location was denied. Enter a city or ZIP code.',
           'Please allow location access in your browser settings or enter your location manually'
         );
 
       case error.POSITION_UNAVAILABLE:
         return this.createLocationError(
           'POSITION_UNAVAILABLE',
-          'Your location is unavailable — enter a ZIP or city below',
+          'Your location is unavailable. Enter a city or ZIP code.',
           'Please check your device location settings or enter your location manually'
         );
 
       case error.TIMEOUT:
         return this.createLocationError(
           'TIMEOUT',
-          'Your location request timed out — enter a ZIP or city below',
+          'Your location request timed out. Enter a city or ZIP code.',
           'Please try again or enter your location manually'
         );
 
       default:
         return this.createLocationError(
           'POSITION_UNAVAILABLE',
-          'Failed to get your location — enter a ZIP or city below',
+          'Failed to get your location. Enter a city or ZIP code.',
           'Please try again or enter your location manually'
         );
     }

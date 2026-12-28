@@ -56,7 +56,7 @@ export default function WarningPinSearch({ label }: WarningPinSearchProps) {
         <Input
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="City, state, or ZIP for this pin"
+          placeholder="City, state, or ZIP"
           aria-label="Set warning pin location"
           data-testid="warning-pin-input"
           className="min-h-11 font-mono"

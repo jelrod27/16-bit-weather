@@ -1,5 +1,5 @@
 import { createRef } from 'react'
-import { render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import RadarShell from '@/components/radar-v2/radar-shell'
 import type { useRadarController } from '@/hooks/useRadarController'
 
@@ -179,6 +179,30 @@ describe('RadarShell retained-data status UI', () => {
     })
     rerender(<RadarShell displayMode="full-page" timeZone="America/New_York" />)
     expect(screen.getAllByTestId('radar-live-announcement').at(-1)).toHaveTextContent('Radar frame loaded.')
+  })
+
+  it('offers a return to the latest observation when playback waits for imagery', () => {
+    jest.useFakeTimers()
+    try {
+      const playing = {
+        ...retainedRadar, isPlaying: true, isLiveFrame: false, isForecastFrame: true,
+        isFrameLoading: true, relativeTime: '+20m', handleLiveTap: jest.fn(),
+      }
+      mockUseRadarController.mockReturnValue(playing)
+      const view = render(<RadarShell displayMode="full-page" />)
+      const status = screen.getByTestId('radar-frame-status')
+      expect(status).toHaveTextContent('Loading')
+      act(() => { jest.advanceTimersByTime(1500) })
+      expect(status).toHaveTextContent('Buffering · +20m')
+      fireEvent.click(screen.getByRole('button', { name: /back to latest/i }))
+      expect(playing.handleLiveTap).toHaveBeenCalledTimes(1)
+      mockUseRadarController.mockReturnValue({ ...playing, isFrameLoading: false })
+      view.rerender(<RadarShell displayMode="full-page" />)
+      expect(status).toHaveTextContent('Forecast · +20m')
+      expect(screen.queryByText(/buffering/i)).not.toBeInTheDocument()
+    } finally {
+      jest.useRealTimers()
+    }
   })
 
   it('distinguishes forecast frames from observed frames when present', () => {

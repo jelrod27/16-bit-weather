@@ -157,6 +157,16 @@ test('long affected areas keep the legend and map inside phone screens', async (
   const legend = page.getByText(/Polygons: NWS warnings/)
   for (const width of [320, 390, 768]) {
     await page.setViewportSize({ width, height: 844 })
+    if (width < 768) {
+      const event = await page.getByTestId('warning-event-filter').boundingBox()
+      const state = await page.getByTestId('warning-state-filter').boundingBox()
+      const search = await page.getByLabel('Filter by event, area, or headline').boundingBox()
+      const refresh = await page.getByRole('button', { name: 'Refresh now' }).boundingBox()
+      expect(event!.y).toBe(state!.y)
+      expect(search!.y).toBe(refresh!.y)
+      expect(search!.x).toBe(event!.x)
+      expect(refresh!.x).toBe(state!.x)
+    }
     for (const item of [legend, map, page.getByRole('button', { name: 'Reset overview' })]) {
       await expect(item).toBeVisible()
       const bounds = await item.boundingBox()

@@ -7,7 +7,7 @@ import { Card } from '@/components/ui/card'
 import { getIconType } from '@/components/weather-icon-modern'
 import { ForecastScene } from '@/components/weather/forecast-scene'
 import { PixelTemperature } from '@/components/weather/pixel-temperature'
-import { formatLocationTime } from '@/lib/format-location-time'
+import { formatLocationTime, formatLocationZone } from '@/lib/format-location-time'
 import { forecastLandscape } from '@/lib/weather/forecast-landscape'
 import { getFeelsLike } from '@/lib/weather/current-readings'
 import { getTodayForecast } from '@/lib/weather/daily-forecast'
@@ -20,16 +20,7 @@ interface HeroWeatherCardProps {
 
 export function HeroWeatherCard({ weather }: HeroWeatherCardProps): React.JSX.Element {
   const { condition, temperature, description, timezone, unit, sunrise, sunset } = weather
-  // A zone identifier may name a different city than the selected pin.
-  const zoneLabel = useMemo(() => {
-    if (!timezone) return null
-    try {
-      return new Intl.DateTimeFormat('en-US', { timeZone: timezone, timeZoneName: 'longGeneric' })
-        .formatToParts().find(part => part.type === 'timeZoneName')?.value
-    } catch {
-      return null
-    }
-  }, [timezone])
+  const zoneLabel = useMemo(() => formatLocationZone(timezone), [timezone])
   const today = getTodayForecast(weather)
   const { feelsLike, feelsLikeDelta } = getFeelsLike(weather)
   const [now, setNow] = useState(Date.now)
@@ -58,16 +49,19 @@ export function HeroWeatherCard({ weather }: HeroWeatherCardProps): React.JSX.El
             : <p data-testid="temperature-value" className="my-4 text-5xl">N/A</p>}
           <h2 className="text-xl font-semibold leading-tight first-letter:uppercase sm:text-[1.75rem]">
             {summary}
-            {description && condition && !description.toLowerCase().includes(condition.toLowerCase()) &&
-              <span className="inline-block text-sm font-normal text-[#c5e1ff] ml-1.5">({condition})</span>}
           </h2>
         </div>
         <dl className="relative flex flex-wrap gap-x-3 gap-y-1 text-sm sm:gap-x-5 text-[#c5e1ff] tabular-nums sm:text-base">
           {feelsLike != null && <div className="flex gap-1.5"><dt>Feels like</dt><dd className="font-bold text-white">{feelsLike}°{feelsLikeDelta ? (feelsLikeDelta > 0 ? ' ↑' : ' ↓') : ''}</dd></div>}
-          {today && <>
-            <div className="flex gap-1.5"><dt>High</dt><dd className="font-bold text-white">{Math.round(today.highTemp)}°</dd></div>
-            <div className="flex gap-1.5"><dt>Low</dt><dd className="font-bold text-white">{Math.round(today.lowTemp)}°</dd></div>
-          </>}
+          {today && (
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              <dt>Today’s forecast</dt>
+              <dd className="flex gap-3 text-white">
+                <span>High <b>{Math.round(today.highTemp)}°</b></span>
+                <span>Low <b>{Math.round(today.lowTemp)}°</b></span>
+              </dd>
+            </div>
+          )}
         </dl>
       </div>
       <section aria-label="Sun times" className="relative flex flex-wrap items-center gap-x-3 gap-y-1 py-3 pl-4 pr-10 text-xs sm:gap-x-5 sm:pl-7 sm:text-sm">
