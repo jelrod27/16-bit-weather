@@ -43,6 +43,7 @@ import { useRadarTileHealth } from '@/hooks/useRadarTileHealth'
 import type { RadarTileHealth } from '@/lib/radar/radar-tile-recovery'
 
 import type Map from 'ol/Map'
+import type { TileSourceEvent } from 'ol/source/Tile'
 import TileLayer from 'ol/layer/Tile'
 import VectorLayer from 'ol/layer/Vector'
 import VectorSource from 'ol/source/Vector'
@@ -51,6 +52,9 @@ import Feature from 'ol/Feature'
 import Point from 'ol/geom/Point'
 import GeoJSON from 'ol/format/GeoJSON'
 import { fromLonLat } from 'ol/proj'
+
+// One phone viewport at the default zoom is about three columns by six rows.
+const MAX_FORECAST_TILES_AHEAD = 18
 
 export interface UseRadarOverlayLoaderProps {
   national?: boolean
@@ -223,6 +227,34 @@ export function useRadarOverlayLoader({
 
   const frames = metadata?.frames ?? []
   const currentFrame = frames[frameIndex]
+  const nextPath = frames[frameIndex + 1]?.tilePath
+
+  useEffect(() => {
+    if (!isPlaying || !isFullPage || !activeLayers.precipitation || !radarSource) return
+    if (!isIemHrrrTilePath(currentFrame?.tilePath) || !nextPath || !isIemHrrrTilePath(nextPath)) return
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
+    if (connection?.saveData) return
+
+    // Only look one frame ahead on the same forecast grid. Let the current
+    // tile finish first, then warm its counterpart in the browser image cache.
+    const template = buildIemHrrrTileTemplate(nextPath, { snow: tilePreferences.snow })
+    const requested = new Set<string>()
+    const warmNext = ({ tile }: TileSourceEvent) => {
+      if (requested.size >= MAX_FORECAST_TILES_AHEAD || tile.key !== radarSource.getKey() || document.hidden) return
+      const coord = radarSource.getTileCoordForTileUrlFunction(tile.tileCoord)
+      if (!coord) return
+      const [z, x, y] = coord
+      const url = template.replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y))
+      if (requested.has(url)) return
+      requested.add(url)
+      const image = new Image()
+      image.crossOrigin = 'anonymous'
+      image.fetchPriority = 'low'
+      image.src = url
+    }
+    radarSource.on('tileloadend', warmNext)
+    return () => radarSource.un('tileloadend', warmNext)
+  }, [isPlaying, isFullPage, activeLayers.precipitation, radarSource, currentFrame?.tilePath, nextPath, tilePreferences.snow])
 
   useEffect(() => {
     if (!isMounted || latitude == null || longitude == null) {

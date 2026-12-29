@@ -54,24 +54,36 @@ test.describe('first-visit home', () => {
     await expect(page.locator(`a[href="${supportUrl}"]`)).toHaveCount(0);
   });
 
-  test('a long city name wraps beside Forecast at 320px with enlarged text', async ({ page, context }) => {
-    await page.setViewportSize({ width: 320, height: 844 });
-    await context.grantPermissions([]);
-    await page.goto('/');
-    await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
-    // At the default text size even the longest forecast city fits on one line.
-    await page.addStyleTag({ content: 'html { font-size: 160% !important; }' });
-    await page.getByTestId('location-search-input').fill('Philadelphia');
-    const city = page.getByText('Philadelphia', { exact: true });
-    await expect(city).toBeVisible();
-    await page.evaluate(() => document.fonts.ready);
-    const layout = await city.evaluate(el => ({
-      wraps: el.clientHeight > parseFloat(getComputedStyle(el).lineHeight),
-      fits: el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight,
-    }));
-    expect(layout).toEqual({ wraps: true, fits: true });
-    await expect(page.getByRole('main').getByText('Forecast', { exact: true })).toBeInViewport({ ratio: 1 });
-  });
+  for (const scale of [160, 200]) {
+    test(`search and suggestions fit at 320px with ${scale}% text`, async ({ page, context }) => {
+      await page.setViewportSize({ width: 320, height: 844 });
+      await context.grantPermissions([]);
+      await page.goto('/');
+      const main = page.getByRole('main');
+      await expect(main.getByRole('alert')).toBeVisible();
+      await page.addStyleTag({ content: `html { font-size: ${scale}% !important; }` });
+      const input = page.getByTestId('location-search-input');
+      await input.fill('Philadelphia');
+      const city = main.getByText('Philadelphia', { exact: true });
+      const forecast = main.getByText('Forecast', { exact: true });
+      const submit = main.getByRole('button', { name: 'Search for weather' });
+      await expect(city).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      await city.scrollIntoViewIfNeeded();
+      await expect(forecast).toBeInViewport({ ratio: 1 });
+      // The entire city gets its own row when it cannot fit beside the badge.
+      const name = (await city.boundingBox())!;
+      expect(name.y + name.height).toBeLessThanOrEqual((await forecast.boundingBox())!.y);
+      for (const part of [city, forecast, submit]) {
+        expect(await part.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
+      }
+      const clear = main.getByRole('button', { name: 'Clear search' });
+      const textEnd = await input.evaluate(el => el.getBoundingClientRect().right - parseFloat(getComputedStyle(el).paddingRight));
+      expect(textEnd).toBeLessThanOrEqual((await clear.boundingBox())!.x);
+      await clear.click();
+      await expect(input).toHaveValue('');
+    });
+  }
 
   for (const width of [320, 390, 1440]) {
     test(`suggestions leave the search actions usable at ${width}px`, async ({ page, context }) => {

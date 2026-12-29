@@ -186,11 +186,9 @@ export function RadarPlayerDock({
             <span
               data-testid="radar-frame-status"
               className={cn(
-                'max-w-full rounded-sm px-1 py-0.5 text-[13px] leading-4 text-balance',
+                'max-w-full rounded-sm px-1 py-0.5 text-[13px] leading-4 text-balance transition-none',
                 isFrameLoading
-                  ? buffering
-                    ? 'bg-[var(--text)] font-bold text-[color:var(--bg-elev)]'
-                    : 'bg-primary/10 font-bold text-[color:var(--text)]'
+                  ? 'bg-primary/10 font-bold text-[color:var(--text)]'
                   : isDelayedLatest
                     ? 'font-semibold text-amber-800 dark:text-amber-400'
                     : isForecastFrame
@@ -201,7 +199,7 @@ export function RadarPlayerDock({
               {isFrameLoading ? (
                 <>
                   {loadingLabel}<span className="@max-[8rem]:sr-only"> · </span>
-                  <span className="@max-[8rem]:block">{loadingDetail}</span>
+                  <span className="text-inherit transition-none @max-[8rem]:block">{loadingDetail}</span>
                 </>
               ) : frameStatusText}
             </span>

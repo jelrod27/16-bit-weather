@@ -138,7 +138,7 @@ export default function CityAutocomplete({
     <div
       ref={containerRef}
       className={cn(
-        "mt-2 border rounded",
+        "@container mt-2 border rounded",
         "font-mono text-sm max-h-64 overflow-y-auto",
         themeClasses.dropdown
       )}
@@ -147,32 +147,30 @@ export default function CityAutocomplete({
         <div
           key={`${city.name}-${city.country}-${city.state || ''}`}
           className={cn(
-            "px-4 py-3 cursor-pointer transition-colors duration-150",
-            "flex items-center justify-between border-b border-border/20",
+            "px-[16px] py-3 cursor-pointer transition-colors duration-150",
+            "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0! border-b border-border/20",
             "last:border-b-0",
             selectedIndex === index ? themeClasses.selectedItem : themeClasses.item
           )}
           onClick={() => handleCitySelect(city)}
           onMouseEnter={() => setSelectedIndex(index)}
         >
-          <div className="flex-1 min-w-0">
-            <div className={cn(
-              "font-semibold text-sm [overflow-wrap:anywhere]",
-              selectedIndex === index ? "text-primary-foreground" : themeClasses.cityName
-            )}>
-              {city.name}
-            </div>
-            <div className={cn(
-              "text-xs opacity-80 truncate",
-              selectedIndex === index ? "text-primary-foreground" : themeClasses.location
-            )}>
-              {city.country === "US" && city.state ? city.state : city.country}
-            </div>
+          <div className={cn(
+            "col-span-full @min-[12rem]:col-span-1 font-semibold text-sm [overflow-wrap:anywhere]",
+            selectedIndex === index ? "text-primary-foreground" : themeClasses.cityName
+          )}>
+            {city.name}
+          </div>
+          <div className={cn(
+            "col-start-1 row-start-2 text-xs opacity-80 [overflow-wrap:anywhere]",
+            selectedIndex === index ? "text-primary-foreground" : themeClasses.location
+          )}>
+            {city.country === "US" && city.state ? city.state : city.country}
           </div>
 
           {city.hasPage && city.pageSlug && (
             <div className={cn(
-              "ml-2 text-xs font-bold flex-shrink-0",
+              "col-start-2 row-start-2 @min-[12rem]:row-start-1 @min-[12rem]:row-span-2 text-xs font-bold",
               selectedIndex === index ? "text-primary-foreground" : themeClasses.pageIndicator
             )}>
               Forecast

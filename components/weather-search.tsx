@@ -198,7 +198,7 @@ export default function WeatherSearch({
         </span>
       </p>}
 
-      <form onSubmit={handleSubmit} className="mb-3 sm:mb-4 px-2 sm:px-0">
+      <form onSubmit={handleSubmit} className="mb-3 px-[8px] sm:mb-4 sm:px-0">
         {compactLocationPrompt && <label htmlFor={inputId} className="mb-2 block text-sm font-semibold">City or ZIP code</label>}
         <div className="relative">
           <Input
@@ -213,18 +213,19 @@ export default function WeatherSearch({
             disabled={controlsDisabled}
             aria-label="Search location"
             className={cn(
-              "location-search-input w-full pr-10 sm:pr-12 border border-[var(--border-subtle)]",
+              "location-search-input w-full border border-[var(--border-subtle)]",
               themeClasses.cardBg,
               themeClasses.text,
               themeClasses.placeholderText,
               "text-sm sm:text-base font-sans",
               "transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed",
-              "min-h-[48px] touch-manipulation py-3 sm:py-4 px-3 sm:px-4",
+              "min-h-[48px] touch-manipulation py-3 sm:py-4 pl-[12px] sm:pl-4",
+              !compactLocationPrompt && searchTerm ? "pr-[100px]" : "pr-[52px]",
               "shadow-[0_1px_2px_rgba(60,45,30,0.04)]",
               "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
             )}
           />
-          <div className="absolute right-2 sm:right-3 top-1/2 transform -translate-y-1/2 flex items-center gap-1">
+          <div className="absolute right-[4px] top-1/2 -translate-y-1/2 flex items-center gap-[4px]">
             {searchTerm && (
               <Button
                 type="button"
@@ -233,7 +234,7 @@ export default function WeatherSearch({
                 onClick={handleClearClick}
                 disabled={controlsDisabled}
                 className={cn(
-                  "h-10 w-10",
+                  "size-[44px]",
                   themeClasses.secondaryText,
                   "hover:text-red-400"
                 )}
@@ -249,7 +250,7 @@ export default function WeatherSearch({
               size="icon"
               disabled={controlsDisabled || !searchTerm.trim()}
               className={cn(
-                "h-10 w-10",
+                "size-[44px]",
                 themeClasses.secondaryText,
                 "hover:text-terminal-accent-warning",
                 themeClasses.glow
@@ -274,8 +275,8 @@ export default function WeatherSearch({
           onVisibilityChange={setShowAutocomplete}
         />
         {compactLocationPrompt && <Button type="submit" aria-label={isLoading ? 'Searching...' : 'Search for weather'}
-          disabled={controlsDisabled || !searchTerm.trim()} className="mt-4 min-h-12 w-full bg-primary text-base text-primary-foreground disabled:opacity-100">
-          {isLoading ? 'Searching…' : 'Search for weather →'}
+          disabled={controlsDisabled || !searchTerm.trim()} className="mt-4 h-auto min-h-12 w-full whitespace-normal bg-primary px-[12px] text-base text-primary-foreground disabled:opacity-100">
+          <span className="min-w-0 text-balance [overflow-wrap:anywhere]">{isLoading ? 'Searching…' : 'Search for weather\u00a0→'}</span>
         </Button>}
       </form>
       {compactLocationPrompt && (
