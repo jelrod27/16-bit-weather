@@ -289,6 +289,29 @@ test.describe('Radar Map', () => {
     }
   });
 
+  test('Play preloads the next forecast from an already loaded frame', async ({ page }) => {
+    await stubRadarApis(page, { forecast: true });
+    await page.clock.install({ time: freshRadarTime });
+    const requests: string[] = [];
+    page.on('request', request => {
+      if (request.url().includes('/tile/iem/')) requests.push(request.url());
+    });
+    await page.goto('/radar?lat=40.7&lon=-74&layers=precip&frame=13');
+    const dock = page.getByTestId('radar-player-dock');
+    await expect(dock).toContainText('Frame 14 / 16');
+    await expect.poll(() => requests.length).toBeGreaterThan(0);
+    await expect(dock.getByTestId('radar-frame-status')).toContainText('Forecast');
+    // Freeze playback so advancing to frame 15 cannot satisfy the assertion.
+    await page.clock.pauseAt(freshRadarTime + 60_000);
+    const nextTiles = () => requests.filter(url => url.includes('F0030-'));
+    expect(nextTiles()).toHaveLength(0);
+    await dock.getByRole('button', { name: 'Play', exact: true }).press('Enter');
+    await expect.poll(() => nextTiles().length, { timeout: 3000 }).toBeGreaterThan(0);
+    await expect(dock).toContainText('Frame 14 / 16');
+    expect(nextTiles().length).toBeLessThanOrEqual(18);
+    expect(requests.some(url => url.includes('F0045-'))).toBe(false);
+  });
+
   test('loads just one forecast ahead and keeps the offset readable across a skip', async ({ page }) => {
     await stubRadarApis(page, { forecast: true });
     await page.setViewportSize({ width: 320, height: 740 });

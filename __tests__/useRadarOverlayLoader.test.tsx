@@ -17,6 +17,7 @@ jest.mock('@/components/radar-v2/radar-styles', () => ({
   spcStyle: () => undefined,
   stormReportStyle: () => undefined,
 }))
+jest.mock('ol/TileState', () => ({ __esModule: true, default: { LOADED: 2 } }))
 jest.mock('ol/layer/Tile', () => ({ __esModule: true, default: class TileLayer {
   visible = true
   constructor(private options: { source: unknown }) {}
