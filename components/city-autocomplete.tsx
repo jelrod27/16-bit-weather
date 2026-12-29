@@ -157,7 +157,7 @@ export default function CityAutocomplete({
         >
           <div className="flex-1 min-w-0">
             <div className={cn(
-              "font-semibold text-sm truncate",
+              "font-semibold text-sm [overflow-wrap:anywhere]",
               selectedIndex === index ? "text-primary-foreground" : themeClasses.cityName
             )}>
               {city.name}
@@ -170,12 +170,12 @@ export default function CityAutocomplete({
             </div>
           </div>
 
-          {city.hasPage && (
+          {city.hasPage && city.pageSlug && (
             <div className={cn(
               "ml-2 text-xs font-bold flex-shrink-0",
               selectedIndex === index ? "text-primary-foreground" : themeClasses.pageIndicator
             )}>
-              PAGE
+              Forecast
             </div>
           )}
         </div>

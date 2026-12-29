@@ -167,6 +167,10 @@ test('long affected areas keep the legend and map inside phone screens', async (
       expect(search!.x).toBe(event!.x)
       expect(refresh!.x).toBe(state!.x)
     }
+    const warning = page.getByTestId('warning-lane-elsewhere-in-the-us').getByRole('button', { name: /Flash Flood Warning/ })
+    await expect(warning.getByText('+19 more')).toBeVisible()
+    await expect(warning.getByText(/Expires/)).toBeVisible()
+    expect(await warning.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0)
     for (const item of [legend, map, page.getByRole('button', { name: 'Reset overview' })]) {
       await expect(item).toBeVisible()
       const bounds = await item.boundingBox()

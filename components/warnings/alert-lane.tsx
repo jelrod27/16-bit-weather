@@ -18,6 +18,24 @@ interface AlertLaneProps {
   showCount?: boolean
 }
 
+function AlertAreas({ description, expanded }: { description: string; expanded: boolean }) {
+  // NWS separates areas with semicolons. Preserve commas within place names.
+  const areas = description.split(';').map(area => area.trim()).filter(Boolean)
+  const compact = !expanded && areas.length > 2
+  return (
+    <span className="mt-1 block text-[13px] leading-[1.4] text-muted-foreground [overflow-wrap:anywhere]">
+      {compact ? (
+        <>
+          <span className="sr-only">{description}</span>
+          <span aria-hidden="true">{areas.slice(0, 2).join('; ')}{' '}
+            <span className="whitespace-nowrap font-semibold text-primary">+{areas.length - 2} more</span>
+          </span>
+        </>
+      ) : description}
+    </span>
+  )
+}
+
 export const AlertLane = memo(function AlertLane({
   title,
   alerts,
@@ -78,7 +96,7 @@ export const AlertLane = memo(function AlertLane({
                     {a.expires && 'Expires · ' + formatWarningTimeLeft(a.expires)}
                   </span>
                 </div>
-                <span className={cn('text-muted-foreground block mt-1', title === 'On you' ? 'line-clamp-3' : 'truncate')}>{a.areaDesc}</span>
+                <AlertAreas description={a.areaDesc} expanded={title === 'On you' || a.id === selectedId} />
                 {title === 'On you' && <AlertTiming alert={a} compact />}
               </button>
               {title === 'On you' && a.instruction && (

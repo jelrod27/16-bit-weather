@@ -1,6 +1,6 @@
 import { isAbortError } from '@/lib/abort-error'
 
-// Shared with playback so a slow forecast tile gets its full recovery window.
+// Server requests may finish and populate the cache after autoplay moves on.
 export const TILE_FETCH_TIMEOUT_MS = 8000
 
 function isTransportFailure(error: unknown): boolean {

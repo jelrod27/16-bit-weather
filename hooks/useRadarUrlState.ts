@@ -11,7 +11,6 @@ import {
   URL_SYNC_DEBOUNCE_MS,
 } from '@/components/radar-v2/radar-constants'
 
-import { TILE_FETCH_TIMEOUT_MS } from '@/lib/radar/hrrr/transport'
 import type { RadarCamera } from '@/lib/radar/radar-camera'
 
 const FRAME_LOAD_POLL_MS = 150
@@ -40,6 +39,7 @@ export interface UseRadarUrlStateProps {
 
 export interface UseRadarUrlStateResult {
   shareUrl?: string
+  skippedFrame?: number
   suspendUrlSync: () => void
   speed: 0.5 | 1 | 2
   setSpeed: (speed: 0.5 | 1 | 2) => void
@@ -71,6 +71,7 @@ export function useRadarUrlState({
   const timerRef = useRef<number | null>(null)
   const urlSyncTimerRef = useRef<number | null>(null)
   const urlSyncSuspendedRef = useRef(false)
+  const [skippedFrame, setSkippedFrame] = useState<number>()
   const [speed, setSpeed] = useState<0.5 | 1 | 2>(1)
 
   useEffect(() => {
@@ -79,7 +80,8 @@ export function useRadarUrlState({
     }
 
     let cancelled = false
-    let waitedMs = 0
+    let frameStarted = performance.now()
+    let noticeTimer: number | undefined
     const liveIndex = Math.max(0, frames.length - 1)
     const stepInterval = Math.max(200, BASE_ANIMATION_INTERVAL_MS / speed)
 
@@ -87,17 +89,20 @@ export function useRadarUrlState({
       if (cancelled) return
       timerRef.current = window.setTimeout(() => {
         if (cancelled) return
-        // A forecast tile may still be in its recovery attempt after the
-        // normal observation wait. Keep the frame visible until its deadline.
-        const maxWait = isRadarForecastFrame(frames[frameIndexRef.current])
-          ? TILE_FETCH_TIMEOUT_MS
-          : MAX_FRAME_LOAD_WAIT_MS
-        if (isFrameLoadingRef?.current && waitedMs < maxWait) {
-          waitedMs += FRAME_LOAD_POLL_MS
-          scheduleNext(FRAME_LOAD_POLL_MS)
-          return
+        // Autoplay has a shorter budget than the network. A paused frame
+        // can still use the full transport retry window.
+        const now = performance.now()
+        if (isFrameLoadingRef?.current) {
+          const remaining = MAX_FRAME_LOAD_WAIT_MS - (now - frameStarted)
+          if (remaining > 0) {
+            scheduleNext(Math.min(FRAME_LOAD_POLL_MS, Math.ceil(remaining)))
+            return
+          }
+          setSkippedFrame(frameIndexRef.current + 1)
+          window.clearTimeout(noticeTimer)
+          noticeTimer = window.setTimeout(() => setSkippedFrame(undefined), 2500)
         }
-        waitedMs = 0
+        frameStarted = now
         const nextIndex = frameIndexRef.current >= liveIndex ? 0 : frameIndexRef.current + 1
         frameIndexRef.current = nextIndex
         setFrameIndex(nextIndex)
@@ -109,6 +114,8 @@ export function useRadarUrlState({
 
     return () => {
       cancelled = true
+      window.clearTimeout(noticeTimer)
+      setSkippedFrame(undefined)
       if (timerRef.current != null) window.clearTimeout(timerRef.current)
       timerRef.current = null
     }
@@ -208,6 +215,7 @@ export function useRadarUrlState({
 
   return {
     shareUrl: shared?.href,
+    skippedFrame,
     suspendUrlSync,
     speed,
     setSpeed,

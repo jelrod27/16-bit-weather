@@ -54,7 +54,7 @@ test.describe('first-visit home', () => {
     await expect(page.locator(`a[href="${supportUrl}"]`)).toHaveCount(0);
   });
 
-  for (const width of [390, 1440]) {
+  for (const width of [320, 390, 1440]) {
     test(`suggestions leave the search actions usable at ${width}px`, async ({ page, context }) => {
       await page.setViewportSize({ width, height: 844 });
       await context.grantPermissions([]);
@@ -72,6 +72,8 @@ test.describe('first-visit home', () => {
       await expect(suggestion).toBeHidden();
       await input.click();
       await expect(suggestion).toBeVisible();
+      await expect(page.getByRole('main').getByText('Forecast', { exact: true })).toBeVisible();
+      await expect(suggestion.locator('..').getByText('NY', { exact: true })).toBeVisible();
       await input.press('Escape');
       await expect(suggestion).toBeHidden();
       await expect(input).toBeFocused();

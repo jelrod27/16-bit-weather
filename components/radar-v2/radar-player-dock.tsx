@@ -63,7 +63,7 @@ export function RadarPlayerDock({
   const [showPlayHint, setShowPlayHint] = useState(false)
   const [announcement, setAnnouncement] = useState('')
   const [buffering, setBuffering] = useState(false)
-  // Keep normal tile swaps quiet. A slow frame still gets its full transport retry window.
+  // Keep normal tile swaps quiet while allowing time to return to the latest observation.
   useEffect(() => {
     if (!isPlaying || !isFrameLoading) return
     const timer = window.setTimeout(() => {
@@ -117,11 +117,13 @@ export function RadarPlayerDock({
       ? 'Latest (delayed)'
       : 'Latest available'
   const hintVisible = showPlayHint && canHint
+  const prevFrameRef = useRef(frameIndex)
   const prevLoadingRef = useRef(isFrameLoading)
   const prevDelayedRef = useRef(false)
 
   useEffect(() => {
-    const wasLoading = prevLoadingRef.current
+    const wasLoading = prevLoadingRef.current && prevFrameRef.current === frameIndex
+    prevFrameRef.current = frameIndex
     const wasDelayed = prevDelayedRef.current
     prevLoadingRef.current = isFrameLoading
     prevDelayedRef.current = isDelayedLatest
@@ -137,7 +139,7 @@ export function RadarPlayerDock({
     if (!wasDelayed && isDelayedLatest) {
       setAnnouncement(`Latest radar frame is delayed, ${relativeTime}.`)
     }
-  }, [isFrameLoading, isDelayedLatest, relativeTime])
+  }, [frameIndex, isFrameLoading, isDelayedLatest, relativeTime])
 
   const iconButtonClass = 'hidden h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg)] text-[var(--text)] hover:bg-[var(--bg-elev)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:inline-flex'
 

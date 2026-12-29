@@ -182,19 +182,26 @@ describe('useRadarUrlState playback timing and URL sync', () => {
     expect(setFrameIndex).toHaveBeenCalledWith(1)
   })
 
-  it('gives forecast tiles their transport deadline before skipping a stalled frame', () => {
+  it('bounds a stalled forecast even on the last frame, reports the gap and keeps looping', () => {
     const setFrameIndex = jest.fn()
     const forecast = [...frames, { ...frames[2], isForecast: true, isLive: false }]
-    renderHook(() => useRadarUrlState({
+    const frameIndexRef = { current: 3 }
+    const isFrameLoadingRef = { current: true }
+    const { result } = renderHook(() => useRadarUrlState({
       isFullPage: true, metadata: stubMetadata, frames: forecast, activeLayers: DEFAULT_RADAR_LAYERS,
       tilePreferences: DEFAULT_RADAR_TILE_PREFERENCES, camera: null, frameIndex: 3, setFrameIndex,
-      isPlaying: true, setIsPlaying: jest.fn(), frameIndexRef: { current: 3 },
-      isFrameLoadingRef: { current: true },
+      isPlaying: true, setIsPlaying: jest.fn(), frameIndexRef, isFrameLoadingRef,
     }))
-    act(() => { jest.advanceTimersByTime(7900) })
+    act(() => { jest.advanceTimersByTime(2999) })
     expect(setFrameIndex).not.toHaveBeenCalled()
-    act(() => { jest.advanceTimersByTime(2000) })
+    act(() => { jest.advanceTimersByTime(1) })
     expect(setFrameIndex).toHaveBeenCalledWith(0)
+    expect(result.current.skippedFrame).toBe(4)
+    isFrameLoadingRef.current = false
+    act(() => { jest.advanceTimersByTime(BASE_ANIMATION_INTERVAL_MS) })
+    expect(setFrameIndex).toHaveBeenLastCalledWith(1)
+    act(() => { jest.advanceTimersByTime(2500) })
+    expect(result.current.skippedFrame).toBeUndefined()
   })
 
   it('advances after the max load-wait timeout so stalled tiles never strand playback', () => {

@@ -45,6 +45,18 @@ function makeAlert(index: number): NWSAlertDetail {
 }
 
 describe('AlertLane progressive rendering', () => {
+  it('keeps commas within area names, counts additional areas and expands the selected alert', () => {
+    const alert = { ...makeAlert(1), areaDesc: 'Monroe, NY; Wayne, NY; Ontario, NY; Yates, NY' }
+    const props = { title: 'Elsewhere in the US', alerts: [alert], onSelect: jest.fn(), empty: '' }
+    const { rerender } = render(<AlertLane {...props} selectedId={null} />)
+    expect(screen.getByText('Monroe, NY; Wayne, NY')).toBeVisible()
+    expect(screen.getByText('+2 more')).toBeVisible()
+    expect(screen.getByRole('button')).toHaveAccessibleName(/Ontario, NY; Yates, NY/)
+    rerender(<AlertLane {...props} selectedId={alert.id} />)
+    expect(screen.getByText(alert.areaDesc)).toBeVisible()
+    expect(screen.queryByText('+2 more')).not.toBeInTheDocument()
+  })
+
   it('caps large national alert lanes, reveals more on demand, and moves focus to the first newly revealed alert', () => {
     const alerts = Array.from({ length: INITIAL_VISIBLE_ALERTS + 42 }, (_, idx) => makeAlert(idx + 1))
     const onSelect = jest.fn()

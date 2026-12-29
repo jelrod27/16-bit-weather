@@ -73,6 +73,7 @@ export type UseRadarControllerResult = {
   metadataError: string | null
   tileHealth: RadarTileHealth
   isFrameLoading: boolean
+  skippedFrame?: number
   updatedLabel: string | null
   activeLayers: RadarShareLayerState
   layerSheetOpen: boolean
@@ -251,6 +252,7 @@ export function useRadarController({
     metadataError: overlay.metadataError,
     tileHealth: overlay.tileHealth,
     isFrameLoading: overlay.isFrameLoading ?? false,
+    skippedFrame: url.skippedFrame,
     updatedLabel,
     activeLayers: overlay.activeLayers,
     layerSheetOpen: overlay.layerSheetOpen,
