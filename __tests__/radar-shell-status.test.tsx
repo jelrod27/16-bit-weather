@@ -226,6 +226,37 @@ describe('RadarShell retained-data status UI', () => {
     expect(changes).toHaveLength(0)
   })
 
+  it('does not announce a skipped frame as loaded when the tile source resets', () => {
+    jest.useFakeTimers()
+    try {
+      const playing = {
+        ...retainedRadar, isPlaying: true, isFrameLoading: true, isLiveFrame: false,
+        frames: [...retainedRadar.frames, ...retainedRadar.frames],
+      }
+      mockUseRadarController.mockReturnValue(playing)
+      const { rerender } = render(<RadarShell displayMode="full-page" />)
+      const announcement = screen.getByTestId('radar-live-announcement')
+      act(() => { jest.advanceTimersByTime(1500) })
+      expect(announcement).toHaveTextContent('Waiting for imagery for frame 1.')
+
+      const nextFrame = (isFrameLoading: boolean, skippedFrame?: number) => {
+        mockUseRadarController.mockReturnValue({ ...playing, frameIndex: 1, isFrameLoading, skippedFrame })
+        rerender(<RadarShell displayMode="full-page" />)
+      }
+      // The new index renders before OpenLayers clears the old source's pending tiles.
+      nextFrame(true, 1)
+      nextFrame(false, 1)
+      expect(screen.getByText('Skipped frame 1 · Imagery delayed')).toBeVisible()
+      expect(announcement).toBeEmptyDOMElement()
+
+      nextFrame(true)
+      nextFrame(false)
+      expect(announcement).toHaveTextContent('Radar frame loaded.')
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
   it('does not announce an earlier load when playback pauses during buffering', () => {
     jest.useFakeTimers()
     try {

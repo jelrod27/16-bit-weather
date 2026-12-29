@@ -54,7 +54,26 @@ test.describe('first-visit home', () => {
     await expect(page.locator(`a[href="${supportUrl}"]`)).toHaveCount(0);
   });
 
-  for (const width of [390, 1440]) {
+  test('a long city name wraps beside Forecast at 320px with enlarged text', async ({ page, context }) => {
+    await page.setViewportSize({ width: 320, height: 844 });
+    await context.grantPermissions([]);
+    await page.goto('/');
+    await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
+    // At the default text size even the longest forecast city fits on one line.
+    await page.addStyleTag({ content: 'html { font-size: 160% !important; }' });
+    await page.getByTestId('location-search-input').fill('Philadelphia');
+    const city = page.getByText('Philadelphia', { exact: true });
+    await expect(city).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const layout = await city.evaluate(el => ({
+      wraps: el.clientHeight > parseFloat(getComputedStyle(el).lineHeight),
+      fits: el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight,
+    }));
+    expect(layout).toEqual({ wraps: true, fits: true });
+    await expect(page.getByRole('main').getByText('Forecast', { exact: true })).toBeInViewport({ ratio: 1 });
+  });
+
+  for (const width of [320, 390, 1440]) {
     test(`suggestions leave the search actions usable at ${width}px`, async ({ page, context }) => {
       await page.setViewportSize({ width, height: 844 });
       await context.grantPermissions([]);
@@ -72,6 +91,8 @@ test.describe('first-visit home', () => {
       await expect(suggestion).toBeHidden();
       await input.click();
       await expect(suggestion).toBeVisible();
+      await expect(page.getByRole('main').getByText('Forecast', { exact: true })).toBeVisible();
+      await expect(suggestion.locator('..').getByText('NY', { exact: true })).toBeVisible();
       await input.press('Escape');
       await expect(suggestion).toBeHidden();
       await expect(input).toBeFocused();

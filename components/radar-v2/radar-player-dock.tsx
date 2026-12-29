@@ -62,18 +62,19 @@ export function RadarPlayerDock({
 }: RadarPlayerDockProps): React.JSX.Element {
   const [showPlayHint, setShowPlayHint] = useState(false)
   const [announcement, setAnnouncement] = useState('')
-  const [buffering, setBuffering] = useState(false)
-  // Keep normal tile swaps quiet. A slow frame still gets its full transport retry window.
+  const [bufferingFrame, setBufferingFrame] = useState<number>()
+  const buffering = bufferingFrame === frameIndex && isFrameLoading && isPlaying
+  // Keep normal tile swaps quiet while allowing time to return to the latest observation.
   useEffect(() => {
     if (!isPlaying || !isFrameLoading) return
     const timer = window.setTimeout(() => {
       // Once the waiting notice replaces it, don't replay the prior completion on pause.
       setAnnouncement('')
-      setBuffering(true)
+      setBufferingFrame(frameIndex)
     }, 1200)
     return () => {
       window.clearTimeout(timer)
-      setBuffering(false)
+      setBufferingFrame(undefined)
     }
   }, [isPlaying, isFrameLoading, frameIndex])
   const hintId = useId()
@@ -117,16 +118,18 @@ export function RadarPlayerDock({
       ? 'Latest (delayed)'
       : 'Latest available'
   const hintVisible = showPlayHint && canHint
-  const prevLoadingRef = useRef(isFrameLoading)
+  const loadingFrameRef = useRef<number | null>(null)
   const prevDelayedRef = useRef(false)
 
   useEffect(() => {
-    const wasLoading = prevLoadingRef.current
+    // A new index can render before OpenLayers clears the previous source's
+    // pending tiles. Only the frame that began loading can finish that load.
+    const completed = !isFrameLoading && loadingFrameRef.current === frameIndex
+    loadingFrameRef.current = isFrameLoading ? (loadingFrameRef.current ?? frameIndex) : null
     const wasDelayed = prevDelayedRef.current
-    prevLoadingRef.current = isFrameLoading
     prevDelayedRef.current = isDelayedLatest
 
-    if (wasLoading && !isFrameLoading) {
+    if (completed) {
       setAnnouncement(
         isDelayedLatest
           ? `Radar frame loaded. Delayed, ${relativeTime}.`
@@ -137,7 +140,7 @@ export function RadarPlayerDock({
     if (!wasDelayed && isDelayedLatest) {
       setAnnouncement(`Latest radar frame is delayed, ${relativeTime}.`)
     }
-  }, [isFrameLoading, isDelayedLatest, relativeTime])
+  }, [frameIndex, isFrameLoading, isDelayedLatest, relativeTime])
 
   const iconButtonClass = 'hidden h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg)] text-[var(--text)] hover:bg-[var(--bg-elev)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:inline-flex'
 

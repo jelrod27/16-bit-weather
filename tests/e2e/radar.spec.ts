@@ -258,6 +258,37 @@ test.describe('Radar Map', () => {
     }
   });
 
+  test('autoplay reports a skipped frame without waiting for its last tile', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.clock.setFixedTime(freshRadarTime);
+    const gate = Promise.withResolvers<void>();
+    let held = false;
+    // The first observation in the 13-frame fixture is two hours before Latest.
+    await page.route('**/api/radar/tile/**', async route => {
+      if (!held && route.request().url().includes('/1718834400/')) {
+        held = true;
+        await gate.promise;
+      }
+      await route.fallback();
+    });
+    try {
+      await page.goto('/radar?lat=40.7&lon=-74&layers=precip');
+      await waitForRadarToLoad(page);
+      const dock = page.getByTestId('radar-player-dock');
+      await dock.getByRole('button', { name: 'Play', exact: true }).click();
+      await expect(dock.getByTestId('radar-frame-status')).toContainText('Buffering');
+      const notice = page.getByText('Skipped frame 1 · Imagery delayed');
+      await expect(notice).toBeInViewport({ ratio: 1 });
+      expect(held).toBe(true);
+      await expect(dock).not.toContainText('Frame 1 / 13');
+      await dock.getByRole('button', { name: 'Pause', exact: true }).click();
+      await expect(notice).toBeHidden();
+    } finally {
+      gate.resolve();
+    }
+  });
+
   test('shows Loading while slow scrubbed tiles are in flight and clears once resolved', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width: 320, height: 740 });
