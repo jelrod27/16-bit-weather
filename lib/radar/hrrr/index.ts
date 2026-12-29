@@ -1,3 +1,4 @@
+import { isAbortError } from '@/lib/abort-error'
 import { createTtlCache } from '@/lib/cache/ttl-cache'
 import { withHrrrTransportRetry } from './transport'
 import type { RadarFrame } from '@/lib/radar/radar-timestamps'
@@ -120,31 +121,54 @@ export function buildHrrrForecastFrames(
   return frames
 }
 
+export type HrrrFailureReason = 'timeout' | 'network' | 'invalid-metadata' | `http-${number}` | 'unknown'
+
+class HrrrMetadataError extends Error {
+  constructor(readonly reason: HrrrFailureReason) {
+    super(reason)
+  }
+}
+
+function failureReason(error: unknown): HrrrFailureReason {
+  if (error instanceof HrrrMetadataError) return error.reason
+  // Native fetch exceptions can come from a different JS realm.
+  if (typeof error !== 'object' || error === null || !('name' in error)) return 'unknown'
+  if (isAbortError(error) || error.name === 'TimeoutError') return 'timeout'
+  const cause = 'cause' in error ? error.cause : null
+  if (cause && typeof cause === 'object' && 'name' in cause && cause.name === 'ConnectTimeoutError') {
+    return 'timeout'
+  }
+  if (error.name === 'SyntaxError') return 'invalid-metadata'
+  return error.name === 'TypeError' ? 'network' : 'unknown'
+}
+
 async function requestHrrrRunMetadata(fetchImpl: typeof fetch, signal: AbortSignal): Promise<HrrrRunMetadata> {
   const response = await fetchImpl(IEM_HRRR_METADATA_URL, {
     signal,
     headers: { Accept: 'application/json' },
     cache: 'no-store',
   })
-  if (!response.ok) throw new Error('HRRR metadata unavailable')
+  if (!response.ok) throw new HrrrMetadataError(`http-${response.status}`)
   const run = normalizeHrrrRunMetadata(await response.json())
-  if (!run) throw new Error('Invalid HRRR metadata')
+  if (!run) throw new HrrrMetadataError('invalid-metadata')
   return run
 }
 
 export async function fetchHrrrRunMetadataSafe(
   fetchImpl?: typeof fetch,
+  onFailure?: (reason: HrrrFailureReason) => void,
 ): Promise<HrrrRunMetadata | null> {
   const request = (signal: AbortSignal) => requestHrrrRunMetadata(fetchImpl ?? globalThis.fetch, signal)
-  if (fetchImpl) return withHrrrTransportRetry(HRRR_TIMEOUT_MS, request).catch(() => null)
-
   try {
+    if (fetchImpl) return await withHrrrTransportRetry(HRRR_TIMEOUT_MS, request)
     return await hrrrRunCache.load(HRRR_CACHE_KEY, async () => {
       return hrrrRunCache.getStale(HRRR_CACHE_KEY)
         ? request(AbortSignal.timeout(HRRR_TIMEOUT_MS))
         : withHrrrTransportRetry(HRRR_TIMEOUT_MS, request)
     })
-  } catch {
+  } catch (error) {
+    onFailure?.(failureReason(error))
+    if (fetchImpl) return null
     // Returning outside load() prevents a failed refresh from extending the TTL.
     return hrrrRunCache.getStale(HRRR_CACHE_KEY) ?? null
   }

@@ -156,6 +156,8 @@ jest.mock('ol/View', () => ({
   },
 }))
 
+jest.mock('ol/interaction/defaults', () => ({ defaults: jest.fn() }))
+
 jest.mock('ol/Map', () => ({
   __esModule: true,
   default: class MockMap {

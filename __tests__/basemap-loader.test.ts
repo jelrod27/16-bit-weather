@@ -40,3 +40,36 @@ it.each(['request', 'bytes', 'worker'])('settles an aborted tile during %s', asy
     globalThis.Worker = originalWorker
   }
 })
+
+it('handles a failed worker script locally for pending and subsequent tiles', async () => {
+  const originalWorker = globalThis.Worker
+  const failure = new Event('error', { cancelable: true })
+  const terminate = jest.fn()
+  globalThis.Worker = class {
+    terminate = terminate
+    onerror!: (event: Event) => void
+    postMessage(_: unknown, [port]: MessagePort[]) {
+      port.close()
+      queueMicrotask(() => this.onerror(failure))
+    }
+  } as unknown as typeof Worker
+  const fetchTile = jest.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(new Uint8Array([1])))
+  const readFeatures = jest.fn(() => ['local'])
+  try {
+    const load = basemapLoader(new AbortController().signal)!
+    for (const url of ['first', 'second']) {
+      const tile = Object.assign(Object.create(VectorTile.prototype), {
+        getFormat: () => ({ readFeatures }), onError: jest.fn(), setFeatures: jest.fn(),
+      })
+      load(tile, url)
+      await new Promise(resolve => setImmediate(resolve))
+      expect(tile.setFeatures).toHaveBeenCalledWith(['local'])
+      expect(tile.onError).not.toHaveBeenCalled()
+    }
+    expect(failure.defaultPrevented).toBe(true)
+    expect(terminate).toHaveBeenCalledTimes(1)
+    expect(fetchTile).toHaveBeenCalledTimes(2)
+  } finally {
+    globalThis.Worker = originalWorker
+  }
+})

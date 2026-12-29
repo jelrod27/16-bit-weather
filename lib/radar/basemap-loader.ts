@@ -19,7 +19,12 @@ export function basemapLoader(signal: AbortSignal): LoadFunction | undefined {
     worker.terminate()
     for (const fallback of pending) fallback()
   }
-  worker.onerror = stop
+  worker.onerror = event => {
+    // The same bytes can be decoded locally. Don't surface the recovered
+    // worker failure again as an uncaught error on window.
+    event.preventDefault()
+    stop()
+  }
   signal.addEventListener('abort', stop, { once: true })
 
   return (tile, url) => {
