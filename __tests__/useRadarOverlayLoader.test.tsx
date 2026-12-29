@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import {
   MANIFEST_REFRESH_MS,
@@ -419,6 +420,47 @@ describe('useRadarOverlayLoader refresh behavior', () => {
     releaseNextLocation(jsonResponse(metadata))
     await flushPromises()
     expect(radarLayerRef.current?.getVisible()).toBe(true)
+    unmount()
+  })
+
+  it('keeps the latest frame when a scrub interrupts the switch to paused detail', async () => {
+    const forecasts = ['0150', '0165'].map((lead, i) => ({
+      ...metadata.frames[0], isLive: false, isForecast: true, offsetMinutes: 15 * (i + 1),
+      tilePath: `/iem/hrrr::REFP-F${lead}-202609081000`,
+    }))
+    Object.defineProperty(globalThis, 'fetch', {
+      configurable: true, writable: true,
+      value: jest.fn(async () => jsonResponse({ ...metadata, frames: [...metadata.frames, ...forecasts] })),
+    })
+    const map = {
+      getSize: () => [100, 100],
+      getView: () => ({ calculateExtent: () => [-1, -1, 1, 1], getResolution: () => 1 }),
+      on: jest.fn(), un: jest.fn(), addLayer: jest.fn(), removeLayer: jest.fn(), updateSize: jest.fn(),
+      getLayers: () => ({ getArray: () => [] }),
+    }
+    const localProps: UseRadarOverlayLoaderProps = {
+      ...props,
+      mapInstanceRef: { current: map as never },
+      radarLayerRef: { current: null },
+      coverageLayerRef: { current: null },
+    }
+    const { result, unmount } = renderHook(() => useRadarOverlayLoader(localProps))
+    await flushPromises()
+    act(() => {
+      result.current.setIsPlaying(true)
+      result.current.setFrameIndex(2)
+    })
+    const layer = localProps.radarLayerRef.current!
+    const playback = layer.getSource()
+    expect(playback?.getKey()).toContain('REFP-F0165')
+    // Two discrete inputs can land before the passive source update commits.
+    act(() => {
+      flushSync(() => result.current.setIsPlaying(false))
+      flushSync(() => result.current.setFrameIndex(1))
+    })
+    expect(result.current.frameIndex).toBe(1)
+    expect(layer.getSource()).not.toBe(playback)
+    expect(layer.getSource()?.getKey()).toContain('REFP-F0150')
     unmount()
   })
 

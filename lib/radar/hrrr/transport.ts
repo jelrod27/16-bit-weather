@@ -11,20 +11,21 @@ function isTransportFailure(error: unknown): boolean {
 }
 
 /**
- * Cold IEM reads get one recovery attempt. A stalled connection used to
- * consume the whole deadline. Give it 70% of the budget alone, then let
- * either request finish. Both must read the body before claiming success.
+ * Cold IEM reads get one recovery attempt. After the stall threshold,
+ * let either request finish within the original deadline. Both must
+ * read the body before claiming success.
  */
 export async function withHrrrTransportRetry<T>(
   timeoutMs: number,
   attempt: (signal: AbortSignal) => Promise<T>,
+  stallMs = timeoutMs * 0.7,
 ): Promise<T> {
   const controller = new AbortController()
   const { signal } = controller
   const deadline = setTimeout(() => controller.abort(), timeoutMs)
   const stalled = Symbol('stalled')
   const { promise: delay, resolve } = Promise.withResolvers<typeof stalled>()
-  const timer = setTimeout(() => resolve(stalled), timeoutMs * 0.7)
+  const timer = setTimeout(() => resolve(stalled), stallMs)
   try {
     const first = attempt(signal)
     let result: T | typeof stalled

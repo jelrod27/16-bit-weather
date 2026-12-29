@@ -291,12 +291,13 @@ test.describe('Radar Map', () => {
 
   test('Play preloads the next forecast from an already loaded frame', async ({ page }) => {
     await stubRadarApis(page, { forecast: true });
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.clock.install({ time: freshRadarTime });
     const requests: string[] = [];
     page.on('request', request => {
       if (request.url().includes('/tile/iem/')) requests.push(request.url());
     });
-    await page.goto('/radar?lat=40.7&lon=-74&layers=precip&frame=13');
+    await page.goto('/radar?lat=40.7&lon=-74&layers=precip&frame=13&zoom=10');
     const dock = page.getByTestId('radar-player-dock');
     await expect(dock).toContainText('Frame 14 / 16');
     await expect.poll(() => requests.length).toBeGreaterThan(0);
@@ -305,10 +306,13 @@ test.describe('Radar Map', () => {
     await page.clock.pauseAt(freshRadarTime + 60_000);
     const nextTiles = () => requests.filter(url => url.includes('F0030-'));
     expect(nextTiles()).toHaveLength(0);
+    expect(requests.every(url => url.includes('/10/'))).toBe(true);
     await dock.getByRole('button', { name: 'Play', exact: true }).press('Enter');
     await expect.poll(() => nextTiles().length, { timeout: 3000 }).toBeGreaterThan(0);
     await expect(dock).toContainText('Frame 14 / 16');
-    expect(nextTiles().length).toBeLessThanOrEqual(18);
+    expect(nextTiles().every(url => url.includes('/8/'))).toBe(true);
+    expect(nextTiles().length).toBeLessThanOrEqual(4);
+    expect(new Set(nextTiles()).size).toBe(nextTiles().length);
     expect(requests.some(url => url.includes('F0045-'))).toBe(false);
   });
 
@@ -328,7 +332,7 @@ test.describe('Radar Map', () => {
       await route.fallback();
     });
     try {
-      await page.goto('/radar?lat=40.7&lon=-74&layers=precip');
+      await page.goto('/radar?lat=40.7&lon=-74&layers=precip&zoom=10');
       const dock = page.getByTestId('radar-player-dock');
       await expect(dock).toContainText('Frame 13 / 16');
       expect(requests).toHaveLength(0);
@@ -337,6 +341,7 @@ test.describe('Radar Map', () => {
       await expect(status).toContainText('Buffering');
       await expect(dock).toContainText('Frame 14 / 16');
       expect(requests.some(url => url.includes('F0030-'))).toBe(true);
+      expect(requests.every(url => url.includes('/8/'))).toBe(true);
       expect(requests.some(url => url.includes('F0045-'))).toBe(false);
       const offset = status.locator('span').last();
       const color = await dock.evaluate(el => getComputedStyle(el).color);
@@ -346,6 +351,7 @@ test.describe('Radar Map', () => {
       await expect(offset).toHaveCSS('color', color);
       await dock.getByRole('button', { name: 'Pause', exact: true }).click();
       gate.resolve();
+      await expect.poll(() => requests.some(url => url.includes('F0030-') && url.includes('/10/'))).toBe(true);
       await expect(status).toContainText('Forecast');
       expect(requests.some(url => url.includes('F0045-'))).toBe(false);
     } finally {
