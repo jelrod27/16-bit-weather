@@ -499,8 +499,9 @@ export function useRadarOverlayLoader({
   }, [activeLayers.precipitation, currentFrame, metadata, opacity, tilePreferences, mapInstanceRef, radarLayerRef, coverageLayerRef, isFullPage, isPlaying])
 
   useEffect(() => {
+    // Reapply the latest frame and snow setting after a pending grid attaches.
     updateRadarTiles()
-  }, [updateRadarTiles, frameIndex])
+  }, [updateRadarTiles, frameIndex, radarSource])
 
   useEffect(() => {
     if (!isPlaying || !isFullPage || !activeLayers.precipitation || !radarSource) return
