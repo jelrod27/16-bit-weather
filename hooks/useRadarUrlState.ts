@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
 import type { ParsedRadarUrlState, RadarFrame, RadarMetadata, RadarShareLayerState, RadarTilePreferences } from '@/lib/radar'
 import { isRadarForecastFrame, mergeRadarUrlParams, parseRadarUrlState, serializeRadarUrlParams } from '@/lib/radar'
@@ -73,6 +73,8 @@ export function useRadarUrlState({
   const urlSyncSuspendedRef = useRef(false)
   const [skippedFrame, setSkippedFrame] = useState<number>()
   const [speed, setSpeed] = useState<0.5 | 1 | 2>(1)
+  // Apply the latest speed at frame boundaries without restarting a pending tile wait.
+  const stepInterval = useEffectEvent(() => Math.max(200, BASE_ANIMATION_INTERVAL_MS / speed))
 
   useEffect(() => {
     if (!isPlaying || frames.length <= 1) {
@@ -83,7 +85,6 @@ export function useRadarUrlState({
     let frameStarted = performance.now()
     let noticeTimer: number | undefined
     const liveIndex = Math.max(0, frames.length - 1)
-    const stepInterval = Math.max(200, BASE_ANIMATION_INTERVAL_MS / speed)
 
     const scheduleNext = (delayMs: number) => {
       if (cancelled) return
@@ -106,11 +107,11 @@ export function useRadarUrlState({
         const nextIndex = frameIndexRef.current >= liveIndex ? 0 : frameIndexRef.current + 1
         frameIndexRef.current = nextIndex
         setFrameIndex(nextIndex)
-        scheduleNext(nextIndex >= liveIndex ? LATEST_FRAME_DWELL_MS : stepInterval)
+        scheduleNext(nextIndex >= liveIndex ? LATEST_FRAME_DWELL_MS : stepInterval())
       }, delayMs)
     }
 
-    scheduleNext(frameIndexRef.current >= liveIndex ? LATEST_FRAME_DWELL_MS : stepInterval)
+    scheduleNext(frameIndexRef.current >= liveIndex ? LATEST_FRAME_DWELL_MS : stepInterval())
 
     return () => {
       cancelled = true
@@ -119,7 +120,7 @@ export function useRadarUrlState({
       if (timerRef.current != null) window.clearTimeout(timerRef.current)
       timerRef.current = null
     }
-  }, [frames, isPlaying, speed, frameIndexRef, isFrameLoadingRef, setFrameIndex])
+  }, [frames.length, isPlaying, frameIndexRef, isFrameLoadingRef, setFrameIndex])
 
   const suspendUrlSync = useCallback(() => {
     // Playback must not replace a pending navigation back with another radar URL.

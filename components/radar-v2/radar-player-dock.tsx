@@ -62,18 +62,19 @@ export function RadarPlayerDock({
 }: RadarPlayerDockProps): React.JSX.Element {
   const [showPlayHint, setShowPlayHint] = useState(false)
   const [announcement, setAnnouncement] = useState('')
-  const [buffering, setBuffering] = useState(false)
+  const [bufferingFrame, setBufferingFrame] = useState<number>()
+  const buffering = bufferingFrame === frameIndex && isFrameLoading && isPlaying
   // Keep normal tile swaps quiet while allowing time to return to the latest observation.
   useEffect(() => {
     if (!isPlaying || !isFrameLoading) return
     const timer = window.setTimeout(() => {
       // Once the waiting notice replaces it, don't replay the prior completion on pause.
       setAnnouncement('')
-      setBuffering(true)
+      setBufferingFrame(frameIndex)
     }, 1200)
     return () => {
       window.clearTimeout(timer)
-      setBuffering(false)
+      setBufferingFrame(undefined)
     }
   }, [isPlaying, isFrameLoading, frameIndex])
   const hintId = useId()
@@ -117,18 +118,18 @@ export function RadarPlayerDock({
       ? 'Latest (delayed)'
       : 'Latest available'
   const hintVisible = showPlayHint && canHint
-  const prevFrameRef = useRef(frameIndex)
-  const prevLoadingRef = useRef(isFrameLoading)
+  const loadingFrameRef = useRef<number | null>(null)
   const prevDelayedRef = useRef(false)
 
   useEffect(() => {
-    const wasLoading = prevLoadingRef.current && prevFrameRef.current === frameIndex
-    prevFrameRef.current = frameIndex
+    // A new index can render before OpenLayers clears the previous source's
+    // pending tiles. Only the frame that began loading can finish that load.
+    const completed = !isFrameLoading && loadingFrameRef.current === frameIndex
+    loadingFrameRef.current = isFrameLoading ? (loadingFrameRef.current ?? frameIndex) : null
     const wasDelayed = prevDelayedRef.current
-    prevLoadingRef.current = isFrameLoading
     prevDelayedRef.current = isDelayedLatest
 
-    if (wasLoading && !isFrameLoading) {
+    if (completed) {
       setAnnouncement(
         isDelayedLatest
           ? `Radar frame loaded. Delayed, ${relativeTime}.`

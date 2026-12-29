@@ -217,11 +217,13 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
 
         {isFullPage ? (
           <div data-radar-dock className="pointer-events-none absolute inset-x-0 bottom-0 z-[2500] flex flex-col">
-            {skippedFrame != null && (
-              <div role="status" className="mx-auto mb-1 rounded bg-black/85 px-3 py-1 text-xs font-medium text-white">
-                Skipped frame {skippedFrame} · Imagery delayed
-              </div>
-            )}
+            <div aria-live="polite" aria-atomic="true" className="mx-auto">
+              {skippedFrame != null && (
+                <div className="mb-1 rounded bg-black/85 px-3 py-1 text-xs font-medium text-white">
+                  Skipped frame {skippedFrame} · Imagery delayed
+                </div>
+              )}
+            </div>
             {observations?.some(item => item.enabled) && (
               <div role="status" className="mx-auto mb-1 flex flex-wrap justify-center gap-x-3 rounded bg-black/85 px-3 py-1 text-xs text-white">
                 {observations.filter(item => item.enabled).map(item => <span key={item.kind}>
