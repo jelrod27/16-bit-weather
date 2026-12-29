@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
-import { buildRadarMetadata, HRRR_RECOVERY_SECONDS } from '@/lib/radar'
+import { logger } from '@sentry/nextjs'
+import { buildRadarMetadata, HRRR_RECOVERY_SECONDS, type HrrrFailureReason } from '@/lib/radar'
 import { logRouteError } from '@/lib/error-utils'
 import { withApiRoute } from '@/lib/api/with-api-route'
 
@@ -32,12 +33,23 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    const metadata = await buildRadarMetadata(lat, lon)
+    let failure: HrrrFailureReason | undefined
+    const metadata = await buildRadarMetadata(lat, lon, undefined, reason => { failure = reason })
+    const observedOnly = metadata.refreshIntervalSeconds === HRRR_RECOVERY_SECONDS
+    if (failure || observedOnly) {
+      logger.warn('Radar forecast fallback', {
+        provider: 'iem-hrrr',
+        mode: observedOnly ? 'observed-only' : 'cached-run',
+        reason: failure ?? 'no-future-frames',
+        frameCount: metadata.frames.length,
+        refreshIntervalSeconds: metadata.refreshIntervalSeconds,
+      })
+    }
 
     return NextResponse.json(metadata, {
         headers: {
           // A degraded response must expire before the next recovery poll.
-          'Cache-Control': metadata.refreshIntervalSeconds === HRRR_RECOVERY_SECONDS
+          'Cache-Control': observedOnly
             ? 'public, s-maxage=20'
             : 'public, s-maxage=120, stale-while-revalidate=60',
           ...rateLimitHeaders,

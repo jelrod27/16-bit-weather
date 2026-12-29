@@ -9,6 +9,7 @@ import { placeLabel } from '@/components/radar-v2/geography-styles'
 import { selectedLocationStyle } from '@/components/radar-v2/radar-styles'
 
 import Map from 'ol/Map'
+import { defaults as defaultInteractions } from 'ol/interaction/defaults'
 import View from 'ol/View'
 import Feature from 'ol/Feature'
 import Point from 'ol/geom/Point'
@@ -172,6 +173,8 @@ export function useRadarMapEngine({
       : DEFAULT_RADAR_ZOOM
     const map = new Map({
       target: mapRef.current,
+      // Keep keyboard focus accessible without gating the first wheel or drag on it.
+      interactions: isFullPage ? defaultInteractions({ onFocusOnly: false }) : undefined,
       // Pace bursts of cold HRRR tiles. Keep OpenLayers in charge of
       // prioritizing the visible extent and discarding obsolete queued work.
       maxTilesLoading: 6,

@@ -232,8 +232,8 @@ describe('radar tile proxy', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
-  it('recovers a stalled playback tile before the player skips, sharing both attempts', async () => {
-    const path = 'iem/hrrr::REFP-F0240-202612082000/8/75/96.png'
+  it.each([5, 6, 7, 8, 9, 12])('shares early recovery for a stalled HRRR tile at zoom %i', async zoom => {
+    const path = `iem/hrrr::REFP-F0240-202612082000/${zoom}/5/12.png`
     fetchMock.mockImplementationOnce((_url, options) => new Promise((_resolve, reject) => {
       options!.signal!.addEventListener('abort', () => reject(options!.signal!.reason))
     })).mockResolvedValueOnce(new Response(PNG))
@@ -260,7 +260,7 @@ describe('radar tile proxy', () => {
     const response = await pending
     expect(response.status).toBe(200)
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(PNG)
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
   it('accepts a late original tile even if the recovery request fails', async () => {

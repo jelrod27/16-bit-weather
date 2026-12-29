@@ -15,6 +15,29 @@ test.describe('Radar Map', () => {
     await stubRadarApis(page);
   });
 
+  for (const first of ['wheel', 'drag']) {
+    test(`accepts ${first} immediately without clicking a zoom control`, async ({ page }) => {
+      await page.goto('/radar');
+      await waitForRadarToLoad(page);
+      const params = () => new URL(page.url()).searchParams;
+      await expect.poll(() => params().get('zoom')).toBeTruthy();
+      await page.mouse.move(420, 285);
+      if (first === 'wheel') {
+        const zoom = Number(params().get('zoom'));
+        await page.mouse.wheel(0, -120);
+        await expect.poll(() => Number(params().get('zoom'))).toBeGreaterThan(zoom);
+        await page.mouse.wheel(0, 120);
+        await expect.poll(() => Number(params().get('zoom'))).toBeCloseTo(zoom, 1);
+      } else {
+        const center = params().get('center');
+        await page.mouse.down();
+        await page.mouse.move(540, 300, { steps: 10 });
+        await page.mouse.up();
+        await expect.poll(() => params().get('center')).not.toBe(center);
+      }
+    });
+  }
+
   test('radar map controls and overlay toggles are visible', async ({ page }) => {
     await navigateToRadarPage(page);
     await waitForRadarToLoad(page);

@@ -56,7 +56,9 @@ A fresh overview fits the contiguous US and passes a regional coordinate only to
 
 During full-page playback, HRRR uses tiles up to zoom 8. This matches the pixel spacing of RainViewer at zoom 7 and reduces the number of requests per frame. Pause restores forecast detail at the current map zoom. Resume keeps that image in place and preloads the next frame on the playback grid. The basemap, times and forecast product stay the same.
 
-For a cold HRRR tile at zoom 8, the proxy starts its single recovery attempt after 1.5 seconds of waiting. Either request can supply the image within the original eight-second deadline. The player still reports a skipped frame after three seconds if imagery is delayed.
+For a cold HRRR tile at any zoom, the proxy starts its single recovery attempt after 1.5 seconds of waiting. Either request can supply the image within the original eight-second deadline. The player still reports a skipped frame after three seconds if imagery is delayed.
+
+Search Sentry Logs for `Radar forecast fallback` to distinguish a cached HRRR run (`cached-run`) from a response with observations alone (`observed-only`). The log records the failure reason, frame count and refresh interval. Locations outside HRRR coverage normally receive observations alone and do not trigger a warning.
 
 A production Chromium fixture at zoom 16 near San Ramon, with the standard background, requested two native precipitation tiles across two observed frames at each viewport. Approximate Chromium heap snapshots were 15.2 MB at 390 × 780 and 17.1 MB at 1200 × 780. These are single browser samples with synthetic imagery, not device memory limits.
 

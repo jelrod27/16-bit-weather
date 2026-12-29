@@ -84,13 +84,29 @@ test('keeps a separate vector label canvas above opaque precipitation', async ({
   await expect(page.getByLabel('Label size')).toHaveValue('1')
 })
 
-for (const blocked of [false, true]) {
-  test(`mobile vector labels load once with worker ${blocked ? 'blocked' : 'enabled'}`, async ({ page }) => {
+for (const mode of ['enabled', 'blocked', 'script failure']) {
+  test(`mobile vector labels load once with worker ${mode}`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await setupStableApp(page)
     await stubRadarApis(page)
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    if (blocked) {
+    const errors: string[] = []
+    page.on('pageerror', error => errors.push(error.message))
+    if (mode === 'script failure') {
+      await page.route('**/test-basemap-worker.js', route => route.fulfill({
+        contentType: 'application/javascript',
+        body: "importScripts('/missing-basemap-chunk.js')",
+      }))
+      await page.route('**/missing-basemap-chunk.js', route => route.fulfill({ status: 404 }))
+      await page.addInitScript(() => {
+        window.Worker = class extends Worker {
+          constructor() {
+            super('/test-basemap-worker.js')
+            this.addEventListener('error', () => { document.documentElement.dataset.workerFailed = 'true' })
+          }
+        }
+      })
+    } else if (mode === 'blocked') {
       await page.addInitScript(() => {
         Object.defineProperty(window, 'Worker', { value: undefined })
       })
@@ -121,7 +137,10 @@ for (const blocked of [false, true]) {
         return pixels.some((v, i) => i % 4 === 3 && v > 150)
       })
     )).toBe(true)
-    if (!blocked) {
+    if (mode === 'script failure') {
+      await expect(page.locator('html')).toHaveAttribute('data-worker-failed', 'true')
+      expect(errors).toEqual([])
+    } else if (mode === 'enabled') {
       expect(workers.length).toBeGreaterThan(0)
       await expect(page.locator('html')).toHaveAttribute('data-worker-decoded-place', 'Dublin')
     }

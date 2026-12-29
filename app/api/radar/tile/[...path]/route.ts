@@ -3,12 +3,13 @@ import { NextResponse } from 'next/server'
 import * as Sentry from '@sentry/nextjs'
 import { createTtlCache } from '@/lib/cache/ttl-cache'
 import { logRouteError } from '@/lib/error-utils'
-import { IEM_HRRR_PLAYBACK_ZOOM } from '@/lib/radar/hrrr'
 import { TILE_FETCH_TIMEOUT_MS, withHrrrTransportRetry } from '@/lib/radar/hrrr/transport'
 import { withApiRoute } from '@/lib/api/with-api-route'
 
 const RAINVIEWER_TILE_HOST = 'https://tilecache.rainviewer.com'
 const IEM_TILE_BASE = 'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0'
+// Leave half of the player's three-second wait for a second connection at any zoom.
+const HRRR_TILE_STALL_MS = 1500
 const TILE_CACHE_TTL_MS = 10 * 60 * 1000
 const TILE_STALE_TTL_MS = 60 * 60 * 1000
 const MAX_TILE_CACHE_ENTRIES = 512
@@ -100,13 +101,10 @@ async function fetchUpstreamTile(upstream: string, key: string): Promise<CachedT
       clearTimeout(timer)
     }
   }
-  // At the common playback zoom, leave half the player's three-second
-  // wait for recovery. Keep the full deadline for the original and cache.
-  const zoom = Number(key.split('/').at(-3))
   return withHrrrTransportRetry(
     TILE_FETCH_TIMEOUT_MS,
     signal => fetchTileOnce(upstream, signal),
-    zoom === IEM_HRRR_PLAYBACK_ZOOM ? 1500 : undefined,
+    HRRR_TILE_STALL_MS,
   )
 }
 

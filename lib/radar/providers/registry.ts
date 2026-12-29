@@ -2,6 +2,7 @@ import {
   buildHrrrForecastFrames,
   fetchHrrrRunMetadataSafe,
   IEM_HRRR_ATTRIBUTION,
+  type HrrrFailureReason,
   isHrrrConusCoverage,
 } from '@/lib/radar/hrrr'
 import {
@@ -61,12 +62,13 @@ export async function buildRadarMetadata(
   latitude: number,
   longitude: number,
   fetchImpl?: typeof fetch,
+  onHrrrFailure?: (reason: HrrrFailureReason) => void,
 ): Promise<RadarMetadata> {
   const selection = selectRadarProvider(latitude, longitude)
   const includeHrrr = isHrrrConusCoverage(latitude, longitude)
   const [manifest, hrrrRun] = await Promise.all([
     fetchRainViewerManifest(fetchImpl),
-    includeHrrr ? fetchHrrrRunMetadataSafe(fetchImpl) : Promise.resolve(null),
+    includeHrrr ? fetchHrrrRunMetadataSafe(fetchImpl, onHrrrFailure) : Promise.resolve(null),
   ])
 
   const pastFrames = buildFramesFromRainViewerPast(manifest.past)
