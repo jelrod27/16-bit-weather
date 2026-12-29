@@ -5,6 +5,8 @@ import type { RadarFrame } from '@/lib/radar/radar-timestamps'
 export const IEM_HRRR_METADATA_URL = 'https://mesonet.agron.iastate.edu/data/gis/images/4326/hrrr/refp_0000.json'
 export const IEM_HRRR_TILE_SIZE = 256
 export const IEM_HRRR_MAX_NATIVE_ZOOM = 12
+// A 256 px z8 tile has the same pixel spacing as a 512 px z7 observation.
+export const IEM_HRRR_PLAYBACK_ZOOM = 8
 export const IEM_HRRR_STEP_MINUTES = 15
 export const IEM_HRRR_MAX_FORECAST_MINUTES = 18 * 60
 export const IEM_HRRR_DEFAULT_FRAME_COUNT = 12

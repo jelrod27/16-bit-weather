@@ -24,6 +24,7 @@ import {
 import {
   buildIemHrrrTileTemplate,
   IEM_HRRR_MAX_NATIVE_ZOOM,
+  IEM_HRRR_PLAYBACK_ZOOM,
   IEM_HRRR_TILE_SIZE,
   isIemHrrrTilePath,
 } from '@/lib/radar/hrrr'
@@ -54,7 +55,7 @@ import Point from 'ol/geom/Point'
 import GeoJSON from 'ol/format/GeoJSON'
 import { fromLonLat } from 'ol/proj'
 
-// One phone viewport at the default zoom is about three columns by six rows.
+// Bound speculative work even on large displays and during pans.
 const MAX_FORECAST_TILES_AHEAD = 18
 
 export interface UseRadarOverlayLoaderProps {
@@ -220,7 +221,7 @@ export function useRadarOverlayLoader({
   const urlStateInitializedRef = useRef(false)
   const frameIndexRef = useRef(0)
   const lastRadarTileFetchRef = useRef<string | null>(null)
-  const lastRadarSourceKindRef = useRef<'rainviewer' | 'iem-hrrr' | null>(null)
+  const lastRadarGridRef = useRef<string | null>(null)
 
   useEffect(() => {
     setIsMounted(true)
@@ -385,9 +386,7 @@ export function useRadarOverlayLoader({
     }
 
     const isIemFrame = isIemHrrrTilePath(currentFrame.tilePath)
-    const sourceKind: 'rainviewer' | 'iem-hrrr' = isIemFrame ? 'iem-hrrr' : 'rainviewer'
     const tileSize = isIemFrame ? IEM_HRRR_TILE_SIZE : metadata.rainviewer.tileSize
-    const maxNativeZoom = isIemFrame ? IEM_HRRR_MAX_NATIVE_ZOOM : RAINVIEWER_MAX_NATIVE_ZOOM
 
     const radarTemplate = isIemFrame
       ? buildIemHrrrTileTemplate(currentFrame.tilePath, { snow: tilePreferences.snow })
@@ -401,13 +400,20 @@ export function useRadarOverlayLoader({
             snow: tilePreferences.snow,
           },
         )
-    const tileFetchKey = `${sourceKind}:${getRadarTileFetchKey(tilePreferences, tileSize)}`
+    // Keep the paused image on screen when resuming. Switch to the smaller
+    // playback grid on the next frame, then restore detail immediately on pause.
+    const keepDetail = radarLayerRef.current?.getSource()?.getKey() === radarTemplate
+      && lastRadarGridRef.current === 'iem-detail'
+    const playback = isFullPage && isPlaying && !keepDetail
+    const grid = !isIemFrame ? 'rainviewer' : playback ? 'iem-playback' : 'iem-detail'
+    const maxNativeZoom = !isIemFrame ? RAINVIEWER_MAX_NATIVE_ZOOM
+      : playback ? IEM_HRRR_PLAYBACK_ZOOM : IEM_HRRR_MAX_NATIVE_ZOOM
+    const tileFetchKey = `${grid}:${getRadarTileFetchKey(tilePreferences, tileSize)}`
     const tileFetchChanged = lastRadarTileFetchRef.current != null
       && lastRadarTileFetchRef.current !== tileFetchKey
-    const sourceKindChanged = lastRadarSourceKindRef.current != null
-      && lastRadarSourceKindRef.current !== sourceKind
+    const gridChanged = lastRadarGridRef.current != null && lastRadarGridRef.current !== grid
     lastRadarTileFetchRef.current = tileFetchKey
-    lastRadarSourceKindRef.current = sourceKind
+    lastRadarGridRef.current = grid
 
     const createRadarXyzSource = () => {
       const imageAttempts = new WeakMap<object, number>()
@@ -442,9 +448,8 @@ export function useRadarOverlayLoader({
       layer.setVisible(activeLayers.precipitation)
       radarLayerRef.current = layer
       setRadarSource(nextSource)
-    } else if (sourceKindChanged) {
-      // RainViewer (512px, z<=7) and IEM HRRR (256px, z<=12) use different
-      // tile grids. Commit the new source to state first so tile-health and
+    } else if (gridChanged) {
+      // Commit the new grid to state first so tile-health and
       // loading listeners attach before the effect calls layer.setSource().
       const nextSource = createRadarXyzSource()
       radarLayerRef.current.setOpacity(opacity)
@@ -491,7 +496,7 @@ export function useRadarOverlayLoader({
     } else if (coverageLayerRef.current) {
       coverageLayerRef.current.setVisible(false)
     }
-  }, [activeLayers.precipitation, currentFrame, metadata, opacity, tilePreferences, mapInstanceRef, radarLayerRef, coverageLayerRef])
+  }, [activeLayers.precipitation, currentFrame, metadata, opacity, tilePreferences, mapInstanceRef, radarLayerRef, coverageLayerRef, isFullPage, isPlaying])
 
   useEffect(() => {
     updateRadarTiles()
@@ -517,7 +522,12 @@ export function useRadarOverlayLoader({
       if (requested.size >= MAX_FORECAST_TILES_AHEAD || tile.key !== radarSource.getKey() || document.hidden) return
       const coord = radarSource.getTileCoordForTileUrlFunction(tile.tileCoord)
       if (!coord) return
-      const [z, x, y] = coord
+      // A cached, paused frame can have many children for one playback tile.
+      const [zoom, column, row] = coord
+      const z = Math.min(zoom, IEM_HRRR_PLAYBACK_ZOOM)
+      const scale = 2 ** (zoom - z)
+      const x = Math.floor(column / scale)
+      const y = Math.floor(row / scale)
       const url = template.replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y))
       if (requested.has(url)) return
       requested.add(url)

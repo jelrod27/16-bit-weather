@@ -52,7 +52,11 @@ Each timing is one local development run from navigation to visible map, county 
 
 ## Radar V3 map and time conventions
 
-A fresh overview fits the contiguous US and passes a regional coordinate only to the radar manifest. There is no selected place or point weather request. A shared overview carries `overview=us` and a separate camera. Map zoom tops out at 16. OpenFreeMap ends at 14, RainViewer at 7 and HRRR at 12. State borders use the same vectors as roads, above the weather fill and below warning outlines. The motorway and trunk stroke is 1.75 CSS pixels, down from 2.5. Map and label settings travel in the URL.
+A fresh overview fits the contiguous US and passes a regional coordinate only to the radar manifest. There is no selected place or point weather request. A shared overview carries `overview=us` and a separate camera. Map zoom tops out at 16. OpenFreeMap ends at 14, RainViewer at 7 and paused HRRR at 12. State borders use the same vectors as roads, above the weather fill and below warning outlines. The motorway and trunk stroke is 1.75 CSS pixels, down from 2.5. Map and label settings travel in the URL.
+
+During full-page playback, HRRR uses tiles up to zoom 8. This matches the pixel spacing of RainViewer at zoom 7 and reduces the number of requests per frame. Pause restores forecast detail at the current map zoom. Resume keeps that image in place and preloads the next frame on the playback grid. The basemap, times and forecast product stay the same.
+
+For a cold HRRR tile at zoom 8, the proxy starts its single recovery attempt after 1.5 seconds of waiting. Either request can supply the image within the original eight-second deadline. The player still reports a skipped frame after three seconds if imagery is delayed.
 
 A production Chromium fixture at zoom 16 near San Ramon, with the standard background, requested two native precipitation tiles across two observed frames at each viewport. Approximate Chromium heap snapshots were 15.2 MB at 390 × 780 and 17.1 MB at 1200 × 780. These are single browser samples with synthetic imagery, not device memory limits.
 

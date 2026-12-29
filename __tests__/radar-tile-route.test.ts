@@ -232,6 +232,24 @@ describe('radar tile proxy', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
+  it('recovers a stalled playback tile before the player skips, sharing both attempts', async () => {
+    const path = 'iem/hrrr::REFP-F0240-202612082000/8/75/96.png'
+    fetchMock.mockImplementationOnce((_url, options) => new Promise((_resolve, reject) => {
+      options!.signal!.addEventListener('abort', () => reject(options!.signal!.reason))
+    })).mockResolvedValueOnce(new Response(PNG))
+    const pending = Promise.all([request(path), request(path)])
+    await jest.advanceTimersByTimeAsync(1000)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    await jest.advanceTimersByTimeAsync(500)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(fetchMock.mock.calls[0][1]?.signal?.aborted).toBe(true)
+    for (const response of [...await pending, await request(path)]) {
+      expect(response.status).toBe(200)
+      expect(new Uint8Array(await response.arrayBuffer())).toEqual(PNG)
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
   it('keeps a slow but successful HRRR request alive for the full budget', async () => {
     fetchMock.mockImplementation((_url, options) => new Promise((resolve, reject) => {
       options!.signal!.addEventListener('abort', () => reject(options!.signal!.reason))

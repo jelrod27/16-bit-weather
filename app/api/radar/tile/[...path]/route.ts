@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 import * as Sentry from '@sentry/nextjs'
 import { createTtlCache } from '@/lib/cache/ttl-cache'
 import { logRouteError } from '@/lib/error-utils'
+import { IEM_HRRR_PLAYBACK_ZOOM } from '@/lib/radar/hrrr'
 import { TILE_FETCH_TIMEOUT_MS, withHrrrTransportRetry } from '@/lib/radar/hrrr/transport'
 import { withApiRoute } from '@/lib/api/with-api-route'
 
@@ -99,7 +100,14 @@ async function fetchUpstreamTile(upstream: string, key: string): Promise<CachedT
       clearTimeout(timer)
     }
   }
-  return withHrrrTransportRetry(TILE_FETCH_TIMEOUT_MS, signal => fetchTileOnce(upstream, signal))
+  // At the common playback zoom, leave half the player's three-second
+  // wait for recovery. Keep the full deadline for the original and cache.
+  const zoom = Number(key.split('/').at(-3))
+  return withHrrrTransportRetry(
+    TILE_FETCH_TIMEOUT_MS,
+    signal => fetchTileOnce(upstream, signal),
+    zoom === IEM_HRRR_PLAYBACK_ZOOM ? 1500 : undefined,
+  )
 }
 
 export async function GET(
