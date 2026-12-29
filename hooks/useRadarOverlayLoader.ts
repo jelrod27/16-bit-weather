@@ -43,6 +43,8 @@ import { useRadarTileHealth } from '@/hooks/useRadarTileHealth'
 import type { RadarTileHealth } from '@/lib/radar/radar-tile-recovery'
 
 import type Map from 'ol/Map'
+import type { TileSourceEvent } from 'ol/source/Tile'
+import TileState from 'ol/TileState'
 import TileLayer from 'ol/layer/Tile'
 import VectorLayer from 'ol/layer/Vector'
 import VectorSource from 'ol/source/Vector'
@@ -51,6 +53,9 @@ import Feature from 'ol/Feature'
 import Point from 'ol/geom/Point'
 import GeoJSON from 'ol/format/GeoJSON'
 import { fromLonLat } from 'ol/proj'
+
+// One phone viewport at the default zoom is about three columns by six rows.
+const MAX_FORECAST_TILES_AHEAD = 18
 
 export interface UseRadarOverlayLoaderProps {
   national?: boolean
@@ -223,6 +228,7 @@ export function useRadarOverlayLoader({
 
   const frames = metadata?.frames ?? []
   const currentFrame = frames[frameIndex]
+  const nextPath = frames[frameIndex + 1]?.tilePath
 
   useEffect(() => {
     if (!isMounted || latitude == null || longitude == null) {
@@ -490,6 +496,46 @@ export function useRadarOverlayLoader({
   useEffect(() => {
     updateRadarTiles()
   }, [updateRadarTiles, frameIndex])
+
+  useEffect(() => {
+    if (!isPlaying || !isFullPage || !activeLayers.precipitation || !radarSource) return
+    const currentPath = currentFrame?.tilePath
+    if (!currentPath || !nextPath || !isIemHrrrTilePath(currentPath) || !isIemHrrrTilePath(nextPath)) return
+    const layer = radarLayerRef.current
+    if (!layer || layer.getSource() !== radarSource) return
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
+    if (connection?.saveData) return
+
+    // Only look one frame ahead on the same forecast grid. Let the current
+    // tile finish first, then warm its counterpart in the browser image cache.
+    const options = { snow: tilePreferences.snow }
+    // A source swap can leave the previous observation grid attached for one render.
+    if (radarSource.getKey() !== buildIemHrrrTileTemplate(currentPath, options)) return
+    const template = buildIemHrrrTileTemplate(nextPath, options)
+    const requested = new Set<string>()
+    const warmNext = (tile: TileSourceEvent['tile']) => {
+      if (requested.size >= MAX_FORECAST_TILES_AHEAD || tile.key !== radarSource.getKey() || document.hidden) return
+      const coord = radarSource.getTileCoordForTileUrlFunction(tile.tileCoord)
+      if (!coord) return
+      const [z, x, y] = coord
+      const url = template.replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y))
+      if (requested.has(url)) return
+      requested.add(url)
+      const image = new Image()
+      image.crossOrigin = 'anonymous'
+      image.fetchPriority = 'low'
+      image.src = url
+    }
+    // On Play or resume, cached tiles won't emit another tileloadend.
+    const cached = layer.getRenderer()?.getTileCache().getValues() ?? []
+    for (const tile of cached) {
+      if (requested.size >= MAX_FORECAST_TILES_AHEAD) break
+      if (tile.getState() === TileState.LOADED) warmNext(tile)
+    }
+    const onLoad = ({ tile }: TileSourceEvent) => warmNext(tile)
+    radarSource.on('tileloadend', onLoad)
+    return () => radarSource.un('tileloadend', onLoad)
+  }, [isPlaying, isFullPage, activeLayers.precipitation, radarSource, radarLayerRef, currentFrame?.tilePath, nextPath, tilePreferences.snow])
 
   useEffect(() => {
     const map = mapInstanceRef.current

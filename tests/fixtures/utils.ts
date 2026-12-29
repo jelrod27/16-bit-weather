@@ -645,7 +645,7 @@ export async function stubHomeHubApis(page: Page, { warnings = true } = {}): Pro
   }));
 }
 
-export async function stubRadarApis(page: Page): Promise<void> {
+export async function stubRadarApis(page: Page, { forecast = false } = {}): Promise<void> {
   const metadataFrames = Array.from({ length: 13 }, (_, index) => {
     const epochSeconds = 1718841600 - (12 - index) * 600
     return {
@@ -657,6 +657,16 @@ export async function stubRadarApis(page: Page): Promise<void> {
       tilePath: `/v2/radar/${epochSeconds}`,
     }
   })
+
+  const futureFrames = forecast ? [15, 30, 45].map(offsetMinutes => {
+    const epochSeconds = 1718841600 + offsetMinutes * 60
+    return {
+      timestamp: epochSeconds * 1000,
+      isoTime: new Date(epochSeconds * 1000).toISOString(),
+      epochSeconds, offsetMinutes, isLive: false, isForecast: true,
+      tilePath: `/iem/hrrr::REFP-F00${offsetMinutes}-202406200000`,
+    }
+  }) : []
 
   await page.route('**/api/radar/metadata**', (route) => route.fulfill({
     status: 200,
@@ -678,7 +688,7 @@ export async function stubRadarApis(page: Page): Promise<void> {
         qualityTier: 'community',
         notes: [],
       },
-      frames: metadataFrames,
+      frames: [...metadataFrames, ...futureFrames],
       refreshIntervalSeconds: 300,
       legend: [],
       selectionReason: 'RainViewer global composite selected for test coverage region.',
