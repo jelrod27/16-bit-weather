@@ -13,6 +13,7 @@ export type HappeningNowCardProps = {
   headline: string;
   severity: string | null;
   topAlertId: string | null;
+  otherEvents?: string[];
   nearbyCount?: number;
   nearbyTopId?: string | null;
   accentColor: string;
@@ -25,6 +26,7 @@ export default function HappeningNowCard({
   headline,
   severity,
   topAlertId,
+  otherEvents = [],
   nearbyCount = 0,
   nearbyTopId = null,
   accentColor,
@@ -36,7 +38,7 @@ export default function HappeningNowCard({
   const emptyCopy = happeningNowEmptyCopy(nearbyCount);
   const href = getHubAlertsHref(supported ? (covering ? topAlertId : nearbyTopId) : null);
 
-  return (
+  const primary = (
     <Link
       prefetch={false}
       href={href}
@@ -56,14 +58,32 @@ export default function HappeningNowCard({
           <p>{warningCoverageCopy(pending ? 'loading' : coverage === 'supported' ? 'unavailable' : coverage)}</p>
         ) : (
           <>
-            <p className="font-semibold">{covering ? headline : emptyCopy.headline}</p>
-            <p className="text-xs text-muted-foreground">
-              {covering ? `${count} warning${count === 1 ? '' : 's'} on this pin${severity ? ` · ${severity}` : ''}` : emptyCopy.detail}
+            <p className="font-semibold">
+              {covering ? headline : emptyCopy.headline}
+              {covering && severity && <span className="text-xs font-normal"> · {severity}</span>}
             </p>
+            <p className="text-xs text-muted-foreground">
+              {covering ? `${count} active alert${count === 1 ? '' : 's'} for this pin` : emptyCopy.detail}
+            </p>
+            {covering && otherEvents.length > 0 && (
+              <p className="text-xs">
+                {otherEvents.slice(0, 3).join(' · ')}{otherEvents.length > 3 ? ' …' : ''}
+              </p>
+            )}
           </>
         )}
       </div>
       <ChevronRight aria-hidden="true" className="shrink-0 text-primary" size={18} />
     </Link>
+  );
+
+  if (!covering || count < 2) return primary;
+  return (
+    <div>
+      {primary}
+      <Link href="/warnings" prefetch={false} className="inline-flex min-h-11 items-center px-3 text-sm underline">
+        View all alerts
+      </Link>
+    </div>
   );
 }
