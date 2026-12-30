@@ -306,6 +306,33 @@ describe('runBitwatchIngest', () => {
     expect(reconcilePublication([west], { ...recent, alerts: [] }, [east], now).missing).toBe(1)
   })
 
+  it.each(['recent', 'harm'])('matches January zero-start cancellations to December warnings in %s revisions', feed => {
+    const generatedAt = '2027-01-01T00:15:00Z'
+    const now = Date.parse(generatedAt)
+    const opened = alert({
+      id: 'december', event: 'Tornado Warning', sent: '2026-12-31T23:50:00Z',
+      warningEventId: 'KLWX.TO.W.0099.2026', expires: '2027-01-01T00:30:00Z', ends: '',
+      vtecRaw: ['/O.NEW.KLWX.TO.W.0099.261231T2350Z-270101T0030Z/'],
+    })
+    const cancel = { ...opened, id: 'cancel', sent: '2027-01-01T00:10:00Z', messageType: 'Cancel',
+      warningEventId: 'KLWX.TO.W.0099.2027', vtecAction: 'CAN',
+      vtecRaw: ['/O.CAN.KLWX.TO.W.0099.000000T0000Z-270101T0030Z/'] }
+    const next = { ...opened, id: 'january', sent: '2027-01-01T00:12:00Z', warningEventId: 'KLWX.TO.W.0099.2027',
+      vtecRaw: ['/O.NEW.KLWX.TO.W.0099.270101T0012Z-270101T0030Z/'] }
+    const compare = (rows: NWSAlertDetail[], revisions: NWSAlertDetail[]) => reconcilePublication(rows, {
+      alerts: feed === 'recent' ? revisions : [], received: revisions.length, rejected: 0, pages: 1,
+      truncated: false, issues: [], generatedAt,
+    }, feed === 'harm' ? revisions : [], now)
+    expect(compare([], [cancel, opened])).toEqual({ available: true, missing: 0, outdated: 0, cancelled: 0 })
+    expect(compare([opened], [cancel])).toMatchObject({ available: true, cancelled: 1 })
+    const continued = { ...opened, vtecAction: 'CON', vtecRaw: ['/O.CON.KLWX.TO.W.0099.000000T0000Z-270101T0030Z/'] }
+    expect(compare([continued], [cancel])).toMatchObject({ cancelled: 1 })
+    const lateCancel = { ...cancel, sent: '2027-01-01T00:14:00Z', referenceIds: [opened.id] }
+    expect(compare([next], [next, lateCancel, opened])).toEqual({ available: true, missing: 0, outdated: 0, cancelled: 0 })
+    expect(compare([next], [next, cancel, opened])).toEqual({ available: true, missing: 0, outdated: 0, cancelled: 0 })
+    expect(compare([opened], [next, opened])).toMatchObject({ missing: 1, outdated: 0 })
+  })
+
   it('publishes a timestamped empty national collection when there are no surviving events', async () => {
     const time = '2026-04-18T21:00:00Z'
     jest.mocked(fetchNwsAlertPages).mockResolvedValue([])

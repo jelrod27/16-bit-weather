@@ -253,12 +253,22 @@ describe('production shadow period', () => {
   it('does not certify conflicting membership by retrying the same active list', async () => {
     mockCanonical.mockResolvedValue({
       alerts: [activeAlert], freshness: 'delayed', observedAt: null,
-      activity: { complete: false, segments: 1 } as never,
+      activity: { complete: false, segments: 1, publishedAt: new Date(Date.now() - 180_000).toISOString() } as never,
     })
     expect(await detail()).toMatchObject({ freshness: 'retained', alerts: [activeAlert] })
     const res = await GET(new NextRequest('http://localhost/api/weather/alerts?detail=1&area=elsewhere'))
     expect(res.status).toBe(503)
     expect(mockFetchDetail).not.toHaveBeenCalled()
+  })
+
+  it.each([181_000, 7_200_000])('recovers live warnings after an incomplete publication stalls for %i ms', async age => {
+    const publishedAt = new Date(Date.now() - age).toISOString()
+    mockCanonical.mockResolvedValueOnce({
+      alerts: [], freshness: 'delayed', observedAt: publishedAt,
+      activity: { complete: false, segments: 0, publishedAt } as never,
+    })
+    expect(await detail()).toMatchObject({ freshness: 'live-fallback', alerts: [activeAlert] })
+    expect(mockFetchDetail).toHaveBeenCalledTimes(1)
   })
 
   it('keeps both endpoints private through the first 168 hours even with an early opt-in', async () => {

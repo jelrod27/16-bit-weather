@@ -338,6 +338,16 @@ export interface NwsAlertSnapshot {
   generatedAt?: string
 }
 
+const UNIDENTIFIED_REVISION = 'NWS revision has no validated warning-event identity'
+const MIXED_HAZARDS = 'NWS message contains ambiguous hazard identities'
+
+/** The news feed needs an unambiguous whole product. Warning comparisons
+ * use individual VTEC actions, so only those two identity diagnostics differ. */
+export function canCompareWarningRevisions(snapshot: NwsAlertSnapshot): boolean {
+  return snapshot.pages > 0 && !snapshot.truncated && !snapshot.rejected &&
+    snapshot.issues.every(issue => issue === UNIDENTIFIED_REVISION || issue === MIXED_HAZARDS)
+}
+
 /** Bounded national collection for consumers that must report incomplete coverage.
  * A later-page failure preserves the earlier evidence, but cannot certify active status. */
 export async function fetchNwsAlertSnapshot(startUrl: string, maxPages = 8): Promise<NwsAlertSnapshot> {
@@ -383,11 +393,11 @@ export async function fetchNwsAlertSnapshot(startUrl: string, maxPages = 8): Pro
         // this snapshot must not certify the old message as still active.
         if (alert.warningEventId.startsWith('provisional:') &&
             (alert.messageType !== 'Alert' || alert.referenceIds?.length)) {
-          result.issues.push('NWS revision has no validated warning-event identity')
+          result.issues.push(UNIDENTIFIED_REVISION)
         }
         const vtecs = parseVtecFromParameters({ VTEC: alert.vtecRaw }, alert.description, alert.sent)
         if (new Set(vtecs.map(vtec => `${vtec.phenomenon}.${vtec.significance}`)).size > 1) {
-          result.issues.push('NWS message contains ambiguous hazard identities')
+          result.issues.push(MIXED_HAZARDS)
         }
         result.alerts.push(...(vtecs.length ? vtecs.map(vtec => ({ ...alert, warningEventId: vtec.eventId, vtecAction: vtec.action })) : [alert]))
       }

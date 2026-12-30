@@ -76,8 +76,11 @@ async function loadDetails(input: {
     return { details: (await fetchHarmWarningAlerts()).filter(isSevereMonitorAlert), freshness: 'live-fallback' }
   }
 
-  // A second read of the same active list cannot settle conflicting revisions.
-  if (canonical?.activity?.complete === false) return { details: canonical.alerts, freshness: 'retained' }
+  // Don't retry a current conflict against the same list. Once ingest stalls,
+  // the old publication must not prevent recovery from a newer live feed.
+  if (canonical?.activity?.complete === false && isCurrentAlertTime(canonical.activity.publishedAt, Date.now())) {
+    return { details: canonical.alerts, freshness: 'retained' }
+  }
   let checkedAt: string | undefined
   try {
     const live = await fetchActiveAlertsDetail({ onCollection: time => { checkedAt = time ?? undefined } })
