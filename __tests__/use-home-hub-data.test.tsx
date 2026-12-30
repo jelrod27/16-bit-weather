@@ -198,6 +198,16 @@ describe('local alert coverage', () => {
     expect(result.current.alerts.headline).toBe('Flood Watch')
   })
 
+  it('preserves confirmed local hazards through a partial national advisory revision', async () => {
+    const advisory = { ...events[2], warningEventId: 'wind', ugc: ['CAC001'], sent: '2026-12-30T12:01:00Z' }
+    const old = { ...advisory, id: 'old', ugc: ['CAC001', 'CAC003'], sent: '2026-12-30T12:00:00Z' }
+    const tornado = { ...events[3], event: 'Tornado Warning', id: 'tornado' }
+    global.fetch = jest.fn(async input => okJson({ ...current, alerts: String(input).includes('point=') ? [advisory, tornado] : [old] }))
+    const { result } = renderHook(() => useHomeHubData(fremont))
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(result.current.alerts).toMatchObject({ count: 2, topAlertId: 'tornado', otherEvents: ['Wind Advisory'] })
+  })
+
   it('shows the urgent warning first and keeps local coverage when nationwide data fails', async () => {
     global.fetch = jest.fn(async input => {
       if (!String(input).includes('point=')) throw new Error('offline')

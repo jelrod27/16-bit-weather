@@ -39,7 +39,16 @@ export function mergePointWarnings(
   pin: { lat: number; lon: number } | null, retained: boolean,
 ) {
   const keys = new Set(local.flatMap(pointConfirmationKeys))
-  const current = selectActiveAlerts(retained ? local : [...local, ...national])
+  // During a cross-feed revision, discard only the ambiguous older segment.
+  // Keep independent current hazards and never infer an empty pin from a partial set.
+  let partial = false
+  const current = retained || !national.length || !local.length
+    ? selectActiveAlerts(retained ? local : [...local, ...national])
+    : selectActiveAlerts([...local, ...national], Date.now(), () => { partial = true })
+  if (partial && (!pin || !current.some(a =>
+    pointConfirmationKeys(a).some(key => keys.has(key)) && matchProtectedPlace(pin.lat, pin.lon, a, keys).covered))) {
+    throw new Error('Updated local coverage is unavailable')
+  }
   const previous = retained ? national.filter(a => !pointConfirmationKeys(a).some(key => keys.has(key))) : []
   if (!current.length && previous.some(a => isLocalWarning(a, pin))) {
     throw new Error('Local and retained warnings conflict')

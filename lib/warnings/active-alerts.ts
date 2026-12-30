@@ -27,7 +27,11 @@ export function pointConfirmationKeys(alert: SegmentIdentity): string[] {
 /** Resolve source revisions per geographic segment before checking validity.
  * A cancellation in one county must not remove the event in another county.
  * Unknown validity or a partially superseded polygon is unavailable, never clear. */
-export function selectActiveAlerts(alerts: NWSAlertDetail[], nowMs = Date.now()): NWSAlertDetail[] {
+export function selectActiveAlerts(
+  alerts: NWSAlertDetail[],
+  nowMs = Date.now(),
+  onPartialCoverage?: () => void,
+): NWSAlertDetail[] {
   const latest = new Map<string, NWSAlertDetail>()
   for (const alert of alerts) {
     // Missing legacy timestamps are allowed; malformed source times are not.
@@ -54,7 +58,11 @@ export function selectActiveAlerts(alerts: NWSAlertDetail[], nowMs = Date.now())
       // The old polygon spans both retained and superseded areas. Without an
       // authoritative replacement boundary, neither that polygon nor a clear
       // location status is safe to publish. Let consumers show unavailable.
-      throw new Error('Updated alert coverage is unavailable')
+      // A local comparison may still have independent positive matches.
+      // All other callers require a complete set and must fail closed.
+      if (!onPartialCoverage) throw new Error('Updated alert coverage is unavailable')
+      onPartialCoverage()
+      return false
     }
     return true
   })
