@@ -84,6 +84,10 @@ export function allowedBlogUrl(href: string | undefined | null): string | null {
 const ARTICLE_CITATIONS = new Set([
   'https://www.epa.gov/heatislands/what-are-heat-islands',
   'https://globalfutures.asu.edu/azclimate/urban-heat-island/',
+  'https://www.health.vic.gov.au/sites/default/files/migrated/files/collections/research-and-reports/t/thunderstorm-asthma-health-impact-2017-pdf.pdf#page=50',
+  'https://www.health.vic.gov.au/environmental-health/epidemic-thunderstorm-asthma-program',
+  'https://www.health.vic.gov.au/environmental-health/epidemic-thunderstorm-asthma-risk-forecast',
+  'https://www.cdc.gov/heat-health/about/index.html',
 ])
 
 /**
