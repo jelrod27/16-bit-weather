@@ -8,7 +8,7 @@
  * failures, a card stuck on its loading state until the next refresh.
  * Sentry 16BIT-WEATHER-WEB-B and 16BIT-WEATHER-WEB-8.
  */
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { useHomeHubData } from '@/hooks/use-home-hub-data'
 import type { HubUserLocation } from '@/lib/home/hub-utils'
 
@@ -101,7 +101,7 @@ it('keeps a point-feed warning nearby when its polygon excludes the viewed city'
   const realFetch = global.fetch
   const warning = { id: 'nearby', warningEventId: 'event', event: 'Tornado Warning', severity: 'Severe', urgency: 'Immediate', expires: '2099-01-01',
     geometry: { type: 'Polygon', coordinates: [[[-121.7, 37.6], [-121.6, 37.6], [-121.6, 37.7], [-121.7, 37.7], [-121.7, 37.6]]] } }
-  global.fetch = jest.fn().mockResolvedValue(okJson({ alerts: [warning], happeningNow: [] }))
+  global.fetch = jest.fn().mockResolvedValue(okJson({ checkedAt: new Date().toISOString(), freshness: 'live-fallback', alerts: [warning], happeningNow: [] }))
   try {
     const { result } = renderHook(() => useHomeHubData(PLEASANTON))
     await waitFor(() => expect(result.current.loading).toBe(false))
@@ -114,7 +114,7 @@ it('counts one event when the national snapshot and local feed carry different u
   const realFetch = global.fetch
   const base = { warningEventId: 'same-event', event: 'Tornado Warning', severity: 'Severe', urgency: 'Immediate', expires: '2099-01-01',
     geometry: { type: 'Polygon', coordinates: [[[-122, 37.5], [-121.7, 37.5], [-121.7, 37.8], [-122, 37.8], [-122, 37.5]]] } }
-  global.fetch = jest.fn(async (url) => okJson({ alerts: String(url).includes('point=')
+  global.fetch = jest.fn(async (url) => okJson({ checkedAt: new Date().toISOString(), freshness: 'live-fallback', alerts: String(url).includes('point=')
     ? [{ ...base, id: 'new', sent: '2026-09-25T12:00:00Z' }]
     : [{ ...base, id: 'old', sent: '2026-09-25T11:00:00Z' }], happeningNow: [] }))
   try {
@@ -129,7 +129,7 @@ it('does not promote another segment when the point feed confirms only one segme
   const realFetch = global.fetch
   const a = { id: 'a', warningEventId: 'shared', ugc: ['COC001'], geometry: null, event: 'Tornado Warning', severity: 'Severe', urgency: 'Immediate', expires: '2099-01-01' }
   const b = { ...a, id: 'b', ugc: ['COC003'] }
-  global.fetch = jest.fn(async (url) => okJson({ alerts: String(url).includes('point=') ? [a] : [a, b], happeningNow: [] }))
+  global.fetch = jest.fn(async (url) => okJson({ checkedAt: new Date().toISOString(), freshness: 'live-fallback', alerts: String(url).includes('point=') ? [a] : [a, b], happeningNow: [] }))
   try {
     const { result } = renderHook(() => useHomeHubData(PLEASANTON))
     await waitFor(() => expect(result.current.loading).toBe(false))
@@ -142,10 +142,92 @@ it('does not count a retained polygon as current coverage after an empty point c
   const realFetch = global.fetch
   const polygon = { id: 'old', event: 'Tornado Warning', expires: '2099-01-01',
     geometry: { type: 'Polygon', coordinates: [[[-122, 37], [-121, 37], [-121, 38], [-122, 38], [-122, 37]]] } }
-  global.fetch = jest.fn(async url => okJson({ freshness: 'retained', alerts: String(url).includes('point=') ? [] : [polygon], happeningNow: [] }))
+  global.fetch = jest.fn(async url => okJson({ checkedAt: new Date().toISOString(), freshness: String(url).includes('point=') ? 'live-fallback' : 'retained', alerts: String(url).includes('point=') ? [] : [polygon], happeningNow: [] }))
   try {
     const { result } = renderHook(() => useHomeHubData(PLEASANTON))
     await waitFor(() => expect(result.current.loading).toBe(false))
     expect(result.current.alerts.count).toBeNull()
   } finally { global.fetch = realFetch }
+})
+
+describe('local alert coverage', () => {
+  const realFetch = global.fetch
+  const fremont = { lat: 37.5483, lon: -121.9886, locationLabel: 'Fremont, CA', country: 'US' }
+  const events = ['Flood Advisory', 'Coastal Flood Advisory', 'Wind Advisory', 'Flood Watch'].map((event, i) => ({
+    id: 'alert-' + i, event, geometry: null, expires: '2099-01-01', urgency: 'Expected',
+    severity: ['Minor', 'Minor', 'Moderate', 'Severe'][i],
+  }))
+  const current = { freshness: 'live-fallback', checkedAt: new Date().toISOString() }
+  afterEach(() => {
+    global.fetch = realFetch
+    jest.useRealTimers()
+  })
+
+  it('includes Fremont watches and advisories even when there are no short-fuse warnings', async () => {
+    global.fetch = jest.fn(async input => {
+      const params = new URL(String(input), 'https://example.org').searchParams
+      const local = params.get('point') === '37.5483,-121.9886' && !params.has('harm')
+      return okJson({ ...current, alerts: local ? events : [] })
+    })
+    const { result } = renderHook(() => useHomeHubData(fremont))
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(result.current.alerts).toMatchObject({ count: 4, headline: 'Flood Watch', topAlertId: 'alert-3' })
+  })
+
+  it('shows the urgent warning first and keeps local coverage when nationwide data fails', async () => {
+    global.fetch = jest.fn(async input => {
+      if (!String(input).includes('point=')) throw new Error('offline')
+      const tornado = { ...events[0], event: 'Tornado Warning', id: 'tornado' }
+      return okJson({ ...current, alerts: [...events, tornado] })
+    })
+    const { result } = renderHook(() => useHomeHubData(fremont))
+    await waitFor(() => expect(result.current.alerts.count).toBe(5))
+    expect(result.current.alerts.topAlertId).toBe('tornado')
+  })
+
+  it.each([
+    { ...current, alerts: undefined },
+    { ...current, checkedAt: undefined },
+    { ...current, checkedAt: new Date(Date.now() - 181_000).toISOString() },
+    { ...current, freshness: 'retained' },
+    { ...current, total: 1 },
+  ])('never clears an unverified point response %j', async body => {
+    global.fetch = jest.fn(async input => okJson({ alerts: [], ...(String(input).includes('point=') ? body : current) }))
+    const { result } = renderHook(() => useHomeHubData(fremont))
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(result.current.alerts.coverage).toBe('unavailable')
+    expect(result.current.alerts.count).toBeNull()
+  })
+  it('expires an empty result at the source deadline even while the next check is pending', async () => {
+    jest.useFakeTimers()
+    let requests = 0
+    global.fetch = jest.fn(async input => {
+      if (String(input).includes('/alerts?') && String(input).includes('point=')) {
+        if (++requests > 1) return new Promise<Response>(() => {})
+        return okJson({ ...current, alerts: [], checkedAt: new Date(Date.now() - 110_000).toISOString() })
+      }
+      return okJson({ alerts: [] })
+    })
+    const { result } = renderHook(() => useHomeHubData(fremont))
+    await act(async () => { await jest.advanceTimersByTimeAsync(0) })
+    expect(result.current.alerts.count).toBe(0)
+    await act(async () => { await jest.advanceTimersByTimeAsync(60_000) })
+    expect(requests).toBe(2)
+    await act(async () => { await jest.advanceTimersByTimeAsync(10_000) })
+    expect(result.current.alerts.count).toBeNull()
+    expect(result.current.alerts.coverage).toBe('unavailable')
+  })
+
+  it('never applies a late clear from the previous city to the new location', async () => {
+    let resolveFirst!: (response: Response) => void
+    global.fetch = jest.fn(async input => {
+      if (String(input).includes('point=37.662544')) return new Promise<Response>(resolve => { resolveFirst = resolve })
+      return okJson({ ...current, alerts: String(input).includes('point=') ? events : [] })
+    })
+    const { result, rerender } = renderHook(pin => useHomeHubData(pin), { initialProps: PLEASANTON })
+    rerender(fremont)
+    await waitFor(() => expect(result.current.alerts.count).toBe(4))
+    await act(async () => resolveFirst(okJson({ ...current, alerts: [] })))
+    expect(result.current.alerts.count).toBe(4)
+  })
 })
