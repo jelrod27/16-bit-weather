@@ -193,3 +193,16 @@ it.each([false, true])('isolates a partially superseded advisory without clearin
   expect(result.current.onYou).toEqual(confirmed ? [tornado, newer] : [])
   if (confirmed) expect(result.current.elsewhere).toEqual([remote])
 })
+
+it('keeps a fresh covering polygon when the point advisory is the older revision', async () => {
+  mockPin = shasta
+  params = new URLSearchParams()
+  const older = { ...local, id: 'older', ugc: ['CAZ082', 'CAZ083'] }
+  const newer = { ...local, id: 'newer', sent: '2026-01-01T01:10:00Z' }
+  const tornado = { ...local, id: 'tor', warningEventId: 'tor', event: 'Tornado Warning',
+    geometry: { type: 'Polygon', coordinates: [[[-123, 41], [-122, 41], [-122, 42], [-123, 42], [-123, 41]]] } }
+  global.fetch = jest.fn(async input => response(String(input).includes('point=') ? [older] : [newer, tornado]))
+  const { result } = renderHook(() => useWarningsDesk())
+  await waitFor(() => expect(result.current.pointCoverage).toBe('supported'))
+  expect(result.current.onYou).toEqual([tornado])
+})

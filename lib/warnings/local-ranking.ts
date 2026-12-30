@@ -45,8 +45,7 @@ export function mergePointWarnings(
   const current = retained || !national.length || !local.length
     ? selectActiveAlerts(retained ? local : [...local, ...national])
     : selectActiveAlerts([...local, ...national], Date.now(), () => { partial = true })
-  if (partial && (!pin || !current.some(a =>
-    pointConfirmationKeys(a).some(key => keys.has(key)) && matchProtectedPlace(pin.lat, pin.lon, a, keys).covered))) {
+  if (partial && (!pin || !current.some(a => matchProtectedPlace(pin.lat, pin.lon, a, keys).covered))) {
     throw new Error('Updated local coverage is unavailable')
   }
   const previous = retained ? national.filter(a => !pointConfirmationKeys(a).some(key => keys.has(key))) : []
