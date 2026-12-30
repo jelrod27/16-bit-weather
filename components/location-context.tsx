@@ -21,11 +21,19 @@ import { usePathname } from 'next/navigation'
 import { safeStorage } from '@/lib/safe-storage'
 import { weatherSessionCache } from '@/lib/weather-session-cache'
 
+interface ForecastPoint {
+  lat: number
+  lon: number
+  country?: string
+  timezone?: string
+}
+
 interface LocationContextType {
+  currentPoint?: ForecastPoint
   locationInput: string
   currentLocation: string
   setLocationInput: (location: string) => void
-  setCurrentLocation: (location: string) => void
+  setCurrentLocation: (location: string, point?: ForecastPoint) => void
   clearLocationState: () => void
   setShouldClearOnRouteChange: (should: boolean) => void
 }
@@ -38,7 +46,12 @@ interface LocationProviderProps {
 
 export function LocationProvider({ children }: LocationProviderProps) {
   const [locationInput, setLocationInput] = useState<string>("")
-  const [currentLocation, setCurrentLocation] = useState<string>("")
+  // Keep the displayed forecast point in memory only. Changing the label
+  // without a new point (including a manual pin) clears the old coordinates.
+  const [current, setCurrent] = useState<{ label: string; point?: ForecastPoint }>({ label: '' })
+  const setCurrentLocation = useCallback((label: string, point?: ForecastPoint) => {
+    setCurrent({ label, point })
+  }, [])
   const [shouldClearOnRouteChange, setShouldClearOnRouteChange] = useState(true)
   const [lastPathname, setLastPathname] = useState<string>("")
 
@@ -53,7 +66,7 @@ export function LocationProvider({ children }: LocationProviderProps) {
     // location; wiping them on a routine home<->city navigation forced a
     // full refetch of data that was still fresh.
     weatherSessionCache.clearLastDisplayed()
-  }, [])
+  }, [setCurrentLocation])
 
   useEffect(() => {
     try {
@@ -90,7 +103,8 @@ export function LocationProvider({ children }: LocationProviderProps) {
 
   const value: LocationContextType = {
     locationInput,
-    currentLocation,
+    currentLocation: current.label,
+    currentPoint: current.point,
     setLocationInput,
     setCurrentLocation,
     clearLocationState,

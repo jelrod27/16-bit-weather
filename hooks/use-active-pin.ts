@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useLocationContext } from '@/components/location-context'
-import { parseCoordinateLabel } from '@/lib/utils/coordinates'
+import { parseCoordinateLabel, parseCoordinatePair } from '@/lib/utils/coordinates'
 import { useRemoteData } from '@/hooks/useRemoteData'
 import { PIN_CHANGE_EVENT, readPersistedPinLabel } from '@/lib/warnings/persist-pin'
 
@@ -29,7 +29,7 @@ const GEOCODE_CACHE_TTL_MS = 60 * 60 * 1000
  * resolve a numeric pair locally. Only place names need geocoding.
  */
 export function useActivePinState(): ActivePinState {
-  const { currentLocation, locationInput } = useLocationContext()
+  const { currentLocation, currentPoint, locationInput } = useLocationContext()
   const [storedLabel, setStoredLabel] = useState<string | null>(null)
 
   useEffect(() => {
@@ -41,7 +41,13 @@ export function useActivePinState(): ActivePinState {
 
   const label = (currentLocation || locationInput || storedLabel || '').trim()
 
-  const point = useMemo(() => parseCoordinateLabel(label), [label])
+  const point = useMemo(() => {
+    if (currentLocation?.trim() && currentPoint) {
+      const coords = parseCoordinatePair(String(currentPoint.lat), String(currentPoint.lon))
+      if (coords) return { ...currentPoint, ...coords }
+    }
+    return parseCoordinateLabel(label)
+  }, [currentLocation, currentPoint, label])
   const query = point === undefined ? label.toLowerCase() : ''
   // During a key change the remote hook still reports the previous load until
   // its effect runs. Treat that render as pending, including after a failed pin.
