@@ -149,6 +149,7 @@ test('labels retained national warnings and keeps them readable in shadow mode',
   }))
   await page.getByRole('main').getByRole('button', { name: 'Refresh now' }).click()
   await expect(page.getByText(/National updates are delayed/)).toBeVisible()
+  await expect(page.getByTestId('warning-lane-nearby')).toContainText('Nearby alert coverage is delayed.')
   await expect(page.getByTestId('warning-lane-elsewhere-in-the-us')).toContainText('Tornado Warning')
 })
 

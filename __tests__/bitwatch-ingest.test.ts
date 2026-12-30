@@ -5,6 +5,7 @@
 import { GET } from '@/app/api/weather/alerts/route'
 import { NextRequest } from 'next/server'
 import { createServiceRoleSupabaseClient } from '@/lib/supabase/service-role-client'
+import { reconcilePublication } from '@/lib/bitwatch/reconcile-publication'
 import { publishActivity } from '@/lib/warnings/activity-publication'
 import { createClient } from '@supabase/supabase-js'
 import {
@@ -19,6 +20,7 @@ import type { NWSAlertDetail } from '@/lib/services/nws-alerts-service'
 import {
   fetchActiveAlertsDetail,
   fetchNwsAlertPages,
+  fetchNwsAlertSnapshot,
 } from '@/lib/services/nws-alerts-service'
 import type { Database } from '@/lib/supabase/types'
 
@@ -29,6 +31,7 @@ jest.mock('@/lib/services/weather-rate-limiter', () => ({
 jest.mock('@/lib/services/nws-alerts-service', () => ({
   ...jest.requireActual('@/lib/services/nws-alerts-service'),
   fetchNwsAlertPages: jest.fn(),
+  fetchNwsAlertSnapshot: jest.fn(),
   fetchActiveAlertsDetail: jest.fn(),
   harmWarningCollectionUrl: jest.fn(() => 'https://api.weather.gov/alerts'),
 }))
@@ -247,8 +250,60 @@ describe('runBitwatchIngest', () => {
   })
 
   beforeEach(() => {
+    jest.mocked(fetchNwsAlertSnapshot).mockReset().mockImplementation(async url => ({
+      generatedAt: new Date(Date.parse(new URL(url).searchParams.get('start')!) + 1_800_000).toISOString(),
+      alerts: [], received: 0, rejected: 0, pages: 1, truncated: false, issues: [],
+    }))
     jest.mocked(fetchNwsAlertPages).mockReset().mockResolvedValue([tornado])
     jest.mocked(fetchActiveAlertsDetail).mockReset().mockResolvedValue([tornado])
+  })
+
+  it('withholds verification when the Dec 28 flood addition masks a blizzard cancellation', async () => {
+    // Synthetic identities, actual incident times. Equal totals do not establish membership.
+    const time = '2026-12-28T16:59:00Z'
+    const row = (id: string, event: string, sent: string, warningEventId: string) => alert({
+      id, event, sent: '2026-12-28T' + sent + ':00Z', warningEventId, ugc: ['NYC001'],
+      expires: '2026-12-28T18:00:00Z', ends: '', vtecRaw: [],
+    })
+    const first = row('first', 'Flood Warning', '16:32', 'KXYZ.FL.W.0001.2026')
+    const second = row('second', 'Flood Warning', '16:50', 'KXYZ.FL.W.0002.2026')
+    const snow = row('snow', 'Blizzard Warning', '16:00', 'KXYZ.BZ.W.0003.2026')
+    const cancel = { ...snow, id: 'cancel', sent: '2026-12-28T16:48:00Z', messageType: 'Cancel', vtecAction: 'CAN' }
+    const update = { ...first, id: 'extension', sent: '2026-12-28T16:33:00Z', vtecAction: 'EXT' }
+    jest.mocked(fetchNwsAlertPages).mockResolvedValue([])
+    jest.mocked(fetchNwsAlertSnapshot).mockResolvedValue({
+      generatedAt: time, alerts: [cancel, second, update, first], received: 4, rejected: 0, pages: 1, truncated: false, issues: [],
+    })
+    async function ingest(rows: NWSAlertDetail[]) {
+      jest.mocked(fetchActiveAlertsDetail).mockImplementation(async options => {
+        options?.onCollection?.('2026-12-28T16:58:11Z')
+        return rows
+      })
+      const db = createSupabase({ watermark_sent: null, last_success_at: null, lease_until: null })
+      expect((await runBitwatchIngest(db as never, Date.parse(time))).ok).toBe(true)
+      expect(db.upserts.some(call => call.table === 'bitwatch_source_messages')).toBe(false)
+      return db.upserts.find(call => call.table === 'bitwatch_ingest_state')?.rows[0]
+    }
+    expect(await ingest([first, snow])).toMatchObject({ activity: {
+      complete: false, counts: { warning: 2 }, reconciliation: { missing: 1, outdated: 1, cancelled: 1 },
+    } })
+    expect(await ingest([update, second])).toMatchObject({ activity: { complete: true, counts: { warning: 2 } } })
+    jest.mocked(fetchNwsAlertSnapshot).mockRejectedValueOnce(new Error('offline'))
+    expect(await ingest([update, second])).toMatchObject({ activity: { complete: false } })
+  })
+
+  it('compares cancellations per area and refuses stale or incomplete comparison evidence', () => {
+    const generatedAt = '2026-04-18T21:15:00Z'
+    const now = Date.parse(generatedAt)
+    const east = { ...tornado, warningEventId: 'KLWX.TO.W.0023.2026', ugc: ['VAC001'] }
+    const west = { ...east, id: 'west', ugc: ['VAC003'] }
+    const cancel = { ...east, id: 'cancel', sent: generatedAt, messageType: 'Cancel', vtecAction: 'CAN' }
+    const recent = { alerts: [cancel, east, west], received: 3, rejected: 0, pages: 1, truncated: false, issues: [], generatedAt }
+    expect(reconcilePublication([west], recent, [], now)).toEqual({ available: true, missing: 0, outdated: 0, cancelled: 0 })
+    expect(reconcilePublication([east], recent, [], now)).toMatchObject({ missing: 1, cancelled: 1 })
+    expect(reconcilePublication([west], recent, [], now + 181_000).available).toBe(false)
+    expect(reconcilePublication([west], { ...recent, truncated: true }, [], now).available).toBe(false)
+    expect(reconcilePublication([west], { ...recent, alerts: [] }, [east], now).missing).toBe(1)
   })
 
   it('publishes a timestamped empty national collection when there are no surviving events', async () => {
@@ -550,6 +605,15 @@ describe('canonical active alert reads', () => {
     const warningQuery = () => new URL(String(fetch.mock.calls[1][0])).searchParams
     return { client, warningQuery }
   }
+
+  it.each([180, 181])('checks national source age separately from ingest at %i seconds', async seconds => {
+    const source = new Date(now - seconds * 1000).toISOString()
+    const { client } = makeClient(() => Response.json([{ display: tornado, updated_at: observedAt }]),
+      publishActivity([tornado], observedAt, source))
+    expect(await loadCanonicalActiveAlerts(client, now)).toMatchObject({
+      alerts: [tornado], freshness: seconds === 180 ? 'fresh' : 'delayed',
+    })
+  })
 
   it('verifies the complete store before projecting the still-active segments', async () => {
     const expired = { ...tornado, warningEventId: 'KLWX.TO.W.0023.2026', expires: '2026-04-18T21:14:30Z' }

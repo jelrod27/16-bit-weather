@@ -2,6 +2,13 @@ import { compareWarningImportance } from './priority'
 import type { NWSAlertDetail } from '@/lib/services/nws-alerts-service'
 
 export const INTERVAL = 300_000
+export const MAX_ALERT_AGE_MS = 180_000
+
+export function isCurrentAlertTime(timestamp: string | null | undefined, now: number): boolean {
+  const age = now - Date.parse(timestamp ?? '')
+  return age >= -60_000 && age <= MAX_ALERT_AGE_MS
+}
+
 export const ACTIVITY_VERSION = 1
 export const PRODUCT_TYPES = ['warning', 'watch', 'advisory', 'other'] as const
 type Product = typeof PRODUCT_TYPES[number]
@@ -113,9 +120,10 @@ export function aggregateActivity(alerts: NWSAlertDetail[]) {
 
 export function activityStatus(snapshot: ActivitySnapshot | undefined, now: number): 'current' | 'delayed' | 'unavailable' {
   if (!snapshot?.complete || snapshot.version !== ACTIVITY_VERSION) return 'unavailable'
-  const age = now - Math.min(Date.parse(snapshot.publishedAt), Date.parse(snapshot.sourceAt))
-  if (!Number.isFinite(age) || age < -60_000 || age > 600_000) return 'unavailable'
-  return age > 180_000 ? 'delayed' : 'current'
+  const times = [snapshot.publishedAt, snapshot.sourceAt]
+  if (times.every(time => isCurrentAlertTime(time, now))) return 'current'
+  const ages = times.map(time => now - Date.parse(time))
+  return ages.every(age => age >= -60_000 && age <= 600_000) ? 'delayed' : 'unavailable'
 }
 
 export interface HistoryRow {

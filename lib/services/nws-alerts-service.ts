@@ -263,6 +263,8 @@ async function fetchNwsFeatureCollection(url: string, timeoutMs = NWS_FETCH_TIME
   }>
   paginationNext: string | null
   invalidPagination: boolean
+  httpDate: string | null
+  ageSeconds: number | null
   updatedAt: string | null
   observedAt: string | null
   generatedAt: string
@@ -298,11 +300,12 @@ async function fetchNwsFeatureCollection(url: string, timeoutMs = NWS_FETCH_TIME
   const next = nwsContinuationUrl(data.pagination?.next)
   const age = response.headers?.get('age')
   const date = Date.parse(response.headers?.get('date') ?? '')
-  const generatedAt = new Date(received - Math.max(0, Number(age) || 0) * 1000).toISOString()
+  const ageSeconds = age != null && /^\d+$/.test(age) && Number(age) <= received / 1000 ? Number(age) : null
+  const generatedAt = new Date(received - (ageSeconds ?? 0) * 1000).toISOString()
   const updatedAt = data.updated && Number.isFinite(Date.parse(data.updated)) ? new Date(data.updated).toISOString() : null
   // A quiet point can have unchanged content for hours. Use HTTP freshness
   // when supplied, falling back to the content time without either header.
-  const observedAt = age != null ? (/^\d+$/.test(age) ? generatedAt : null)
+  const observedAt = age != null ? (ageSeconds != null ? generatedAt : null)
     : Number.isFinite(date) ? new Date(Math.min(date, received)).toISOString()
     : updatedAt && updatedAt <= generatedAt ? updatedAt : null
   return {
@@ -312,6 +315,8 @@ async function fetchNwsFeatureCollection(url: string, timeoutMs = NWS_FETCH_TIME
       properties?: Record<string, unknown> | null
       geometry?: NwsGeometry | null
     }>,
+    httpDate: Number.isFinite(date) ? new Date(date).toISOString() : null,
+    ageSeconds,
     updatedAt,
     observedAt,
     paginationNext: next,
@@ -348,7 +353,8 @@ export async function fetchNwsAlertSnapshot(startUrl: string, maxPages = 8): Pro
     try {
       const fc = await fetchNwsFeatureCollection(url, Math.max(1, deadline - Date.now()), true)
       result.pages += 1
-      result.generatedAt = result.generatedAt && result.generatedAt < fc.generatedAt ? result.generatedAt : fc.generatedAt
+      const generatedAt = fc.httpDate && fc.httpDate < fc.generatedAt ? fc.httpDate : fc.generatedAt
+      result.generatedAt = result.generatedAt && result.generatedAt < generatedAt ? result.generatedAt : generatedAt
       const remaining = NWS_SNAPSHOT_MAX_RECORDS - result.received
       result.received += fc.features.length
       if (fc.features.length > remaining) {
@@ -459,7 +465,15 @@ function activeFeatureDetails(features: Parameters<typeof mapNwsFeatureToDetail>
   return [...products.values()]
 }
 
+export interface CollectionTiming {
+  updatedAt: string | null
+  httpDate: string | null
+  ageSeconds: number | null
+  fetchedAt: string
+}
+
 export async function fetchActiveAlertsDetail(options?: {
+  onTiming?: (page: CollectionTiming) => void
   point?: { lat: number; lon: number }
   onCollection?: (sourceAt: string | null) => void
 }): Promise<NWSAlertDetail[]> {
@@ -483,7 +497,13 @@ export async function fetchActiveAlertsDetail(options?: {
     if (page.invalidPagination) throw new Error('Invalid NWS active continuation')
     oldest = Math.min(oldest, Date.parse(page.observedAt ?? ''))
     // National samples additionally require a recent collection watermark.
-    if (!options?.point) oldest = Math.min(oldest, Date.parse(page.updatedAt ?? ''))
+    if (!options?.point) {
+      const { updatedAt, httpDate, ageSeconds } = page
+      options?.onTiming?.({ updatedAt, httpDate, ageSeconds, fetchedAt: new Date().toISOString() })
+      const updated = Date.parse(updatedAt ?? '')
+      oldest = Math.min(oldest, updated > Date.now() + 60_000 ? NaN : updated,
+        httpDate ? Date.parse(httpDate) : Infinity)
+    }
     for (const feature of page.features) {
       const p = feature.properties
       const id = asString(p?.id)

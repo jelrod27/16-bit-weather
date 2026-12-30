@@ -1,5 +1,7 @@
 /** @jest-environment node */
 import * as Sentry from '@sentry/nextjs'
+import { GET as healthGET } from '@/app/api/cron/bitwatch-health/route'
+import { logRouteError } from '@/lib/error-utils'
 import { NextRequest } from 'next/server'
 import { GET as severeGET } from '@/app/api/cron/severe-alerts/route'
 import { GET as ingestGET } from '@/app/api/cron/bitwatch-ingest/route'
@@ -234,5 +236,52 @@ describe('bitwatch ingest semantics', () => {
     expect(await response.json()).toMatchObject({ success: true, skipped: true })
     expect(client).toHaveBeenCalledWith({ timeoutMs: 20_000 })
     expectTerminal('bitwatch-ingest', 'ok')
+  })
+})
+
+describe('independent warning publication check', () => {
+  const now = Date.parse('2026-12-28T16:59:00Z')
+  const context = 'cron/bitwatch-health'
+  beforeEach(() => { jest.useFakeTimers().setSystemTime(now) })
+  afterEach(() => { jest.useRealTimers() })
+
+  function stub(buckets: Array<[number, string]>, age = 10) {
+    const read = {
+      select: jest.fn().mockReturnThis(), eq: jest.fn().mockReturnThis(),
+      gte: jest.fn().mockReturnThis(),
+      lt: jest.fn().mockReturnThis(),
+      overrideTypes: jest.fn().mockResolvedValue({ data: buckets.map(([minute, quality]) => ({
+        bucket: '2026-12-28T16:' + minute + ':00Z', quality,
+      })) }),
+      maybeSingle: jest.fn().mockResolvedValue({ data: { last_success_at: new Date(now - age * 1000).toISOString() } }),
+    }
+    client.mockReturnValue({ from: () => read } as never)
+    return read
+  }
+
+  it('checks the cron secret before privileged reads', async () => {
+    expect((await healthGET(request('wrong'))).status).toBe(401)
+    expect(client).not.toHaveBeenCalled()
+  })
+
+  it('reports a missing closed bucket even with a recent successful ingest', async () => {
+    const read = stub([[45, 'verified']])
+    expect((await healthGET(request())).status).toBe(503)
+    expect(read.gte).toHaveBeenCalledWith('bucket', '2026-12-28T16:45:00.000Z')
+    expect(read.lt).toHaveBeenCalledWith('bucket', '2026-12-28T16:55:00.000Z')
+    expect(logRouteError).toHaveBeenCalledWith(context, expect.any(Error), expect.objectContaining({
+      missing: ['2026-12-28T16:50:00.000Z'],
+    }))
+  })
+
+  it('tolerates one incomplete sample but reports persistent rejection or stalled ingestion', async () => {
+    stub([[45, 'verified'], [50, 'incomplete']])
+    expect((await healthGET(request())).status).toBe(200)
+    expect(logRouteError).not.toHaveBeenCalled()
+    stub([[45, 'incomplete'], [50, 'incomplete']])
+    expect((await healthGET(request())).status).toBe(503)
+    stub([[45, 'verified'], [50, 'verified']], 181)
+    expect((await healthGET(request())).status).toBe(503)
+    expect(logRouteError).toHaveBeenCalledTimes(2)
   })
 })

@@ -4,7 +4,7 @@ import type { AlertCoverage } from '@/lib/warnings/coverage-status'
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { findAlertByQueryParam } from '@/lib/home/hub-links'
-import { activityStatus, family, isVerifiedEvent } from '@/lib/warnings/activity'
+import { activityStatus, family, isVerifiedEvent, MAX_ALERT_AGE_MS } from '@/lib/warnings/activity'
 import type { ActivitySnapshot } from '@/lib/warnings/activity'
 import type { NWSAlertDetail } from '@/lib/services/nws-alerts-service'
 import type { SpcReport } from '@/lib/services/spc-storm-reports-service'
@@ -57,7 +57,7 @@ function useAlertFeed(url: string | null) {
   useEffect(() => {
     if (!data?.feed || data.url !== url) return
     const checked = Date.parse(data.feed.checkedAt ?? '')
-    const deadline = Math.min((Number.isFinite(checked) ? Math.min(data.received, checked) : data.received) + 180_000, ...data.feed.alerts.flatMap(a =>
+    const deadline = Math.min((Number.isFinite(checked) ? Math.min(data.received, checked) : data.received) + MAX_ALERT_AGE_MS, ...data.feed.alerts.flatMap(a =>
       [Date.parse(a.expires), Date.parse(a.ends)].filter(Number.isFinite)))
     const timer = setTimeout(() => {
       setExpired(data)

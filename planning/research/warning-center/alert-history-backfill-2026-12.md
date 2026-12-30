@@ -41,10 +41,30 @@ The 2025 query returned marine zone PZZ535 for KMTR event MA.W.0074 with status 
 
 ## Live baseline and rollout
 
-The [sampler](../../../supabase/migrations/20261226035412_us_alert_activity.sql) reads the existing national store every five minutes. Its first three observations at 03:53, 03:58 and 04:03 UTC had 176, 175 and 174 distinct warnings. The legacy WIS calculation returned 100 each time. This is a short operational check. Thirty days of retention allow at most 8,640 five-minute buckets over a typical 30-day window. Plan separate long-term storage before older samples expire.
+The [original sampler](../../../supabase/migrations/20261226035412_us_alert_activity.sql) read the existing national store every five minutes. Its first three observations at 03:53, 03:58 and 04:03 UTC had 176, 175 and 174 distinct warnings. The legacy WIS calculation returned 100 each time. This is a short operational check. Thirty days of retention allow at most 8,640 five-minute buckets over a typical 30-day window. Plan separate long-term storage before older samples expire.
 
 Version 0 is a private baseline. Version 1 adds source-time checks, event fingerprints and family statistics from the ingest. The public history query accepts verified version 1 rows only. No location, subscription, alert body or free-text search is stored in the history table. Monitor the cron run log, bucket gaps, quality mix, unresolved counts, database growth and agreement with the national list.
 
 The server setting `US_ALERT_ACTIVITY_MODE` controls publication independently of collection. Production defaults to `shadow`. The local desk and the national list remain available. For the first seven days (168 hours) after the first verified version 1 sample is captured in the production store, both endpoints enforce shadow mode even if the setting changes early. Baseline rows, incomplete samples and time spent waiting for deployment do not count. A separate private table keeps the first verified timestamp per version after the rolling history expires. A failed eligibility check keeps the calculations private. Leave the setting at `shadow` until the seven-day comparison has been reviewed. There is no automatic promotion by default.
 
 Local development and Vercel previews default to `full`. After validating the feed, explicitly set `summary` for current counts and drivers, then `full` for history. The half-hour, hourly and daily comparisons require 7, 13 and 289 consecutive observations respectively. Return to `summary` to hide history or `shadow` to hide both national summaries and history. Collection can be stopped separately using the migration's cron rollback command.
+
+## Checking national publication health
+
+On December 28, five consecutive observations were missing from 16:30 through 16:50 UTC despite 25 successful scheduler calls. The next two readings both counted 184 warnings, but one gained a flood warning and lost a blizzard warning. These are differences in national history. They do not establish whether anyone received a notification.
+
+The [ingest](../../../lib/bitwatch/ingest.ts) compares identified warnings by event and area with 30 minutes of NWS message revisions and the existing short-fuse feed. The extra request shares an 11-second deadline across pages and starts alongside the short-fuse request. An incomplete comparison or a conflicting revision prevents verification. This check cannot find a warning absent from both streams or reconstruct an older gap. It does not change delivery decisions.
+
+### Rollout and diagnosis
+
+1. Follow the [migration workflow](../../../supabase/migrations/README.md) for the [sampling migration](../../../supabase/migrations/20261230050000_warning_sampling_outcomes.sql). Keep the existing minute job, verified history, original start time and shadow setting. Confirm the job owner can write the private table.
+2. Deploy the app and check the [health route](../../../app/api/cron/bitwatch-health/route.ts) in the Vercel cron logs. It runs every five minutes at minutes 04, 09 and so on. Allow three minutes after bucket close for late captures. A stale or missing ingest, a missing interval, or two consecutive incomplete intervals returns 503 and reports to Sentry under `cron/bitwatch-health`. A single incomplete sample remains a gap. Confirm the separate [ingest monitor](https://justin-elrod.sentry.io/alerts/rules/crons/16bit-weather-web/bitwatch-ingest/details/) receives production check-ins. A stopped scheduler cannot report its own absence.
+3. Inspect the last hour with the query below. The private table retains 30 days. The observed and published timestamps identify the ingest run. Timing records the collection update, response date, cache age, fetch completion and publication write start. Attempt time is the database sampling clock. If attempts are absent, check `cron.job_run_details` for failed or missing calls.
+4. For a rollback, redeploy the previous app revision and restore the prior sampler definition and schedule recorded before migration. Keep the evidence, including incomplete intervals. Do not backfill a gap with a later count.
+
+```sql
+select attempted_at, observed_at, bucket, source_at, published_at, outcome, timing, reconciliation
+from weather_history.sampling_attempts
+where attempted_at >= now() - interval '1 hour'
+order by attempted_at desc;
+```

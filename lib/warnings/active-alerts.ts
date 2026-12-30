@@ -1,6 +1,6 @@
 import type { NWSAlertDetail } from '@/lib/services/nws-alerts-service'
 
-function terminal(alert: NWSAlertDetail): boolean {
+export function isTerminalAlert(alert: NWSAlertDetail): boolean {
   return alert.messageType?.trim().toLowerCase() === 'cancel' || ['CAN', 'EXP', 'UPG'].includes(alert.vtecAction ?? '')
 }
 
@@ -24,10 +24,7 @@ export function pointConfirmationKeys(alert: SegmentIdentity): string[] {
     : [alert.id, `segment:${JSON.stringify(segments)}`]
 }
 
-/** Resolve source revisions per geographic segment before checking validity.
- * A cancellation in one county must not remove the event in another county.
- * Unknown validity or a partially superseded polygon is unavailable, never clear. */
-export function selectActiveAlerts(alerts: NWSAlertDetail[], nowMs = Date.now()): NWSAlertDetail[] {
+export function latestAlertSegments(alerts: NWSAlertDetail[]): Map<string, NWSAlertDetail> {
   const latest = new Map<string, NWSAlertDetail>()
   for (const alert of alerts) {
     // Missing legacy timestamps are allowed; malformed source times are not.
@@ -41,11 +38,19 @@ export function selectActiveAlerts(alerts: NWSAlertDetail[], nowMs = Date.now())
       const prior = latest.get(key)
       const sent = Date.parse(alert.sent) || 0
       const priorSent = prior ? Date.parse(prior.sent) || 0 : 0
-      if (!prior || sent > priorSent || (sent === priorSent && terminal(alert))) latest.set(key, alert)
+      if (!prior || sent > priorSent || (sent === priorSent && isTerminalAlert(alert))) latest.set(key, alert)
     }
   }
+  return latest
+}
+
+/** Resolve source revisions per geographic segment before checking validity.
+ * A cancellation in one county must not remove the event in another county.
+ * Unknown validity or a partially superseded polygon is unavailable, never clear. */
+export function selectActiveAlerts(alerts: NWSAlertDetail[], nowMs = Date.now()): NWSAlertDetail[] {
+  const latest = latestAlertSegments(alerts)
   return [...new Set(latest.values())].filter((alert) => {
-    if (terminal(alert)) return false
+    if (isTerminalAlert(alert)) return false
     const endTimes = [alert.expires, alert.ends].map(Date.parse).filter(Number.isFinite)
     if (endTimes.length === 0) throw new Error('Alert validity is unavailable')
     const effective = Date.parse(alert.effective)

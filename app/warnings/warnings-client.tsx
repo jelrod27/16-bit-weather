@@ -140,7 +140,7 @@ export default function WarningsClient({ outlookEnabled }: { outlookEnabled: boo
 
       {retained && (
         <p role="status" className="text-sm font-semibold">
-          National updates are delayed. These earlier alerts have not expired. Check the latest
+          National updates are delayed. Some alerts may have changed or ended. Check the latest
           information at <a className="underline" href="https://www.weather.gov/">weather.gov</a>.
         </p>
       )}
@@ -233,11 +233,11 @@ export default function WarningsClient({ outlookEnabled }: { outlookEnabled: boo
               <AlertLane
                 title="Nearby"
                 alerts={nearby}
-                showCount={pointCoverage === 'supported'}
+                showCount={!retained && pointCoverage === 'supported'}
                 selectedId={selected?.id ?? null}
                 onSelect={readAlert}
                 empty={
-                  pin
+                  retained ? 'Nearby alert coverage is delayed.' : pin
                     ? pointCoverage === 'supported'
                       ? isFilterPending
                         ? 'Updating filtered alerts…'
@@ -248,11 +248,12 @@ export default function WarningsClient({ outlookEnabled }: { outlookEnabled: boo
               />
               <AlertLane
                 title="Elsewhere in the US"
+                showCount={!retained}
                 alerts={elsewhere}
                 selectedId={selected?.id ?? null}
                 onSelect={readAlert}
                 empty={
-                  isFilterPending
+                  retained ? 'National alert coverage is delayed.' : isFilterPending
                     ? 'Updating filtered alerts…'
                     : 'No other national alerts match this filter.'
                 }

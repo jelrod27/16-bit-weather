@@ -163,3 +163,24 @@ it('withholds certification if several active VTEC events share a CAP message', 
   expect(await fetchActiveAlertsDetail({ onCollection })).toHaveLength(1)
   expect(onCollection).toHaveBeenCalledWith(null)
 })
+
+it('keeps the oldest national clock and records page timing separately from the public activity', async () => {
+  jest.useFakeTimers().setSystemTime(now)
+  const updated = new Date(now - 20_000).toISOString()
+  const date = new Date(now - 181_000).toUTCString()
+  global.fetch = jest.fn(async () => Response.json({ type: 'FeatureCollection', updated, features: [] }, {
+    headers: { Date: date, Age: '1' },
+  }))
+  const onTiming = jest.fn()
+  const onCollection = jest.fn()
+  await fetchActiveAlertsDetail({ onTiming, onCollection })
+  const httpDate = new Date(date).toISOString()
+  expect(onCollection).toHaveBeenCalledWith(httpDate)
+  expect(onTiming).toHaveBeenCalledWith({ updatedAt: updated, httpDate, ageSeconds: 1, fetchedAt: new Date(now).toISOString() })
+  const raw = { ...publishActivity(national, sample.clock, httpDate), timing: [onTiming.mock.calls[0][0]],
+    reconciliation: { missing: 1 } }
+  const publicData = matchingActivity(raw, sample.clock, national)
+  expect(publicData).toBeDefined()
+  expect(publicData).not.toHaveProperty('timing')
+  expect(publicData).not.toHaveProperty('reconciliation')
+})
