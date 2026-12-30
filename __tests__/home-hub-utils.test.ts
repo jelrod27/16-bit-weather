@@ -103,6 +103,7 @@ describe('hub-utils', () => {
         headline: 'No active alerts for this pin',
         severity: null,
         topAlertId: null,
+        otherEvents: [],
       });
     });
   });
@@ -110,11 +111,11 @@ describe('hub-utils', () => {
   describe('happeningNowEmptyCopy', () => {
     it('points to nearby warnings when none cover the pin', () => {
       expect(happeningNowEmptyCopy(1)).toEqual({
-        headline: 'No warnings covering this pin',
-        detail: '1 nearby warning — not covering this pin',
+        headline: 'No active alerts for this pin',
+        detail: '1 nearby alert outside this pin',
       });
       expect(happeningNowEmptyCopy(3).detail).toBe(
-        '3 nearby warnings — not covering this pin',
+        '3 nearby alerts outside this pin',
       );
     });
   });

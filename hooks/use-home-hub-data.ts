@@ -1,20 +1,17 @@
 'use client';
 
-import type { AlertCoverage } from '@/lib/warnings/coverage-status';
 import { useCallback, useEffect, useState } from 'react';
-import type { NWSAlertDetail } from '@/lib/services/nws-alerts-service';
+import { useHomeAlerts, type HomeAlerts } from '@/hooks/use-home-alerts';
 import type { RSSItem } from '@/lib/services/rss/rssAggregator';
 import type { StargazerForecast } from '@/lib/stargazer/types';
 import {
   formatUpdatedAgo,
   pickHappeningNowHeadline,
-  summarizeAlerts,
   truncateText,
   type HubUserLocation,
 } from '@/lib/home/hub-utils';
 import { isSpcOutlookRegion } from '@/lib/home/hub-location';
 import { runHubRequest } from '@/lib/home/hub-request';
-import { mergePointWarnings, splitLocalWarnings } from '@/lib/warnings/local-ranking';
 
 export interface LocalSpcOutlook {
   label: string | null;
@@ -26,17 +23,7 @@ export interface LocalSpcOutlook {
 
 export interface HomeHubData {
   spc: LocalSpcOutlook;
-  alerts: {
-    coverage: AlertCoverage;
-    loading: boolean;
-    count: number | null;
-    headline: string;
-    severity: NWSAlertDetail['severity'] | null;
-    topAlertId: string | null;
-    nearbyCount: number;
-    nearbyTopId: string | null;
-    needsLocation: boolean;
-  };
+  alerts: HomeAlerts;
   stargazer: {
     loading: boolean;
     score: number | null;
@@ -69,18 +56,7 @@ function hydrateNewsItems(items: RSSItem[]): RSSItem[] {
 }
 
 export function useHomeHubData(userLocation?: HubUserLocation | null): HomeHubData {
-  const [coverage, setCoverage] = useState<AlertCoverage>('loading');
-  const [alertsLoading, setAlertsLoading] = useState(false);
-  const [alertSummary, setAlertSummary] = useState<
-    ReturnType<typeof summarizeAlerts> & { nearbyCount: number; nearbyTopId: string | null }
-  >({
-    count: 0,
-    headline: 'No active alerts for this pin',
-    severity: null,
-    topAlertId: null,
-    nearbyCount: 0,
-    nearbyTopId: null,
-  });
+  const alerts = useHomeAlerts(userLocation);
 
   const [spcLoading, setSpcLoading] = useState(false);
   const [localSpc, setLocalSpc] = useState<Omit<LocalSpcOutlook, 'loading' | 'inRegion'>>({
@@ -98,59 +74,13 @@ export function useHomeHubData(userLocation?: HubUserLocation | null): HomeHubDa
 
   const loadLocationData = useCallback(
     async (user: HubUserLocation, signal?: AbortSignal) => {
-      setAlertsLoading(true);
-      setCoverage('loading');
       setStargazerLoading(true);
       setHeadlineLoading(true);
       if (isSpcOutlookRegion(user)) setSpcLoading(true);
 
       const point = `${user.lat},${user.lon}`;
-      const alertsUnavailable = {
-        count: 0,
-        headline: 'Alerts unavailable',
-        severity: null,
-        topAlertId: null,
-        nearbyCount: 0,
-        nearbyTopId: null,
-      };
       const noSpc = { label: null, fill: '#64748b', riskCode: null };
       const requests: Promise<void>[] = [];
-
-      requests.push(
-        runHubRequest({
-          signal,
-          task: async () => {
-            const [alertsRes, pointRes] = await Promise.all([
-              fetch('/api/weather/alerts?harm=1&detail=1', { signal }),
-              fetch(`/api/weather/alerts?harm=1&detail=1&point=${encodeURIComponent(point)}`, { signal }),
-            ]);
-            if (signal?.aborted) return;
-            if (!alertsRes.ok || !pointRes.ok) throw new Error('alerts');
-            const data = (await alertsRes.json()) as { alerts?: NWSAlertDetail[]; freshness?: string };
-            const local = (await pointRes.json()) as { alerts?: NWSAlertDetail[]; coverage?: string };
-            if (signal?.aborted) return;
-            if (local.coverage === 'outside-nws') {
-              setCoverage('outside-nws');
-              setAlertSummary(alertsUnavailable);
-              return;
-            }
-            setCoverage('supported');
-            const { current: candidates, keys: localIds } = mergePointWarnings(
-              local.alerts ?? [], data.alerts ?? [], user, data.freshness === 'retained',
-            );
-            const { onYou, nearby } = splitLocalWarnings(candidates, {
-              lat: user.lat, lon: user.lon,
-            }, localIds);
-            setAlertSummary({
-              ...summarizeAlerts(onYou),
-              nearbyCount: nearby.length,
-              nearbyTopId: nearby[0]?.id ?? null,
-            });
-          },
-          onFailure: () => { setCoverage('unavailable'); setAlertSummary(alertsUnavailable); },
-          onSettled: () => setAlertsLoading(false),
-        }),
-      );
 
       requests.push(
         runHubRequest({
@@ -234,19 +164,10 @@ export function useHomeHubData(userLocation?: HubUserLocation | null): HomeHubDa
 
   useEffect(() => {
     if (userLat == null || userLon == null || userLocationLabel == null || userCountry == null) {
-      setAlertSummary({
-        count: 0,
-        headline: 'No active alerts for this pin',
-        severity: null,
-        topAlertId: null,
-        nearbyCount: 0,
-        nearbyTopId: null,
-      });
       setStargazerScore(null);
       setHeadlineItem(null);
       setLastUpdated(null);
       setLocalSpc({ label: null, fill: '#64748b', riskCode: null });
-      setAlertsLoading(false);
       setStargazerLoading(false);
       setHeadlineLoading(false);
       setSpcLoading(false);
@@ -275,7 +196,7 @@ export function useHomeHubData(userLocation?: HubUserLocation | null): HomeHubDa
   const inRegion = userLocation ? isSpcOutlookRegion(userLocation) : false;
   const loading =
     !needsLocation &&
-    (alertsLoading || stargazerLoading || headlineLoading || (inRegion && spcLoading));
+    (alerts.loading || stargazerLoading || headlineLoading || (inRegion && spcLoading));
 
   return {
     loading,
@@ -284,17 +205,7 @@ export function useHomeHubData(userLocation?: HubUserLocation | null): HomeHubDa
       loading: inRegion && spcLoading,
       inRegion,
     },
-    alerts: {
-      coverage,
-      loading: alertsLoading,
-      count: needsLocation || coverage !== 'supported' ? null : alertSummary.count,
-      headline: alertSummary.headline,
-      severity: alertSummary.severity,
-      topAlertId: needsLocation ? null : alertSummary.topAlertId,
-      nearbyCount: needsLocation ? 0 : alertSummary.nearbyCount,
-      nearbyTopId: needsLocation ? null : alertSummary.nearbyTopId,
-      needsLocation,
-    },
+    alerts,
     stargazer: {
       loading: stargazerLoading,
       score: stargazerScore?.overall ?? null,

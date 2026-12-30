@@ -53,21 +53,11 @@ export function shouldShowHubHeadline(headline: {
 export { shouldShowStargazerCard };
 
 export function happeningNowEmptyCopy(nearbyCount: number): { headline: string; detail: string } {
-  if (nearbyCount === 1) {
-    return {
-      headline: 'No warnings covering this pin',
-      detail: '1 nearby warning — not covering this pin',
-    };
-  }
-  if (nearbyCount > 1) {
-    return {
-      headline: 'No warnings covering this pin',
-      detail: `${nearbyCount} nearby warnings — not covering this pin`,
-    };
-  }
   return {
     headline: 'No active alerts for this pin',
-    detail: 'Tornado, flash flood, and severe thunderstorm polygons only',
+    detail: nearbyCount > 0
+      ? `${nearbyCount} nearby alert${nearbyCount === 1 ? '' : 's'} outside this pin`
+      : 'View the Warning Center',
   };
 }
 
@@ -76,17 +66,18 @@ export function summarizeAlerts(alerts: NWSAlertDetail[]): {
   headline: string;
   severity: NWSAlertDetail['severity'] | null;
   topAlertId: string | null;
+  otherEvents: string[];
 } {
   if (alerts.length === 0) {
-    return { count: 0, headline: 'No active alerts for this pin', severity: null, topAlertId: null };
+    return { count: 0, headline: 'No active alerts for this pin', severity: null, topAlertId: null, otherEvents: [] };
   }
 
   const sorted = [...alerts].sort(compareWarningPriority);
 
   const top = sorted[0];
   const headline =
-    top.headline?.trim() ||
     top.event?.trim() ||
+    top.headline?.trim() ||
     `${alerts.length} active alert${alerts.length === 1 ? '' : 's'}`;
 
   return {
@@ -94,6 +85,7 @@ export function summarizeAlerts(alerts: NWSAlertDetail[]): {
     headline,
     severity: top.severity,
     topAlertId: top.id || null,
+    otherEvents: [...new Set(sorted.map(alert => alert.event.trim()))].slice(1),
   };
 }
 

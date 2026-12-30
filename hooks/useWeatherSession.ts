@@ -130,7 +130,15 @@ export function useWeatherSession({
     (weatherData: WeatherData, displayName: string) => {
       setWeather(weatherData)
       setLocationInput(displayName)
-      setCurrentLocation(displayName)
+      if (weatherData.coordinates) {
+        setCurrentLocation(displayName, {
+          ...weatherData.coordinates,
+          country: weatherData.country,
+          timezone: weatherData.timezone,
+        })
+      } else {
+        setCurrentLocation(displayName)
+      }
       setHasSearched(true)
       setError('')
     },

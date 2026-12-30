@@ -123,7 +123,7 @@ export async function GET(request: NextRequest) {
       details = details.filter((a) => a.areaDesc.toLowerCase().includes(area.toLowerCase()))
     }
     // Summary and map consumers cannot label individual retained warnings.
-    // The home hub pairs an unfiltered harm list with an independent point
+    // Older home clients pair an unfiltered harm list with an independent point
     // result. A 503 on an empty retained list would discard that local warning.
     const hubList = harm && !area && !point
     if (freshness === 'retained' && (!detail || geojson || (!details.length && !hubList))) {
