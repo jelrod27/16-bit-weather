@@ -250,6 +250,17 @@ describe('production shadow period', () => {
     expect(mockFetchDetail).not.toHaveBeenCalled()
   })
 
+  it('keeps an empty retained harm detail list usable alongside independent point results', async () => {
+    mockCanonical.mockResolvedValue({ freshness: 'retained', alerts: [], observedAt: null })
+    const read = (params: string) => GET(new NextRequest('http://localhost/api/weather/alerts?' + params))
+    const response = await read('harm=1&detail=1')
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ alerts: [], freshness: 'retained' })
+    for (const query of ['detail=1', 'harm=1', 'harm=1&detail=1&area=CA', 'harm=1&detail=1&geojson=1']) {
+      expect((await read(query)).status).toBe(503)
+    }
+  })
+
   it('does not certify conflicting membership by retrying the same active list', async () => {
     mockCanonical.mockResolvedValue({
       alerts: [activeAlert], freshness: 'delayed', observedAt: null,

@@ -6,6 +6,7 @@ import { GET } from '@/app/api/weather/alerts/route'
 import { NextRequest } from 'next/server'
 import { createServiceRoleSupabaseClient } from '@/lib/supabase/service-role-client'
 import { reconcilePublication } from '@/lib/bitwatch/reconcile-publication'
+import { activityStatus, type ActivitySnapshot } from '@/lib/warnings/activity'
 import { publishActivity } from '@/lib/warnings/activity-publication'
 import { createClient } from '@supabase/supabase-js'
 import {
@@ -327,10 +328,39 @@ describe('runBitwatchIngest', () => {
     expect(compare([opened], [cancel])).toMatchObject({ available: true, cancelled: 1 })
     const continued = { ...opened, vtecAction: 'CON', vtecRaw: ['/O.CON.KLWX.TO.W.0099.000000T0000Z-270101T0030Z/'] }
     expect(compare([continued], [cancel])).toMatchObject({ cancelled: 1 })
+    const januaryContinuation = { ...continued, id: 'continued', sent: '2027-01-01T00:01:00Z',
+      warningEventId: cancel.warningEventId }
+    expect(compare([januaryContinuation], [januaryContinuation, opened]))
+      .toEqual({ available: true, missing: 0, outdated: 0, cancelled: 0 })
+    expect(compare([januaryContinuation], [cancel, januaryContinuation, opened]))
+      .toMatchObject({ cancelled: 1, missing: 0 })
+    const zoned = { ...opened, ugc: ['VAC001', 'VAC003'] }
+    expect(compare([zoned], [cancel, zoned])).toMatchObject({ cancelled: 1, missing: 0 })
+    expect(compare([], [cancel, zoned])).toMatchObject({ cancelled: 0, missing: 0 })
     const lateCancel = { ...cancel, sent: '2027-01-01T00:14:00Z', referenceIds: [opened.id] }
     expect(compare([next], [next, lateCancel, opened])).toEqual({ available: true, missing: 0, outdated: 0, cancelled: 0 })
     expect(compare([next], [next, cancel, opened])).toEqual({ available: true, missing: 0, outdated: 0, cancelled: 0 })
     expect(compare([opened], [next, opened])).toMatchObject({ missing: 1, outdated: 0 })
+  })
+
+  it('expires the publication when the comparison reaches 181 seconds before capture', async () => {
+    const now = Date.parse('2026-12-29T21:10:43Z')
+    const comparison = new Date(now - 175_000).toISOString()
+    jest.mocked(fetchNwsAlertPages).mockResolvedValue([])
+    jest.mocked(fetchNwsAlertSnapshot).mockResolvedValue({
+      generatedAt: comparison, alerts: [], received: 0, rejected: 0, pages: 1, truncated: false, issues: [],
+    })
+    jest.mocked(fetchActiveAlertsDetail).mockImplementation(async options => {
+      options?.onCollection?.(new Date(now).toISOString())
+      return []
+    })
+    const db = createSupabase({ watermark_sent: null, last_success_at: null, lease_until: null })
+    await runBitwatchIngest(db as never, now)
+    const state = db.upserts.find(call => call.table === 'bitwatch_ingest_state')?.rows[0]
+    expect(state).toMatchObject({ activity: { complete: true, sourceAt: comparison } })
+    const { activity } = state as { activity: ActivitySnapshot }
+    expect(activityStatus(activity, now + 5_000)).toBe('current')
+    expect(activityStatus(activity, now + 6_000)).toBe('delayed')
   })
 
   it('publishes a timestamped empty national collection when there are no surviving events', async () => {

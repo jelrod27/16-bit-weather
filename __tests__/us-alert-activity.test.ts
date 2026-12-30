@@ -197,7 +197,7 @@ it('checks the warning in a mixed product without letting unrelated identity iss
   const read = async (properties: unknown[]) => {
     global.fetch = jest.fn().mockResolvedValue(Response.json({
       type: 'FeatureCollection', features: properties.map(properties => ({ properties })),
-    }))
+    }, { headers: { Date: new Date(now).toUTCString() } }))
     return fetchNwsAlertSnapshot('https://api.weather.gov/alerts')
   }
   const snapshot = await read([mixed, other])
@@ -210,4 +210,18 @@ it('checks the warning in a mixed product without letting unrelated identity iss
   const conflict = await read([mixed, { ...mixed, headline: 'conflict' }])
   expect(reconcilePublication([warning], conflict, [], now).available).toBe(false)
   expect(reconcilePublication([], await read([{}]), [], now).available).toBe(false)
+})
+
+it.each([undefined, 'invalid'])('never dates an unverified comparison page from the request time (Age=%s)', async age => {
+  jest.useFakeTimers().setSystemTime(now)
+  const url = 'https://api.weather.gov/alerts?status=actual'
+  const next = url + '&cursor=second'
+  global.fetch = jest.fn()
+    .mockResolvedValueOnce(Response.json({ type: 'FeatureCollection', features: [], pagination: { next } },
+      { headers: age ? { Age: age } : {} }))
+    .mockResolvedValueOnce(Response.json({ type: 'FeatureCollection', features: [] },
+      { headers: { Date: new Date(now).toUTCString() } }))
+  const snapshot = await fetchNwsAlertSnapshot(url)
+  expect(snapshot.pages).toBe(2)
+  expect(snapshot.generatedAt).toBeUndefined()
 })

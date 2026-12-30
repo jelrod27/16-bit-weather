@@ -267,7 +267,6 @@ async function fetchNwsFeatureCollection(url: string, timeoutMs = NWS_FETCH_TIME
   ageSeconds: number | null
   updatedAt: string | null
   observedAt: string | null
-  generatedAt: string
 }> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
@@ -321,7 +320,6 @@ async function fetchNwsFeatureCollection(url: string, timeoutMs = NWS_FETCH_TIME
     observedAt,
     paginationNext: next,
     invalidPagination: data.pagination?.next != null && !next,
-    generatedAt,
   }
   } finally {
     clearTimeout(timer)
@@ -354,6 +352,7 @@ export async function fetchNwsAlertSnapshot(startUrl: string, maxPages = 8): Pro
   const result: NwsAlertSnapshot = { alerts: [], received: 0, rejected: 0, pages: 0, truncated: false, issues: [] }
   const visited = new Set<string>()
   const messages = new Map<string, string>()
+  let oldest = Infinity
   const deadline = Date.now() + NWS_SNAPSHOT_TIMEOUT_MS
   let url: string | null = nwsContinuationUrl(startUrl)
   if (!url) throw new Error('Invalid NWS collection URL')
@@ -363,8 +362,10 @@ export async function fetchNwsAlertSnapshot(startUrl: string, maxPages = 8): Pro
     try {
       const fc = await fetchNwsFeatureCollection(url, Math.max(1, deadline - Date.now()), true)
       result.pages += 1
-      const generatedAt = fc.httpDate && fc.httpDate < fc.generatedAt ? fc.httpDate : fc.generatedAt
-      result.generatedAt = result.generatedAt && result.generatedAt < generatedAt ? result.generatedAt : generatedAt
+      // A revision feed's last content change does not date the response.
+      // Missing HTTP timing on any page leaves the comparison unverified.
+      const responseAt = fc.httpDate || fc.ageSeconds !== null ? fc.observedAt : null
+      oldest = Math.min(oldest, Date.parse(responseAt ?? ''), fc.httpDate ? Date.parse(fc.httpDate) : Infinity)
       const remaining = NWS_SNAPSHOT_MAX_RECORDS - result.received
       result.received += fc.features.length
       if (fc.features.length > remaining) {
@@ -410,6 +411,7 @@ export async function fetchNwsAlertSnapshot(startUrl: string, maxPages = 8): Pro
     }
   }
   if (url) { result.truncated = true; result.issues.push('NWS collection is incomplete') }
+  if (Number.isFinite(oldest)) result.generatedAt = new Date(oldest).toISOString()
   if (result.rejected) result.issues.push('Some NWS records could not be validated')
   return result
 }

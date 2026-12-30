@@ -446,14 +446,19 @@ export async function runBitwatchIngest(
     // message feed still has unexpired events, keep them and withhold totals.
     const retained = storedSurvivors || (active.length === 0 && activeEvents.length > 0)
     const rows = activeEvents.flatMap(e => displaySegments(e.display))
-    const activity = publishActivity(rows, nowIso, retained ? null : sourceAt)
+    // Reconciliation can be current at ingest but expire before capture. Keep
+    // the older clock for both the history sampler and subsequent desk reads.
+    const comparisonAt = recent?.generatedAt
+    const oldest = comparisonAt && Date.parse(comparisonAt) < Date.parse(sourceAt ?? '')
+      ? comparisonAt : sourceAt
+    const activity = publishActivity(rows, nowIso, retained ? null : oldest)
     const reconciliation = reconcilePublication(rows, recent, collection, nowMs)
     const { available, missing, outdated, cancelled } = reconciliation
     const complete = activity.complete && available && !missing && !outdated && !cancelled
 
     // Persist success before source messages. The desk only needs warning
     // events + last_success_at; a fat message upsert must not block freshness.
-    const timing = { pages, comparisonAt: recent?.generatedAt ?? null, writeStartedAt: new Date().toISOString() }
+    const timing = { pages, comparisonAt: comparisonAt ?? null, writeStartedAt: new Date().toISOString() }
     const { error: doneError } = await supabase.from('bitwatch_ingest_state').upsert(
       {
         id: INGEST_ID,
