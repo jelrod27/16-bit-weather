@@ -61,13 +61,6 @@ export function happeningNowEmptyCopy(nearbyCount: number): { headline: string; 
   };
 }
 
-function alertTier(event: string): number {
-  if (/warning$/i.test(event)) return 0;
-  if (/watch$/i.test(event)) return 1;
-  if (/advisory$/i.test(event)) return 2;
-  return 3;
-}
-
 export function summarizeAlerts(alerts: NWSAlertDetail[]): {
   count: number;
   headline: string;
@@ -79,7 +72,7 @@ export function summarizeAlerts(alerts: NWSAlertDetail[]): {
     return { count: 0, headline: 'No active alerts for this pin', severity: null, topAlertId: null, otherEvents: [] };
   }
 
-  const sorted = [...alerts].sort((a, b) => alertTier(a.event) - alertTier(b.event) || compareWarningPriority(a, b));
+  const sorted = [...alerts].sort(compareWarningPriority);
 
   const top = sorted[0];
   const headline =

@@ -174,6 +174,30 @@ describe('local alert coverage', () => {
     expect(result.current.alerts).toMatchObject({ count: 4, headline: 'Flood Watch', topAlertId: 'alert-3' })
   })
 
+  it('matches a newer national Flood Warning polygon when the point feed is still empty', async () => {
+    const flood = {
+      ...events[0], id: 'polygon', event: 'Flood Warning',
+      geometry: { type: 'Polygon', coordinates: [[[-122, 37], [-121, 37], [-121, 38], [-122, 38], [-122, 37]]] },
+    }
+    global.fetch = jest.fn(async input => {
+      const url = new URL(String(input), 'https://example.org')
+      const full = url.pathname === '/api/weather/alerts' && !url.searchParams.has('point') && !url.searchParams.has('harm')
+      return okJson({ ...current, alerts: full ? [flood] : [] })
+    })
+    const { result } = renderHook(() => useHomeHubData(fremont))
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(result.current.alerts).toMatchObject({ count: 1, topAlertId: 'polygon' })
+  })
+
+  it('keeps Warning Center priority when non-short-fuse products have different severities', async () => {
+    const flood = { ...events[2], event: 'Flood Warning', urgency: 'Immediate' }
+    const watch = { ...events[3], urgency: 'Future' }
+    global.fetch = jest.fn(async input => okJson({ ...current, alerts: String(input).includes('point=') ? [flood, watch] : [] }))
+    const { result } = renderHook(() => useHomeHubData(fremont))
+    await waitFor(() => expect(result.current.alerts.count).toBe(2))
+    expect(result.current.alerts.headline).toBe('Flood Watch')
+  })
+
   it('shows the urgent warning first and keeps local coverage when nationwide data fails', async () => {
     global.fetch = jest.fn(async input => {
       if (!String(input).includes('point=')) throw new Error('offline')

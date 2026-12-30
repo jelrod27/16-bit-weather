@@ -47,7 +47,7 @@ function useHomeAlertFeed(url: string | null, point: boolean): Feed | null | und
         if (point && feed.coverage === 'outside-nws') return { url, feed, deadline: null };
 
         // Only the point lookup can confirm an empty location. The supplemental
-        // short-fuse polygon feed does not always carry a source timestamp.
+        // national feed does not always carry a source timestamp.
         const checked = Date.parse(feed.checkedAt ?? '');
         if (point && (feed.coverage || feed.freshness !== 'live-fallback' ||
             !Number.isFinite(checked) || checked > received + 60_000)) throw new Error('Unverified point');
@@ -81,7 +81,7 @@ function unknown(coverage: Exclude<AlertCoverage, 'supported'>): HomeAlertSummar
 export function useHomeAlerts(user?: HubUserLocation | null): HomeAlerts {
   const point = user ? encodeURIComponent(`${user.lat},${user.lon}`) : null;
   const local = useHomeAlertFeed(point ? `/api/weather/alerts?detail=1&point=${point}` : null, true);
-  const national = useHomeAlertFeed(point ? '/api/weather/alerts?harm=1&detail=1' : null, false);
+  const national = useHomeAlertFeed(point ? '/api/weather/alerts?detail=1' : null, false);
   const summary = useMemo<HomeAlertSummary>(() => {
     if (!user || local === undefined) return unknown('loading');
     if (!local) return unknown('unavailable');
