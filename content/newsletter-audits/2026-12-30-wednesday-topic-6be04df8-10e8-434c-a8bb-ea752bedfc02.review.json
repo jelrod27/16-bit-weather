@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "postSha256": "ab9c581109dd46472252e5ba2ad01cbacc7ee9bebc7bb88cd445b8f146c5daab",
+  "auditSha256": "63c43611c29dd9876ddd38910d12d010d41248ac60c75430297cf8acd3f8f0d3",
+  "decision": "disclosed-partial",
+  "reviewer": "newsletter-automation",
+  "acknowledged": true,
+  "reviewedAt": "2026-12-30T12:27:54.265Z",
+  "gapDispositions": {
+    "news-headlines": "Published with partial coverage disclosed to readers: Headline aggregation does not establish original-source coverage; review any current-event claims against linked originals"
+  }
+}
