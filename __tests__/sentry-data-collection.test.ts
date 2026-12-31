@@ -10,7 +10,7 @@ const expectedDataCollection = {
     response: { deny: ['forwarded', '-ip', 'remote-', 'via', '-user'] },
   },
   httpBodies: [],
-  urlQueryParams: { deny: ['apikey', 'forwarded', '-ip', 'remote-', 'via', '-user'] },
+  urlQueryParams: { deny: ['apikey', 'access_key', 'forwarded', '-ip', 'remote-', 'via', '-user'] },
   genAI: { inputs: false, outputs: false },
   databaseQueryData: false,
   queues: false,

@@ -3,6 +3,8 @@ interface AirportClockProps {
   instant?: string | null;
   timeZone?: string | null;
   unavailable?: string;
+  scheduled?: string;
+  compare?: boolean;
 }
 
 // Format the event's instant, so each airport's DST rule applies even when
@@ -24,8 +26,21 @@ function localTime(instant: string, timeZone: string) {
   }
 }
 
-export default function AirportClock({ label, instant, timeZone, unavailable = 'Unavailable' }: AirportClockProps) {
+function difference(minutes: number): string {
+  if (minutes === 0) return 'On time';
+  const magnitude = Math.abs(minutes);
+  const duration = magnitude < 60 ? magnitude + ' min' : Math.floor(magnitude / 60) + 'h ' + magnitude % 60 + 'm';
+  return duration + (minutes < 0 ? ' early' : ' late');
+}
+
+export default function AirportClock({
+  label, instant, timeZone, unavailable = 'Unavailable', scheduled, compare = true,
+}: AirportClockProps) {
   const local = instant && ((timeZone && localTime(instant, timeZone)) || localTime(instant, 'UTC'));
+  const planned = scheduled && ((timeZone && localTime(scheduled, timeZone)) || localTime(scheduled, 'UTC'));
+  // Compare the displayed minute of each instant, even across midnight or DST.
+  const delta = compare && planned && local && scheduled && instant
+    ? Math.floor(Date.parse(instant) / 60_000) - Math.floor(Date.parse(scheduled) / 60_000) : null;
   return (
     <div>
       <dt className="text-xs text-muted-foreground">
@@ -35,6 +50,21 @@ export default function AirportClock({ label, instant, timeZone, unavailable = '
         {local && instant ? <time dateTime={instant} title={local.timeZone}>{local.clock}</time>
           : <span className="text-xs">{unavailable}</span>}
       </dd>
+      {planned && scheduled && (
+        <dd className="text-xs tabular-nums">
+          <span className="block text-muted-foreground">
+            Scheduled{(!local || planned.date !== local.date) && <> · {planned.date}</>}
+          </span>
+          <time dateTime={scheduled} title={planned.timeZone} className="block">{planned.clock}</time>
+          {delta !== null && (
+            <span className={delta > 0
+              ? 'font-semibold text-[color:light-dark(#92400e,#fcd34d)]'
+              : 'font-semibold text-[color:light-dark(#065f46,#6ee7b7)]'}>
+              {difference(delta)}
+            </span>
+          )}
+        </dd>
+      )}
     </div>
   );
 }

@@ -48,17 +48,20 @@ function FlightTimes({ flight }: { flight: FlightData }) {
     <div className="mt-3 space-y-1 font-mono text-xs">
       <strong>{flight.status === 'active' ? 'Current filing' : flight.status === 'due' ? 'Departure unconfirmed' : 'Upcoming filing'}</strong>
       {activeDeparture ? (
-        <FlightProgress departed={activeDeparture} estimatedArrival={flight.estimatedArrival}
+        <FlightProgress schedule={flight.schedule} departed={activeDeparture} estimatedArrival={flight.estimatedArrival}
           departureTimeZone={flight.departureTimeZone} arrivalTimeZone={flight.arrivalTimeZone} />
       ) : (
         <dl className="grid grid-cols-2 gap-x-2 [&>:last-child]:text-right">
           <AirportClock label={flight.departed ? 'Departed' : 'Est. departure'}
-            instant={departure} timeZone={flight.departureTimeZone} />
-          <AirportClock label="Est. arrival" instant={flight.estimatedArrival} timeZone={flight.arrivalTimeZone} />
+            instant={departure} timeZone={flight.departureTimeZone}
+            scheduled={flight.schedule?.departure} compare={flight.status !== 'due'} />
+          <AirportClock label="Est. arrival" instant={flight.estimatedArrival} timeZone={flight.arrivalTimeZone}
+            scheduled={flight.schedule?.arrival} compare={flight.status !== 'due'} />
         </dl>
       )}
       <p className="text-muted-foreground">
         <a className="underline" href="https://freeflightmap.com/api" target="_blank" rel="noopener noreferrer">FreeFlightMap</a>
+        {flight.schedule && <> · <a className="underline" href="https://aviationstack.com/" target="_blank" rel="noopener noreferrer">Aviationstack schedule</a></>}
         {flight.fetchedAt && <> · Checked {utc.format(new Date(flight.fetchedAt))} UTC</>} · Plans may change.
       </p>
     </div>

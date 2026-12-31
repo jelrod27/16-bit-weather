@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import AirportClock from './AirportClock';
+import type { AirlineSchedule } from '@/lib/services/airline-schedule';
 import type { FlightTimeZones } from '@/lib/aviation/airport-time-zones';
 
 interface FlightProgressProps extends FlightTimeZones {
+  schedule?: AirlineSchedule;
   departed: string;
   estimatedArrival?: string | null;
 }
@@ -16,7 +18,7 @@ function duration(minutes: number): string {
 }
 
 export default function FlightProgress({
-  departed, estimatedArrival, departureTimeZone, arrivalTimeZone,
+  departed, estimatedArrival, departureTimeZone, arrivalTimeZone, schedule,
 }: FlightProgressProps) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -41,9 +43,9 @@ export default function FlightProgress({
   return (
     <div className="mt-3 border-t border-border pt-2 text-xs tabular-nums" role="group" aria-label="Flight progress">
       <dl className="grid grid-cols-2 gap-x-2 [&>:last-child]:text-right">
-        <AirportClock label="Departed" instant={departed} timeZone={departureTimeZone} />
+        <AirportClock label="Departed" instant={departed} scheduled={schedule?.departure} timeZone={departureTimeZone} />
         <AirportClock label="Est. arrival" instant={hasEta ? estimatedArrival : null} timeZone={arrivalTimeZone}
-          unavailable={end > start ? 'ETA passed' : 'Unavailable'} />
+          scheduled={schedule?.arrival} unavailable={end > start ? 'ETA passed' : 'Unavailable'} />
       </dl>
       {progress !== null && (
         <div role="progressbar" aria-label="Estimated flight time completed" aria-valuenow={progress}

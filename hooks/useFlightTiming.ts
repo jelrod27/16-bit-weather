@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 
+import type { AirlineSchedule } from '@/lib/services/airline-schedule';
 import type { FlightTimeZones } from '@/lib/aviation/airport-time-zones';
 import type { AirportData } from '@/lib/services/flight-lookup-service';
 
@@ -8,6 +9,8 @@ interface FlightTiming extends FlightTimeZones {
   destinationAirport: AirportData | null;
   origin: string;
   destination: string;
+  canCheckSchedule?: boolean;
+  schedule?: AirlineSchedule;
   departed: string;
   estimatedArrival: string | null;
   fetchedAt: string;
@@ -68,5 +71,30 @@ export function useFlightTiming(callsign: string | null) {
       document.removeEventListener('visibilitychange', refresh);
     };
   }, [callsign]);
-  return { timing: callsign ? timing : null, leg };
+  // Keep the requested timetable across ETA refreshes, but never reuse it
+  // when the operating number moves on to a different flight.
+  const [lookup, setLookup] = useState<{
+    leg: string;
+    result: AirlineSchedule | 'loading' | 'missing';
+  }>();
+  const legKey = timing && [callsign, timing.origin, timing.destination, timing.departed].join('/');
+  const status = lookup?.leg === legKey ? lookup?.result : undefined;
+  async function checkSchedule() {
+    if (!callsign || !timing?.canCheckSchedule || !legKey || status === 'loading') return;
+    setLookup({ leg: legKey, result: 'loading' });
+    let schedule: AirlineSchedule | undefined;
+    try {
+      const params = new URLSearchParams({ callsign, schedule: '1' });
+      const response = await fetch('/api/aviation/aircraft/timing?' + params, { signal: AbortSignal.timeout(15000) });
+      const data: FlightTiming | null = response.ok ? await response.json() : null;
+      if (data && data.origin === timing.origin && data.destination === timing.destination && data.departed === timing.departed) {
+        schedule = data.schedule;
+      }
+    } catch {
+      // Keep showing the current clocks if the optional comparison fails.
+    }
+    setLookup(previous => previous?.leg === legKey ? { leg: legKey, result: schedule ?? 'missing' } : previous);
+  }
+  const schedule = typeof status === 'object' ? status : undefined;
+  return { timing: callsign ? timing : null, leg, schedule, checkSchedule, scheduleStatus: status };
 }

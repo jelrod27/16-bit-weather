@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { ApiError, withApiRoute } from '@/lib/api/with-api-route'
 import { flightTimeZones } from '@/lib/aviation/airport-time-zones'
 import { sanitizeCallsign } from '@/lib/aviation/fetch-aviation-upstream'
+import { airlineSchedule, canCheckSchedule } from '@/lib/services/airline-schedule'
 import { resolveAirport } from '@/lib/services/flight-lookup-service'
 import { getFlightPlans } from '@/lib/services/freeflightmap'
 
@@ -40,6 +41,10 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       origin: current.departure,
       destination: current.destination,
       ...flightTimeZones(origin.zoneCode, destination.zoneCode),
+      canCheckSchedule: canCheckSchedule(callsign, origin.zoneCode, destination.zoneCode) || undefined,
+      schedule: request.nextUrl.searchParams.get('schedule') === '1'
+        ? await airlineSchedule(callsign, origin.zoneCode, destination.zoneCode, current.departed)
+        : undefined,
       departed: current.departed,
       estimatedArrival: current.estimatedArrival ?? null,
       fetchedAt: plans.fetchedAt,

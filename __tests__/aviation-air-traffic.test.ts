@@ -21,6 +21,7 @@ jest.mock('@/lib/services/weather-rate-limiter', () => ({
 jest.mock('@/lib/aviation/aircraft-privacy', () => ({ mayShowFiling: jest.fn() }))
 jest.mock('@/lib/error-utils', () => ({ captureError: jest.fn(), logRouteError: jest.fn() }))
 
+const originalScheduleKey = process.env.AVIATIONSTACK_API_KEY
 const originalKey = process.env.FREEFLIGHTMAP_API_KEY
 const current = {
   departure: 'KLAX', destination: 'KDEN', basis: 'filed', route: 'KLAX..LAS..KDEN',
@@ -32,11 +33,14 @@ const filed = (callsign = 'UAL2096') => getFiled(new NextRequest(
   'http://localhost/api/aviation/aircraft/filed-route?registration=N17401&callsign=' + callsign))
 
 beforeEach(() => {
+  delete process.env.AVIATIONSTACK_API_KEY
   process.env.FREEFLIGHTMAP_API_KEY = 'test-key'
   jest.mocked(mayShowFiling).mockResolvedValue(true)
 })
 afterEach(() => {
   jest.restoreAllMocks()
+  if (originalScheduleKey == null) delete process.env.AVIATIONSTACK_API_KEY
+  else process.env.AVIATIONSTACK_API_KEY = originalScheduleKey
   if (originalKey == null) delete process.env.FREEFLIGHTMAP_API_KEY
   else process.env.FREEFLIGHTMAP_API_KEY = originalKey
 })
@@ -111,6 +115,31 @@ it('uses the current public leg only, shares the filing cache and rechecks priva
   jest.mocked(mayShowFiling).mockResolvedValueOnce(false)
   expect(await (await timing(callsign)).json()).toBeNull()
   expect(fetcher).toHaveBeenCalledTimes(1)
+})
+
+it('returns an independently matched airline schedule only for a public active leg', async () => {
+  process.env.AVIATIONSTACK_API_KEY = 'test-schedule'
+  const now = jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-31T20:00Z'))
+  const fetcher = jest.spyOn(global, 'fetch')
+    .mockResolvedValueOnce(Response.json({ callsign: 'UAL565', current: {
+      ...current, departed: '2026-12-31T19:15:00Z', estimatedArrival: '2026-12-31T21:30:00Z',
+    } }))
+    .mockResolvedValueOnce(Response.json({ data: [{
+      flight_status: 'active', flight: { icao: 'UAL565' },
+      departure: { icao: 'KLAX', scheduled: '2026-12-31T11:00:00-08:00' },
+      arrival: { icao: 'KDEN', scheduled: '2026-12-31T14:25:00-07:00' },
+    }] }))
+  const automatic = await (await timing('UAL565')).json()
+  expect(automatic.canCheckSchedule).toBe(true)
+  expect(automatic.schedule).toBeUndefined()
+  expect(fetcher).toHaveBeenCalledTimes(1)
+  expect(await (await timing('UAL565&schedule=1')).json()).toMatchObject({
+    schedule: { departure: '2026-12-31T19:00:00.000Z', arrival: '2026-12-31T21:25:00.000Z' },
+  })
+  jest.mocked(mayShowFiling).mockResolvedValueOnce(false)
+  expect(await (await timing('UAL565&schedule=1')).json()).toBeNull()
+  expect(fetcher).toHaveBeenCalledTimes(2)
+  now.mockRestore()
 })
 
 it('resolves an international airport zone without a matching FAA entry', async () => {

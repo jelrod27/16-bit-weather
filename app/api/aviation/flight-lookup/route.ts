@@ -19,11 +19,13 @@ export interface FlightLookupResponse {
 }
 
 export async function GET(request: NextRequest) {
+  const startedAt = Date.now();
   return withApiRoute(request, async ({ rateLimitHeaders }) => {
     const params = request.nextUrl.searchParams;
     const headers = { ...rateLimitHeaders, 'Cache-Control': 'private, no-store' };
     try {
       const outcome = await lookupFlight(params.get('flight') ?? '', {
+        startedAt,
         forceMock: params.get('mock') === '1',
       });
       if (!outcome.ok) {
