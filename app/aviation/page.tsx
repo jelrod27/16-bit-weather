@@ -17,7 +17,7 @@ import AircraftSelectionPanel from '@/components/aviation/AircraftSelectionPanel
 import type { RouteInfo } from '@/components/aviation/AircraftSelectionPanel';
 import AviationSeoContent from '@/components/aviation/aviation-seo-content';
 import FlightWeatherBrief from '@/components/aviation/FlightWeatherBrief';
-import type { WeatherAreas } from '@/lib/aviation/weather-areas';
+import { currentAdvisories, type WeatherAreas } from '@/lib/aviation/weather-areas';
 import type { Aircraft } from '@/lib/aviation/aircraft-types';
 import type { RouteMapEndpoints } from '@/components/aviation/LiveAircraftMap';
 
@@ -46,6 +46,10 @@ function AviationPageInner() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [alertsFetchedAt, setAlertsFetchedAt] = useState<number | null>(null);
+
+  const [now, setNow] = useState(0);
+  const current = useMemo(() => currentAdvisories(alerts, weather, alertsFetchedAt, now),
+    [alerts, weather, alertsFetchedAt, now]);
 
   const [selectionId, setSelectionId] = useState(0);
   const [selected, setSelected] = useState<Aircraft | null>(null);
@@ -101,9 +105,12 @@ function AviationPageInner() {
         if (!response.ok) throw new Error('Failed to fetch aviation alerts');
         const data = await response.json();
         if (controller.signal.aborted) return;
-        setAlerts(data.alerts || []);
+        if (!Array.isArray(data.alerts)) throw new Error('Invalid advisory snapshot');
+        setNow(Date.now());
+        setAlerts(data.alerts);
         setWeather(data.weather ?? null);
-        setAlertsFetchedAt(data.timestamp ? Date.parse(data.timestamp) : Date.now());
+        const timestamp = Date.parse(data.timestamp);
+        setAlertsFetchedAt(Number.isFinite(timestamp) ? timestamp : null);
         setError(null);
       } catch (err) {
         if (controller.signal.aborted) return;
@@ -117,11 +124,16 @@ function AviationPageInner() {
       }
     };
 
+    const tick = () => setNow(Date.now());
+    const timer = window.setInterval(tick, 30_000);
+    document.addEventListener('visibilitychange', tick);
     void fetchAlerts();
     const interval = setInterval(fetchAlerts, 5 * 60 * 1000);
     return () => {
       controller.abort();
       clearInterval(interval);
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', tick);
     };
   }, []);
 
@@ -251,7 +263,8 @@ function AviationPageInner() {
           selectedIcao24={selected?.icao24 ?? null}
           highlightAircraft={selected}
           flyTo={flyTo}
-          weather={weather}
+          weather={current.weather}
+          coverage={current.coverage}
           weatherLoading={isLoading}
           weatherFetchedAt={alertsFetchedAt}
           filed={route.filed}
@@ -316,7 +329,8 @@ function AviationPageInner() {
               }
             >
               <FlightConditionsTerminal
-                alerts={alerts}
+                alerts={current.alerts}
+                coverage={current.coverage}
                 isLoading={isLoading}
                 alertsFetchedAt={alertsFetchedAt}
               />

@@ -26,7 +26,7 @@ import { useLiveAircraftMapInit } from '@/hooks/useLiveAircraftMapInit';
 import { useLiveAircraftPoll } from '@/hooks/useLiveAircraftPoll';
 
 import type { FiledRoute } from '@/lib/services/filed-route';
-import type { WeatherAreas } from '@/lib/aviation/weather-areas';
+import type { AdvisoryCoverage, WeatherAreas } from '@/lib/aviation/weather-areas';
 import WeatherLayers from './WeatherLayers';
 
 export type { RouteMapEndpoints };
@@ -43,6 +43,7 @@ export interface LiveAircraftMapProps {
   /** External aircraft override (e.g. callsign search result highlight). */
   highlightAircraft?: Aircraft | null;
   weather?: WeatherAreas | null;
+  coverage?: AdvisoryCoverage;
   weatherLoading?: boolean;
   weatherFetchedAt?: number | null;
   filed?: FiledRoute;
@@ -61,6 +62,7 @@ export default function LiveAircraftMap({
   onSelectedAircraftUpdate,
   highlightAircraft,
   weather = null,
+  coverage = null,
   weatherLoading = false,
   weatherFetchedAt = null,
   filed,
@@ -164,6 +166,7 @@ export default function LiveAircraftMap({
       <WeatherLayers
         map={mapReady ? mapRef.current : null}
         weather={weather}
+        coverage={coverage}
         fetchedAt={weatherFetchedAt}
         loading={weatherLoading}
         inspected={inspected}

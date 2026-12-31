@@ -8,7 +8,7 @@
  * would otherwise spawn 30 cold-start serverless invocations per board refresh).
  */
 import type { Polygon } from 'geojson';
-import type { WeatherAreas } from '@/lib/aviation/weather-areas';
+import { tickerSample, type WeatherAreas } from '@/lib/aviation/weather-areas';
 import { parseGairmetRing } from '@/lib/aviation/turbulence';
 import type { LatLon } from '@/lib/aviation/route-corridor';
 import { distanceKmToNwsGeometry } from '@/lib/services/nws-alert-geometry';
@@ -299,12 +299,11 @@ export function awcAlertId(type: 'SIGMET' | 'AIRMET', alert: AWCAlert): string {
 export async function fetchAviationAlertsFromNOAA(scope: 'display' | 'board' = 'display'): Promise<NoaaAlert[]> {
   const { alerts } = await fetchAdvisoryFeeds();
   if (scope === 'board') return alerts;
-  return tickerAlerts(alerts);
+  return withoutGeometry(tickerSample(alerts));
 }
 
-function tickerAlerts(alerts: NoaaAlert[]): NoaaAlert[] {
-  const counts = { SIGMET: 0, AIRMET: 0 };
-  return alerts.filter(alert => ++counts[alert.type] <= 10).map(alert => ({ ...alert, geometry: undefined }));
+function withoutGeometry(alerts: NoaaAlert[]): NoaaAlert[] {
+  return alerts.map(alert => ({ ...alert, geometry: undefined }));
 }
 
 export interface AviationAdvisories {
@@ -322,7 +321,7 @@ export async function fetchAviationAdvisories(corridor: LatLon[]): Promise<Aviat
   return { alerts, complete: feeds.complete && corridor.length > 0 };
 }
 
-/** The ticker is capped, but the map needs every valid polygon from the same snapshot. */
+/** The map and terminal need the full snapshot, including alerts that lack a polygon. */
 export async function fetchAviationMapAlerts(): Promise<{ alerts: NoaaAlert[]; weather: WeatherAreas }> {
   const { alerts, complete } = await fetchAdvisoryFeeds(true);
   const areas: WeatherAreas['areas'] = [];
@@ -333,7 +332,7 @@ export async function fetchAviationMapAlerts(): Promise<{ alerts: NoaaAlert[]; w
       properties: { id, type, hazard, validFrom: validFrom.replace(' ', 'T'), validTo: validTo.replace(' ', 'T') },
     });
   }
-  return { alerts: tickerAlerts(alerts), weather: { areas, complete: complete && areas.length === alerts.length } };
+  return { alerts: withoutGeometry(alerts), weather: { areas, complete: complete && areas.length === alerts.length } };
 }
 
 async function fetchAdvisoryFeeds(forMap = false): Promise<AviationAdvisories> {
@@ -351,8 +350,8 @@ async function fetchAdvisoryFeeds(forMap = false): Promise<AviationAdvisories> {
   ): Promise<boolean> {
     if (settled.status !== 'fulfilled' || !settled.value.ok) {
       // Our own fetchWithTimeout aborting a slow NOAA endpoint is expected
-      // transient upstream noise, not a defect — the panel still degrades to
-      // all-clear. Record a breadcrumb for context but don't open a Sentry
+      // transient upstream noise. Mark coverage incomplete and record a
+      // breadcrumb for context but don't open a Sentry
       // issue per timeout. Genuine failures (non-ok HTTP, network errors)
       // still surface as captured exceptions below.
       if (settled.status === 'rejected' && isAbortError(settled.reason)) {
@@ -360,7 +359,6 @@ async function fetchAdvisoryFeeds(forMap = false): Promise<AviationAdvisories> {
         captureUpstreamTimeout(`NOAA ${type} fetch timed out`, { type, timeoutMs: DEFAULT_TIMEOUT_MS });
         return false;
       }
-      // A dead/erroring AWC endpoint here means an all-clear aviation panel.
       // Surface it instead of dropping the result silently.
       const reason = settled.status === 'rejected'
         ? (settled.reason instanceof Error ? settled.reason.message : String(settled.reason))

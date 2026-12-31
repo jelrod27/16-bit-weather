@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl'
-import { activeAreas, AREA_COLORS, type WeatherAreas } from '@/lib/aviation/weather-areas'
+import { AREA_COLORS, type AdvisoryCoverage, type WeatherAreas } from '@/lib/aviation/weather-areas'
 
 interface WeatherLayersProps {
   map: MapLibreMap | null
+  coverage: AdvisoryCoverage
   weather: WeatherAreas | null
   fetchedAt: number | null
   loading: boolean
@@ -14,23 +15,9 @@ interface WeatherLayersProps {
 }
 
 export default function WeatherLayers({
-  map, weather, fetchedAt, loading, inspected, onInspect,
+  map, weather: current, coverage, fetchedAt, loading, inspected, onInspect,
 }: WeatherLayersProps): React.JSX.Element {
   const [enabled, setEnabled] = useState({ SIGMET: true, AIRMET: true })
-  const [now, setNow] = useState(Date.now)
-  useEffect(() => {
-    const tick = () => setNow(Date.now())
-    const timer = window.setInterval(tick, 30_000)
-    document.addEventListener('visibilitychange', tick)
-    return () => {
-      window.clearInterval(timer)
-      document.removeEventListener('visibilitychange', tick)
-    }
-  }, [])
-
-  const stale = !!fetchedAt && now - fetchedAt > 10 * 60_000
-  const current = useMemo(() => weather && !stale ? activeAreas(weather, Math.max(now, fetchedAt ?? 0)) : null,
-    [weather, now, stale, fetchedAt])
   const visible = useMemo(() => current?.areas.filter(area => enabled[area.properties.type]) ?? [],
     [current, enabled])
   useEffect(() => {
@@ -38,9 +25,9 @@ export default function WeatherLayers({
   }, [map, visible])
 
   const details = visible.filter(area => inspected.includes(area.properties.id))
-  const status = stale ? 'Stale data hidden'
-    : !current ? loading ? 'Loading advisories…' : 'Advisories unavailable'
-    : !current.complete ? 'Incomplete coverage'
+  const status = !current && loading ? 'Loading advisories…'
+    : !current ? coverage ?? 'Advisories unavailable'
+    : coverage ? coverage
     : !current.areas.length ? 'No active areas reported'
     : visible.length ? 'Select a shaded area for details' : 'Layers off'
 

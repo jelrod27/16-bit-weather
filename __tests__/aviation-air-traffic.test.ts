@@ -3,7 +3,7 @@ import { NextRequest } from 'next/server'
 import { GET as getFiled } from '@/app/api/aviation/aircraft/filed-route/route'
 import { GET as getAlerts } from '@/app/api/aviation/alerts/route'
 import { routePlot } from '@/lib/aviation/live-map-geojson'
-import { activeAreas } from '@/lib/aviation/weather-areas'
+import { activeAreas, currentAdvisories, tickerSample } from '@/lib/aviation/weather-areas'
 import { mayShowFiling } from '@/lib/aviation/aircraft-privacy'
 import { getAircraftByCallsign } from '@/lib/aviation/aircraft-providers'
 import { resolveNasrRoute } from '@/lib/aviation/nasr'
@@ -153,10 +153,30 @@ it('maps every valid area from both feeds, separately from the capped ticker, an
     }]))
   const { alerts, weather } = await (await getAlerts(new NextRequest(
     'http://localhost/api/aviation/alerts?map=1'))).json()
-  expect(alerts).toHaveLength(11)
+  expect(alerts).toHaveLength(14)
+  expect(tickerSample(alerts)).toHaveLength(11)
   expect(alerts[0].geometry).toBeUndefined()
   expect(weather.complete).toBe(false)
   expect(activeAreas(weather, now).areas).toHaveLength(13)
   expect(weather.areas[0].geometry.coordinates[0]).toEqual([[-104, 39], [-102, 40], [-101, 39], [-104, 39]])
   expect(activeAreas(weather, now + 700000).areas).toHaveLength(1)
+})
+
+it('advances the map and terminal together across validity and freshness boundaries', () => {
+  const now = Date.parse('2026-12-31T03:00:00Z')
+  const alert = {
+    id: 'test', type: 'SIGMET', severity: 'severe', hazard: 'Turbulence', region: 'KKCI', text: '',
+    validFrom: '2026-12-31 03:01Z', validTo: '2026-12-31 03:05Z',
+  } as const
+  const weather = {
+    complete: true,
+    areas: [{ type: 'Feature' as const, properties: alert, geometry: { type: 'Polygon' as const, coordinates: [] } }],
+  }
+  const read = (minutes: number) => currentAdvisories([alert], weather, now, now + minutes * 60_000)
+  expect(read(0)).toMatchObject({ alerts: [], weather: { areas: [] }, coverage: 'Incomplete coverage' })
+  expect(read(1)).toEqual({ alerts: [alert], weather, coverage: null })
+  expect(read(5)).toMatchObject({ alerts: [], weather: { areas: [] }, coverage: 'Incomplete coverage' })
+  expect(read(11)).toEqual({ alerts: [], weather: null, coverage: 'Stale data hidden' })
+  expect(currentAdvisories([alert], weather, null, now).coverage).toBe('Advisories unavailable')
+  expect(currentAdvisories([], { areas: [], complete: true }, now, now).coverage).toBeNull()
 })

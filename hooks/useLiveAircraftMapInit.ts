@@ -243,9 +243,10 @@ export function useLiveAircraftMapInit({
       onSelectRef.current?.(aircraft)
     })
 
+    const interactiveLayers = [AIRCRAFT_LAYER_ID, 'SIGMET', 'AIRMET']
     map.on('click', (e) => {
       if (!map.getLayer(AIRCRAFT_LAYER_ID)) return
-      const hits = map.queryRenderedFeatures(e.point, { layers: [AIRCRAFT_LAYER_ID, 'SIGMET', 'AIRMET'] })
+      const hits = map.queryRenderedFeatures(e.point, { layers: interactiveLayers })
       if (hits.some(hit => hit.layer.id === AIRCRAFT_LAYER_ID)) {
         onInspect([])
         return
@@ -254,10 +255,10 @@ export function useLiveAircraftMapInit({
       if (!hits.length) onSelectRef.current?.(null)
     })
 
-    map.on('mouseenter', AIRCRAFT_LAYER_ID, () => {
+    map.on('mouseenter', interactiveLayers, () => {
       map.getCanvas().style.cursor = 'pointer'
     })
-    map.on('mouseleave', AIRCRAFT_LAYER_ID, () => {
+    map.on('mouseleave', interactiveLayers, () => {
       map.getCanvas().style.cursor = ''
     })
 
