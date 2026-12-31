@@ -14,6 +14,7 @@ import {
 } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { AircraftFeedStatus } from '@/lib/aviation/aircraft-feed-status';
+import { useTheme } from '@/components/theme-provider';
 import { cn } from '@/lib/utils';
 import type { Aircraft } from '@/lib/aviation/aircraft-types';
 import {
@@ -36,6 +37,7 @@ export interface LiveAircraftMapProps {
   selectedIcao24?: string | null;
   onSelectAircraft?: (aircraft: Aircraft | null) => void;
   flyTo?: { lat: number; lon: number; zoom?: number; token?: string } | null;
+  onAreaFlights?: (aircraft: Aircraft[]) => void;
   onStatusChange?: (status: AircraftFeedStatus) => void;
   onWeatherOnly?: () => void;
   /** Soft-update selected aircraft from poll without resetting trail. */
@@ -58,6 +60,7 @@ export default function LiveAircraftMap({
   onSelectAircraft,
   flyTo,
   onStatusChange,
+  onAreaFlights,
   onWeatherOnly,
   onSelectedAircraftUpdate,
   highlightAircraft,
@@ -69,6 +72,8 @@ export default function LiveAircraftMap({
   routeEndpoints,
   trail,
 }: LiveAircraftMapProps): React.JSX.Element {
+  const { theme } = useTheme();
+  const darkMap = theme !== 'clear-sky' && theme !== 'daybreak';
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const aircraftByIdRef = useRef<Map<string, Aircraft>>(new Map());
@@ -115,15 +120,27 @@ export default function LiveAircraftMap({
     highlightRef,
     visibleRef,
     fetchingRef,
+    onAreaFlights,
     onStatusRef,
     onSelectedUpdateRef,
     selectedIcao24,
     highlightIcao24: highlightAircraft?.icao24,
   });
 
+  // Only adjust the base tiles. Keep hazard, route and traffic colors intact.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapReady || !map) return;
+    map.setPaintProperty('basemap', 'raster-brightness-min', darkMap ? 1 : 0);
+    map.setPaintProperty('basemap', 'raster-brightness-max', darkMap ? 0.065 : 1);
+    map.setPaintProperty('basemap', 'raster-saturation', darkMap ? -0.5 : -0.15);
+    map.setPaintProperty('basemap', 'raster-hue-rotate', darkMap ? 180 : 0);
+    map.setPaintProperty('basemap', 'raster-opacity', darkMap ? 0.82 : 1);
+  }, [darkMap, mapReady]);
+
   // One-shot camera move on explicit search/select token — never on poll updates.
   useEffect(() => {
-    if (!flyTo || !mapRef.current || routeEndpoints) return;
+    if (!mapReady || !flyTo || !mapRef.current || routeEndpoints) return;
     const token = flyTo.token ?? `${flyTo.lat},${flyTo.lon},${flyTo.zoom ?? 8}`;
     if (lastFlyTokenRef.current === token) return;
     lastFlyTokenRef.current = token;
@@ -131,9 +148,9 @@ export default function LiveAircraftMap({
       center: [flyTo.lon, flyTo.lat],
       zoom: flyTo.zoom ?? 8,
       duration: 700,
-      essential: true,
+      essential: false,
     });
-  }, [flyTo, routeEndpoints]);
+  }, [mapReady, flyTo, routeEndpoints]);
 
   // A new route or filing fits once. Position updates leave the camera alone.
   useEffect(() => {
@@ -174,7 +191,7 @@ export default function LiveAircraftMap({
       />
       <div
         ref={containerRef}
-        className="h-[min(70vh,640px)] w-full bg-[#e8e4dc]"
+        className={cn('h-[clamp(320px,48svh,450px)] w-full lg:h-[min(67vh,640px)]', darkMap ? 'bg-[#0e5096]' : 'bg-[#e8e4dc]')}
         data-testid="live-aircraft-map"
       />
       {(plot.hasLine || plot.fixCount > 0) && (

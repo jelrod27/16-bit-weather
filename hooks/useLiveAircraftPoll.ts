@@ -23,6 +23,7 @@ type UseLiveAircraftPollArgs = {
   highlightRef: MutableRefObject<Aircraft | null>
   visibleRef: MutableRefObject<boolean>
   fetchingRef: MutableRefObject<boolean>
+  onAreaFlights?: (aircraft: Aircraft[]) => void
   onStatusRef: MutableRefObject<((status: AircraftFeedStatus) => void) | undefined>
   onSelectedUpdateRef: MutableRefObject<((aircraft: Aircraft) => void) | undefined>
   selectedIcao24?: string | null
@@ -37,6 +38,7 @@ export function useLiveAircraftPoll({
   highlightRef,
   visibleRef,
   fetchingRef,
+  onAreaFlights,
   onStatusRef,
   onSelectedUpdateRef,
   selectedIcao24,
@@ -49,16 +51,18 @@ export function useLiveAircraftPoll({
     const map = mapRef.current
     if (!map || !map.getLayer(AIRCRAFT_LAYER_ID)) return
     const sel = selectedRef.current ?? ''
+    map.setFilter('selected-aircraft', ['==', ['get', 'icao24'], sel])
+    map.setLayoutProperty(AIRCRAFT_LAYER_ID, 'symbol-sort-key', ['case', ['==', ['get', 'icao24'], sel], 0, 1])
     map.setLayoutProperty(AIRCRAFT_LAYER_ID, 'icon-size', [
       'interpolate',
       ['linear'],
       ['zoom'],
       4,
-      ['case', ['==', ['get', 'icao24'], sel], 0.9, 0.6],
+      ['case', ['==', ['get', 'icao24'], sel], 0.66, 0.38],
       7,
-      ['case', ['==', ['get', 'icao24'], sel], 1.25, 0.9],
+      ['case', ['==', ['get', 'icao24'], sel], 0.85, 0.55],
       10,
-      ['case', ['==', ['get', 'icao24'], sel], 1.45, 1.15],
+      ['case', ['==', ['get', 'icao24'], sel], 1.15, 0.78],
     ])
   }, [mapRef, selectedRef])
 
@@ -133,6 +137,7 @@ export function useLiveAircraftPoll({
       if (controller.signal.aborted) return
       if (!res.ok || !Array.isArray(data.aircraft)) throw new Error('Aircraft feed unavailable')
       applyAircraft(data.aircraft)
+      onAreaFlights?.(data.aircraft.filter(a => !a.onGround && a.callsign).slice(0, 6))
       setStatus({
         state: 'ready', count: data.aircraft.length,
         source: data.source ?? null, degraded: Boolean(data.degraded),
@@ -142,11 +147,12 @@ export function useLiveAircraftPoll({
       if (controller.signal.aborted) return
       console.error('[LiveAircraftMap]', err)
       applyAircraft([], false)
+      onAreaFlights?.([])
       setStatus((previous) => ({ ...previous, state: 'unavailable', count: null }))
     } finally {
       if (requestRef.current === controller) fetchingRef.current = false
     }
-  }, [applyAircraft, fetchingRef, mapRef, mapReady, visibleRef])
+  }, [applyAircraft, onAreaFlights, fetchingRef, mapRef, mapReady, visibleRef])
 
   useEffect(() => {
     if (!mapReady) return
@@ -163,6 +169,7 @@ export function useLiveAircraftPoll({
       requestRef.current?.abort()
       fetchingRef.current = false
       applyAircraft([], false)
+      onAreaFlights?.([])
       setStatus((previous) => ({ ...previous, state: 'loading', count: null }))
     }
     const onMoveEnd = () => {
@@ -182,7 +189,7 @@ export function useLiveAircraftPoll({
       requestRef.current?.abort()
       fetchingRef.current = false
     }
-  }, [applyAircraft, fetchAircraft, fetchingRef, mapReady, mapRef])
+  }, [applyAircraft, onAreaFlights, fetchAircraft, fetchingRef, mapReady, mapRef])
 
   useEffect(() => {
     const onVis = () => {

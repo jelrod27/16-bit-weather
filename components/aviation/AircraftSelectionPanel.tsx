@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { operatorName } from '@/lib/aviation/airlines';
+import { Navigation2, Plane, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { findAirportByCode } from '@/lib/data/major-us-airports';
 import type { Aircraft } from '@/lib/aviation/aircraft-types';
@@ -144,84 +145,85 @@ export default function AircraftSelectionPanel({
     }
   }
 
-  const stats = useMemo(
-    () => [
-      { label: 'Alt', value: aircraft.altitudeFt != null ? `${aircraft.altitudeFt.toLocaleString()} ft` : '—' },
-      { label: 'GS', value: aircraft.groundSpeedKt != null ? `${Math.round(aircraft.groundSpeedKt)} kt` : '—' },
-      { label: 'Track', value: aircraft.trackDeg != null ? `${Math.round(aircraft.trackDeg)}°` : '—' },
-      { label: 'VS', value: aircraft.verticalRateFpm != null ? `${Math.round(aircraft.verticalRateFpm)} fpm` : '—' },
-      { label: 'Squawk', value: aircraft.squawk ?? '—' },
-      { label: 'Type', value: aircraft.typeCode ?? '—' },
-    ],
-    [aircraft],
-  );
-
-  const originLabel = route?.originAirport
-    ? `${route.originAirport.iata ?? route.originAirport.icao}${route.originAirport.name ? ` · ${route.originAirport.name}` : ''}`
-    : route?.origin ?? null;
-  const destLabel = route?.destinationAirport
-    ? `${route.destinationAirport.iata ?? route.destinationAirport.icao}${route.destinationAirport.name ? ` · ${route.destinationAirport.name}` : ''}`
-    : route?.destination ?? null;
+  const operator = operatorName(aircraft.callsign);
+  const ident = aircraft.callsign || aircraft.icao24.toUpperCase();
+  const stats = [
+    ['Altitude', aircraft.altitudeFt?.toLocaleString(), 'ft'],
+    ['Ground speed', aircraft.groundSpeedKt == null ? null : Math.round(aircraft.groundSpeedKt), 'kt'],
+    ['Vertical rate', aircraft.verticalRateFpm == null ? null : Math.round(aircraft.verticalRateFpm), 'fpm'],
+    ['Track', aircraft.trackDeg == null ? null : Math.round(aircraft.trackDeg) % 360, '°'],
+    ['Squawk', aircraft.squawk],
+    ['Type', aircraft.typeCode],
+  ] as const;
+  const origin = route?.originAirport?.iata || route?.originAirport?.icao || route?.origin;
+  const destination = route?.destinationAirport?.iata || route?.destinationAirport?.icao || route?.destination;
 
   return (
     <aside
+      id="flight-details"
       className={cn(
-        'flex min-w-0 flex-col border border-border bg-card/95 font-mono text-sm shadow-lg backdrop-blur',
+        'flex min-w-0 scroll-mt-20 flex-col overflow-hidden rounded-lg border border-border bg-card text-sm shadow-md',
         className,
       )}
       data-testid="aircraft-selection-panel"
       aria-label="Selected aircraft"
     >
-      <div className="flex items-start justify-between gap-2 border-b border-border p-3">
+      <div className="flex items-start justify-between gap-2 bg-[#0c203e] py-3 pl-4 pr-2 text-white">
         <div>
-          <p className="text-xs uppercase tracking-wider text-muted-foreground">Selected</p>
-          <h3 className="text-lg font-bold text-foreground">
-            {aircraft.callsign ?? aircraft.icao24.toUpperCase()}
-          </h3>
-          <p className="text-xs text-muted-foreground">
-            {aircraft.registration ?? '—'} · {aircraft.icao24.toUpperCase()} · {aircraft.source}
+          <h3 className="text-xl font-bold leading-tight">{operator ?? ident}</h3>
+          <p className="mt-1 font-mono text-sm text-sky-200">
+            {operator && <strong className="mr-2 text-[#ffda75]">{ident}</strong>}
+            {aircraft.registration || (operator ? aircraft.icao24.toUpperCase() : 'Registration unknown')}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          className="rounded border border-border p-1 text-muted-foreground hover:text-foreground"
-          aria-label="Close selection"
-        >
-          <X className="h-4 w-4" />
+        <button type="button" onClick={onClose} aria-label="Close selection"
+          className="grid size-11 shrink-0 place-items-center rounded-md text-sky-100 hover:bg-white/15">
+          <X className="size-5" />
         </button>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 p-3">
-        {stats.map((s) => (
-          <div key={s.label} className="rounded border border-border/60 bg-background/40 px-2 py-1">
-            <div className="text-[10px] uppercase text-muted-foreground">{s.label}</div>
-            <div className="font-semibold">{s.value}</div>
+      <div className="px-4 py-3">
+        {origin || destination ? (
+          <div className="grid grid-cols-2 gap-x-4">
+            <div className="col-span-2 flex items-center justify-between gap-3">
+              <strong className="text-3xl"><span className="sr-only">Origin </span>{origin ?? '—'}</strong>
+              <div aria-hidden className="flex flex-1 items-center text-primary">
+                <span className="size-2 rounded-full border-2 border-current" />
+                <span className="flex-1 border-t border-dashed" />
+                <Plane className="mx-2 size-5 rotate-45 fill-current" />
+                <span className="flex-1 border-t border-dashed" />
+                <span className="size-2 rounded-full bg-current" />
+              </div>
+              <strong className="text-3xl"><span className="sr-only">Destination </span>{destination ?? '—'}</strong>
+            </div>
+            <span className="text-xs text-muted-foreground">{route?.originAirport?.name}</span>
+            <span className="text-right text-xs text-muted-foreground">{route?.destinationAirport?.name}</span>
+            {route?.airportCodes && <span className="col-span-2 mt-1 text-center text-xs text-muted-foreground">{route.airportCodes}</span>}
           </div>
-        ))}
-      </div>
-
-      <div className="space-y-2 border-t border-border px-3 py-2">
-        <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Route</p>
-        {originLabel || destLabel ? (
-          <>
-            <div>
-              <div className="text-[10px] uppercase text-green-400">Origin</div>
-              <div className="text-xs font-semibold leading-snug">{originLabel ?? '—'}</div>
-            </div>
-            <div>
-              <div className="text-[10px] uppercase text-red-400">Destination</div>
-              <div className="text-xs font-semibold leading-snug">{destLabel ?? '—'}</div>
-            </div>
-            {route?.airportCodes && (
-              <p className="text-[10px] text-muted-foreground">{route.airportCodes}</p>
-            )}
-          </>
         ) : (
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             {!route && selection.callsign ? 'Looking up airports…' : 'Route unknown for this callsign'}
           </p>
         )}
+      </div>
+
+      <dl className="grid grid-cols-3 gap-x-1 gap-y-3 border-y border-border bg-muted/40 px-4 py-3 tabular-nums">
+        {stats.map(([label, value, unit]) => (
+          <div key={label}>
+            <dt className="text-xs text-muted-foreground">{label}</dt>
+            <dd className="flex items-center gap-1 text-base font-bold">
+              {label === 'Track' && aircraft.trackDeg != null && (
+                <Navigation2 aria-hidden className="size-4 fill-current text-primary" style={{ transform: `rotate(${aircraft.trackDeg}deg)` }} />
+              )}
+              <span>{value ?? '—'}{value != null && unit && (
+                <span className="text-xs font-normal">{unit === '°' ? unit : ' ' + unit}</span>
+              )}</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+
+      <div className="space-y-2 px-4 py-3">
         {route?.filed ? (
           <div className="space-y-1 text-xs" role="status">
             <p className="font-semibold">
@@ -240,7 +242,7 @@ export default function AircraftSelectionPanel({
         ) : route && selection.callsign && (
           <div className="space-y-1 text-xs">
             <button type="button" disabled={lookup === 'loading'} onClick={loadFiledRoute}
-              className="min-h-11 w-full rounded border border-primary px-2 font-semibold text-primary hover:bg-primary/10 disabled:opacity-60">
+              className="min-h-11 w-full rounded-md bg-primary px-2 font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-60">
               {lookup === 'loading' ? 'Checking FreeFlightMap…' : 'Load filed route'}
             </button>
             <p role="status" className="text-muted-foreground">
@@ -251,7 +253,11 @@ export default function AircraftSelectionPanel({
             </p>
           </div>
         )}
-        <p className="text-[10px] text-muted-foreground">Live trail points: {trail.length}</p>
+        <p className="flex flex-wrap justify-between gap-1 text-xs text-muted-foreground">
+          <span>{aircraft.source} · {aircraft.icao24.toUpperCase()}</span>
+          <span>Live trail points: {trail.length}</span>
+        </p>
+        {operator && <p className="text-xs text-muted-foreground">Operator inferred from callsign.</p>}
       </div>
 
       {photo?.thumbnail && (
