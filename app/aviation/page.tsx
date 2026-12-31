@@ -169,6 +169,7 @@ function AviationPageInner() {
       if (
         prev.lat === aircraft.lat
         && prev.lon === aircraft.lon
+        && prev.onGround === aircraft.onGround
         && prev.altitudeFt === aircraft.altitudeFt
         && prev.groundSpeedKt === aircraft.groundSpeedKt
         && prev.verticalRateFpm === aircraft.verticalRateFpm
@@ -299,12 +300,13 @@ function AviationPageInner() {
             <AircraftSelectionPanel
               key={`${selectionId}-${selected.callsign}`}
               aircraft={selected}
+              areaFlights={areaFlights}
               trail={trail}
               onClose={() => selectAircraft(null)}
               onRouteResolved={setRoute}
             />
           ) : !weatherOnly && (
-            <AreaFlights aircraft={areaFlights} onSelect={selectAircraft} loading={trafficStatus.state === 'loading'} />
+            <AreaFlights aircraft={areaFlights.slice(0, 6)} onSelect={selectAircraft} loading={trafficStatus.state === 'loading'} />
           )}
           <FlightWeatherBrief origin={route.origin} destination={route.destination} />
         </div>

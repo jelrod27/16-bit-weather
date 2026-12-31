@@ -137,7 +137,7 @@ export function useLiveAircraftPoll({
       if (controller.signal.aborted) return
       if (!res.ok || !Array.isArray(data.aircraft)) throw new Error('Aircraft feed unavailable')
       applyAircraft(data.aircraft)
-      onAreaFlights?.(data.aircraft.filter(a => !a.onGround && a.callsign).slice(0, 6))
+      onAreaFlights?.(data.aircraft.filter(a => !a.onGround && a.callsign))
       setStatus({
         state: 'ready', count: data.aircraft.length,
         source: data.source ?? null, degraded: Boolean(data.degraded),

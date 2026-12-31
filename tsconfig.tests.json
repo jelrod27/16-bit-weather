@@ -46,6 +46,8 @@
     "__tests__/aviation-air-traffic.test.ts",
     "__tests__/aviation-aircraft-photo.test.ts",
     "__tests__/aviation-airlines.test.ts",
+    "__tests__/aviation-flight-progress.test.tsx",
+    "__tests__/aviation-selection.test.tsx",
     "__tests__/aviation-airplane-icon.test.ts",
     "__tests__/aircraft-feed-recovery.test.tsx",
     "__tests__/aviation-privacy.test.ts",

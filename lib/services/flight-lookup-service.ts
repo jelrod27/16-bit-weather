@@ -77,7 +77,7 @@ export const AIRPORTS: Record<string, AirportData> = {
   CLT: { icao: 'KCLT', iata: 'CLT', name: 'Charlotte Douglas International', city: 'Charlotte', lat: 35.2144, lon: -80.9473 },
 };
 
-async function resolveAirport(code: string): Promise<AirportData | null> {
+export async function resolveAirport(code: string): Promise<AirportData | null> {
   const airport = await findNasrAirport(code);
   if (!airport) return null;
   const hub = findAirportByCode(airport.icao);
