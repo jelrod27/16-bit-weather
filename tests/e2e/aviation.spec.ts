@@ -352,17 +352,27 @@ test.describe('/aviation', () => {
     const now = Date.now();
     const stamp = (minutes: number) => new Date(now + minutes * 60_000).toISOString();
     let checks = 0;
-    await page.route('**/api/aviation/aircraft/timing?callsign=UAL2096', route => {
+    await page.route('**/api/aviation/aircraft/timing?callsign=UAL2096*', route => {
       checks++;
+      const requested = new URL(route.request().url()).searchParams.get('schedule') === '1';
       return route.fulfill({ json: {
         origin: 'KLAX', destination: 'KSJC', departed: stamp(-75), estimatedArrival: stamp(45), fetchedAt: stamp(0),
         departureTimeZone: 'America/Los_Angeles', arrivalTimeZone: 'America/Los_Angeles',
+        canCheckSchedule: true, schedule: requested ? { departure: stamp(-95), arrival: stamp(50) } : undefined,
         destinationAirport: { icao: 'KSJC', iata: '', name: 'San Jose International', lat: 37.36, lon: -121.93 },
       } });
     });
     await page.goto('/aviation?flight=UAL2096', { waitUntil: 'domcontentloaded' });
     const panel = page.getByTestId('aircraft-selection-panel');
-    await expect(panel.locator('time[title="America/Los_Angeles"]')).toHaveCount(2);
+    const compare = panel.getByRole('button', { name: 'Check airline schedule' });
+    await expect(compare).toBeVisible();
+    expect(checks).toBe(1);
+    await expect(panel.getByText('20 min late')).toHaveCount(0);
+    await compare.click();
+    await expect(panel.locator('time[title="America/Los_Angeles"]')).toHaveCount(4);
+    await expect(panel.getByText('20 min late')).toBeVisible();
+    await expect(panel.getByText('5 min early')).toBeVisible();
+    await expect(panel.getByRole('link', { name: 'Aviationstack schedule' })).toBeVisible();
     await expect(panel.getByText('1h 15m')).toBeVisible();
     await expect(panel.getByText('45m')).toBeVisible();
     await expect(panel.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '62');
@@ -373,7 +383,7 @@ test.describe('/aviation', () => {
     await page.setViewportSize({ width: 375, height: 844 });
     await expect(panel.getByText('Est. arrival')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    expect(checks).toBe(1);
+    expect(checks).toBe(2);
   });
 
   test('includes the live countdown in an active flight-number lookup', async ({ page }) => {
@@ -561,6 +571,7 @@ test.describe('/aviation', () => {
           ...SAMPLE_FLIGHT_LOOKUP.data, source: 'freeflightmap', mock: false,
           departureTimeZone: 'America/Los_Angeles', arrivalTimeZone: 'America/New_York',
           estimatedDeparture: '2026-12-31T21:15:00Z', estimatedArrival: '2027-01-01T02:45:00Z',
+          schedule: { departure: '2026-12-31T21:00:00Z', arrival: '2027-01-01T02:45:00Z' },
         },
       } satisfies FlightLookupResponse });
     });
@@ -571,7 +582,10 @@ test.describe('/aviation', () => {
     await input.press('Enter');
     await expect(page.getByText('Upcoming filing')).toBeVisible();
     await expect(page.getByText('1:15 PM PST')).toHaveAttribute('datetime', '2026-12-31T21:15:00Z');
-    await expect(page.getByText('9:45 PM EST')).toHaveAttribute('datetime', '2027-01-01T02:45:00Z');
+    await expect(page.getByText('9:45 PM EST')).toHaveCount(2);
+    await expect(page.getByText('1:00 PM PST')).toHaveAttribute('datetime', '2026-12-31T21:00:00Z');
+    await expect(page.getByText('15 min late')).toBeVisible();
+    await expect(page.getByText('On time', { exact: true })).toBeVisible();
     await expect(page.getByRole('term').filter({ hasText: /Est. (departure|arrival).*Dec 31/ })).toHaveCount(2);
     await expect(page.getByRole('link', { name: 'FreeFlightMap' })).toBeVisible();
     await expect(page.getByTestId('arrival-input')).toHaveValue('KJFK');
@@ -579,6 +593,7 @@ test.describe('/aviation', () => {
     await input.press('Enter');
     await expect(page.getByTestId('flight-search-error')).toHaveText('No filed plan found.');
     await expect(page.getByText('Upcoming filing')).toHaveCount(0);
+    await expect(page.getByText('15 min late')).toHaveCount(0);
     await expect(page.getByTestId('arrival-input')).toHaveValue('');
   });
 

@@ -26,6 +26,7 @@ beforeEach(() => {
   _resetCacheForTests();
   jest.mocked(mayShowSchedule).mockResolvedValue(true);
   process.env = { ...ORIGINAL_ENV };
+  delete process.env.AVIATIONSTACK_API_KEY;
   delete process.env.FREEFLIGHTMAP_API_KEY;
   delete process.env.OPENSKY_USERNAME;
   delete process.env.OPENSKY_PASSWORD;
@@ -228,6 +229,21 @@ describe('FreeFlightMap schedule lookup', () => {
     expect(upstream).toHaveBeenCalledTimes(1);
     await lookupFlight('AA123', { bypassCache: true });
     expect(upstream).toHaveBeenCalledTimes(2);
+  });
+
+  test('keeps estimates on a schedule outage and never queries for a withheld flight', async () => {
+    process.env.AVIATIONSTACK_API_KEY = 'schedule-only';
+    const fetcher = jest.spyOn(global, 'fetch')
+      .mockResolvedValueOnce(Response.json({ callsign: 'AAL123', upcoming: [upcoming] }))
+      .mockResolvedValueOnce(new Response(null, { status: 429 }));
+    jest.mocked(mayShowSchedule).mockResolvedValueOnce(false);
+    expect((await search()).status).toBe(404);
+    expect(fetcher).not.toHaveBeenCalled();
+    const result = await (await search()).json();
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(result.data.estimatedArrival).toBe(upcoming.estimatedArrival);
+    expect(result.data.schedule).toBeUndefined();
+    expect(JSON.stringify(result)).not.toContain('schedule-only');
   });
 
   test('selects the earliest valid upcoming plan and resolves non-hub airports through NASR', async () => {

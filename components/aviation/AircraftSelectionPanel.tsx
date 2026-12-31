@@ -65,7 +65,7 @@ export default function AircraftSelectionPanel({
   const request = useRef<AbortController | null>(null);
   const [lookup, setLookup] = useState<'idle' | 'loading' | 'missing' | 'limited' | 'disabled' | 'error'>('idle');
   const [resolved, setResolved] = useState<RouteInfo | null>(null);
-  const { timing, leg } = useFlightTiming(aircraft.onGround ? null : selection.callsign);
+  const { timing, leg, schedule, checkSchedule, scheduleStatus } = useFlightTiming(aircraft.onGround ? null : selection.callsign);
   const hasTiming = !!timing;
   const route = useMemo<RouteInfo | null>(() => {
     // The standing route may describe a different leg of a reused callsign.
@@ -212,14 +212,29 @@ export default function AircraftSelectionPanel({
         )}
         {showTiming && (
           <>
-            <FlightProgress departed={timing.departed} estimatedArrival={timing.estimatedArrival}
+            <FlightProgress schedule={schedule} departed={timing.departed} estimatedArrival={timing.estimatedArrival}
               departureTimeZone={timing.departureTimeZone} arrivalTimeZone={timing.arrivalTimeZone} />
             <p className="mt-2 text-xs text-muted-foreground">
               {!route?.filed && (
                 <><a className="underline" href="https://freeflightmap.com/api" target="_blank" rel="noopener noreferrer">FreeFlightMap</a> · </>
               )}
+              {schedule && (
+                <><a className="underline" href="https://aviationstack.com/" target="_blank" rel="noopener noreferrer">Aviationstack schedule</a> · </>
+              )}
               Checked {timing.fetchedAt.slice(11, 16)} UTC
             </p>
+            {timing.canCheckSchedule && !schedule && (
+              <div aria-live="polite" className="mt-1 text-xs">
+                {scheduleStatus === 'missing' ? (
+                  <p className="text-muted-foreground">Airline schedule unavailable for this flight.</p>
+                ) : (
+                  <button type="button" className="min-h-11 font-semibold text-primary underline underline-offset-4"
+                    disabled={scheduleStatus === 'loading'} onClick={checkSchedule}>
+                    {scheduleStatus === 'loading' ? 'Checking schedule…' : 'Check airline schedule'}
+                  </button>
+                )}
+              </div>
+            )}
           </>
         )}
         {!aircraft.onGround && route && !showTiming && timing !== undefined && (

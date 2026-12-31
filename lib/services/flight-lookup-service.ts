@@ -13,6 +13,7 @@ import { AIRLINES, type AirlineData } from '@/lib/aviation/airlines';
 import { createTtlCache } from '@/lib/cache/ttl-cache';
 import { findNasrAirport } from '@/lib/aviation/nasr';
 import { findAirportByCode } from '@/lib/data/major-us-airports';
+import { airlineSchedule, type AirlineSchedule } from './airline-schedule';
 import { getFlightPlans, resetPlansForTests } from './freeflightmap';
 
 export { AIRLINES, type AirlineData };
@@ -47,6 +48,7 @@ export interface FlightLookupResult extends FlightTimeZones {
   livePosition?: LivePosition;
   /** Which provider returned the schedule data. */
   source: 'freeflightmap' | 'mock';
+  schedule?: AirlineSchedule;
   departed?: string;
   estimatedDeparture?: string;
   estimatedArrival?: string;
@@ -354,6 +356,8 @@ export async function lookupFlight(
     flightNumber: airlineCode + flightNum,
     airline, departure, arrival,
     ...flightTimeZones(departure.icao, arrival.icao),
+    schedule: await airlineSchedule(airline.icao + flightNum, departure.icao, arrival.icao,
+      'departed' in leg ? leg.departed : leg.estimatedDeparture),
     source: 'freeflightmap',
     mock: false,
     fetchedAt: plans?.fetchedAt,
