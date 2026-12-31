@@ -50,12 +50,9 @@ export function readSkyEstimate(body: unknown, fetchedAt: number, providerReceiv
   let total = value('cloud_cover', '%', 100)
   const layers: SkyFrame['layers'] = [value('cloud_cover_low', '%', 100), value('cloud_cover_mid', '%', 100), value('cloud_cover_high', '%', 100)]
   if (total === null && layers.every(layer => layer === null)) return null
-  if (total === 0 && layers.some(layer => layer !== null && layer > 0)) {
-    // A one-percentage-point discrepancy can occur in reported trace coverage.
-    // Keep the valid layers, but do not present a contradictory zero total.
-    if (layers.some(layer => layer !== null && layer > 1)) return null
-    total = null
-  }
+  // Open-Meteo can report zero total cover alongside a positive layer.
+  // Keep the model's layer estimates without inferring a total from overlapping layers.
+  if (total === 0 && layers.some(layer => layer !== null && layer > 0)) total = null
   const day = value('is_day', '', 1)
   const code = value('weather_code', 'wmo code')
   const hourly = record(data.hourly)
