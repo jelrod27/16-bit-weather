@@ -1,3 +1,4 @@
+import { aircraftMarker } from '@/lib/aviation/airplane-icon'
 import { sampleGreatCircle } from '@/lib/aviation/route-corridor'
 import type { RouteFix } from '@/lib/aviation/nasr'
 import type { Aircraft } from '@/lib/aviation/aircraft-types'
@@ -18,7 +19,6 @@ type FeatureCollection = {
   }>
 }
 
-export const AIRCRAFT_ICON_ID = 'aircraft-plane'
 export const AIRCRAFT_LAYER_ID = 'aircraft-icon'
 export const AIRCRAFT_LABEL_LAYER_ID = 'aircraft-label'
 
@@ -66,6 +66,7 @@ export function toFeatureCollection(aircraft: Aircraft[]): FeatureCollection {
         icao24: a.icao24,
         callsign: a.callsign ?? '',
         track: a.trackDeg ?? 0,
+        marker: aircraftMarker(a.typeCode),
       },
       geometry: {
         type: 'Point',

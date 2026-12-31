@@ -26,9 +26,12 @@ describe('Aircraft feed recovery', () => {
   it('does not claim cleared positions are visible while updating after a map move', async () => {
     fetchMock.mockResolvedValueOnce(response([aircraft]));
     const { args, events, setData } = setup();
+    args.onAreaFlights = jest.fn();
     const { result } = renderHook(() => useLiveAircraftPoll(args));
     await waitFor(() => expect(result.current.status.state).toBe('ready'));
+    expect(args.onAreaFlights).toHaveBeenLastCalledWith([aircraft]);
     act(() => events.movestart());
+    expect(args.onAreaFlights).toHaveBeenLastCalledWith([]);
     expect(setData).toHaveBeenLastCalledWith({ type: 'FeatureCollection', features: [] });
     expect(aircraftFeedLabel(result.current.status)).toBe('Updating aircraft traffic…');
   });

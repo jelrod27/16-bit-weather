@@ -5,10 +5,10 @@ import {
   GeolocateControl,
   Map as MapLibreMap,
   NavigationControl,
+  Popup,
   setWorkerUrl,
 } from 'maplibre-gl'
 import {
-  AIRCRAFT_ICON_ID,
   AIRCRAFT_LABEL_LAYER_ID,
   AIRCRAFT_LAYER_ID,
   AIRCRAFT_MAP_STYLE,
@@ -17,8 +17,9 @@ import {
   emptyLineCollection,
   toFeatureCollection,
 } from '@/lib/aviation/live-map-geojson'
+import { operatorName } from '@/lib/aviation/airlines'
 import { AREA_COLORS } from '@/lib/aviation/weather-areas'
-import { loadAirplaneIcon } from '@/lib/aviation/airplane-icon'
+import { AIRCRAFT_MARKERS, loadAirplaneIcon } from '@/lib/aviation/airplane-icon'
 import type { Aircraft } from '@/lib/aviation/aircraft-types'
 
 type UseLiveAircraftMapInitArgs = {
@@ -64,14 +65,17 @@ export function useLiveAircraftMapInit({
     let cancelled = false
     map.on('load', () => {
       void (async () => {
-        if (!map.hasImage(AIRCRAFT_ICON_ID)) {
-          const icon = await loadAirplaneIcon(128)
-          if (cancelled || !mapRef.current) return
-          if (!map.hasImage(AIRCRAFT_ICON_ID)) {
-            map.addImage(AIRCRAFT_ICON_ID, icon, { pixelRatio: 2 })
+        // Rasterize near the displayed size to keep rotated wings sharp at
+        // overview zoom. All sprites occupy the same 64 CSS pixel grid.
+        const spriteSize = Math.round(48 * Math.min(2, Math.max(1, window.devicePixelRatio)))
+        await Promise.all(Object.entries(AIRCRAFT_MARKERS).map(async ([id, path]) => {
+          if (map.hasImage(id)) return
+          const icon = await loadAirplaneIcon(spriteSize, path)
+          if (!cancelled && mapRef.current === map && !map.hasImage(id)) {
+            map.addImage(id, icon, { pixelRatio: spriteSize / 64 })
           }
-        }
-        if (cancelled || !mapRef.current) return
+        }))
+        if (cancelled || mapRef.current !== map) return
 
         map.addSource('advisories', { type: 'geojson', data: emptyLineCollection() })
         for (const type of ['AIRMET', 'SIGMET'] as const) {
@@ -107,6 +111,10 @@ export function useLiveAircraftMapInit({
           promoteId: 'icao24',
         })
 
+        map.addLayer({
+          id: 'route-casing', type: 'line', source: 'route-line',
+          paint: { 'line-color': '#ffffff', 'line-width': 7, 'line-opacity': 0.8 },
+        })
         map.addLayer({
           id: 'route-line',
           type: 'line',
@@ -183,11 +191,20 @@ export function useLiveAircraftMapInit({
           },
         })
         map.addLayer({
+          id: 'selected-aircraft', type: 'circle', source: 'aircraft',
+          filter: ['==', ['get', 'icao24'], ''],
+          paint: {
+            'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 23, 7, 31, 10, 40],
+            'circle-color': '#123562', 'circle-opacity': 0.85,
+            'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2,
+          },
+        })
+        map.addLayer({
           id: AIRCRAFT_LAYER_ID,
           type: 'symbol',
           source: 'aircraft',
           layout: {
-            'icon-image': AIRCRAFT_ICON_ID,
+            'icon-image': ['get', 'marker'],
             'icon-rotate': ['coalesce', ['get', 'track'], 0],
             'icon-rotation-alignment': 'map',
             'icon-pitch-alignment': 'map',
@@ -210,6 +227,7 @@ export function useLiveAircraftMapInit({
             'icon-opacity': 0.98,
           },
         })
+        // Give the icons priority in collision detection so a label cannot hide its plane.
         map.addLayer({
           id: AIRCRAFT_LABEL_LAYER_ID,
           type: 'symbol',
@@ -217,7 +235,7 @@ export function useLiveAircraftMapInit({
           layout: {
             'text-field': ['get', 'callsign'],
             'text-size': 10,
-            'text-offset': [0, 1.35],
+            'text-offset': [0, 3.2],
             'text-optional': true,
             'text-allow-overlap': false,
             'text-ignore-placement': false,
@@ -230,7 +248,7 @@ export function useLiveAircraftMapInit({
           },
           minzoom: 8,
           filter: ['==', ['get', 'icao24'], ''],
-        })
+        }, AIRCRAFT_LAYER_ID)
         setMapReady(true)
       })()
     })
@@ -255,6 +273,20 @@ export function useLiveAircraftMapInit({
       if (!hits.length) onSelectRef.current?.(null)
     })
 
+    const tooltip = new Popup({
+      closeButton: false, closeOnMove: true, focusAfterOpen: false, offset: 22,
+      className: 'pointer-events-none text-slate-950 font-semibold',
+    })
+    map.on('mousemove', AIRCRAFT_LAYER_ID, event => {
+      const plane = aircraftByIdRef.current.get(event.features?.[0]?.properties.icao24)
+      if (!plane) return
+      const operator = operatorName(plane.callsign)
+      const label = [plane.callsign || plane.icao24.toUpperCase(), operator].filter(Boolean).join(' · ')
+      tooltip.setLngLat(event.lngLat).setText(label)
+      if (!tooltip.isOpen()) tooltip.addTo(map)
+    })
+    map.on('mouseleave', AIRCRAFT_LAYER_ID, () => { tooltip.remove() })
+
     map.on('mouseenter', interactiveLayers, () => {
       map.getCanvas().style.cursor = 'pointer'
     })
@@ -265,6 +297,7 @@ export function useLiveAircraftMapInit({
     mapRef.current = map
     return () => {
       cancelled = true
+      tooltip.remove()
       map.remove()
       mapRef.current = null
     }

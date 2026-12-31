@@ -16,7 +16,58 @@ export type AirplaneIconImage = {
 /** Max aircraft before callsign labels are restricted to the selection. */
 export const AIRCRAFT_LABEL_DECLUTTER_COUNT = 60;
 
-export const PLANE_MARKER_SVG_PATH = '/aviation/plane-marker.svg';
+// Static SVGs are immutable for a year. Returning visitors may have the original jet cached.
+export const PLANE_MARKER_SVG_PATH = '/aviation/plane-marker.svg?v=2';
+
+export const AIRCRAFT_MARKERS = {
+  jet: PLANE_MARKER_SVG_PATH,
+  fourJet: '/aviation/plane-four-jet.svg',
+  rearJet: '/aviation/plane-rear-jet.svg',
+  prop: '/aviation/plane-prop.svg',
+  twinProp: '/aviation/plane-twin-prop.svg',
+  helicopter: '/aviation/plane-helicopter.svg',
+};
+
+type Marker = keyof typeof AIRCRAFT_MARKERS;
+
+// Common ICAO types grouped by silhouette (FAA JO 7360.1). Exact matches
+// avoid confusing similarly named designs such as C172 and C17.
+const types: Record<Exclude<Marker, 'jet'>, string[]> = {
+  fourJet: [
+    'A342', 'A343', 'A345', 'A346', 'A388', 'B741', 'B742', 'B743', 'B744', 'B748', 'B74R', 'B74S',
+    'C17',
+  ],
+  rearJet: [
+    'CRJ1', 'CRJ2', 'CRJ7', 'CRJ9', 'CRJX', 'E135', 'E145', 'E35L', 'E45X', 'C25A', 'C25B', 'C25C',
+    'C500', 'C510', 'C525', 'C550', 'C560', 'C56X', 'C650', 'C680', 'C68A', 'C700', 'C750', 'GLF4',
+    'GLF5', 'GLF6', 'GLEX', 'GL5T', 'GL7T', 'LJ31', 'LJ35', 'LJ45', 'LJ60', 'LJ75', 'H25B', 'H25C',
+    'E50P', 'E55P', 'HDJT', 'FA10', 'FA20',
+  ],
+  prop: [
+    'AA5', 'C150', 'C152', 'C162', 'C170', 'C172', 'C175', 'C177', 'C180', 'C182', 'C185', 'C206',
+    'C208', 'C210', 'P28A', 'P28B', 'P28R', 'P28T', 'PA18', 'PA24', 'PA32', 'PA46', 'M20P', 'M20T',
+    'SR20', 'SR22', 'DA40', 'DV20', 'BE33', 'BE35', 'BE36', 'PC12', 'TBM7', 'TBM8', 'TBM9', 'P46T',
+  ],
+  twinProp: [
+    'BE9L', 'BE9T', 'BE10', 'BE20', 'B350', 'B190', 'AT43', 'AT45', 'AT46', 'AT72', 'AT75', 'AT76',
+    'DH8A', 'DH8B', 'DH8C', 'DH8D', 'DHC6', 'SF34', 'JS31', 'JS32', 'C310', 'C340', 'C402', 'C414',
+    'C421', 'DA42', 'DA62', 'PA31', 'PA34', 'PA44', 'BE55', 'BE58',
+  ],
+  helicopter: [
+    'R22', 'R44', 'R66', 'B06', 'B212', 'B222', 'B407', 'B412', 'B429', 'B505', 'A109', 'A119',
+    'A139', 'A169', 'A189', 'AS50', 'AS55', 'AS65', 'EC20', 'EC25', 'EC30', 'EC35', 'EC45', 'H160',
+    'H60', 'S76', 'S92', 'UH1',
+  ],
+};
+
+const markerByType = new Map<string, Marker>();
+for (const key of Object.keys(types) as Array<keyof typeof types>) {
+  for (const code of types[key]) markerByType.set(code, key);
+}
+
+export function aircraftMarker(typeCode: string | null): Marker {
+  return markerByType.get(typeCode?.trim().toUpperCase() ?? '') ?? 'jet';
+}
 
 const YELLOW = { r: 234, g: 179, b: 8 };
 const OUTLINE = { r: 15, g: 23, b: 42 };

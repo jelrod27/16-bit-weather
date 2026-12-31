@@ -21,9 +21,9 @@ export type FlightWeatherBriefProps = {
 };
 
 const LEVEL_STYLES: Record<BriefResponse['level'], string> = {
-  low: 'border-green-500/50 bg-green-500/10 text-green-300',
-  watch: 'border-yellow-500/50 bg-yellow-500/10 text-yellow-200',
-  elevated: 'border-orange-500/50 bg-orange-500/10 text-orange-200',
+  low: 'border-green-500/50 bg-green-500/10 text-foreground',
+  watch: 'border-yellow-500/50 bg-yellow-500/10 text-foreground',
+  elevated: 'border-orange-500/50 bg-orange-500/10 text-foreground',
   unavailable: 'border-border bg-muted/50 text-foreground',
 };
 
@@ -84,10 +84,10 @@ export default function FlightWeatherBrief({
 
   return (
     <section
-      className={cn('rounded-lg border border-border bg-card/60 p-4 font-mono', className)}
+      className={cn('rounded-lg border border-border bg-card p-4 shadow-sm', className)}
       data-testid="flight-weather-brief"
     >
-      <h3 className="mb-2 text-sm font-bold uppercase tracking-wider text-primary">
+      <h3 className="mb-3 text-base font-bold text-foreground">
         Flight Weather Brief
       </h3>
 
@@ -97,21 +97,21 @@ export default function FlightWeatherBrief({
             value={manualOrigin}
             onChange={(e) => setManualOrigin(e.target.value)}
             placeholder="Origin (ATL)"
-            className="rounded border border-border bg-background px-2 py-1 text-xs"
+            className="min-h-11 min-w-0 rounded border border-border bg-background px-2 py-1 text-sm"
             aria-label="Manual origin airport"
           />
           <input
             value={manualDest}
             onChange={(e) => setManualDest(e.target.value)}
             placeholder="Dest (DEN)"
-            className="rounded border border-border bg-background px-2 py-1 text-xs"
+            className="min-h-11 min-w-0 rounded border border-border bg-background px-2 py-1 text-sm"
             aria-label="Manual destination airport"
           />
         </div>
       )}
 
       {loading && <p className="text-xs text-muted-foreground">Scoring route weather…</p>}
-      {error && <p className="text-xs text-orange-300">{error}</p>}
+      {error && <p className="text-xs text-foreground">{error}</p>}
 
       {brief && (
         <div className="space-y-3">
