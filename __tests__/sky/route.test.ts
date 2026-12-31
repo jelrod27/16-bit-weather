@@ -1,4 +1,4 @@
-jest.mock('next/server', () => ({ NextResponse: { json: (body: unknown, init?: { status?: number; headers?: Record<string, string> }) => ({ status: init?.status ?? 200, headers: init?.headers ?? {}, json: async () => body }) } }))
+jest.mock('next/server', () => ({ NextResponse: { json: (body: unknown, init?: { status?: number; headers?: Record<string, string> }) => ({ status: init?.status ?? 200, headers: new Headers(init?.headers), json: async () => body }) } }))
 jest.mock('@/lib/services/weather-rate-limiter', () => ({ rateLimitRequest: jest.fn().mockResolvedValue({ allowed: true, headers: { 'X-RateLimit-Remaining': '99' } }) }))
 jest.mock('@/lib/fetch-with-timeout', () => ({ fetchWithTimeout: jest.fn() }))
 jest.mock('@/lib/error-utils', () => ({ logRouteError: jest.fn() }))
@@ -51,6 +51,24 @@ describe('Read your sky API boundary', () => {
     expect(url.searchParams.get('daily')).toBeNull()
     const variables = [url.searchParams.get('current'), url.searchParams.get('hourly')].join(',').split(',')
     expect(variables.length).toBeLessThanOrEqual(10)
+  })
+
+  test('returns partial fresh NYC sky data when total is zero but a layer reports 1%', async () => {
+    const now = Math.floor(Date.now() / 1000)
+    fetchMock.mockResolvedValueOnce({ ok: true, headers: new Headers(), json: async () => ({
+      timezone: 'America/New_York',
+      current_units: { time: 'unixtime', cloud_cover: '%', cloud_cover_low: '%', cloud_cover_mid: '%', cloud_cover_high: '%' },
+      current: { time: now, cloud_cover: 0, cloud_cover_low: 1, cloud_cover_mid: 0, cloud_cover_high: 0 },
+      hourly_units: { time: 'unixtime', cloud_cover: '%' },
+      hourly: { time: [now + 3600], cloud_cover: [5] },
+    }) } as Response)
+    const response = await GET(request({ lat: '40.7128', lon: '-74.0060' }))
+    expect(response.status).toBe(200)
+    const data = await response.json()
+    expect(data.current.total).toBeNull()
+    expect(data.current.layers).toEqual([1, 0, 0])
+    expect(data.hours).toEqual([{ time: (now + 3600) * 1000, total: 5 }])
+    expect(response.headers.get('Cache-Control')).toBe('no-store')
   })
 
   test('uses the established rate limit and stops before upstream work when denied', async () => {
