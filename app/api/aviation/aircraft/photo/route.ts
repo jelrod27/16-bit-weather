@@ -7,12 +7,15 @@ import { withApiRoute } from '@/lib/api/with-api-route'
 
 // https://www.planespotters.net/photo/api — keep the original links and
 // attribution together. Only the viewer's browser fetches the image itself.
+// Require the literal HTTPS origin and slash. A scheme without // can
+// resolve relative to the tracker in a browser even if new URL accepts it.
+const providerUrl = (origin: string) => z.url().refine(url => url.startsWith(origin + '/'));
 const thumbnail = z.object({
-  src: z.url({ protocol: /^https$/, hostname: /^t\.plnspttrs\.net$/ }),
+  src: providerUrl('https://t.plnspttrs.net'),
 });
 const photo = z.object({
   photographer: z.string().trim().min(1),
-  link: z.url({ protocol: /^https$/, hostname: /^www\.planespotters\.net$/ }),
+  link: providerUrl('https://www.planespotters.net'),
   thumbnail,
   thumbnail_large: thumbnail.optional().catch(undefined),
 });

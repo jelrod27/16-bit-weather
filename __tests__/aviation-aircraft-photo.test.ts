@@ -43,6 +43,20 @@ it('skips uncredited photos and unsafe links and keeps the valid standard thumbn
   }] });
 });
 
+it('rejects relative, credentialed and nonstandard origin URLs before sharing photos', async () => {
+  jest.spyOn(global, 'fetch').mockResolvedValueOnce(Response.json({ photos: [
+    { ...photo, link: 'https:www.planespotters.net/photo/1' },
+    { ...photo, link: 'https://guest@www.planespotters.net/photo/1' },
+    { ...photo, link: 'https://www.planespotters.net:8080/photo/1' },
+    ...[
+      'https:t.plnspttrs.net/photo.jpg',
+      'https://guest@t.plnspttrs.net/photo.jpg',
+      'https://t.plnspttrs.net:8080/photo.jpg',
+    ].map(src => ({ ...photo, thumbnail: { src } })),
+  ] }));
+  expect(await (await request()).json()).toEqual({ photos: [] });
+});
+
 it('only briefly caches an aircraft with no photo', async () => {
   jest.spyOn(global, 'fetch').mockResolvedValueOnce(Response.json({ photos: [] }));
   const res = await request();
