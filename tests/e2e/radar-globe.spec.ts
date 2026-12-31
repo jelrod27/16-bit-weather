@@ -242,6 +242,29 @@ test.describe('Globe radar prototype', () => {
     }
   })
 
+  test('does not buffer a healthy radar frame behind stalled geography', async ({ page }) => {
+    const release = Promise.withResolvers<void>()
+    await page.route('https://tiles.openfreemap.org/planet', route => route.fulfill({
+      json: { tiles: ['https://tiles.openfreemap.org/planet/test/{z}/{x}/{y}.pbf'] },
+    }))
+    await page.route('https://tiles.openfreemap.org/planet/test/**', async route => {
+      await release.promise
+      await route.abort()
+    })
+    try {
+      const tile = page.waitForRequest('https://tiles.openfreemap.org/planet/test/**')
+      await page.goto('/radar?overview=us&zoom=3')
+      await expect(page.getByRole('button', { name: 'Zoom in', exact: true })).toBeEnabled()
+      await tile
+      const radar = page.waitForResponse('**/api/radar/tile/v2/radar/1718837400/**')
+      await page.getByRole('slider', { name: 'Radar timeline' }).fill('5')
+      expect((await radar).ok()).toBe(true)
+      await expect(page.getByTestId('radar-frame-status')).not.toContainText(/Buffering|Loading/)
+      await expect(page.locator('.maplibregl-canvas')).toBeVisible()
+    } finally {
+      release.resolve()
+    }
+  })
   for (const failure of ['transient', 'persistent', 'widespread'] as const) {
     test(`handles ${failure} tile failures on the globe`, async ({ page }) => {
       await page.goto('/radar?lat=40.75&lon=-74&zoom=2')

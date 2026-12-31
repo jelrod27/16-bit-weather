@@ -106,13 +106,18 @@ function trackRasterFailures(map: GlobeMap, options: GlobeOptions): (id: string)
     publishHealth()
   }
 
-  map.on('sourcedata', ({ sourceId, coord, tile }) => {
+  map.on('sourcedata', ({ sourceId, coord, tile, isSourceLoaded }) => {
     // MapLibre reports HTTP 404 through sourcedata instead of error. A
     // missing weather tile must not clear the failure for its own retry.
     if (tile?.state === 'errored' && (sourceId === 'precip' || sourceId === 'coverage')) {
       reportTileFailure(sourceId, tile)
     } else if (coord) {
       forget(sourceId + ':' + coord.canonical.key)
+      // Optional geography can delay map-wide idle indefinitely. A completed
+      // precipitation source is enough for playback, except during a retry.
+      if (sourceId === 'precip' && tile?.state === 'loaded' && isSourceLoaded) {
+        options.onLoading(retryingRadar)
+      }
     }
   })
   // An errored tile still counts as idle in MapLibre. Let the player's
