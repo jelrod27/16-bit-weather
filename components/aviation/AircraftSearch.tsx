@@ -36,7 +36,7 @@ export default function AircraftSearch({
         onError?.(data.error ?? 'Search failed');
         return;
       }
-      const hit = data.aircraft?.[0];
+      const hit = data.aircraft?.find(aircraft => aircraft.callsign === q);
       if (!hit) {
         onError?.(`No live aircraft found for ${q}`);
         return;

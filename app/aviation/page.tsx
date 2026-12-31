@@ -145,6 +145,7 @@ function AviationPageInner() {
     setSelectionId(id => id + 1);
     setRoute({ origin: null, destination: null });
     if (!aircraft) {
+      setFlyTo(null);
       setTrail([]);
       return;
     }
@@ -194,11 +195,12 @@ function AviationPageInner() {
   useEffect(() => {
     if (!flightParam) return;
     let cancelled = false;
-    void fetch(`/api/aviation/aircraft/callsign?q=${encodeURIComponent(trackingCallsign(flightParam))}`)
+    const q = trackingCallsign(flightParam);
+    void fetch(`/api/aviation/aircraft/callsign?q=${encodeURIComponent(q)}`)
       .then((r) => r.json())
       .then((data: { aircraft?: Aircraft[] }) => {
         if (cancelled) return;
-        const hit = data.aircraft?.[0];
+        const hit = data.aircraft?.find(aircraft => aircraft.callsign === q);
         if (hit) selectAircraft(hit);
         else setSearchError(`No live aircraft found for ${flightParam}`);
       })
