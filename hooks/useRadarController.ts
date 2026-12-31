@@ -263,7 +263,7 @@ export function useRadarController({
     effectiveTimeZone,
     frames,
     metadataError: overlay.metadataError,
-    tileHealth: overlay.tileHealth,
+    tileHealth: globe?.renderer ? globe.tileHealth : overlay.tileHealth,
     isFrameLoading: globe?.renderer ? globe.loading : overlay.isFrameLoading ?? false,
     skippedFrame: url.skippedFrame,
     updatedLabel,

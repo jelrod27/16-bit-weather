@@ -3,7 +3,8 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { HAS_CARTO_KEY, OSM_TILE_URL } from '@/components/radar-v2/radar-constants'
 import { cartoVoyagerTileUrls } from '@/lib/maps/carto-basemap'
 import type { RadarCamera, RadarCenter } from './radar-camera'
-import type { ExpressionSpecification, GeoJSONSource, RasterTileSource } from 'maplibre-gl'
+import type { RadarTileHealth } from './radar-tile-recovery'
+import type { ErrorEvent, ExpressionSpecification, GeoJSONSource, RasterTileSource, Tile } from 'maplibre-gl'
 import type { RadarFeatureCollection, RadarStormReport } from './radar-overlay-client'
 import type { RadarShareLayerState } from './radar-url-state'
 
@@ -16,6 +17,7 @@ interface GlobeOptions {
   marker?: RadarCenter | null
   onMove: (camera: RadarCamera) => void
   onLoading: (loading: boolean) => void
+  onTileHealth: (health: RadarTileHealth) => void
   onInspect: (properties: Record<string, unknown> | null) => void
 }
 
@@ -35,6 +37,76 @@ function polygons(collection: RadarFeatureCollection | null): GeoJSON.FeatureCol
         || (geometry.type !== 'Polygon' && geometry.type !== 'MultiPolygon')) return []
       return [{ type: 'Feature', geometry: geometry as GeoJSON.Geometry, properties: properties ?? {} }]
     }),
+  }
+}
+
+function trackRasterFailures(map: GlobeMap, options: GlobeOptions): (id: string) => void {
+  // MapLibre also emits "error" for individual raster requests. Retry just
+  // that tile once, and only abandon a layer if multiple tiles stay down.
+  const failures = new Map<string, { source: string; timer?: number; unavailable: boolean }>()
+  let retryingRadar = false
+  function publishHealth() {
+    const radar = [...failures.values()].filter(item => item.source === 'precip')
+    retryingRadar = radar.some(item => !item.unavailable)
+    options.onTileHealth(retryingRadar ? 'retrying' : radar.length ? 'unavailable' : 'healthy')
+  }
+
+  function forget(key: string) {
+    const failure = failures.get(key)
+    if (!failure) return
+    window.clearTimeout(failure.timer)
+    failures.delete(key)
+    publishHealth()
+  }
+
+  map.on('error', event => {
+    // The generic error type omits the tile manager's extra event fields.
+    const { sourceId, tile } = event as ErrorEvent & { sourceId?: string; tile?: Tile }
+    if (!sourceId || !tile || !['base', 'precip', 'coverage'].includes(sourceId)) {
+      options.onError()
+      return
+    }
+    const coord = tile.tileID.canonical
+    const key = sourceId + ':' + coord.key
+    const failure = failures.get(key)
+    if (failure) {
+      if (failure.timer != null) return
+      failure.unavailable = true
+      if ([...failures.values()].filter(item => item.source === sourceId && item.unavailable).length >= 2) {
+        options.onError()
+        return
+      }
+    } else {
+      const timer = window.setTimeout(() => {
+        const current = failures.get(key)
+        if (!current) return
+        current.timer = undefined
+        map.refreshTiles(sourceId, [coord])
+      }, 1000)
+      failures.set(key, { source: sourceId, timer, unavailable: false })
+    }
+    publishHealth()
+  })
+  map.on('sourcedata', ({ sourceId, coord }) => {
+    if (coord) forget(sourceId + ':' + coord.canonical.key)
+  })
+  // An errored tile still counts as idle in MapLibre. Let the player's
+  // existing frame timeout bound the wait for recovery during playback.
+  map.on('idle', () => options.onLoading(retryingRadar))
+  map.on('moveend', () => {
+    for (const [key, { source }] of failures) {
+      const layer = map.getSource<RasterTileSource>(source)
+      if (!layer || !map.coveringTiles(layer).some(id => key === source + ':' + id.canonical.key)) forget(key)
+    }
+  })
+  map.on('remove', () => {
+    for (const failure of failures.values()) window.clearTimeout(failure.timer)
+    failures.clear()
+  })
+
+  // A retry belongs to one frame. Never refresh its replacement.
+  return function clearSource(id: string) {
+    for (const [key, failure] of failures) if (failure.source === id) forget(key)
   }
 }
 
@@ -63,14 +135,12 @@ export function createRadarGlobe(options: GlobeOptions): () => void {
     },
   })
 
+  const clearFailures = trackRasterFailures(map, options)
   map.on('webglcontextlost', onError)
-  // Restore the existing renderer and its tile recovery on any globe failure.
-  map.on('error', onError)
   map.on('moveend', () => {
     const { lng, lat } = map.getCenter().wrap()
     options.onMove({ longitude: lng, latitude: lat, zoom: map.getZoom() + 1 })
   })
-  map.on('idle', () => options.onLoading(false))
   map.on('click', ({ point }) => {
     const feature = map.queryRenderedFeatures(point).find(item => item.source !== 'marker')
     onInspect(feature?.properties ?? null)
@@ -78,6 +148,7 @@ export function createRadarGlobe(options: GlobeOptions): () => void {
 
   function updateRaster(id: string, url: string | null, size: number, opacity: number) {
     let source = map.getSource<RasterTileSource>(id)
+    if (!url || source?.tiles[0] !== url) clearFailures(id)
     // HRRR and RainViewer use different native tile sizes.
     if (source && source.tileSize !== size) {
       map.removeLayer(id)

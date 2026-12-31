@@ -72,6 +72,62 @@ test.describe('Globe radar prototype', () => {
     await expect(page.locator('.ol-viewport .radar-precip-layer')).toBeVisible()
   })
 
+  test('keeps the classic map within tile coverage after panning toward either pole', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/radar?lat=0&lon=-74&zoom=2')
+    await expect(page.getByRole('group', { name: 'Radar map view' }).getByRole('button', { name: 'Zoom in' })).toBeEnabled()
+    await page.getByRole('button', { name: 'Classic map' }).click()
+    const latitude = () => Number(new URL(page.url()).searchParams.get('center')?.split(',')[0])
+    for (const direction of [1, -1]) {
+      for (let drag = 0; drag < 3; drag++) {
+        await page.mouse.move(190, 400 - direction * 220)
+        await page.mouse.down()
+        await page.mouse.move(190, 400 + direction * 220, { steps: 16 })
+        await page.mouse.up()
+      }
+      // At zoom 2 the map is 1024px tall. The entire phone viewport
+      // must fit within the flat map, including the space under the controls.
+      await expect.poll(() => direction * latitude()).toBeGreaterThan(5)
+      await expect.poll(() => Math.abs(latitude())).toBeLessThan(60)
+    }
+  })
+
+  for (const failure of ['transient', 'persistent', 'widespread'] as const) {
+    test(`handles ${failure} tile failures on the globe`, async ({ page }) => {
+      await page.goto('/radar?lat=40.75&lon=-74&zoom=2')
+      const zoomIn = page.getByRole('group', { name: 'Radar map view' }).getByRole('button', { name: 'Zoom in' })
+      await expect(zoomIn).toBeEnabled()
+      const timeline = page.getByRole('slider', { name: 'Radar timeline' })
+      let firstTile = ''
+      let attempts = 0
+      await page.route('**/api/radar/tile/v2/radar/1718837400/**', route => {
+        const request = route.request()
+        if (request.resourceType() !== 'fetch') return route.fallback()
+        firstTile ||= request.url()
+        if (request.url() === firstTile) attempts++
+        if (failure === 'widespread' || (request.url() === firstTile && (failure === 'persistent' || attempts === 1))) {
+          return route.fulfill({ status: 502 })
+        }
+        return route.fallback()
+      })
+      await timeline.fill('5')
+      await expect.poll(() => attempts).toBe(2)
+      if (failure === 'widespread') {
+        await expect(page.getByRole('button', { name: 'Retry globe' })).toBeVisible()
+        await expect(page.locator('.ol-viewport .radar-precip-layer')).toBeVisible()
+        await expect(timeline).toHaveValue('5')
+        return
+      }
+      const status = page.getByTestId('radar-tile-status')
+      if (failure === 'persistent') await expect(status).toContainText('unavailable')
+      else await expect(status).toBeHidden()
+      await expect(zoomIn).toBeEnabled()
+      await timeline.fill('7')
+      await expect(status).toBeHidden()
+      await expect(zoomIn).toBeEnabled()
+    })
+  }
+
   test('falls back to a usable classic map without WebGL', async ({ page }) => {
     await page.addInitScript(() => {
       const getContext = HTMLCanvasElement.prototype.getContext

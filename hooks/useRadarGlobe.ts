@@ -5,6 +5,7 @@ import { GLOBE_ZOOM_LIMIT } from '@/components/radar-v2/radar-constants'
 import { buildRainViewerCoverageTileTemplate } from '@/lib/radar/rainviewer'
 import { radarInspectorFor } from './useRadarMapEngine'
 import { radarTileGrid } from './useRadarOverlayLoader'
+import type { RadarTileHealth } from '@/lib/radar/radar-tile-recovery'
 import type { RadarGlobe } from '@/lib/radar/radar-globe'
 import type { RadarCoordinates, UseRadarMapEngineResult } from './useRadarMapEngine'
 import type { UseRadarOverlayLoaderResult } from './useRadarOverlayLoader'
@@ -14,6 +15,7 @@ export interface RadarGlobeState {
   failed: boolean
   container: RefObject<HTMLDivElement | null>
   renderer: RadarGlobe | null
+  tileHealth: RadarTileHealth
   loading: boolean
   loadingRef: RefObject<boolean>
   world: () => void
@@ -29,6 +31,7 @@ export function useRadarGlobe(
 ): RadarGlobeState | undefined {
   const [mode, setMode] = useState<'auto' | 'classic' | 'failed'>('auto')
   const [renderer, setRenderer] = useState<RadarGlobe | null>(null)
+  const [tileHealth, setTileHealth] = useState<RadarTileHealth>('healthy')
   const [loading, setLoading] = useState(false)
   const loadingRef = useRef(false)
   const container = useRef<HTMLDivElement>(null)
@@ -37,6 +40,12 @@ export function useRadarGlobe(
   const move = useEffectEvent((camera: NonNullable<typeof map.camera>) => {
     if (active) map.moveCamera(camera)
   })
+  const restoreClassicView = useEffectEvent(map.restoreClassicView)
+  const hasCamera = !!map.camera
+  useEffect(() => {
+    if (hasCamera && !active) restoreClassicView()
+  }, [active, hasCamera])
+
   const { mapInstanceRef, setInspector } = map
   useEffect(() => {
     if (!active || !container.current) return
@@ -60,6 +69,7 @@ export function useRadarGlobe(
           window.clearTimeout(timeout)
           if (!disposed) setRenderer(globe)
         },
+        onTileHealth: health => { if (!disposed) setTileHealth(health) },
         onLoading: pending => {
           if (disposed) return
           loadingRef.current = pending
@@ -75,6 +85,7 @@ export function useRadarGlobe(
       window.clearTimeout(timeout)
       remove?.()
       loadingRef.current = false
+      setTileHealth('healthy')
       setLoading(false)
       setRenderer(null)
     }
@@ -106,7 +117,7 @@ export function useRadarGlobe(
 
   if (!enabled) return undefined
   return {
-    active, container, renderer: active ? renderer : null, loading, loadingRef,
+    active, container, renderer: active ? renderer : null, tileHealth, loading, loadingRef,
     failed: mode === 'failed',
     classic: () => setMode('classic'),
     world() {

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { ParsedRadarUrlState } from '@/lib/radar'
 import { RADAR_VIEW_MAX_ZOOM, localRadarZoom, type RadarCamera } from '@/lib/radar/radar-camera'
 import { DEFAULT_RADAR_ZOOM } from '@/lib/radar'
-import { CARTO_VOYAGER_URL } from '@/components/radar-v2/radar-constants'
+import { CARTO_VOYAGER_URL, GLOBE_ZOOM_LIMIT } from '@/components/radar-v2/radar-constants'
 import { placeLabel } from '@/components/radar-v2/geography-styles'
 import { selectedLocationStyle } from '@/components/radar-v2/radar-styles'
 
@@ -57,6 +57,7 @@ export interface UseRadarMapEngineResult {
   mapRef: RefObject<HTMLDivElement | null>
   camera: RadarCamera | null
   moveCamera: (camera: RadarCamera) => void
+  restoreClassicView: () => void
   showRadarArea: (area: 'local' | 'regional' | 'national') => void
   mapInstanceRef: RefObject<Map | null>
   radarLayerRef: RefObject<TileLayer<XYZ> | null>
@@ -216,8 +217,7 @@ export function useRadarMapEngine({
         center: fromLonLat(restored ? [restored.longitude, restored.latitude] : [initialLon, initialLat]),
         zoom,
         minZoom: 1,
-        // Keep a globe camera near the poles from being clamped to the flat viewport.
-        multiWorld: globeEnabled,
+        multiWorld: globeEnabled && zoom < GLOBE_ZOOM_LIMIT,
         maxZoom: RADAR_VIEW_MAX_ZOOM,
       }),
     })
@@ -296,6 +296,26 @@ export function useRadarMapEngine({
       locationFeatureRef.current = null
     }
   }, [isFullPage, national])
+
+  // Only the hidden view tracking the globe can move beyond the projected
+  // world. OpenLayers sets its viewport constraints when constructing a View.
+  function setGlobeTracking(tracking: boolean): void {
+    const map = mapInstanceRef.current
+    if (!map) return
+    const view = map.getView()
+    if (view.get('multiWorld') === tracking) return
+    const next = new View({
+      center: view.getCenter(),
+      zoom: view.getZoom(),
+      padding: view.padding,
+      rotation: view.getRotation(),
+      minZoom: 1,
+      maxZoom: RADAR_VIEW_MAX_ZOOM,
+      multiWorld: tracking,
+    })
+    map.setView(next)
+    next.on('change:resolution', () => { refitWarning.current = null })
+  }
 
   function showRadarArea(area: 'local' | 'regional' | 'national'): void {
     const map = mapInstanceRef.current
@@ -389,7 +409,9 @@ export function useRadarMapEngine({
     mapInstanceRef,
     camera,
     showRadarArea,
+    restoreClassicView: () => setGlobeTracking(false),
     moveCamera({ latitude, longitude, zoom }) {
+      setGlobeTracking(zoom < GLOBE_ZOOM_LIMIT)
       const view = mapInstanceRef.current?.getView()
       if (!view) return
       refitWarning.current = null
