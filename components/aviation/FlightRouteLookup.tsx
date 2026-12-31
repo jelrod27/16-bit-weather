@@ -17,6 +17,7 @@ import { LoadingSpinner } from '@/components/ui/loading-state';
 import { cn } from '@/lib/utils';
 import { formatTimeAgo } from '@/lib/format-time-ago';
 import { themeTokens } from '@/lib/theme-tokens';
+import type { FlightLookupResult } from '@/lib/services/flight-lookup-service';
 import { resolveRouteAirport } from '@/lib/aviation/route-airport';
 import { fetchWithTimeout } from '@/lib/fetch-with-timeout';
 
@@ -31,32 +32,32 @@ const FlightNumberInput = dynamic(() => import('./FlightNumberInput'), {
   ssr: false
 });
 
-export interface FlightData {
-  flightNumber: string;
-  airline: {
-    name: string;
-    iata: string;
-    icao: string;
-  };
-  departure: {
-    icao: string;
-    iata: string;
-    name: string;
-    city: string;
-    lat: number;
-    lon: number;
-  };
-  arrival: {
-    icao: string;
-    iata: string;
-    name: string;
-    city: string;
-    lat: number;
-    lon: number;
-  };
-  status: string;
-  /** Set when route data is synthesized rather than from a live provider. */
-  mock?: boolean;
+export type FlightData = FlightLookupResult;
+type RouteAirports = Pick<FlightData, 'departure' | 'arrival'>;
+
+const utc = new Intl.DateTimeFormat('en-US', {
+  month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'UTC',
+});
+
+function FlightTimes({ flight }: { flight: FlightData }) {
+  const departure = flight.departed ?? flight.estimatedDeparture;
+  return (
+    <div className="mt-3 space-y-1 font-mono text-xs">
+      <div className="flex flex-wrap gap-x-4 gap-y-1">
+        <strong>{flight.status === 'active' ? 'Current filing' : flight.status === 'due' ? 'Departure unconfirmed' : 'Upcoming filing'}</strong>
+        {departure && (
+          <span>{flight.departed ? 'Departed' : 'Est. departure'} <time dateTime={departure}>{utc.format(new Date(departure))} UTC</time></span>
+        )}
+        {flight.estimatedArrival && (
+          <span>Est. arrival <time dateTime={flight.estimatedArrival}>{utc.format(new Date(flight.estimatedArrival))} UTC</time></span>
+        )}
+      </div>
+      <p className="text-muted-foreground">
+        <a className="underline" href="https://freeflightmap.com/api" target="_blank" rel="noopener noreferrer">FreeFlightMap</a>
+        {flight.fetchedAt && <> · Checked {utc.format(new Date(flight.fetchedAt))} UTC</>} · Plans may change.
+      </p>
+    </div>
+  );
 }
 
 interface RoutePIREP {
@@ -139,6 +140,7 @@ export default function FlightRouteLookup({ initialFlight, onRouteSearch }: Flig
 
   const [departureCode, setDepartureCode] = useState('');
   const [arrivalCode, setArrivalCode] = useState('');
+  const [routeAirports, setRouteAirports] = useState<RouteAirports | null>(initialFlight ?? null);
   const [flightData, setFlightData] = useState<FlightData | null>(initialFlight || null);
 
   const [isSearching, setIsSearching] = useState(false);
@@ -156,16 +158,15 @@ export default function FlightRouteLookup({ initialFlight, onRouteSearch }: Flig
     setMounted(true);
   }, []);
 
-  // Note: flight parameter is required to avoid circular dependency with flightData state
-  const handleRouteSearch = useCallback(async (depCode: string, arrCode: string, flight?: FlightData | null) => {
+  const handleRouteSearch = useCallback(async (depCode: string, arrCode: string, airports?: RouteAirports | null) => {
     requestRef.current?.abort();
     const controller = new AbortController();
     requestRef.current = controller;
     setRoutePireps([]);
     setHasSearched(false);
     setIsSearching(false);
-    const departure = resolveRouteAirport(depCode, flight?.departure);
-    const arrival = resolveRouteAirport(arrCode, flight?.arrival);
+    const departure = resolveRouteAirport(depCode, airports?.departure);
+    const arrival = resolveRouteAirport(arrCode, airports?.arrival);
     if (!departure || !arrival) {
       setSearchError('Airport not found in the supported US hub list. Try SFO or KSFO, or use flight lookup for other airports.');
       return;
@@ -226,6 +227,7 @@ export default function FlightRouteLookup({ initialFlight, onRouteSearch }: Flig
 
   useEffect(() => {
     if (initialFlight) {
+      setRouteAirports({ departure: initialFlight.departure, arrival: initialFlight.arrival });
       setFlightData(initialFlight);
       setDepartureCode(initialFlight.departure.icao);
       setArrivalCode(initialFlight.arrival.icao);
@@ -235,6 +237,7 @@ export default function FlightRouteLookup({ initialFlight, onRouteSearch }: Flig
 
   const handleFlightFound = useCallback((data: FlightData) => {
     if (routeRevision !== routeRevisionRef.current) return;
+    setRouteAirports({ departure: data.departure, arrival: data.arrival });
     setFlightData(data);
     setDepartureCode(data.departure.icao);
     setArrivalCode(data.arrival.icao);
@@ -246,8 +249,7 @@ export default function FlightRouteLookup({ initialFlight, onRouteSearch }: Flig
     setRouteRevision(routeRevisionRef.current);
   };
 
-  const clearResults = () => {
-    invalidateFlightLookup();
+  const resetReports = () => {
     requestRef.current?.abort();
     setIsSearching(false);
     setHasSearched(false);
@@ -255,16 +257,22 @@ export default function FlightRouteLookup({ initialFlight, onRouteSearch }: Flig
     setSearchError(null);
   };
 
+  const clearResults = () => {
+    invalidateFlightLookup();
+    resetReports();
+    setFlightData(null);
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     invalidateFlightLookup();
-    // Pass current flightData state since handleRouteSearch doesn't have it in closure
-    handleRouteSearch(departureCode, arrivalCode, flightData);
+    // resolveRouteAirport uses the stored coordinates only for matching codes.
+    handleRouteSearch(departureCode, arrivalCode, routeAirports);
   };
 
   const handleClear = () => {
     clearResults();
-    setFlightData(null);
+    setRouteAirports(null);
     setDepartureCode('');
     setArrivalCode('');
   };
@@ -286,7 +294,15 @@ export default function FlightRouteLookup({ initialFlight, onRouteSearch }: Flig
         <FlightNumberInput
           routeRevision={routeRevision}
           onFlightFound={handleFlightFound}
-          onError={(error) => setSearchError(error)}
+          onSearchStart={() => {
+            resetReports();
+            if (flightData) {
+              setRouteAirports(null);
+              setFlightData(null);
+              setDepartureCode('');
+              setArrivalCode('');
+            }
+          }}
         />
       </div>
 
@@ -312,7 +328,7 @@ export default function FlightRouteLookup({ initialFlight, onRouteSearch }: Flig
                     backgroundColor: 'var(--severity-moderate-bg)',
                     border: '1px solid var(--severity-moderate)',
                   }}
-                  title="Route data is synthesized for demonstration. Live provider integration is coming soon."
+                  title="Route data is synthesized for demonstration."
                   aria-label="Demo data: route is synthesized, not from a live provider"
                 >
                   Demo data
@@ -338,7 +354,7 @@ export default function FlightRouteLookup({ initialFlight, onRouteSearch }: Flig
                 style={{ color: 'var(--severity-light)' }}
                 aria-hidden="true"
               />
-              <span className={themeClasses.text}>{flightData.departure.iata}</span>
+              <span className={themeClasses.text}>{flightData.departure.iata || flightData.departure.icao}</span>
               <span className={cn('text-xs opacity-60', themeClasses.text)}>{flightData.departure.city}</span>
             </div>
             <ArrowRight className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
@@ -348,10 +364,11 @@ export default function FlightRouteLookup({ initialFlight, onRouteSearch }: Flig
                 style={{ color: 'var(--severity-extreme)' }}
                 aria-hidden="true"
               />
-              <span className={themeClasses.text}>{flightData.arrival.iata}</span>
+              <span className={themeClasses.text}>{flightData.arrival.iata || flightData.arrival.icao}</span>
               <span className={cn('text-xs opacity-60', themeClasses.text)}>{flightData.arrival.city}</span>
             </div>
           </div>
+          {flightData.source === 'freeflightmap' && <FlightTimes flight={flightData} />}
         </div>
       )}
 
@@ -471,7 +488,7 @@ export default function FlightRouteLookup({ initialFlight, onRouteSearch }: Flig
               </span>
             </div>
             <button
-              onClick={() => handleRouteSearch(departureCode, arrivalCode, flightData)}
+              onClick={() => handleRouteSearch(departureCode, arrivalCode, routeAirports)}
               disabled={isSearching}
               className={cn(
                 'p-1.5 border-2 rounded hover:bg-muted transition-colors',

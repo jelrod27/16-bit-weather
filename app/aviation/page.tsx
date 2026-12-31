@@ -17,6 +17,7 @@ import AircraftSelectionPanel from '@/components/aviation/AircraftSelectionPanel
 import type { RouteInfo } from '@/components/aviation/AircraftSelectionPanel';
 import AviationSeoContent from '@/components/aviation/aviation-seo-content';
 import FlightWeatherBrief from '@/components/aviation/FlightWeatherBrief';
+import { currentAdvisories, type WeatherAreas } from '@/lib/aviation/weather-areas';
 import type { Aircraft } from '@/lib/aviation/aircraft-types';
 import type { RouteMapEndpoints } from '@/components/aviation/LiveAircraftMap';
 
@@ -40,11 +41,17 @@ function AviationPageInner() {
   const searchParams = useSearchParams();
   const flightParam = searchParams.get('flight')?.trim().toUpperCase() ?? '';
 
+  const [weather, setWeather] = useState<WeatherAreas | null>(null);
   const [alerts, setAlerts] = useState<AviationAlert[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [alertsFetchedAt, setAlertsFetchedAt] = useState<number | null>(null);
 
+  const [now, setNow] = useState(0);
+  const current = useMemo(() => currentAdvisories(alerts, weather, alertsFetchedAt, now),
+    [alerts, weather, alertsFetchedAt, now]);
+
+  const [selectionId, setSelectionId] = useState(0);
   const [selected, setSelected] = useState<Aircraft | null>(null);
   const [trail, setTrail] = useState<TrailPoint[]>([]);
   const [flyTo, setFlyTo] = useState<{
@@ -90,31 +97,49 @@ function AviationPageInner() {
   }, [route]);
 
   useEffect(() => {
+    const controller = new AbortController();
     const fetchAlerts = async () => {
       try {
         setIsLoading(true);
-        const response = await fetch('/api/aviation/alerts');
+        const response = await fetch('/api/aviation/alerts?map=1', { signal: controller.signal });
         if (!response.ok) throw new Error('Failed to fetch aviation alerts');
         const data = await response.json();
-        setAlerts(data.alerts || []);
-        setAlertsFetchedAt(Date.now());
+        if (controller.signal.aborted) return;
+        if (!Array.isArray(data.alerts)) throw new Error('Invalid advisory snapshot');
+        setNow(Date.now());
+        setAlerts(data.alerts);
+        setWeather(data.weather ?? null);
+        const timestamp = Date.parse(data.timestamp);
+        setAlertsFetchedAt(Number.isFinite(timestamp) ? timestamp : null);
         setError(null);
       } catch (err) {
+        if (controller.signal.aborted) return;
         console.error('[AviationPage] Error fetching aviation alerts:', err);
         setError('Unable to load aviation alerts. Please try again later.');
         setAlerts([]);
+        setWeather(null);
+        setAlertsFetchedAt(null);
       } finally {
-        setIsLoading(false);
+        if (!controller.signal.aborted) setIsLoading(false);
       }
     };
 
+    const tick = () => setNow(Date.now());
+    const timer = window.setInterval(tick, 30_000);
+    document.addEventListener('visibilitychange', tick);
     void fetchAlerts();
     const interval = setInterval(fetchAlerts, 5 * 60 * 1000);
-    return () => clearInterval(interval);
+    return () => {
+      controller.abort();
+      clearInterval(interval);
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', tick);
+    };
   }, []);
 
   const selectAircraft = useCallback((aircraft: Aircraft | null) => {
     setSelected(aircraft);
+    setSelectionId(id => id + 1);
     setRoute({ origin: null, destination: null });
     if (!aircraft) {
       setTrail([]);
@@ -131,6 +156,9 @@ function AviationPageInner() {
   }, []);
 
   const updateSelectedAircraft = useCallback((aircraft: Aircraft) => {
+    if (selected?.icao24 === aircraft.icao24 && selected.callsign !== aircraft.callsign) {
+      setRoute({ origin: null, destination: null });
+    }
     setSelected((prev) => {
       if (!prev || prev.icao24 !== aircraft.icao24) return prev;
       // Avoid parent re-renders (and map effect churn) when position is unchanged.
@@ -153,7 +181,7 @@ function AviationPageInner() {
       }
       return [...prev.slice(-200), { lat: aircraft.lat, lon: aircraft.lon, at: Date.now() }];
     });
-  }, []);
+  }, [selected?.icao24, selected?.callsign]);
 
   useEffect(() => {
     if (!flightParam) return;
@@ -230,11 +258,16 @@ function AviationPageInner() {
         if (weatherOnly) { setTrafficStatus(INITIAL_AIRCRAFT_STATUS); setWeatherOnly(false); }
         else showWeatherOnly();
       }}>{weatherOnly ? 'Show live aircraft traffic' : 'Use weather-only view'}</button>
-      <div className={cn(!weatherOnly && 'grid gap-4 lg:grid-cols-[1fr_320px]')}>
+      <div className={cn(!weatherOnly && 'grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]')}>
         {!weatherOnly && <LiveAircraftMap
           selectedIcao24={selected?.icao24 ?? null}
           highlightAircraft={selected}
           flyTo={flyTo}
+          weather={current.weather}
+          coverage={current.coverage}
+          weatherLoading={isLoading}
+          weatherFetchedAt={alertsFetchedAt}
+          filed={route.filed}
           routeEndpoints={routeEndpoints}
           trail={trail.map(({ lat, lon }) => ({ lat, lon }))}
           onSelectAircraft={selectAircraft}
@@ -245,6 +278,7 @@ function AviationPageInner() {
         <div className="space-y-4">
           {selected ? (
             <AircraftSelectionPanel
+              key={`${selectionId}-${selected.callsign}`}
               aircraft={selected}
               trail={trail}
               onClose={() => selectAircraft(null)}
@@ -252,8 +286,7 @@ function AviationPageInner() {
             />
           ) : !weatherOnly && (
             <div className="rounded-lg border border-dashed border-border p-4 font-mono text-xs text-muted-foreground">
-              Click an aircraft on the map or search a callsign to inspect identity, route, and
-              weather.
+              Select an aircraft or search a callsign to see its weather brief and look up the filed route.
             </div>
           )}
           <FlightWeatherBrief origin={route.origin} destination={route.destination} />
@@ -296,7 +329,8 @@ function AviationPageInner() {
               }
             >
               <FlightConditionsTerminal
-                alerts={alerts}
+                alerts={current.alerts}
+                coverage={current.coverage}
                 isLoading={isLoading}
                 alertsFetchedAt={alertsFetchedAt}
               />
@@ -321,7 +355,7 @@ export default function AviationPage() {
             <h1>Live flight tracker</h1>
           </SectionTitle>
           <p className={cn('max-w-3xl font-mono text-base sm:text-lg', themeClasses.text)}>
-            ADS-B live sky map, callsign search, and NOAA weather briefs for the selected route.
+            Explore live ADS-B traffic, filed routes and NOAA weather advisories.
             Educational only — not for operational flight planning or dispatch.
           </p>
           <ShareButtons

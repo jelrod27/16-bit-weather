@@ -57,10 +57,9 @@ export default function AlertTicker({ alerts, isLoading = false }: AlertTickerPr
     }
   };
 
+  const currentAlert = alerts[currentIndex];
   useEffect(() => {
-    if (alerts.length === 0 || isLoading) return;
-
-    const currentAlert = alerts[currentIndex];
+    if (!currentAlert || isLoading) return;
     const intensity = currentAlert.severity === 'unknown' ? ' (INTENSITY UNKNOWN)' : '';
     const fullText = `[${currentAlert.type}] ${currentAlert.hazard.toUpperCase()}${intensity} - ${currentAlert.region} - VALID ${currentAlert.validFrom} TO ${currentAlert.validTo}`;
 
@@ -89,7 +88,7 @@ export default function AlertTicker({ alerts, isLoading = false }: AlertTickerPr
         advanceTimeoutRef.current = null;
       }
     };
-  }, [currentIndex, alerts, isLoading]);
+  }, [currentIndex, currentAlert, alerts.length, isLoading]);
 
   if (isLoading) {
     return (
@@ -141,7 +140,6 @@ export default function AlertTicker({ alerts, isLoading = false }: AlertTickerPr
     );
   }
 
-  const currentAlert = alerts[currentIndex];
   const severityStyles = severityStyle(currentAlert.severity);
 
   return (

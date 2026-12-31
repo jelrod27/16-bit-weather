@@ -64,12 +64,19 @@ export function normalizeAircraft(
 export function normalizeAircraftList(
   rawList: unknown,
   source: AircraftSource,
+  requestedCallsign?: string,
 ): Aircraft[] {
   if (!Array.isArray(rawList)) return [];
   const out: Aircraft[] = [];
   for (const item of rawList) {
     if (!item || typeof item !== 'object') continue;
     const aircraft = normalizeAircraft(item as AircraftRaw, source);
+    // Filing authorization must see every matching registration. If an exact
+    // match has no usable position or hex, withhold this callsign result.
+    // Returning an empty result also prevents retrying via another provider.
+    if (!aircraft && requestedCallsign && asTrimmedString(item.flight)?.toUpperCase() === requestedCallsign) {
+      return [];
+    }
     if (aircraft) out.push(aircraft);
   }
   return out;
