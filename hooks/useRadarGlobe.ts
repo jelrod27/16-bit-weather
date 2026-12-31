@@ -13,6 +13,7 @@ import type { UseRadarOverlayLoaderResult } from './useRadarOverlayLoader'
 export interface RadarGlobeState {
   active: boolean
   failed: boolean
+  vectorMap: boolean
   container: RefObject<HTMLDivElement | null>
   renderer: RadarGlobe | null
   tileHealth: RadarTileHealth
@@ -28,6 +29,7 @@ export function useRadarGlobe(
   map: UseRadarMapEngineResult,
   overlay: UseRadarOverlayLoaderResult,
   marker?: RadarCoordinates | null,
+  vectorTiles?: string,
 ): RadarGlobeState | undefined {
   const [mode, setMode] = useState<'auto' | 'classic' | 'failed'>('auto')
   const [renderer, setRenderer] = useState<RadarGlobe | null>(null)
@@ -102,6 +104,10 @@ export function useRadarGlobe(
   const { activeLayers, alertsGeoJson, spcGeoJson, stormReports, metadata, opacity, tilePreferences } = overlay
   const path = overlay.frames[overlay.frameIndex]?.tilePath
   useEffect(() => {
+    if (renderer && active) renderer.updateGeography(vectorTiles, tilePreferences.states !== false)
+  }, [renderer, active, vectorTiles, tilePreferences.states])
+
+  useEffect(() => {
     if (!renderer || !active) return
     const grid = metadata && path ? radarTileGrid(path, metadata, tilePreferences) : null
     const size = metadata?.rainviewer.tileSize ?? 512
@@ -116,7 +122,7 @@ export function useRadarGlobe(
 
   if (!enabled) return undefined
   return {
-    active, container, renderer: active ? renderer : null, tileHealth, loading, loadingRef,
+    active, container, renderer: active ? renderer : null, tileHealth, loading, loadingRef, vectorMap: !!vectorTiles,
     failed: mode === 'failed',
     classic: () => setMode('classic'),
     world() {

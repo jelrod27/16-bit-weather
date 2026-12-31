@@ -35,7 +35,8 @@ export function useRadarGeography(
   preferences: RadarTilePreferences,
   place?: { latitude: number; longitude: number } | null,
   locationName?: string,
-): { fallback: boolean; countyError: boolean; backgroundError?: boolean } {
+): { fallback: boolean; countyError: boolean; backgroundError?: boolean; vectorTiles?: string } {
+  const [vectorTiles, setVectorTiles] = useState<string>()
   const [fallback, setFallback] = useState(false)
   const [countyError, setCountyError] = useState(false)
   const detailed = fullPage && process.env.NEXT_PUBLIC_RADAR_VECTOR_MAP !== '0' && preferences.detail !== false
@@ -145,6 +146,7 @@ export function useRadarGeography(
       if (!result.ok) throw new Error('Map index unavailable')
       const template = planetTemplate(await result.json())
       if (controller.signal.aborted) return
+      setVectorTiles(template)
       source.setUrl(template)
       map?.addLayer(terrain)
       map?.addLayer(states)
@@ -163,6 +165,7 @@ export function useRadarGeography(
       map.removeLayer(states)
       states.dispose()
       terrainLayer.current = labelLayer.current = stateLayer.current = null
+      setVectorTiles(undefined)
       setReady(false)
       labels.dispose()
       terrain.dispose()
@@ -211,5 +214,5 @@ export function useRadarGeography(
     }
   }, [base, ready, mapRef])
 
-  return { fallback, countyError, backgroundError }
+  return { fallback, countyError, backgroundError, vectorTiles: detailed && !fallback ? vectorTiles : undefined }
 }

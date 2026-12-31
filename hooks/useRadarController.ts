@@ -214,7 +214,7 @@ export function useRadarController({
     && !selectedWarning && !satellite.enabled && !lightning.enabled && !flashes.enabled
     && !measure.picking && !measure.distance && !measure.spacing
     && (!overlay.tilePreferences.basemap || overlay.tilePreferences.basemap === 'light')
-  const globe = useRadarGlobe(canShowGlobe, map, overlay, markerLocation)
+  const globe = useRadarGlobe(canShowGlobe, map, overlay, markerLocation, geography.vectorTiles)
   const url = useRadarUrlState({
     isFullPage,
     metadata: overlay.metadata,

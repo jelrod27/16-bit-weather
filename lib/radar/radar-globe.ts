@@ -1,8 +1,9 @@
 import { Map as GlobeMap, setWorkerUrl } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { HAS_CARTO_KEY, OSM_TILE_URL } from '@/components/radar-v2/radar-constants'
+import { FULL_GLOBE_ZOOM, GLOBE_ZOOM_LIMIT, HAS_CARTO_KEY, OSM_TILE_URL } from '@/components/radar-v2/radar-constants'
 import { cartoVoyagerTileUrls } from '@/lib/maps/carto-basemap'
 import { HRRR_BOUNDS } from './hrrr/coverage'
+import { createGlobeGeography, FIRST_REFERENCE_LAYER } from './globe-geography'
 import type { RadarCamera, RadarCenter } from './radar-camera'
 import type { RadarTileHealth } from './radar-tile-recovery'
 import type { ErrorEvent, ExpressionSpecification, GeoJSONSource, RasterTileSource, Tile } from 'maplibre-gl'
@@ -29,6 +30,7 @@ export interface RadarGrid {
 }
 
 export interface RadarGlobe {
+  updateGeography: (template: string | undefined, states: boolean) => void
   updateTiles: (radar: RadarGrid | null, coverage: string | null, coverageSize: number, opacity: number) => void
   updateOverlays: (layers: RadarShareLayerState, alerts: RadarFeatureCollection | null,
     outlook: RadarFeatureCollection | null, reports: RadarStormReport[]) => void
@@ -146,8 +148,14 @@ export function createRadarGlobe(options: GlobeOptions): () => void {
     attributionControl: false,
     style: {
       version: 8,
-      projection: { type: ['interpolate', ['linear'], ['zoom'], 1.75, 'vertical-perspective', 3, 'mercator'] },
-      sky: { 'sky-color': '#030b1b', 'horizon-color': '#77baff', 'atmosphere-blend': 0.85 },
+      projection: {
+        type: ['interpolate', ['linear'], ['zoom'],
+          FULL_GLOBE_ZOOM - 1, 'vertical-perspective',
+          GLOBE_ZOOM_LIMIT - 1, 'mercator',
+        ],
+      },
+      glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+      sky: { 'sky-color': '#030712', 'horizon-color': '#a9d3ff', 'atmosphere-blend': 0.85 },
       sources: { base: { type: 'raster', tiles: HAS_CARTO_KEY ? cartoVoyagerTileUrls() : [OSM_TILE_URL], tileSize: 256 } },
       layers: [{ id: 'basemap', type: 'raster', source: 'base' }],
     },
@@ -160,7 +168,7 @@ export function createRadarGlobe(options: GlobeOptions): () => void {
     options.onMove({ longitude: lng, latitude: lat, zoom: map.getZoom() + 1 })
   })
   map.on('click', ({ point }) => {
-    const feature = map.queryRenderedFeatures(point).find(item => item.source !== 'marker')
+    const feature = map.queryRenderedFeatures(point).find(item => ['alerts', 'outlook', 'reports'].includes(item.source))
     onInspect(feature?.properties ?? null)
   })
 
@@ -184,10 +192,11 @@ export function createRadarGlobe(options: GlobeOptions): () => void {
         type: 'raster', tiles: [url], tileSize: size, maxzoom: 7,
         ...(forecast && { bounds: [...HRRR_BOUNDS] }),
       })
+      const before = map.getLayer(FIRST_REFERENCE_LAYER) ? FIRST_REFERENCE_LAYER : 'reports'
       map.addLayer({
         id, source: id, type: 'raster',
         paint: { 'raster-opacity': opacity, 'raster-fade-duration': 0 },
-      }, id === 'coverage' && map.getLayer('precip') ? 'precip' : 'reports')
+      }, id === 'coverage' && map.getLayer('precip') ? 'precip' : before)
     } else {
       if (source.tiles?.[0] !== url) source.setTiles([url])
       map.setPaintProperty(id, 'raster-opacity', opacity)
@@ -200,6 +209,7 @@ export function createRadarGlobe(options: GlobeOptions): () => void {
   }
 
   const globe: RadarGlobe = {
+    updateGeography: createGlobeGeography(map),
     updateTiles(radar, coverage, coverageSize, opacity) {
       updateRaster('coverage', coverage, coverageSize, 0.45)
       updateRaster('precip', radar?.radarTemplate ?? null, radar?.tileSize ?? coverageSize, opacity, radar?.isIemFrame)
@@ -252,7 +262,7 @@ export function createRadarGlobe(options: GlobeOptions): () => void {
       })
       map.addLayer({
         id: 'marker', source: 'marker', type: 'circle',
-        paint: { 'circle-radius': 5, 'circle-color': '#2563eb', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 },
+        paint: { 'circle-radius': 7, 'circle-color': '#747781', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 },
       })
     }
     options.onReady(globe)

@@ -40,6 +40,7 @@ export function RadarNowcastStrip({ nowcast }: RadarNowcastStripProps): React.JS
   return (
     <div
       data-testid="radar-nowcast-strip"
+      data-radar-nowcast
       className="pointer-events-auto border-t border-[var(--border-subtle)] bg-[var(--bg-elev)]/95 px-3 py-1.5 text-[var(--text)] backdrop-blur-sm"
     >
       <div className="mx-auto flex w-full max-w-4xl items-center justify-between gap-3">
