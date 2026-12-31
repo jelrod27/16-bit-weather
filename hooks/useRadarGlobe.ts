@@ -107,8 +107,7 @@ export function useRadarGlobe(
     const size = metadata?.rainviewer.tileSize ?? 512
     const coverage = metadata && tilePreferences.coverage
       ? buildRainViewerCoverageTileTemplate(metadata.rainviewer.host, { size }) : null
-    renderer.updateTiles(activeLayers.precipitation && grid ? grid.radarTemplate : null,
-      coverage, grid?.tileSize ?? size, size, opacity)
+    renderer.updateTiles(activeLayers.precipitation ? grid : null, coverage, size, opacity)
   }, [renderer, active, activeLayers.precipitation, path, metadata, opacity, tilePreferences])
 
   useEffect(() => {

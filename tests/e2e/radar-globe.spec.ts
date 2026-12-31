@@ -1,3 +1,4 @@
+import { hrrrTileIntersectsCoverage } from '../../lib/radar/hrrr/coverage'
 import { test, expect } from './fixtures'
 import { setupStableApp, stubRadarApis } from '../fixtures/utils'
 
@@ -58,6 +59,38 @@ test.describe('Globe radar prototype', () => {
     await page.getByRole('button', { name: 'Return to selected location' }).click()
     await expect(canvas).toHaveCount(0)
     await expect.poll(() => Number(new URL(page.url()).searchParams.get('zoom'))).toBeGreaterThan(4)
+  })
+
+  test('limits forecast requests to overlapping tiles on both maps and restores global observations', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.clock.setFixedTime((1718841600 + 60) * 1000)
+    const forecasts: string[] = []
+    const outside: string[] = []
+    let globalObservation = false
+    page.on('request', request => {
+      const path = new URL(request.url()).pathname
+      const forecast = path.match(/\/tile\/iem\/[^/]+\/(\d+)\/(\d+)\/(\d+)\.png$/)
+      if (forecast) {
+        forecasts.push(request.resourceType())
+        if (!hrrrTileIntersectsCoverage(+forecast[1], +forecast[2], +forecast[3])) outside.push(path)
+      }
+      const observed = path.match(/\/radar\/1718838600\/\d+\/(\d+)\/(\d+)\/(\d+)\//)
+      if (observed && !hrrrTileIntersectsCoverage(+observed[1], +observed[2], +observed[3])) globalObservation = true
+    })
+    await page.goto('/radar?lat=40.75&lon=-74&zoom=3&frame=5')
+    const controls = page.getByRole('group', { name: 'Radar map view' })
+    await expect(controls.getByRole('button', { name: 'Zoom in' })).toBeEnabled({ timeout: 20000 })
+    const timeline = page.getByRole('slider', { name: 'Radar timeline' })
+    await timeline.fill('13')
+    await expect.poll(() => forecasts).toContain('fetch')
+    await timeline.fill('7')
+    await expect.poll(() => globalObservation).toBe(true)
+    await page.getByRole('button', { name: 'Classic map' }).click()
+    forecasts.length = 0
+    await timeline.fill('14')
+    await expect.poll(() => forecasts).toContain('image')
+    await expect(page.locator('.ol-viewport .radar-precip-layer')).toBeVisible()
+    expect(outside).toEqual([])
   })
 
   test('resets the US overview without selecting the manifest placeholder on mobile', async ({ page }) => {

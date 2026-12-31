@@ -3,6 +3,8 @@ import { NextResponse } from 'next/server'
 import * as Sentry from '@sentry/nextjs'
 import { createTtlCache } from '@/lib/cache/ttl-cache'
 import { logRouteError } from '@/lib/error-utils'
+import { IEM_HRRR_MAX_NATIVE_ZOOM } from '@/lib/radar/hrrr'
+import { hrrrTileIntersectsCoverage } from '@/lib/radar/hrrr/coverage'
 import { TILE_FETCH_TIMEOUT_MS, withHrrrTransportRetry } from '@/lib/radar/hrrr/transport'
 import { withApiRoute } from '@/lib/api/with-api-route'
 
@@ -20,16 +22,25 @@ const RAINVIEWER_TILE_PATH =
 
 /** Allowed Iowa Environmental Mesonet NOAA HRRR future reflectivity tile paths. */
 const IEM_HRRR_TILE_PATH =
-  /^iem\/hrrr::REF[DP]-F\d{4}-(?:\d{12}|0)\/\d{1,2}\/\d+\/\d+\.png$/
+  /^iem\/hrrr::REF[DP]-F\d{4}-(?:\d{12}|0)\/(\d{1,2})\/(\d+)\/(\d+)\.png$/
 
-function resolveUpstreamTileUrl(joined: string): string | null {
+// Older map clients still request the full world. Give image decoders a
+// transparent pixel only for valid coordinates wholly outside the forecast.
+const OUTSIDE_COVERAGE_PNG = Uint8Array.from(Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADUlEQVQImWNgYGBgAAAABQABh6FO1AAAAABJRU5ErkJggg==',
+  'base64',
+)).buffer
+
+function resolveTile(joined: string) {
   if (RAINVIEWER_TILE_PATH.test(joined)) {
-    return `${RAINVIEWER_TILE_HOST}/${joined}`
+    return { upstream: `${RAINVIEWER_TILE_HOST}/${joined}` }
   }
-  if (IEM_HRRR_TILE_PATH.test(joined)) {
-    return `${IEM_TILE_BASE}/${joined.slice('iem/'.length)}`
-  }
-  return null
+  const match = IEM_HRRR_TILE_PATH.exec(joined)
+  if (!match) return null
+  const [z, x, y] = match.slice(1).map(Number)
+  if (z > IEM_HRRR_MAX_NATIVE_ZOOM || x >= 2 ** z || y >= 2 ** z) return null
+  if (!hrrrTileIntersectsCoverage(z, x, y)) return { upstream: null }
+  return { upstream: `${IEM_TILE_BASE}/${joined.slice('iem/'.length)}` }
 }
 
 interface CachedTile {
@@ -91,18 +102,24 @@ async function fetchTileOnce(upstream: string, signal: AbortSignal): Promise<Cac
 }
 
 async function fetchUpstreamTile(upstream: string, key: string): Promise<CachedTile> {
-  if (!upstream.startsWith(IEM_TILE_BASE) || tileCache.getStale(key)) {
-    // Keep direct timeouts on the same AbortError reporting path as cold HRRR reads.
+  const forecast = upstream.startsWith(IEM_TILE_BASE)
+  if (!forecast || tileCache.getStale(key)) {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), TILE_FETCH_TIMEOUT_MS)
+    // The fallback can expire or be evicted while the refresh is in flight.
+    const stallTimer = forecast ? setTimeout(() => {
+      if (tileCache.getStale(key)) controller.abort()
+    }, HRRR_TILE_STALL_MS) : undefined
     try {
       return await fetchTileOnce(upstream, controller.signal)
     } finally {
+      clearTimeout(stallTimer)
       clearTimeout(timer)
     }
   }
   return withHrrrTransportRetry(
-    TILE_FETCH_TIMEOUT_MS,
+    // Allow the recovery connection a full fetch window after the initial stall.
+    TILE_FETCH_TIMEOUT_MS + HRRR_TILE_STALL_MS,
     signal => fetchTileOnce(upstream, signal),
     HRRR_TILE_STALL_MS,
   )
@@ -116,10 +133,15 @@ export async function GET(
   try {
     const { path } = await context.params
     const joined = path.join('/')
-    const upstream = resolveUpstreamTileUrl(joined)
+    const tile = resolveTile(joined)
 
-    if (!upstream) {
+    if (!tile) {
       return NextResponse.json({ error: 'Invalid radar tile path' }, { status: 400, headers: rateLimitHeaders })
+    }
+
+    const { upstream } = tile
+    if (!upstream) {
+      return tileResponse(OUTSIDE_COVERAGE_PNG, 'image/png', 'public, max-age=3600', rateLimitHeaders)
     }
 
     try {

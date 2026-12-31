@@ -2,6 +2,7 @@ import { Map as GlobeMap, setWorkerUrl } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { HAS_CARTO_KEY, OSM_TILE_URL } from '@/components/radar-v2/radar-constants'
 import { cartoVoyagerTileUrls } from '@/lib/maps/carto-basemap'
+import { HRRR_BOUNDS } from './hrrr/coverage'
 import type { RadarCamera, RadarCenter } from './radar-camera'
 import type { RadarTileHealth } from './radar-tile-recovery'
 import type { ErrorEvent, ExpressionSpecification, GeoJSONSource, RasterTileSource, Tile } from 'maplibre-gl'
@@ -21,8 +22,14 @@ interface GlobeOptions {
   onInspect: (properties: Record<string, unknown> | null) => void
 }
 
+export interface RadarGrid {
+  radarTemplate: string
+  tileSize: number
+  isIemFrame: boolean
+}
+
 export interface RadarGlobe {
-  updateTiles: (radar: string | null, coverage: string | null, size: number, coverageSize: number, opacity: number) => void
+  updateTiles: (radar: RadarGrid | null, coverage: string | null, coverageSize: number, opacity: number) => void
   updateOverlays: (layers: RadarShareLayerState, alerts: RadarFeatureCollection | null,
     outlook: RadarFeatureCollection | null, reports: RadarStormReport[]) => void
   zoomIn: () => void
@@ -157,11 +164,12 @@ export function createRadarGlobe(options: GlobeOptions): () => void {
     onInspect(feature?.properties ?? null)
   })
 
-  function updateRaster(id: string, url: string | null, size: number, opacity: number) {
+  function updateRaster(id: string, url: string | null, size: number, opacity: number, forecast = false) {
     let source = map.getSource<RasterTileSource>(id)
-    if (!url || source?.tiles[0] !== url) clearFailures(id)
-    // HRRR and RainViewer use different native tile sizes.
-    if (source && source.tileSize !== size) {
+    if (!url || source?.tiles?.[0] !== url) clearFailures(id)
+    // setTiles preserves source bounds. Restore global coverage for observations
+    // even when the two products use the same tile size.
+    if (source && (source.tileSize !== size || Boolean(source.serialize().bounds) !== forecast)) {
       map.removeLayer(id)
       map.removeSource(id)
       source = undefined
@@ -170,15 +178,18 @@ export function createRadarGlobe(options: GlobeOptions): () => void {
       if (source) map.setLayoutProperty(id, 'visibility', 'none')
       return
     }
-    if (id === 'precip' && source?.tiles[0] !== url) options.onLoading(true)
+    if (id === 'precip' && source?.tiles?.[0] !== url) options.onLoading(true)
     if (!source) {
-      map.addSource(id, { type: 'raster', tiles: [url], tileSize: size, maxzoom: 7 })
+      map.addSource(id, {
+        type: 'raster', tiles: [url], tileSize: size, maxzoom: 7,
+        ...(forecast && { bounds: [...HRRR_BOUNDS] }),
+      })
       map.addLayer({
         id, source: id, type: 'raster',
         paint: { 'raster-opacity': opacity, 'raster-fade-duration': 0 },
       }, id === 'coverage' && map.getLayer('precip') ? 'precip' : 'reports')
     } else {
-      if (source.tiles[0] !== url) source.setTiles([url])
+      if (source.tiles?.[0] !== url) source.setTiles([url])
       map.setPaintProperty(id, 'raster-opacity', opacity)
       map.setLayoutProperty(id, 'visibility', 'visible')
     }
@@ -189,9 +200,9 @@ export function createRadarGlobe(options: GlobeOptions): () => void {
   }
 
   const globe: RadarGlobe = {
-    updateTiles(radar, coverage, size, coverageSize, opacity) {
+    updateTiles(radar, coverage, coverageSize, opacity) {
       updateRaster('coverage', coverage, coverageSize, 0.45)
-      updateRaster('precip', radar, size, opacity)
+      updateRaster('precip', radar?.radarTemplate ?? null, radar?.tileSize ?? coverageSize, opacity, radar?.isIemFrame)
       if (!radar) options.onLoading(false)
     },
     updateOverlays(layers, alerts, outlook, reports) {
