@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 64 64">
+  <defs>
+    <path id="frame" d="M32 3Q36 7 36 18V25L54 35L57 32V40L36 35V40H39V37H43V47H38V44H35V49L43 54V58L33 56L32 60L31 56L21 58V54L29 49V44H26V47H21V37H25V40H28V35L7 40V32L10 35L28 25V18Q28 7 32 3Z"/>
+  </defs>
+  <g stroke-linejoin="round">
+    <use href="#frame" stroke="white" stroke-width="5" opacity=".85"/>
+    <use href="#frame" stroke="#081b36" stroke-width="3" fill="#ffca23"/>
+  </g>
+  <path fill="#fff5ab" d="M32 5Q29 9 29 17V37L32 50ZM9 36L29 25V29ZM55 36L35 25V29ZM21 38H24V45H21ZM39 38H42V45H39Z"/>
+  <path fill="#df7d13" d="M33 7L35 16V38L33 50ZM10 38L29 32V35ZM54 38L35 32V35Z"/>
+  <path fill="#09274a" d="M29 14Q32 10 35 14V17L32 15L29 17Z"/>
+</svg>

@@ -1,6 +1,8 @@
 'use client';
 
-import { SectionTitle } from '@/components/section-title'
+import FlightBanner from '@/components/aviation/FlightBanner';
+import AreaFlights from '@/components/aviation/AreaFlights';
+import { operatorName, trackingCallsign } from '@/lib/aviation/airlines';
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -60,6 +62,7 @@ function AviationPageInner() {
     zoom?: number;
     token?: string;
   } | null>(null);
+  const [areaFlights, setAreaFlights] = useState<Aircraft[]>([]);
   const [trafficStatus, setTrafficStatus] = useState(INITIAL_AIRCRAFT_STATUS);
   const [weatherOnly, setWeatherOnly] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
@@ -167,6 +170,11 @@ function AviationPageInner() {
         && prev.lon === aircraft.lon
         && prev.altitudeFt === aircraft.altitudeFt
         && prev.groundSpeedKt === aircraft.groundSpeedKt
+        && prev.verticalRateFpm === aircraft.verticalRateFpm
+        && prev.squawk === aircraft.squawk
+        && prev.typeCode === aircraft.typeCode
+        && prev.source === aircraft.source
+        && prev.registration === aircraft.registration
         && prev.trackDeg === aircraft.trackDeg
         && prev.callsign === aircraft.callsign
       ) {
@@ -186,7 +194,7 @@ function AviationPageInner() {
   useEffect(() => {
     if (!flightParam) return;
     let cancelled = false;
-    void fetch(`/api/aviation/aircraft/callsign?q=${encodeURIComponent(flightParam)}`)
+    void fetch(`/api/aviation/aircraft/callsign?q=${encodeURIComponent(trackingCallsign(flightParam))}`)
       .then((r) => r.json())
       .then((data: { aircraft?: Aircraft[] }) => {
         if (cancelled) return;
@@ -203,6 +211,7 @@ function AviationPageInner() {
   }, [flightParam, selectAircraft]);
 
   const showWeatherOnly = () => {
+    setAreaFlights([]);
     setWeatherOnly(true);
     setExplorerOpen(true);
     selectAircraft(null);
@@ -210,10 +219,10 @@ function AviationPageInner() {
 
   return (
     <>
-      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         {!weatherOnly && <AircraftSearch
           initialQuery={flightParam}
-          className="w-full max-w-xl"
+          className="w-full lg:w-auto lg:max-w-lg lg:flex-1"
           onFound={(a) => {
             setSearchError(null);
             selectAircraft(a);
@@ -222,20 +231,25 @@ function AviationPageInner() {
         />}
         <div
           className={cn(
-            'rounded border px-3 py-2 font-mono text-xs',
+            'flex min-w-0 flex-1 flex-col text-xs lg:flex-none',
             trafficStatus.state === 'unavailable' || trafficStatus.degraded
-              ? 'border-orange-500/50 bg-orange-500/10 text-orange-200'
-              : 'border-border bg-card/50 text-muted-foreground',
+              ? 'text-foreground' : 'text-muted-foreground',
           )}
           data-testid="aircraft-count-chip"
         >
-          {weatherOnly ? 'Weather-only view' : aircraftFeedLabel(trafficStatus)}
-          {!weatherOnly && trafficStatus.updatedAt && <div className="mt-1">Last successful update: {new Date(trafficStatus.updatedAt).toUTCString()}</div>}
+          <span className="font-semibold text-foreground">{weatherOnly ? 'Weather-only view' : aircraftFeedLabel(trafficStatus)}</span>
+          {!weatherOnly && trafficStatus.updatedAt && <time title={new Date(trafficStatus.updatedAt).toUTCString()}>
+            Updated {new Date(trafficStatus.updatedAt).toISOString().slice(11, 19)} UTC
+          </time>}
         </div>
+        <button type="button" className="min-h-11 text-xs font-semibold text-primary underline underline-offset-4" onClick={() => {
+          if (weatherOnly) { setTrafficStatus(INITIAL_AIRCRAFT_STATUS); setWeatherOnly(false); }
+          else showWeatherOnly();
+        }}>{weatherOnly ? 'Show live aircraft traffic' : 'Use weather-only view'}</button>
       </div>
 
       {searchError && (
-        <div className="mb-3 rounded border border-orange-500/40 bg-orange-500/10 px-3 py-2 font-mono text-xs text-orange-200">
+        <div className="mb-3 rounded border border-orange-500/40 bg-orange-500/10 px-3 py-2 font-mono text-sm text-foreground">
           {searchError}
         </div>
       )}
@@ -254,11 +268,13 @@ function AviationPageInner() {
         </div>
       )}
 
-      <button type="button" className="font-mono text-xs underline mb-3" onClick={() => {
-        if (weatherOnly) { setTrafficStatus(INITIAL_AIRCRAFT_STATUS); setWeatherOnly(false); }
-        else showWeatherOnly();
-      }}>{weatherOnly ? 'Show live aircraft traffic' : 'Use weather-only view'}</button>
-      <div className={cn(!weatherOnly && 'grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]')}>
+      <div className={cn(!weatherOnly && 'grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_348px]')}>
+        {selected && (
+          <a href="#flight-details" className="flex items-center justify-between gap-2 rounded-md bg-[#0c203e] px-3 py-3 text-sm text-white lg:hidden">
+            <strong>{operatorName(selected.callsign)} {selected.callsign || selected.icao24.toUpperCase()}</strong>
+            <span className="shrink-0 text-sky-200">Details ↓</span>
+          </a>
+        )}
         {!weatherOnly && <LiveAircraftMap
           selectedIcao24={selected?.icao24 ?? null}
           highlightAircraft={selected}
@@ -272,6 +288,7 @@ function AviationPageInner() {
           trail={trail.map(({ lat, lon }) => ({ lat, lon }))}
           onSelectAircraft={selectAircraft}
           onSelectedAircraftUpdate={updateSelectedAircraft}
+          onAreaFlights={setAreaFlights}
           onStatusChange={setTrafficStatus}
           onWeatherOnly={showWeatherOnly}
         />}
@@ -285,14 +302,30 @@ function AviationPageInner() {
               onRouteResolved={setRoute}
             />
           ) : !weatherOnly && (
-            <div className="rounded-lg border border-dashed border-border p-4 font-mono text-xs text-muted-foreground">
-              Select an aircraft or search a callsign to see its weather brief and look up the filed route.
-            </div>
+            <AreaFlights aircraft={areaFlights} onSelect={selectAircraft} loading={trafficStatus.state === 'loading'} />
           )}
           <FlightWeatherBrief origin={route.origin} destination={route.destination} />
         </div>
       </div>
 
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
+        <ShareButtons
+          config={{
+            title: 'Aviation Live Tracker',
+            text: 'Live ADS-B aircraft + aviation weather briefs at 16bitweather.co/aviation',
+            url: 'https://www.16bitweather.co/aviation',
+          }}
+        />
+        <Link
+          href="/travel"
+          className={cn(
+            'inline-flex items-center gap-2 rounded border px-3 py-1.5 font-mono text-xs uppercase tracking-wider transition-colors',
+            'border-border bg-card/40 text-muted-foreground hover:bg-card/70 hover:text-foreground',
+          )}
+        >
+          Driving instead? Open Travel Hub →
+        </Link>
+      </div>
       <div className="mt-10 space-y-6">
         <div>
           <h2
@@ -347,36 +380,18 @@ export default function AviationPage() {
 
   return (
     <PageWrapper>
-      <div className={cn('container mx-auto px-4 py-8', themeClasses.background)}>
+      <div className={cn('container mx-auto px-4 py-4', themeClasses.background)}>
         {/* Heading and intro sit outside the Suspense boundary: the tracker reads
             search params, so nothing inside it reaches the prerendered HTML. */}
-        <div className="mb-6">
-          <SectionTitle scene="flight">
-            <h1>Live flight tracker</h1>
-          </SectionTitle>
-          <p className={cn('max-w-3xl font-mono text-base sm:text-lg', themeClasses.text)}>
-            Explore live ADS-B traffic, filed routes and NOAA weather advisories.
-            Educational only — not for operational flight planning or dispatch.
-          </p>
-          <ShareButtons
-            config={{
-              title: 'Aviation Live Tracker',
-              text: 'Live ADS-B aircraft + aviation weather briefs at 16bitweather.co/aviation',
-              url: 'https://www.16bitweather.co/aviation',
-            }}
-            className="mt-3"
-          />
-          <Link
-            href="/travel"
-            className={cn(
-              'mt-4 inline-flex items-center gap-2 rounded border px-3 py-1.5 font-mono text-xs uppercase tracking-wider transition-colors',
-              'border-border bg-card/40 text-muted-foreground hover:bg-card/70 hover:text-foreground',
-            )}
-          >
-            Driving instead? Open Travel Hub →
-          </Link>
-        </div>
-
+        <FlightBanner>
+          <div className="w-[47%] sm:w-[44%]">
+            <h1 className="text-2xl font-bold leading-tight tracking-tight sm:text-3xl lg:text-4xl">Live flight tracker</h1>
+            <p className="mt-1 hidden text-sm text-blue-100 sm:block">ADS-B traffic, filed routes and NOAA weather advisories</p>
+          </div>
+        </FlightBanner>
+        <p className="mb-2 text-xs text-muted-foreground">
+          Educational only — not for operational flight planning or dispatch.
+        </p>
         <Suspense
           fallback={
             /* Hold a viewport height while the search-param tracker hydrates so

@@ -8,16 +8,13 @@
  * routes are reserved for explicit demo requests.
  */
 
+import { AIRLINES, type AirlineData } from '@/lib/aviation/airlines';
 import { createTtlCache } from '@/lib/cache/ttl-cache';
 import { findNasrAirport } from '@/lib/aviation/nasr';
 import { findAirportByCode } from '@/lib/data/major-us-airports';
 import { getFlightPlans, resetPlansForTests } from './freeflightmap';
 
-export interface AirlineData {
-  name: string;
-  iata: string;
-  icao: string;
-}
+export { AIRLINES, type AirlineData };
 
 export interface AirportData {
   icao: string;
@@ -56,19 +53,6 @@ export interface FlightLookupResult {
   /** True when route data is synthesized rather than from a live provider. */
   mock: boolean;
 }
-
-export const AIRLINES: Record<string, AirlineData> = {
-  AA: { name: 'American Airlines', iata: 'AA', icao: 'AAL' },
-  UA: { name: 'United Airlines', iata: 'UA', icao: 'UAL' },
-  DL: { name: 'Delta Air Lines', iata: 'DL', icao: 'DAL' },
-  WN: { name: 'Southwest Airlines', iata: 'WN', icao: 'SWA' },
-  B6: { name: 'JetBlue Airways', iata: 'B6', icao: 'JBU' },
-  AS: { name: 'Alaska Airlines', iata: 'AS', icao: 'ASA' },
-  NK: { name: 'Spirit Airlines', iata: 'NK', icao: 'NKS' },
-  F9: { name: 'Frontier Airlines', iata: 'F9', icao: 'FFT' },
-  G4: { name: 'Allegiant Air', iata: 'G4', icao: 'AAY' },
-  HA: { name: 'Hawaiian Airlines', iata: 'HA', icao: 'HAL' },
-};
 
 export const AIRPORTS: Record<string, AirportData> = {
   LAX: { icao: 'KLAX', iata: 'LAX', name: 'Los Angeles International', city: 'Los Angeles', lat: 33.9425, lon: -118.408 },

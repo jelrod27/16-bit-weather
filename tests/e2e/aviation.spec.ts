@@ -254,6 +254,36 @@ test.describe('/aviation', () => {
     await expect(page.getByTestId('flight-weather-brief').first()).toBeVisible();
   });
 
+  test('selects a flight from the feed and resolves a public flight number', async ({ page }) => {
+    await page.goto('/aviation', { waitUntil: 'domcontentloaded' });
+    const flights = page.getByRole('region', { name: 'Area flights' });
+    await flights.getByRole('button', { name: /UAL2096.*United Airlines/ }).click();
+    const panel = page.getByTestId('aircraft-selection-panel');
+    await expect(panel.getByRole('heading', { name: 'United Airlines' })).toBeVisible();
+    await panel.getByRole('button', { name: 'Close selection' }).click();
+    await page.getByTestId('aircraft-search-input').fill('UA 2096');
+    const request = page.waitForRequest('**/api/aviation/aircraft/callsign?q=UAL2096');
+    await page.getByTestId('aircraft-search-submit').click();
+    await request;
+    await expect(panel.getByText('UAL2096')).toBeVisible();
+  });
+
+  test('centers an unknown operator without letting the label hide the marker', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 850 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const json = { ...SAMPLE_AIRCRAFT, aircraft: [{ ...SAMPLE_AIRCRAFT.aircraft[0], callsign: 'ZZZ123' }] };
+    await page.route('**/api/aviation/aircraft/callsign**', route => route.fulfill({ json }));
+    await page.route(/\/api\/aviation\/aircraft\?/, route => route.fulfill({ json }));
+    await page.route('**/api/aviation/aircraft/route**', route => route.fulfill({ json: {} }));
+    await page.goto('/aviation?flight=ZZZ123', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('aircraft-selection-panel').getByRole('heading')).toHaveText('ZZZ123');
+    const map = page.getByTestId('live-aircraft-map');
+    await expect(async () => {
+      await map.locator('canvas').hover({ timeout: 2000 });
+      await expect(map.locator('.maplibregl-popup')).toHaveText('ZZZ123', { timeout: 500 });
+    }).toPass({ timeout: 12000 });
+  });
+
   test('deep link ?flight= selects aircraft and opens panel', async ({ page }) => {
     const callsignPromise = page.waitForResponse(
       (res) => res.url().includes('/api/aviation/aircraft/callsign') && res.ok(),
