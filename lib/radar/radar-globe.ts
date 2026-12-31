@@ -4,7 +4,6 @@ import { HAS_CARTO_KEY, OSM_TILE_URL } from '@/components/radar-v2/radar-constan
 import { cartoVoyagerTileUrls } from '@/lib/maps/carto-basemap'
 import type { RadarCamera, RadarCenter } from './radar-camera'
 import type { ExpressionSpecification, GeoJSONSource, RasterTileSource } from 'maplibre-gl'
-import type { FeatureCollection, Geometry } from 'geojson'
 import type { RadarFeatureCollection, RadarStormReport } from './radar-overlay-client'
 import type { RadarShareLayerState } from './radar-url-state'
 
@@ -28,13 +27,13 @@ export interface RadarGlobe {
   zoomOut: () => void
 }
 
-function polygons(collection: RadarFeatureCollection | null): FeatureCollection {
+function polygons(collection: RadarFeatureCollection | null): GeoJSON.FeatureCollection {
   return {
     type: 'FeatureCollection',
     features: (collection?.features ?? []).flatMap(({ geometry, properties }) => {
       if (!geometry || typeof geometry !== 'object' || !('type' in geometry)
         || (geometry.type !== 'Polygon' && geometry.type !== 'MultiPolygon')) return []
-      return [{ type: 'Feature', geometry: geometry as Geometry, properties: properties ?? {} }]
+      return [{ type: 'Feature', geometry: geometry as GeoJSON.Geometry, properties: properties ?? {} }]
     }),
   }
 }
@@ -103,7 +102,7 @@ export function createRadarGlobe(options: GlobeOptions): () => void {
     }
   }
 
-  function setFeatures(id: string, data: FeatureCollection) {
+  function setFeatures(id: string, data: GeoJSON.FeatureCollection) {
     map.getSource<GeoJSONSource>(id)?.setData(data)
   }
 
