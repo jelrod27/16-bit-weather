@@ -27,7 +27,8 @@ describe('createAirplaneIcon', () => {
   });
 
   it('ships a crisp SVG marker asset for browser rasterization', () => {
-    expect(PLANE_MARKER_SVG_PATH).toBe('/aviation/plane-marker.svg');
+    expect(PLANE_MARKER_SVG_PATH).toBe('/aviation/plane-marker.svg?v=2');
+    expect(AIRCRAFT_MARKERS.jet).toBe(PLANE_MARKER_SVG_PATH);
     const svg = readFileSync(
       join(__dirname, '..', 'public', 'aviation', 'plane-marker.svg'),
       'utf-8',
@@ -58,7 +59,7 @@ describe('aircraft silhouettes', () => {
   });
 
   it.each(Object.values(AIRCRAFT_MARKERS))('ships %s on the shared marker grid', path => {
-    const svg = readFileSync(join(__dirname, '..', 'public', path), 'utf-8');
+    const svg = readFileSync(join(__dirname, '..', 'public', path.split('?')[0]), 'utf-8');
     expect(svg).toContain('viewBox="0 0 64 64"');
   });
 });

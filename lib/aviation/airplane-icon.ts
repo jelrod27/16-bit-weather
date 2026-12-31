@@ -16,7 +16,8 @@ export type AirplaneIconImage = {
 /** Max aircraft before callsign labels are restricted to the selection. */
 export const AIRCRAFT_LABEL_DECLUTTER_COUNT = 60;
 
-export const PLANE_MARKER_SVG_PATH = '/aviation/plane-marker.svg';
+// Static SVGs are immutable for a year. Returning visitors may have the original jet cached.
+export const PLANE_MARKER_SVG_PATH = '/aviation/plane-marker.svg?v=2';
 
 export const AIRCRAFT_MARKERS = {
   jet: PLANE_MARKER_SVG_PATH,
