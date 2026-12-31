@@ -1,7 +1,8 @@
 /** @jest-environment node */
 import { activityStatus, aggregateActivity, family, INTERVAL, summarizeHistory } from '@/lib/warnings/activity'
 import { matchingActivity, publishActivity } from '@/lib/warnings/activity-publication'
-import { fetchActiveAlertsDetail, mapNwsFeatureToDetail } from '@/lib/services/nws-alerts-service'
+import { reconcilePublication } from '@/lib/bitwatch/reconcile-publication'
+import { fetchActiveAlertsDetail, fetchNwsAlertSnapshot, mapNwsFeatureToDetail } from '@/lib/services/nws-alerts-service'
 import sample from '../planning/research/warning-center/wis-snapshot-2026-12-26.json'
 
 const now = Date.parse(sample.clock)
@@ -162,4 +163,65 @@ it('withholds certification if several active VTEC events share a CAP message', 
   const onCollection = jest.fn()
   expect(await fetchActiveAlertsDetail({ onCollection })).toHaveLength(1)
   expect(onCollection).toHaveBeenCalledWith(null)
+})
+
+it('keeps the oldest national clock and records page timing separately from the public activity', async () => {
+  jest.useFakeTimers().setSystemTime(now)
+  const updated = new Date(now - 20_000).toISOString()
+  const date = new Date(now - 181_000).toUTCString()
+  global.fetch = jest.fn(async () => Response.json({ type: 'FeatureCollection', updated, features: [] }, {
+    headers: { Date: date, Age: '1' },
+  }))
+  const onTiming = jest.fn()
+  const onCollection = jest.fn()
+  await fetchActiveAlertsDetail({ onTiming, onCollection })
+  const httpDate = new Date(date).toISOString()
+  expect(onCollection).toHaveBeenCalledWith(httpDate)
+  expect(onTiming).toHaveBeenCalledWith({ updatedAt: updated, httpDate, ageSeconds: 1, fetchedAt: new Date(now).toISOString() })
+  const raw = { ...publishActivity(national, sample.clock, httpDate), timing: [onTiming.mock.calls[0][0]],
+    reconciliation: { missing: 1 } }
+  const publicData = matchingActivity(raw, sample.clock, national)
+  expect(publicData).toBeDefined()
+  expect(publicData).not.toHaveProperty('timing')
+  expect(publicData).not.toHaveProperty('reconciliation')
+})
+
+it('checks the warning in a mixed product without letting unrelated identity issues disable coverage', async () => {
+  jest.useFakeTimers().setSystemTime(now)
+  const [row] = sample.replaySubset.features
+  const mixed = { ...row.properties, event: 'Tornado Warning', parameters: { VTEC: [
+    '/O.CAN.KMFR.TO.A.0002.000000T0000Z-261227T0600Z/',
+    '/O.NEW.KMFR.TO.W.0003.261226T0100Z-261227T0600Z/',
+  ] } }
+  const other = { ...row.properties, id: 'statement', event: 'Special Weather Statement', parameters: {}, description: '' }
+  const read = async (properties: unknown[]) => {
+    global.fetch = jest.fn().mockResolvedValue(Response.json({
+      type: 'FeatureCollection', features: properties.map(properties => ({ properties })),
+    }, { headers: { Date: new Date(now).toUTCString() } }))
+    return fetchNwsAlertSnapshot('https://api.weather.gov/alerts')
+  }
+  const snapshot = await read([mixed, other])
+  expect(snapshot.issues).toHaveLength(2)
+  const warning = snapshot.alerts.find(a => a.vtecAction === 'NEW')!
+  expect(reconcilePublication([warning], snapshot, [], now)).toEqual({
+    available: true, missing: 0, outdated: 0, cancelled: 0,
+  })
+  expect(reconcilePublication([], snapshot, [], now)).toMatchObject({ available: true, missing: 1 })
+  const conflict = await read([mixed, { ...mixed, headline: 'conflict' }])
+  expect(reconcilePublication([warning], conflict, [], now).available).toBe(false)
+  expect(reconcilePublication([], await read([{}]), [], now).available).toBe(false)
+})
+
+it.each([undefined, 'invalid'])('never dates an unverified comparison page from the request time (Age=%s)', async age => {
+  jest.useFakeTimers().setSystemTime(now)
+  const url = 'https://api.weather.gov/alerts?status=actual'
+  const next = url + '&cursor=second'
+  global.fetch = jest.fn()
+    .mockResolvedValueOnce(Response.json({ type: 'FeatureCollection', features: [], pagination: { next } },
+      { headers: age ? { Age: age } : {} }))
+    .mockResolvedValueOnce(Response.json({ type: 'FeatureCollection', features: [] },
+      { headers: { Date: new Date(now).toUTCString() } }))
+  const snapshot = await fetchNwsAlertSnapshot(url)
+  expect(snapshot.pages).toBe(2)
+  expect(snapshot.generatedAt).toBeUndefined()
 })

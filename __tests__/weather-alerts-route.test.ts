@@ -81,7 +81,10 @@ beforeEach(() => {
       burstLimit: 90,
     },
   })
-  mockFetchDetail.mockResolvedValue([activeAlert])
+  mockFetchDetail.mockImplementation(async options => {
+    options?.onCollection?.(new Date().toISOString())
+    return [activeAlert]
+  })
   mockFetchHarm.mockResolvedValue([activeAlert])
 })
 
@@ -123,7 +126,31 @@ describe('GET /api/weather/alerts — point filter validation', () => {
     expect(body.total).toBe(1)
     expect(body.alerts[0].id).toBe(activeAlert.id)
     expect(body.coverage).toBeUndefined()
-    expect(mockFetchDetail).toHaveBeenCalledWith()
+    expect(mockFetchDetail).toHaveBeenCalledWith({ onCollection: expect.any(Function) })
+  })
+
+  it.each([null, '2026-12-28T16:58:11Z'])('does not present an unverified fallback as current (%s)', async source => {
+    jest.useFakeTimers().setSystemTime(Date.parse('2026-12-28T17:02:00Z'))
+    try {
+      mockFetchDetail.mockImplementation(async options => {
+        options?.onCollection?.(source)
+        return [activeAlert]
+      })
+      const get = (query: string) => GET(new NextRequest('http://localhost/api/weather/alerts' + query))
+      expect(await (await get('?detail=1')).json()).toMatchObject({ freshness: 'retained', alerts: [activeAlert] })
+      expect((await get('')).status).toBe(503)
+      expect((await get('?geojson=1')).status).toBe(503)
+      mockFetchDetail.mockResolvedValueOnce([])
+      expect((await get('?detail=1')).status).toBe(503)
+    } finally { jest.useRealTimers() }
+  })
+
+  it('preserves unexpired cached alerts when a delayed national read cannot be refreshed', async () => {
+    jest.mocked(createServiceRoleSupabaseClient).mockReturnValueOnce({} as never)
+    mockCanonical.mockResolvedValueOnce({ alerts: [activeAlert], freshness: 'delayed', observedAt: null })
+    mockFetchDetail.mockRejectedValueOnce(new Error('offline'))
+    const res = await GET(new NextRequest('http://localhost/api/weather/alerts?detail=1'))
+    expect(await res.json()).toMatchObject({ freshness: 'retained', alerts: [activeAlert] })
   })
 
   it('queries point alerts for a valid US point', async () => {
@@ -221,6 +248,38 @@ describe('production shadow period', () => {
     const response = await GET(new NextRequest('http://localhost/api/weather/alerts' + queryString))
     expect(response.status).toBe(503)
     expect(mockFetchDetail).not.toHaveBeenCalled()
+  })
+
+  it('keeps an empty retained harm detail list usable alongside independent point results', async () => {
+    mockCanonical.mockResolvedValue({ freshness: 'retained', alerts: [], observedAt: null })
+    const read = (params: string) => GET(new NextRequest('http://localhost/api/weather/alerts?' + params))
+    const response = await read('harm=1&detail=1')
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ alerts: [], freshness: 'retained' })
+    for (const query of ['detail=1', 'harm=1', 'harm=1&detail=1&area=CA', 'harm=1&detail=1&geojson=1']) {
+      expect((await read(query)).status).toBe(503)
+    }
+  })
+
+  it('does not certify conflicting membership by retrying the same active list', async () => {
+    mockCanonical.mockResolvedValue({
+      alerts: [activeAlert], freshness: 'delayed', observedAt: null,
+      activity: { complete: false, segments: 1, publishedAt: new Date(Date.now() - 180_000).toISOString() } as never,
+    })
+    expect(await detail()).toMatchObject({ freshness: 'retained', alerts: [activeAlert] })
+    const res = await GET(new NextRequest('http://localhost/api/weather/alerts?detail=1&area=elsewhere'))
+    expect(res.status).toBe(503)
+    expect(mockFetchDetail).not.toHaveBeenCalled()
+  })
+
+  it.each([181_000, 7_200_000])('recovers live warnings after an incomplete publication stalls for %i ms', async age => {
+    const publishedAt = new Date(Date.now() - age).toISOString()
+    mockCanonical.mockResolvedValueOnce({
+      alerts: [], freshness: 'delayed', observedAt: publishedAt,
+      activity: { complete: false, segments: 0, publishedAt } as never,
+    })
+    expect(await detail()).toMatchObject({ freshness: 'live-fallback', alerts: [activeAlert] })
+    expect(mockFetchDetail).toHaveBeenCalledTimes(1)
   })
 
   it('keeps both endpoints private through the first 168 hours even with an early opt-in', async () => {

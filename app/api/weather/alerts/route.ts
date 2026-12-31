@@ -6,7 +6,7 @@
  */
 
 import { activityMode } from '@/lib/warnings/activity-mode'
-import type { ActivitySnapshot } from '@/lib/warnings/activity'
+import { isCurrentAlertTime, type ActivitySnapshot } from '@/lib/warnings/activity'
 import { selectActiveAlerts } from '@/lib/warnings/active-alerts'
 import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
@@ -65,18 +65,36 @@ async function loadDetails(input: {
   }
 
   const supabase = createServiceRoleSupabaseClient()
-  if (supabase) {
-    const canonical = await loadCanonicalActiveAlerts(supabase, undefined, { harmOnly: input.harm })
-    if (canonical?.freshness === 'unavailable') throw new ApiError(503, 'Warning update in progress')
-    if (canonical?.freshness === 'fresh' || canonical?.freshness === 'retained') {
-      const details = input.harm ? canonical.alerts.filter(isSevereMonitorAlert) : canonical.alerts
-      return { details, freshness: canonical.freshness, activity: canonical.activity }
-    }
+  const canonical = supabase ? await loadCanonicalActiveAlerts(supabase, undefined, { harmOnly: input.harm }) : null
+  if (canonical?.freshness === 'unavailable') throw new ApiError(503, 'Warning update in progress')
+  if (canonical?.freshness === 'fresh' || canonical?.freshness === 'retained') {
+    const details = input.harm ? canonical.alerts.filter(isSevereMonitorAlert) : canonical.alerts
+    const checkedAt = canonical.activity?.sourceAt
+    return { details, freshness: canonical.freshness, activity: canonical.activity, checkedAt }
+  }
+  if (input.harm) {
+    return { details: (await fetchHarmWarningAlerts()).filter(isSevereMonitorAlert), freshness: 'live-fallback' }
   }
 
-  const live = input.harm ? await fetchHarmWarningAlerts() : await fetchActiveAlertsDetail()
-  const details = input.harm ? live.filter(isSevereMonitorAlert) : live
-  return { details, freshness: 'live-fallback' }
+  // Don't retry a current conflict against the same list. Once ingest stalls,
+  // the old publication must not prevent recovery from a newer live feed.
+  if (canonical?.activity?.complete === false && isCurrentAlertTime(canonical.activity.publishedAt, Date.now())) {
+    return { details: canonical.alerts, freshness: 'retained' }
+  }
+  let checkedAt: string | undefined
+  try {
+    const live = await fetchActiveAlertsDetail({ onCollection: time => { checkedAt = time ?? undefined } })
+    if (isCurrentAlertTime(checkedAt, Date.now()) && (live.length || !canonical?.alerts.length)) {
+      return { details: live, freshness: 'live-fallback', checkedAt }
+    }
+    const cachedAt = canonical?.activity?.sourceAt
+    if (live.length && (!canonical?.alerts.length || (checkedAt && (!cachedAt || Date.parse(checkedAt) > Date.parse(cachedAt))))) {
+      return { details: live, freshness: 'retained' }
+    }
+  } catch (error) {
+    if (!canonical?.alerts.length) throw error
+  }
+  return { details: canonical?.alerts ?? [], freshness: 'retained' }
 }
 
 export async function GET(request: NextRequest) {
@@ -100,18 +118,20 @@ export async function GET(request: NextRequest) {
     }
 
     let { details, freshness, coverage, activity, checkedAt } = await loadDetails({ harm, point })
+    details = selectActiveAlerts(details)
+    if (area) {
+      details = details.filter((a) => a.areaDesc.toLowerCase().includes(area.toLowerCase()))
+    }
     // Summary and map consumers cannot label individual retained warnings.
-    if (freshness === 'retained' && (!detail || geojson)) {
+    // Older home clients pair an unfiltered harm list with an independent point
+    // result. A 503 on an empty retained list would discard that local warning.
+    const hubList = harm && !area && !point
+    if (freshness === 'retained' && (!detail || geojson || (!details.length && !hubList))) {
       return NextResponse.json({ error: 'Current national alerts unavailable' }, {
         status: 503, headers: { ...rateLimitHeaders, 'Cache-Control': 'private, no-store' },
       })
     }
-    details = selectActiveAlerts(details)
     const coverageField = coverage ? { coverage } : {}
-
-    if (area) {
-      details = details.filter((a) => a.areaDesc.toLowerCase().includes(area.toLowerCase()))
-    }
 
     const summaries = details.map((d) => ({
       id: d.id,

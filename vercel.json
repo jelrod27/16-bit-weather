@@ -9,6 +9,10 @@
       "schedule": "* * * * *"
     },
     {
+      "path": "/api/cron/bitwatch-health",
+      "schedule": "4-59/5 * * * *"
+    },
+    {
       "path": "/api/cron/bitwatch-ingest",
       "schedule": "* * * * *"
     }

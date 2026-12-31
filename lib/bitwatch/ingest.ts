@@ -1,5 +1,5 @@
 import { matchingActivity, publishActivity } from '@/lib/warnings/activity-publication'
-import type { ActivitySnapshot } from '@/lib/warnings/activity'
+import { activityStatus, isCurrentAlertTime, type ActivitySnapshot } from '@/lib/warnings/activity'
 import { selectActiveAlerts } from '@/lib/warnings/active-alerts'
 import { createHash } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -9,15 +9,17 @@ import type { Database, Json } from '@/lib/supabase/types'
 import {
   fetchActiveAlertsDetail,
   fetchNwsAlertPages,
+  fetchNwsAlertSnapshot,
+  type CollectionTiming,
   harmWarningCollectionUrl,
   type NWSAlertDetail,
 } from '@/lib/services/nws-alerts-service'
+import { reconcilePublication } from './reconcile-publication'
 import { HARM_WARNING_EVENTS } from '@/lib/services/severe-alert-filter'
 
 const INGEST_ID = 'nws-alerts'
 const OVERLAP_MS = 15 * 60 * 1000
 const COLD_LOOKBACK_MS = 2 * 60 * 60 * 1000
-const FRESH_MS = 3 * 60 * 1000
 const LEASE_MS = 50_000
 const SOURCE_MESSAGE_CHUNK = 50
 export const INGEST_SUPABASE_TIMEOUT_MS = 20_000
@@ -389,9 +391,21 @@ export async function runBitwatchIngest(
 
   try {
     const start = overlapStartIso(state?.watermark_sent ?? null, nowMs)
-    const collection = await fetchNwsAlertPages(harmWarningCollectionUrl(start))
+    // Check a separate, bounded stream of all recent CAP revisions. Run in
+    // parallel so its 11s budget overlaps the existing national request.
+    const params = new URLSearchParams({
+      status: 'actual', message_type: 'alert,update,cancel', limit: '500',
+      start: new Date(nowMs - 30 * 60_000).toISOString(),
+    })
+    const pages: CollectionTiming[] = []
     let sourceAt: string | null = null
-    const active = await fetchActiveAlertsDetail({ onCollection: time => { sourceAt = time } })
+    const comparison = fetchNwsAlertSnapshot('https://api.weather.gov/alerts?' + params).catch(() => null)
+    const collection = await fetchNwsAlertPages(harmWarningCollectionUrl(start))
+    const active = await fetchActiveAlertsDetail({
+      onCollection: time => { sourceAt = time },
+      onTiming: page => pages.push(page),
+    })
+    const recent = await comparison
     const folded = reconcileWithActiveSnapshot(foldSourceMessages(collection), active, nowMs)
     const activeEvents = [...folded.values()].filter(event => event.status === 'active')
     const foldedIds = [...folded.keys()]
@@ -431,14 +445,24 @@ export async function runBitwatchIngest(
     // An empty, validated collection can represent zero. If the independent
     // message feed still has unexpired events, keep them and withhold totals.
     const retained = storedSurvivors || (active.length === 0 && activeEvents.length > 0)
-    const activity = publishActivity(activeEvents.flatMap(e => displaySegments(e.display)), nowIso, retained ? null : sourceAt)
+    const rows = activeEvents.flatMap(e => displaySegments(e.display))
+    // Reconciliation can be current at ingest but expire before capture. Keep
+    // the older clock for both the history sampler and subsequent desk reads.
+    const comparisonAt = recent?.generatedAt
+    const oldest = comparisonAt && Date.parse(comparisonAt) < Date.parse(sourceAt ?? '')
+      ? comparisonAt : sourceAt
+    const activity = publishActivity(rows, nowIso, retained ? null : oldest)
+    const reconciliation = reconcilePublication(rows, recent, collection, nowMs)
+    const { available, missing, outdated, cancelled } = reconciliation
+    const complete = activity.complete && available && !missing && !outdated && !cancelled
 
     // Persist success before source messages. The desk only needs warning
     // events + last_success_at; a fat message upsert must not block freshness.
+    const timing = { pages, comparisonAt: comparisonAt ?? null, writeStartedAt: new Date().toISOString() }
     const { error: doneError } = await supabase.from('bitwatch_ingest_state').upsert(
       {
         id: INGEST_ID,
-        activity: { ...activity, retained },
+        activity: { ...activity, complete, retained, timing, reconciliation },
         watermark_sent: watermark,
         last_success_at: nowIso,
         last_error: null,
@@ -531,8 +555,7 @@ export async function loadCanonicalActiveAlerts(
   const successAt = snapshot?.last_success_at
   if (!successAt) return null
   const observedMs = Date.parse(successAt)
-  const age = nowMs - observedMs
-  if (!Number.isFinite(age)) return null
+  if (!Number.isFinite(observedMs)) return null
 
   // The harm-only monitor reads one flag instead of the full national rollup.
   const publication = harmOnly ? undefined : snapshot.activity
@@ -575,11 +598,15 @@ export async function loadCanonicalActiveAlerts(
   }
 
   const current = selectActiveAlerts(alerts, nowMs)
+  const activity = publication && !hasRetainedRows ? matchingActivity(publication, successAt, alerts, current) : undefined
+  // The separate short-fuse monitor retains its own confirmation policy.
+  const delayed = !isCurrentAlertTime(successAt, nowMs) ||
+    (!harmOnly && !hasRetainedRows && activityStatus(activity, nowMs) !== 'current')
   return {
     alerts: current,
     ...(harmOnly && hasRetainedRows ? { confirmedAlerts: current.filter(alert => confirmed.has(alert)) } : {}),
-    ...(publication && !hasRetainedRows ? { activity: matchingActivity(publication, successAt, alerts, current) } : {}),
-    freshness: age > FRESH_MS ? 'delayed' : hasRetainedRows ? 'retained' : 'fresh',
+    ...(activity ? { activity } : {}),
+    freshness: delayed ? 'delayed' : hasRetainedRows ? 'retained' : 'fresh',
     observedAt: hasRetainedRows ? null : successAt,
   }
 }

@@ -263,9 +263,10 @@ async function fetchNwsFeatureCollection(url: string, timeoutMs = NWS_FETCH_TIME
   }>
   paginationNext: string | null
   invalidPagination: boolean
+  httpDate: string | null
+  ageSeconds: number | null
   updatedAt: string | null
   observedAt: string | null
-  generatedAt: string
 }> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
@@ -298,11 +299,12 @@ async function fetchNwsFeatureCollection(url: string, timeoutMs = NWS_FETCH_TIME
   const next = nwsContinuationUrl(data.pagination?.next)
   const age = response.headers?.get('age')
   const date = Date.parse(response.headers?.get('date') ?? '')
-  const generatedAt = new Date(received - Math.max(0, Number(age) || 0) * 1000).toISOString()
+  const ageSeconds = age != null && /^\d+$/.test(age) && Number(age) <= received / 1000 ? Number(age) : null
+  const generatedAt = new Date(received - (ageSeconds ?? 0) * 1000).toISOString()
   const updatedAt = data.updated && Number.isFinite(Date.parse(data.updated)) ? new Date(data.updated).toISOString() : null
   // A quiet point can have unchanged content for hours. Use HTTP freshness
   // when supplied, falling back to the content time without either header.
-  const observedAt = age != null ? (/^\d+$/.test(age) ? generatedAt : null)
+  const observedAt = age != null ? (ageSeconds != null ? generatedAt : null)
     : Number.isFinite(date) ? new Date(Math.min(date, received)).toISOString()
     : updatedAt && updatedAt <= generatedAt ? updatedAt : null
   return {
@@ -312,11 +314,12 @@ async function fetchNwsFeatureCollection(url: string, timeoutMs = NWS_FETCH_TIME
       properties?: Record<string, unknown> | null
       geometry?: NwsGeometry | null
     }>,
+    httpDate: Number.isFinite(date) ? new Date(date).toISOString() : null,
+    ageSeconds,
     updatedAt,
     observedAt,
     paginationNext: next,
     invalidPagination: data.pagination?.next != null && !next,
-    generatedAt,
   }
   } finally {
     clearTimeout(timer)
@@ -333,12 +336,23 @@ export interface NwsAlertSnapshot {
   generatedAt?: string
 }
 
+const UNIDENTIFIED_REVISION = 'NWS revision has no validated warning-event identity'
+const MIXED_HAZARDS = 'NWS message contains ambiguous hazard identities'
+
+/** The news feed needs an unambiguous whole product. Warning comparisons
+ * use individual VTEC actions, so only those two identity diagnostics differ. */
+export function canCompareWarningRevisions(snapshot: NwsAlertSnapshot): boolean {
+  return snapshot.pages > 0 && !snapshot.truncated && !snapshot.rejected &&
+    snapshot.issues.every(issue => issue === UNIDENTIFIED_REVISION || issue === MIXED_HAZARDS)
+}
+
 /** Bounded national collection for consumers that must report incomplete coverage.
  * A later-page failure preserves the earlier evidence, but cannot certify active status. */
 export async function fetchNwsAlertSnapshot(startUrl: string, maxPages = 8): Promise<NwsAlertSnapshot> {
   const result: NwsAlertSnapshot = { alerts: [], received: 0, rejected: 0, pages: 0, truncated: false, issues: [] }
   const visited = new Set<string>()
   const messages = new Map<string, string>()
+  let oldest = Infinity
   const deadline = Date.now() + NWS_SNAPSHOT_TIMEOUT_MS
   let url: string | null = nwsContinuationUrl(startUrl)
   if (!url) throw new Error('Invalid NWS collection URL')
@@ -348,7 +362,10 @@ export async function fetchNwsAlertSnapshot(startUrl: string, maxPages = 8): Pro
     try {
       const fc = await fetchNwsFeatureCollection(url, Math.max(1, deadline - Date.now()), true)
       result.pages += 1
-      result.generatedAt = result.generatedAt && result.generatedAt < fc.generatedAt ? result.generatedAt : fc.generatedAt
+      // A revision feed's last content change does not date the response.
+      // Missing HTTP timing on any page leaves the comparison unverified.
+      const responseAt = fc.httpDate || fc.ageSeconds !== null ? fc.observedAt : null
+      oldest = Math.min(oldest, Date.parse(responseAt ?? ''), fc.httpDate ? Date.parse(fc.httpDate) : Infinity)
       const remaining = NWS_SNAPSHOT_MAX_RECORDS - result.received
       result.received += fc.features.length
       if (fc.features.length > remaining) {
@@ -377,11 +394,11 @@ export async function fetchNwsAlertSnapshot(startUrl: string, maxPages = 8): Pro
         // this snapshot must not certify the old message as still active.
         if (alert.warningEventId.startsWith('provisional:') &&
             (alert.messageType !== 'Alert' || alert.referenceIds?.length)) {
-          result.issues.push('NWS revision has no validated warning-event identity')
+          result.issues.push(UNIDENTIFIED_REVISION)
         }
         const vtecs = parseVtecFromParameters({ VTEC: alert.vtecRaw }, alert.description, alert.sent)
         if (new Set(vtecs.map(vtec => `${vtec.phenomenon}.${vtec.significance}`)).size > 1) {
-          result.issues.push('NWS message contains ambiguous hazard identities')
+          result.issues.push(MIXED_HAZARDS)
         }
         result.alerts.push(...(vtecs.length ? vtecs.map(vtec => ({ ...alert, warningEventId: vtec.eventId, vtecAction: vtec.action })) : [alert]))
       }
@@ -394,6 +411,7 @@ export async function fetchNwsAlertSnapshot(startUrl: string, maxPages = 8): Pro
     }
   }
   if (url) { result.truncated = true; result.issues.push('NWS collection is incomplete') }
+  if (Number.isFinite(oldest)) result.generatedAt = new Date(oldest).toISOString()
   if (result.rejected) result.issues.push('Some NWS records could not be validated')
   return result
 }
@@ -459,7 +477,15 @@ function activeFeatureDetails(features: Parameters<typeof mapNwsFeatureToDetail>
   return [...products.values()]
 }
 
+export interface CollectionTiming {
+  updatedAt: string | null
+  httpDate: string | null
+  ageSeconds: number | null
+  fetchedAt: string
+}
+
 export async function fetchActiveAlertsDetail(options?: {
+  onTiming?: (page: CollectionTiming) => void
   point?: { lat: number; lon: number }
   onCollection?: (sourceAt: string | null) => void
 }): Promise<NWSAlertDetail[]> {
@@ -483,7 +509,13 @@ export async function fetchActiveAlertsDetail(options?: {
     if (page.invalidPagination) throw new Error('Invalid NWS active continuation')
     oldest = Math.min(oldest, Date.parse(page.observedAt ?? ''))
     // National samples additionally require a recent collection watermark.
-    if (!options?.point) oldest = Math.min(oldest, Date.parse(page.updatedAt ?? ''))
+    if (!options?.point) {
+      const { updatedAt, httpDate, ageSeconds } = page
+      options?.onTiming?.({ updatedAt, httpDate, ageSeconds, fetchedAt: new Date().toISOString() })
+      const updated = Date.parse(updatedAt ?? '')
+      oldest = Math.min(oldest, updated > Date.now() + 60_000 ? NaN : updated,
+        httpDate ? Date.parse(httpDate) : Infinity)
+    }
     for (const feature of page.features) {
       const p = feature.properties
       const id = asString(p?.id)
