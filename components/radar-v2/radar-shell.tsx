@@ -129,7 +129,7 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
       className={cn('relative flex h-full min-h-0 w-full flex-col', isFullPage && 'bg-black')}
     >
       <div className={cn('relative min-h-0 flex-1 h-full', !isFullPage && 'min-h-[280px]')}>
-        <div ref={mapRef} inert={!!globe?.renderer} tabIndex={isFullPage ? 0 : undefined} aria-label="Radar map" className={cn('h-full w-full', isFullPage ? 'bg-black' : 'rounded-lg bg-[#e8e4dc]')} />
+        <div ref={mapRef} inert={!!globe?.interactive} tabIndex={isFullPage ? 0 : undefined} aria-label="Radar map" className={cn('h-full w-full', isFullPage ? 'bg-black' : 'rounded-lg bg-[#e8e4dc]')} />
 
         {globe && (
           <RadarGlobeControls

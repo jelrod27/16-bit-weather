@@ -44,7 +44,7 @@ export function RadarGlobeControls({ globe, national, onReset }: RadarGlobeContr
     <>
       <GlobeViewToggle />
       {active && (
-        <div className="absolute inset-0 z-[100] overflow-hidden bg-[#02050b] motion-safe:transition-opacity motion-safe:duration-200" style={{ opacity: globe.visible ? 1 : 0 }}>
+        <div inert={!globe.interactive} className="absolute inset-0 z-[100] overflow-hidden bg-[#02050b] motion-safe:transition-opacity motion-safe:duration-200" style={{ opacity: globe.visible ? 1 : 0 }}>
           <div
             ref={globe.container}
             className="h-full w-full [&_canvas]:drop-shadow-[0_0_52px_#81b6ff]"

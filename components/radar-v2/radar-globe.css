@@ -1,5 +1,7 @@
 /* Keep the map continuous behind the floating controls, including during playback. */
 [data-radar-globe] {
+  /* Match the 44px toolbar and its padding before ResizeObserver measures it. */
+  --radar-header: calc(3.5rem + max(.75rem, env(safe-area-inset-top)));
   --globe-shadow: 0 2px 8px #0b193922, 0 10px 34px #0b19391a;
   font-family: var(--font-reading), system-ui, sans-serif;
 

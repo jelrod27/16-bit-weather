@@ -13,6 +13,7 @@ import type { UseRadarOverlayLoaderResult } from './useRadarOverlayLoader'
 export interface RadarGlobeState {
   active: boolean
   visible: boolean
+  interactive: boolean
   failed: boolean
   countyError: boolean
   counties: boolean
@@ -39,6 +40,7 @@ export function useRadarGlobe(
 ): RadarGlobeState | undefined {
   const [mode, setMode] = useState<'auto' | 'classic' | 'failed'>('auto')
   const [visible, setVisible] = useState(false)
+  const [interactive, setInteractive] = useState(false)
   const [renderer, setRenderer] = useState<RadarGlobe | null>(null)
   const [tileHealth, setTileHealth] = useState<RadarTileHealth>('healthy')
   const [countyError, setCountyError] = useState(false)
@@ -47,7 +49,8 @@ export function useRadarGlobe(
   const [loading, setLoading] = useState(false)
   const loadingRef = useRef(false)
   const container = useRef<HTMLDivElement>(null)
-  const active = enabled && mode === 'auto' && !!map.camera && map.camera.zoom < GLOBE_ZOOM_LIMIT
+  const [navigating, setNavigating] = useState(false)
+  const active = enabled && !navigating && mode === 'auto' && !!map.camera && map.camera.zoom < GLOBE_ZOOM_LIMIT
   const currentView = useEffectEvent(() => ({ camera: map.camera, marker, markerName }))
   const move = useEffectEvent((camera: NonNullable<typeof map.camera>) => {
     if (active) map.moveCamera(camera)
@@ -55,10 +58,36 @@ export function useRadarGlobe(
   const restoreClassicView = useEffectEvent(map.restoreClassicView)
   const hasCamera = !!map.camera
   useEffect(() => {
-    if (hasCamera && !active) restoreClassicView()
-  }, [active, hasCamera])
+    if (hasCamera && !active && !navigating) restoreClassicView()
+  }, [active, hasCamera, navigating])
 
   const { mapInstanceRef, setInspector } = map
+  // If the visible local map moves during startup, discard the pending globe.
+  // Recreate it from the settled camera after the last gesture in the sequence.
+  useLayoutEffect(() => {
+    const local = mapInstanceRef.current
+    if (!local || !hasCamera || !enabled || interactive || mode !== 'auto') return
+    let timer: number | undefined
+    const start = () => {
+      const view = local.getView()
+      if (!view.getAnimating() && !view.getInteracting()) return
+      window.clearTimeout(timer)
+      setNavigating(true)
+    }
+    const end = () => {
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => setNavigating(false), 500)
+    }
+    local.on('movestart', start)
+    local.on('moveend', end)
+    return () => {
+      local.un('movestart', start)
+      local.un('moveend', end)
+      window.clearTimeout(timer)
+      setNavigating(false)
+    }
+  }, [enabled, hasCamera, interactive, mapInstanceRef, mode])
+
   useEffect(() => {
     if (!active || !container.current) return
     const target = container.current
@@ -105,6 +134,7 @@ export function useRadarGlobe(
       setCountyError(false)
       setRenderer(null)
       setVisible(false)
+      setInteractive(false)
     }
   }, [active, setInspector, mapInstanceRef])
 
@@ -119,7 +149,10 @@ export function useRadarGlobe(
     const transitions = container.current?.parentElement?.getAnimations() ?? []
     let disposed = false
     void Promise.allSettled(transitions.map(animation => animation.finished)).then(() => {
-      if (!disposed) group?.setVisible(false)
+      if (disposed) return
+      // Hand off clicks and keyboard focus only after the new map has faded in.
+      group?.setVisible(false)
+      setInteractive(true)
     })
     return () => {
       disposed = true
@@ -172,7 +205,8 @@ export function useRadarGlobe(
     view.animate({ zoom: view.getConstrainedZoom(zoom + delta), duration })
   }
   return {
-    active, visible: active && visible, container, renderer: active ? renderer : null, tileHealth, loading, loadingRef, vectorMap: !!globeTemplate,
+    active, visible: active && visible, interactive: active && interactive,
+    container, renderer: active ? renderer : null, tileHealth, loading, loadingRef, vectorMap: !!globeTemplate,
     failed: mode === 'failed',
     counties, countyError: counties && countyError,
     zoomIn: active ? () => renderer?.zoomIn() : () => zoomBy(1),

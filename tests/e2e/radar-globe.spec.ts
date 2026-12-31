@@ -215,7 +215,7 @@ test.describe('Globe radar prototype', () => {
     await expect(page.getByRole('button', { name: 'World', exact: true })).toBeVisible()
     const controls = page.getByRole('group', { name: 'Radar map view' })
     const zoomOut = controls.getByRole('button', { name: 'Zoom out' })
-    // Measure after ResizeObserver replaces the initial 5rem header fallback.
+    // Measure after ResizeObserver has confirmed the header height.
     await expect(controls).toHaveCSS('--radar-header', /^\d+px$/)
     const position = await zoomOut.boundingBox()
     await zoomOut.click()
@@ -259,6 +259,41 @@ test.describe('Globe radar prototype', () => {
       else await expect(globe).toHaveCount(0)
       await expect.poll(pinColorDifference).toBeLessThan(10)
     }
+  })
+
+  test('keeps input on the visible map while the globe waits for county tiles', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    const tiles = Promise.withResolvers<void>()
+    await page.route('**/maps/counties-2025/overview-*.pbf', async route => {
+      await tiles.promise
+      await route.continue()
+    })
+    await page.goto('/radar?lat=37.548&lon=-121.988&label=Fremont&zoom=4&frame=5')
+    const local = page.locator('[aria-label="Radar map"]')
+    const longitude = () => Number(new URL(page.url()).searchParams.get('center')?.split(',')[1])
+    const canvas = page.locator('.maplibregl-canvas')
+    try {
+      await expect(page.getByRole('button', { name: 'Zoom in', exact: true })).toBeEnabled({ timeout: 20000 })
+      const target = await canvas.evaluate(element => {
+        const { left, top, width, height } = element.getBoundingClientRect()
+        const hit = document.elementFromPoint(left + width / 2, top + height / 2)
+        return { local: !!hit?.closest('.ol-viewport'), globeInert: !!element.closest('[inert]') }
+      })
+      expect(target).toEqual({ local: true, globeInert: true })
+      await local.focus()
+      await expect(local).toBeFocused()
+      await page.keyboard.press('ArrowRight')
+      await expect.poll(longitude).toBeGreaterThan(-121)
+    } finally {
+      tiles.resolve()
+    }
+    await expect(local).toHaveAttribute('inert', '')
+    await expect.poll(() => canvas.evaluate(element => !!element.closest('[inert]'))).toBe(false)
+    // A globe that opened on the old center would undo the pan on the next zoom.
+    const panned = longitude()
+    await page.getByRole('button', { name: 'Zoom in', exact: true }).click()
+    await expect.poll(() => Number(new URL(page.url()).searchParams.get('zoom'))).toBeCloseTo(5)
+    expect(longitude()).toBeCloseTo(panned, 2)
   })
 
   test('keeps the county preference and map controls across the mobile handoff', async ({ page }) => {
