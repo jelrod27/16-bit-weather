@@ -42,6 +42,15 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000). Forecast browsing, radar, space weather, and Stargazer work without credentials. Supabase, alerting, and optional third-party keys are documented in [`.env.example`](.env.example).
 
+## Aviation filed routes and flight numbers
+
+Set the server-only `FREEFLIGHTMAP_API_KEY` in `.env.local` or deployment settings and restart the app. [Get a free key](https://freeflightmap.com/myaccount#api) for [non-commercial use under FreeFlightMap’s terms](https://freeflightmap.com/api#rules). On `/aviation`, select an aircraft and choose **Load filed route**. In **Flight Route Lookup**, search by operating flight number (AA123 or AAL123). Both features use the same key and five-minute callsign cache.
+
+- The [FreeFlightMap routes API](https://freeflightmap.com/api#route) supplies the current filed trip or, if absent, the earliest upcoming filing. Estimates appear in UTC. Coverage depends on filed plans and FAA airport coverage. Flights without a published filing may be missing. Demo mode is the only source of synthetic flights. Manual airport entry works without a key.
+- The map requests the current filing by callsign. An absent filing leaves the estimated route labeled. The weather brief scores the direct airport corridor. All displays are educational and unsuitable for flight planning or navigation.
+- With the key enabled, the aircraft feeds and filed routes check registrations and callsigns against the [FAA LADD industry list mirror](https://github.com/Jxck-S/FAA-LADD-Archive). Flight-number searches check the operating callsign. The server checks hourly, omits aircraft without a registration, and withholds traffic and filings if a recent, complete list cannot be loaded. The weather layers work independently.
+- The server reads `data/aviation/nasr.json.gz` locally. Refresh the index every 28 days with `npm run aviation:nasr` (Python 3, standard library), then test and redeploy the updated asset. To reproduce a cycle from a downloaded [FAA NASR CSV archive](https://www.faa.gov/air_traffic/flight_info/aeronav/aero_data/NASR_Subscription/), run `npm run aviation:nasr -- 2026-12-24 /path/to/24_Dec_2026_CSV.zip`. The index contains named fixes, navigation aids, airports and airway sequences. Unresolved procedures and ambiguous fixes leave gaps.
+
 ## Commands
 
 | Command | Purpose |

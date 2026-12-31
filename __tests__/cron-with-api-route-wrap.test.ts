@@ -10,7 +10,6 @@ import { join } from 'path'
 const ROOT = join(__dirname, '..')
 
 const SECRET_ROUTES = [
-  'app/api/cron/aeroapi-usage/route.ts',
   'app/api/cron/bitwatch-ingest/route.ts',
   'app/api/cron/keep-alive/route.ts',
   'app/api/cron/severe-alerts/route.ts',

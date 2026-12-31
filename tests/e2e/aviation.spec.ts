@@ -215,6 +215,7 @@ test.describe('/aviation', () => {
         }),
       }),
     );
+    await page.route('https://tile.openstreetmap.org/**', route => route.abort());
     // Soften glyph latency; keep a single Carto tile path open for the CSP probe.
     await page.route('**/tiles.openfreemap.org/**', (route) => route.abort());
     await page.route('**/basemaps.cartocdn.com/**', async (route) => {
@@ -262,6 +263,144 @@ test.describe('/aviation', () => {
 
     await expect(page.getByTestId('aircraft-selection-panel')).toBeVisible({ timeout: 20000 });
     await expect(page.getByTestId('aircraft-selection-panel').getByText('UAL2096')).toBeVisible();
+  });
+
+  test('inspects weather without losing the flight and loads filed fixes only on demand', async ({ page }) => {
+    const now = Date.now();
+    const area = {
+      type: 'Feature',
+      // Cover both the default center (-98.35, 39.5) and the filed route throughout the camera transition.
+      geometry: { type: 'Polygon', coordinates: [[[-123, 31], [-95, 31], [-95, 44], [-123, 44], [-123, 31]]] },
+      properties: {
+        id: 'test-area', type: 'SIGMET', hazard: 'Turbulence',
+        validFrom: new Date(now - 60000).toISOString(), validTo: new Date(now + 3600000).toISOString(),
+      },
+    };
+    await page.route('**/api/aviation/alerts**', route => route.fulfill({
+      json: { ...SAMPLE_ALERTS, timestamp: new Date(now).toISOString(), weather: { complete: true, areas: [area] } },
+    }));
+    let lookups = 0;
+    await page.route('**/api/aviation/aircraft/filed-route**', route => {
+      lookups++;
+      return route.fulfill({ json: {
+        origin: 'KLAX', destination: 'KDEN', text: 'KLAX..LAS..KDEN',
+        cycle: '2026-12-24', unresolved: [],
+        fixes: [{ name: 'LAS', lat: 36, lon: -115 }], fetchedAt: new Date(now).toISOString(),
+      } });
+    });
+    await page.goto('/aviation?flight=UAL2096', { waitUntil: 'domcontentloaded' });
+    const map = page.getByRole('region', { name: 'Live aircraft map' });
+    await expect(map.getByText('Estimated direct route')).toBeVisible();
+    expect(lookups).toBe(0);
+    const selector = map.getByRole('combobox', { name: 'Inspect weather advisory' });
+    await selector.focus();
+    await selector.press('ArrowDown');
+    await selector.press('Enter');
+    await expect(map.getByText('SIGMET · Turbulence')).toBeVisible();
+    await map.getByRole('button', { name: 'Dismiss', exact: true }).click();
+    await expect(map.getByText('SIGMET · Turbulence')).toBeHidden();
+    await page.getByRole('button', { name: 'Load filed route' }).click();
+    await expect(page.getByText('KLAX..LAS..KDEN')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'FreeFlightMap' })).toBeVisible();
+    await expect(page.getByText('FAA NASR · 2026-12-24')).toBeVisible();
+    await expect(map.getByText(/Filed route · 1 fix/)).toBeVisible();
+    // Clicking a blank canvas while MapLibre is still drawing clears the selection.
+    const canvas = map.locator('canvas');
+    await expect(async () => {
+      await canvas.hover({ timeout: 2000 });
+      await expect(canvas).toHaveCSS('cursor', 'pointer', { timeout: 500 });
+    }).toPass({ timeout: 12000 });
+    await canvas.click();
+    await expect(map.getByText('SIGMET · Turbulence')).toBeVisible();
+    await map.getByRole('checkbox', { name: /SIGMET/ }).uncheck();
+    await expect(map.getByText('SIGMET · Turbulence')).toBeHidden();
+    await expect(page.getByText('KLAX..LAS..KDEN')).toBeVisible();
+    expect(lookups).toBe(1);
+    await page.getByRole('button', { name: 'Close selection' }).click();
+    await expect(map.getByText(/Filed route ·/)).toBeHidden();
+  });
+
+  test('labels gaps when a filed procedure cannot be resolved', async ({ page }) => {
+    await page.route('**/api/aviation/aircraft/filed-route**', route =>
+      route.fulfill({ json: {
+        origin: 'KLAX', destination: 'KDEN', text: 'KLAX.EXAMP1.LAS..KDEN',
+        cycle: '2026-12-24', unresolved: ['EXAMP1'], fetchedAt: new Date().toISOString(),
+        fixes: [null, { name: 'LAS', lat: 36.0797, lon: -115.1598 }],
+      } }));
+    await page.goto('/aviation?flight=UAL2096', { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: 'Load filed route' }).click();
+    await expect(page.getByText('Map gaps at EXAMP1')).toBeVisible();
+    await expect(page.getByText('Partial filed route · 1 fix')).toBeVisible();
+    await expect(page.getByText('Estimated direct route')).toBeHidden();
+  });
+
+  test('keeps the estimate explicit if a filing cannot be retrieved', async ({ page }) => {
+    await page.route('**/api/aviation/aircraft/filed-route**', route =>
+      route.fulfill({ status: 503, json: { error: 'Unavailable' } }));
+    await page.goto('/aviation?flight=UAL2096', { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: 'Load filed route' }).click();
+    await expect(page.getByText(/Filed route unavailable/)).toBeVisible();
+    await expect(page.getByText('Estimated direct route')).toBeVisible();
+    await expect(page.getByText(/Advisories unavailable/)).toBeVisible();
+  });
+
+  test('does not report all clear when the map snapshot is incomplete', async ({ page }) => {
+    await page.route('**/api/aviation/alerts**', route => route.fulfill({ json: {
+      alerts: [], timestamp: new Date().toISOString(), weather: { complete: false, areas: [] },
+    } }));
+    await openDetailConsole(page);
+    await page.getByRole('button', { name: /Aviation Alerts Feed/i }).click();
+    await expect(page.locator('#aviation-alerts-panel')).toContainText('Incomplete coverage');
+    await expect(page.getByText(/ALL CLEAR|^OK$/)).toHaveCount(0);
+  });
+
+  test('counts only current advisories even when the ticker is capped', async ({ page }) => {
+    const now = Date.now();
+    const stamp = (minutes: number) => new Date(now + minutes * 60_000).toISOString();
+    const alerts = Array.from({ length: 11 }, (_, i) => ({
+      ...SAMPLE_ALERTS.alerts[1], id: String(i), validFrom: stamp(-5), validTo: stamp(15),
+    }));
+    await page.route('**/api/aviation/alerts**', route => route.fulfill({ json: {
+      alerts: [...alerts, { ...SAMPLE_ALERTS.alerts[0], validFrom: stamp(-15), validTo: stamp(-1) },
+        { ...SAMPLE_ALERTS.alerts[0], validFrom: stamp(5), validTo: stamp(20) }],
+      timestamp: stamp(0), weather: { complete: false, areas: [] },
+    } }));
+    await openDetailConsole(page);
+    const feed = page.getByRole('button', { name: /Aviation Alerts Feed/i });
+    await expect(feed).toContainText('11 ACTIVE');
+    await feed.click();
+    await expect(page.getByLabel('Alert 1 of 10', { exact: true })).toBeVisible();
+  });
+
+  test('shows filed schedule estimates and clears them on a missed lookup', async ({ page }) => {
+    await page.route('**/api/aviation/flight-lookup**', route => {
+      const params = new URL(route.request().url()).searchParams;
+      if (params.get('flight') !== 'AA123' || params.has('mock')) {
+        return route.fulfill({ status: 404, json: { success: false, error: 'No filed plan found.' } });
+      }
+      return route.fulfill({ json: {
+        success: true,
+        data: {
+          ...SAMPLE_FLIGHT_LOOKUP.data, source: 'freeflightmap', mock: false,
+          estimatedDeparture: '2026-12-31T21:15:00Z', estimatedArrival: '2027-01-01T02:45:00Z',
+        },
+      } satisfies FlightLookupResponse });
+    });
+    await openDetailConsole(page);
+    await page.getByRole('button', { name: /Flight Route Lookup/i }).click();
+    const input = page.getByTestId('flight-number-input');
+    await input.fill('AA123');
+    await input.press('Enter');
+    await expect(page.getByText('Upcoming filing')).toBeVisible();
+    await expect(page.getByText(/Dec 31.*21:15 UTC/)).toBeVisible();
+    await expect(page.getByText(/Jan 1.*02:45 UTC/)).toBeVisible();
+    await expect(page.getByRole('link', { name: 'FreeFlightMap' })).toBeVisible();
+    await expect(page.getByTestId('arrival-input')).toHaveValue('KJFK');
+    await input.fill('AA999');
+    await input.press('Enter');
+    await expect(page.getByTestId('flight-search-error')).toHaveText('No filed plan found.');
+    await expect(page.getByText('Upcoming filing')).toHaveCount(0);
+    await expect(page.getByTestId('arrival-input')).toHaveValue('');
   });
 
   test('detail console reveals flight lookup demo badge', async ({ page }) => {

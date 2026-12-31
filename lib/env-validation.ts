@@ -33,18 +33,9 @@ const envConfig: EnvConfig = {
       name: 'SENTRY_PROJECT',
       description: 'Sentry project (optional - defaults to "javascript-nextjs")',
     },
-    AEROAPI_KEY: {
-      name: 'AEROAPI_KEY',
-      description: 'FlightAware AeroAPI key (optional - enables real flight schedule data on /aviation; without it, the service returns labeled mock routes). Free tier: $5/month credit ~ 1000 lookups. HTTPS-only, x-apikey header.',
-    },
-    AEROAPI_MONTHLY_CAP: {
-      name: 'AEROAPI_MONTHLY_CAP',
-      // Math: $5 free credit per month / ~$0.005 per /flights/{ident} query ≈ 1000
-      // queries. Cap at 800 leaves a 20% buffer for surges and any per-query
-      // cost variance. Override to a smaller value when stress-testing the
-      // mock fallback in production. AeroAPI does NOT enforce a vendor-side
-      // spending cap on the personal tier; this env var IS the spending cap.
-      description: 'AeroAPI app-side monthly call cap, integer (optional - default 800). Once reached, the provider falls through to mock data for the rest of the UTC month.',
+    FREEFLIGHTMAP_API_KEY: {
+      name: 'FREEFLIGHTMAP_API_KEY',
+      description: 'FreeFlightMap key for filed routes and flight-number searches on /aviation (optional, non-commercial use only).',
     },
     OPENSKY_USERNAME: {
       name: 'OPENSKY_USERNAME',

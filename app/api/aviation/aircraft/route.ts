@@ -13,6 +13,7 @@ import {
   DEFAULT_AIRCRAFT_RADIUS_NM,
   MAX_AIRCRAFT_RADIUS_NM,
 } from '@/lib/aviation/aircraft-types';
+import { publicAircraft } from '@/lib/aviation/aircraft-privacy'
 import { logRouteError } from '@/lib/error-utils'
 import { withApiRoute } from '@/lib/api/with-api-route'
 
@@ -53,12 +54,13 @@ export async function GET(request: NextRequest) {
 
       const result = await getAircraftNear(lat, lon, radiusNm);
 
+      const aircraft = await publicAircraft(result.aircraft);
       return NextResponse.json(
         {
-          aircraft: result.aircraft,
+          aircraft,
           source: result.source,
           degraded: result.degraded,
-          count: result.count,
+          count: aircraft.length,
           fetchedAt: result.fetchedAt,
           radiusNm,
           maxRadiusNm: MAX_AIRCRAFT_RADIUS_NM,

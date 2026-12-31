@@ -9,8 +9,9 @@
 
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Plane, Wind, AlertTriangle, Clock, Radio, ChevronDown, ChevronUp, Map as MapIcon, Route } from 'lucide-react';
+import { tickerSample, type AdvisoryCoverage } from '@/lib/aviation/weather-areas';
 import { cn } from '@/lib/utils';
 import { themeTokens } from '@/lib/theme-tokens';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -42,6 +43,7 @@ const FlightRouteLookup = dynamic(() => import('./FlightRouteLookup'), {
 
 interface FlightConditionsTerminalProps {
   alerts: AviationAlert[];
+  coverage: AdvisoryCoverage;
   isLoading?: boolean;
   alertsFetchedAt?: number | null;
 }
@@ -57,7 +59,7 @@ function formatAlertsAge(fetchedAt: number | null | undefined, now: number): str
   return `${hours}h ${minutes % 60}m ago`;
 }
 
-export default function FlightConditionsTerminal({ alerts, isLoading = false, alertsFetchedAt = null }: FlightConditionsTerminalProps) {
+export default function FlightConditionsTerminal({ alerts, coverage: status, isLoading = false, alertsFetchedAt = null }: FlightConditionsTerminalProps) {
   const themeClasses = themeTokens.weather;
   const [currentTime, setCurrentTime] = useState<Date | null>(null);
   const [expandedSection, setExpandedSection] = useState<string | null>('turbulence');
@@ -70,6 +72,9 @@ export default function FlightConditionsTerminal({ alerts, isLoading = false, al
   }, []);
 
   const alertsAge = currentTime ? formatAlertsAge(alertsFetchedAt, currentTime.getTime()) : null;
+  const ticker = useMemo(() => tickerSample(alerts), [alerts]);
+  const coverage = isLoading && !alertsFetchedAt ? 'Loading advisories…' : status;
+  const count = (value: number) => coverage && value === 0 ? '—' : value;
 
   const formatZuluTime = (date: Date | null) => {
     if (!date) return '--:--:--Z';
@@ -117,10 +122,11 @@ export default function FlightConditionsTerminal({ alerts, isLoading = false, al
         </CardHeader>
 
         <CardContent className="py-3">
+          {coverage && <p role="status" className="mb-2 text-sm">{coverage}</p>}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div className={'text-center p-2 container-nested'}>
               <div className={cn('text-2xl font-bold font-mono', themeClasses.accentText)}>
-                {alertStats.total}
+                {count(alertStats.total)}
               </div>
               <div className={cn('text-xs font-mono uppercase', themeClasses.text)}>
                 Active Alerts
@@ -131,7 +137,7 @@ export default function FlightConditionsTerminal({ alerts, isLoading = false, al
                 className="text-2xl font-bold font-mono"
                 style={{ color: 'var(--severity-severe)' }}
               >
-                {alertStats.sigmet}
+                {count(alertStats.sigmet)}
               </div>
               <div className={cn('text-xs font-mono uppercase', themeClasses.text)}>
                 SIGMETs
@@ -142,7 +148,7 @@ export default function FlightConditionsTerminal({ alerts, isLoading = false, al
                 className="text-2xl font-bold font-mono"
                 style={{ color: 'var(--severity-moderate)' }}
               >
-                {alertStats.airmet}
+                {count(alertStats.airmet)}
               </div>
               <div className={cn('text-xs font-mono uppercase', themeClasses.text)}>
                 AIRMETs
@@ -157,7 +163,7 @@ export default function FlightConditionsTerminal({ alerts, isLoading = false, al
                     : 'var(--severity-light)',
                 }}
               >
-                {alertStats.severe > 0 ? alertStats.severe : 'OK'}
+                {count(alertStats.severe)}
               </div>
               <div className={cn('text-xs font-mono uppercase', themeClasses.text)}>
                 Severe
@@ -264,7 +270,9 @@ export default function FlightConditionsTerminal({ alerts, isLoading = false, al
         </button>
         {expandedSection === 'alerts' && (
           <CardContent className="p-0" id="aviation-alerts-panel">
-            <AlertTicker alerts={alerts} isLoading={isLoading} />
+            {coverage && <p className="px-3 py-2 text-sm">{coverage}</p>}
+            {(!coverage || ticker.length > 0) && <AlertTicker alerts={ticker} isLoading={isLoading} />}
+            {ticker.length < alerts.length && <p className="px-3 py-2 text-xs">Showing {ticker.length} of {alerts.length} active advisories.</p>}
             {alertsAge && (
               <div className={cn('flex items-center gap-2 px-3 py-2 text-xs font-mono opacity-60', themeClasses.text)}>
                 <Clock className="w-3 h-3" aria-hidden="true" />

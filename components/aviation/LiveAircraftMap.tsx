@@ -2,11 +2,11 @@
 
 /**
  * MapLibre live ADS-B sky map.
- * Camera is user-controlled (FlightAware-style): polls update markers in place
+ * Camera is user-controlled: polls update markers in place
  * and never auto-recenter except once on explicit search/select or new route OD.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   LngLatBounds,
   type Map as MapLibreMap,
@@ -18,13 +18,16 @@ import { cn } from '@/lib/utils';
 import type { Aircraft } from '@/lib/aviation/aircraft-types';
 import {
   airportPointsCollection,
-  routeKey,
-  routeLineCollection,
+  routePlot,
   trailLineCollection,
   type RouteMapEndpoints,
 } from '@/lib/aviation/live-map-geojson';
 import { useLiveAircraftMapInit } from '@/hooks/useLiveAircraftMapInit';
 import { useLiveAircraftPoll } from '@/hooks/useLiveAircraftPoll';
+
+import type { FiledRoute } from '@/lib/services/filed-route';
+import type { AdvisoryCoverage, WeatherAreas } from '@/lib/aviation/weather-areas';
+import WeatherLayers from './WeatherLayers';
 
 export type { RouteMapEndpoints };
 
@@ -39,7 +42,11 @@ export interface LiveAircraftMapProps {
   onSelectedAircraftUpdate?: (aircraft: Aircraft) => void;
   /** External aircraft override (e.g. callsign search result highlight). */
   highlightAircraft?: Aircraft | null;
-  /** Planned OD great-circle path for the selected flight. */
+  weather?: WeatherAreas | null;
+  coverage?: AdvisoryCoverage;
+  weatherLoading?: boolean;
+  weatherFetchedAt?: number | null;
+  filed?: FiledRoute;
   routeEndpoints?: RouteMapEndpoints | null;
   /** Client-collected trail since selection. */
   trail?: Array<{ lat: number; lon: number }>;
@@ -54,6 +61,11 @@ export default function LiveAircraftMap({
   onWeatherOnly,
   onSelectedAircraftUpdate,
   highlightAircraft,
+  weather = null,
+  coverage = null,
+  weatherLoading = false,
+  weatherFetchedAt = null,
+  filed,
   routeEndpoints,
   trail,
 }: LiveAircraftMapProps): React.JSX.Element {
@@ -65,7 +77,8 @@ export default function LiveAircraftMap({
   const visibleRef = useRef(true);
   const fetchingRef = useRef(false);
   const lastFlyTokenRef = useRef<string | null>(null);
-  const lastFittedRouteRef = useRef<string | null>(null);
+  const [inspected, setInspected] = useState<string[]>([]);
+  const plot = useMemo(() => routePlot(routeEndpoints, filed?.fixes), [routeEndpoints, filed]);
   const onSelectRef = useRef(onSelectAircraft);
   const onStatusRef = useRef(onStatusChange);
   const onSelectedUpdateRef = useRef(onSelectedAircraftUpdate);
@@ -90,6 +103,7 @@ export default function LiveAircraftMap({
     mapRef,
     aircraftByIdRef,
     onSelectRef,
+    onInspect: setInspected,
     setMapReady,
   });
 
@@ -121,28 +135,20 @@ export default function LiveAircraftMap({
     });
   }, [flyTo, routeEndpoints]);
 
-  // Draw route line; fit bounds only when OD pair changes (not on every poll).
+  // A new route or filing fits once. Position updates leave the camera alone.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
     const routeSource = map.getSource('route-line') as GeoJSONSource | undefined;
     const airportSource = map.getSource('route-airports') as GeoJSONSource | undefined;
-    routeSource?.setData(routeLineCollection(routeEndpoints));
+    routeSource?.setData(plot.data);
     airportSource?.setData(airportPointsCollection(routeEndpoints));
 
-    const key = routeKey(routeEndpoints);
-    if (!key) {
-      lastFittedRouteRef.current = null;
-      return;
-    }
-    if (lastFittedRouteRef.current === key) return;
-    lastFittedRouteRef.current = key;
-
+    if (plot.coordinates.length < 2) return;
     const bounds = new LngLatBounds();
-    bounds.extend([routeEndpoints!.origin.lon, routeEndpoints!.origin.lat]);
-    bounds.extend([routeEndpoints!.destination.lon, routeEndpoints!.destination.lat]);
-    map.fitBounds(bounds, { padding: 72, maxZoom: 7, duration: 700 });
-  }, [routeEndpoints, mapReady]);
+    for (const point of plot.coordinates) bounds.extend(point);
+    map.fitBounds(bounds, { padding: 56, maxZoom: 7, duration: 700 });
+  }, [routeEndpoints, plot, mapReady]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -157,14 +163,41 @@ export default function LiveAircraftMap({
       role="region"
       aria-label="Live aircraft map"
     >
+      <WeatherLayers
+        map={mapReady ? mapRef.current : null}
+        weather={weather}
+        coverage={coverage}
+        fetchedAt={weatherFetchedAt}
+        loading={weatherLoading}
+        inspected={inspected}
+        onInspect={setInspected}
+      />
       <div
         ref={containerRef}
         className="h-[min(70vh,640px)] w-full bg-[#e8e4dc]"
         data-testid="live-aircraft-map"
       />
+      {(plot.hasLine || plot.fixCount > 0) && (
+        <div className="flex flex-wrap items-center gap-3 border-t border-border bg-card px-3 py-2 text-xs">
+          <span className="inline-flex items-center gap-2">
+            {filed ? (
+              <>
+                {plot.hasLine && <span className="w-7 border-t-[3px] border-[#0456ad]" />}
+                {filed.unresolved.length ? 'Partial filed route' : 'Filed route'} · {plot.fixCount
+                  ? `${plot.fixCount} ${plot.fixCount === 1 ? 'fix' : 'fixes'}` : 'Direct'}
+              </>
+            ) : (
+              <><span className="w-7 border-t-[3px] border-dashed border-[#0284c7]" />Estimated direct route</>
+            )}
+          </span>
+          {trail && trail.length > 1 && <span className="inline-flex items-center gap-2">
+            <span className="w-7 border-t-[3px] border-[#ca8a04]" />Observed trail
+          </span>}
+        </div>
+      )}
       {status.state === 'unavailable' && (
         <div
-          className="absolute bottom-3 left-3 right-3 rounded border border-orange-500/50 bg-black/70 px-3 py-2 font-mono text-xs text-orange-300"
+          className="absolute bottom-16 left-3 right-3 rounded border border-orange-500/50 bg-black/70 px-3 py-2 font-mono text-xs text-orange-300"
           role="status"
         >
           <p>Aircraft traffic unavailable. Previous traffic markers have been hidden.</p>

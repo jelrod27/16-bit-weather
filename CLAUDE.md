@@ -32,7 +32,7 @@ All external API calls proxy through `app/api/*` so keys stay server-side. Route
 - **Aviation**: `aviation/{metar,pireps,alerts,turbulence,flight-brief,flight-lookup,airport-misery,aircraft,aircraft/{callsign,photo,route}}`
 - **Space weather**: `space-weather/{kp-index,solar-wind,aurora,flares,alerts,coronagraph,enlil,magnetometer,plasma,proton-flux,sdo-image,xray-flux,sunspots,scales}`
 - **Alerting**: `alerts/{guest-subscribe,guest-manage}`, `push/{subscribe,vapid-public}`, `user/alerts`, `webhooks/new-user`, `auth/welcome-email`
-- **Cron**: `cron/{severe-alerts,bitwatch-ingest,keep-alive,aeroapi-usage}`
+- **Cron**: `cron/{severe-alerts,bitwatch-ingest,keep-alive}`
 - **Other**: `news/rss`, `earth-sciences/earthquakes`, `travel/{corridors,trip-score}`, `stargazer/{,satellites,aurora-window}`, `locations`, `dashboard-weather`, `user/preferences`, `gfs-image`, `og`
 
 ### Shared route wrapper — `lib/api/with-api-route.ts`
