@@ -5,10 +5,10 @@ import { GET as getFiled } from '@/app/api/aviation/aircraft/filed-route/route'
 import { GET as getAlerts } from '@/app/api/aviation/alerts/route'
 import { routePlot } from '@/lib/aviation/live-map-geojson'
 import { activeAreas, currentAdvisories, tickerSample } from '@/lib/aviation/weather-areas'
-import { mayShowFiling } from '@/lib/aviation/aircraft-privacy'
+import { mayShowFiling, mayShowSchedule } from '@/lib/aviation/aircraft-privacy'
 import { getAircraftByCallsign } from '@/lib/aviation/aircraft-providers'
 import { resolveNasrRoute } from '@/lib/aviation/nasr'
-import { resolveAirport } from '@/lib/services/flight-lookup-service'
+import { lookupFlight, resolveAirport } from '@/lib/services/flight-lookup-service'
 
 jest.mock('@/lib/services/flight-lookup-service', () => {
   const service = jest.requireActual<{ resolveAirport: typeof resolveAirport }>('@/lib/services/flight-lookup-service')
@@ -18,9 +18,10 @@ jest.mock('@/lib/services/flight-lookup-service', () => {
 jest.mock('@/lib/services/weather-rate-limiter', () => ({
   rateLimitRequest: async () => ({ allowed: true, headers: {} }),
 }))
-jest.mock('@/lib/aviation/aircraft-privacy', () => ({ mayShowFiling: jest.fn() }))
+jest.mock('@/lib/aviation/aircraft-privacy', () => ({ mayShowFiling: jest.fn(), mayShowSchedule: jest.fn() }))
 jest.mock('@/lib/error-utils', () => ({ captureError: jest.fn(), logRouteError: jest.fn() }))
 
+const originalOagKey = process.env.OAG_API_KEY
 const originalScheduleKey = process.env.AVIATIONSTACK_API_KEY
 const originalKey = process.env.FREEFLIGHTMAP_API_KEY
 const current = {
@@ -33,12 +34,15 @@ const filed = (callsign = 'UAL2096') => getFiled(new NextRequest(
   'http://localhost/api/aviation/aircraft/filed-route?registration=N17401&callsign=' + callsign))
 
 beforeEach(() => {
+  delete process.env.OAG_API_KEY
   delete process.env.AVIATIONSTACK_API_KEY
   process.env.FREEFLIGHTMAP_API_KEY = 'test-key'
   jest.mocked(mayShowFiling).mockResolvedValue(true)
 })
 afterEach(() => {
   jest.restoreAllMocks()
+  if (originalOagKey == null) delete process.env.OAG_API_KEY
+  else process.env.OAG_API_KEY = originalOagKey
   if (originalScheduleKey == null) delete process.env.AVIATIONSTACK_API_KEY
   else process.env.AVIATIONSTACK_API_KEY = originalScheduleKey
   if (originalKey == null) delete process.env.FREEFLIGHTMAP_API_KEY
@@ -134,12 +138,37 @@ it('returns an independently matched airline schedule only for a public active l
   expect(automatic.schedule).toBeUndefined()
   expect(fetcher).toHaveBeenCalledTimes(1)
   expect(await (await timing('UAL565&schedule=1')).json()).toMatchObject({
-    schedule: { departure: '2026-12-31T19:00:00.000Z', arrival: '2026-12-31T21:25:00.000Z' },
+    schedule: { provider: 'aviationstack', departure: '2026-12-31T19:00:00.000Z', arrival: '2026-12-31T21:25:00.000Z' },
   })
   jest.mocked(mayShowFiling).mockResolvedValueOnce(false)
   expect(await (await timing('UAL565&schedule=1')).json()).toBeNull()
   expect(fetcher).toHaveBeenCalledTimes(2)
   now.mockRestore()
+})
+
+it('shares an OAG schedule across map and flight search without sharing privacy decisions', async () => {
+  process.env.OAG_API_KEY = 'test-oag'
+  process.env.AVIATIONSTACK_API_KEY = 'test-stack'
+  jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-31T20:00Z'))
+  const fetcher = jest.spyOn(global, 'fetch')
+    .mockResolvedValueOnce(Response.json({ callsign: 'UAL721', current: {
+      ...current, departed: '2026-12-31T19:15:00Z', estimatedArrival: '2026-12-31T21:30:00Z',
+    } }))
+    .mockResolvedValueOnce(Response.json({ data: [{
+      carrier: { icao: 'UAL' }, flightNumber: 721, flightType: 'Scheduled',
+      departure: { airport: { icao: 'KLAX' }, date: { utc: '2026-12-31' }, time: { utc: '19:00' } },
+      arrival: { airport: { icao: 'KDEN' }, date: { utc: '2026-12-31' }, time: { utc: '21:25' } },
+    }] }))
+  const panel = await (await timing('UAL721&schedule=1')).json()
+  expect(panel.schedule).toEqual({
+    provider: 'oag', departure: '2026-12-31T19:00:00.000Z', arrival: '2026-12-31T21:25:00.000Z',
+  })
+  jest.mocked(mayShowSchedule).mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+  expect(await lookupFlight('UA721')).toMatchObject({ ok: true, result: { schedule: panel.schedule } })
+  expect(await lookupFlight('UA721')).toMatchObject({ ok: false })
+  jest.mocked(mayShowFiling).mockResolvedValueOnce(false)
+  expect(await (await timing('UAL721&schedule=1')).json()).toBeNull()
+  expect(fetcher).toHaveBeenCalledTimes(2)
 })
 
 it('resolves an international airport zone without a matching FAA entry', async () => {

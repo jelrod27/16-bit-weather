@@ -29,7 +29,7 @@ export async function bestEffort<T>(operation: () => Promise<T>): Promise<T | un
   }
 }
 
-/** Cache only public weather data. Authentication, quotas and headers stay per request. */
+/** Cache only public weather and aviation data. Authentication, quotas and headers stay per request. */
 export function createWeatherCache<T>({ name, ttlMs, maxEntries, usable, fallbackMs = 0 }: WeatherCacheOptions<T>): {
   get: (key: string) => T | undefined
   load: (key: string, loader: () => Promise<T>, complete?: (value: T) => boolean) => Promise<T>

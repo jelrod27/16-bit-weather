@@ -7,7 +7,7 @@ export const SENTRY_DATA_COLLECTION = {
   httpHeaders: {
     // Referer can embed a guest manage capability even when dedicated URL
     // query fields are redacted. This policy covers events and request spans.
-    request: { deny: ['forwarded', '-ip', 'remote-', 'via', '-user', 'referer'] },
+    request: { deny: ['forwarded', '-ip', 'remote-', 'via', '-user', 'referer', 'subscription-key'] },
     response: { deny: ['forwarded', '-ip', 'remote-', 'via', '-user'] },
   },
   httpBodies: [],
