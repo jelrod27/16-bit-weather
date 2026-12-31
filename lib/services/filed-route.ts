@@ -13,8 +13,14 @@ export async function lookupFiledRoute(callsign: string): Promise<FiledRoute> {
   const plans = await getFlightPlans(callsign, { purpose: 'route' })
   if (!plans?.current?.route) throw new ApiError(404, 'No matching public flight plan')
   const { departure, destination, route } = plans.current
+  return buildFiledRoute(departure, destination, route, plans.fetchedAt)
+}
+
+export async function buildFiledRoute(
+  origin: string, destination: string, text: string, fetchedAt: string,
+): Promise<FiledRoute> {
   return {
-    origin: departure, destination, text: route, fetchedAt: plans.fetchedAt,
-    ...await resolveNasrRoute(departure, destination, route),
+    origin, destination, text, fetchedAt,
+    ...await resolveNasrRoute(origin, destination, text),
   }
 }

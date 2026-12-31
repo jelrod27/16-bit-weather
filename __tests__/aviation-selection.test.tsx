@@ -13,6 +13,10 @@ const current = {
   destinationAirport: { icao: 'KSJC', iata: 'SJC', lat: 37.36, lon: -121.93, name: 'San Jose' },
 };
 const standing = { origin: 'LAX', destination: 'DEN' };
+const filed = {
+  origin: 'KLAX', destination: 'KSJC', text: 'KLAX..AVE..KSJC', fetchedAt: current.fetchedAt,
+  cycle: '2026-12-24', unresolved: [], fixes: [{ name: 'AVE', lat: 35.65, lon: -119.98 }],
+};
 const response = (data: unknown, ok = true) => ({ ok, json: async () => data }) as Response;
 const original = global.fetch;
 
@@ -43,6 +47,60 @@ function select(areaFlights: Aircraft[] = []) {
 beforeEach(() => { jest.useFakeTimers().setSystemTime(new Date('2026-12-31T23:30:00Z')); });
 afterEach(() => { global.fetch = original; jest.useRealTimers(); });
 const refresh = () => act(async () => { await jest.advanceTimersByTimeAsync(300_000); });
+
+it('automatically plots the current filing once and refreshes only changed geometry', async () => {
+  const { times, onRouteResolved, update } = select();
+  times.mockResolvedValueOnce(response({ ...current, filed }));
+  expect(await screen.findByText(filed.text)).toBeVisible();
+  expect(global.fetch).toHaveBeenCalledWith('/api/aviation/aircraft/timing?callsign=UAL2096&filed=1', expect.anything());
+  expect(onRouteResolved).toHaveBeenLastCalledWith(expect.objectContaining({ filed, destination: 'KSJC' }));
+  expect(screen.queryByRole('button', { name: /filed route/i })).toBeNull();
+  onRouteResolved.mockClear();
+  update({ lat: 35, altitudeFt: 15500 });
+  expect(times).toHaveBeenCalledTimes(1);
+  times.mockResolvedValueOnce(response({ ...current, filed: { ...filed, fetchedAt: '2026-12-31T23:34:00Z' } }));
+  await refresh();
+  expect(onRouteResolved).not.toHaveBeenCalled();
+  const amended = { ...filed, text: 'KLAX..KSJC', fixes: [] };
+  times.mockResolvedValueOnce(response({ ...current, filed: amended }));
+  await refresh();
+  expect(onRouteResolved).toHaveBeenLastCalledWith(expect.objectContaining({ filed: amended }));
+  await refresh();
+  expect(screen.queryByText(amended.text)).toBeNull();
+  expect(onRouteResolved.mock.lastCall?.[0].filed).toBeUndefined();
+  expect(screen.getByRole('progressbar')).toBeVisible();
+});
+
+it('keeps live times and the schedule while retrying a missing filing', async () => {
+  const { times } = select();
+  const pending = Promise.withResolvers<Response>();
+  const leg = { ...current, canCheckSchedule: true };
+  times.mockResolvedValueOnce(response(leg))
+    .mockResolvedValueOnce(response({ ...leg, schedule: {
+      provider: 'oag', departure: current.departed, arrival: current.estimatedArrival,
+    } }))
+    .mockReturnValueOnce(pending.promise);
+  await screen.findByRole('link', { name: 'OAG schedule' });
+  fireEvent.click(screen.getByRole('button', { name: 'Retry filed route' }));
+  expect(screen.getByText('Checking filed route…')).toBeVisible();
+  expect(screen.getByRole('progressbar')).toBeVisible();
+  expect(screen.getByRole('link', { name: 'OAG schedule' })).toBeVisible();
+  await act(async () => pending.resolve(response({ ...leg, filed })));
+  expect(screen.getByText(filed.text)).toBeVisible();
+  expect(times).toHaveBeenCalledTimes(3);
+});
+
+it('retries a failed automatic lookup and clears the filing on landing', async () => {
+  const { times, update, onRouteResolved } = select();
+  times.mockResolvedValueOnce(response(null, false)).mockResolvedValueOnce(response({ ...current, filed }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Retry filed route' }));
+  expect(await screen.findByText(filed.text)).toBeVisible();
+  update({ onGround: true });
+  expect(screen.queryByText(filed.text)).toBeNull();
+  expect(onRouteResolved.mock.lastCall?.[0].filed).toBeUndefined();
+  await refresh();
+  expect(times).toHaveBeenCalledTimes(2);
+});
 
 it('does not route the weather brief back to an unrelated leg after a timing failure', async () => {
   const { times, onRouteResolved } = select();

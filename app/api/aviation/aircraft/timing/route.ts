@@ -3,6 +3,7 @@ import { ApiError, withApiRoute } from '@/lib/api/with-api-route'
 import { flightTimeZones } from '@/lib/aviation/airport-time-zones'
 import { sanitizeCallsign } from '@/lib/aviation/fetch-aviation-upstream'
 import { airlineSchedule, canCheckSchedule } from '@/lib/services/airline-schedule'
+import { buildFiledRoute } from '@/lib/services/filed-route'
 import { resolveAirport } from '@/lib/services/flight-lookup-service'
 import { getFlightPlans } from '@/lib/services/freeflightmap'
 
@@ -23,19 +24,22 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     if (!callsign || callsign.length < 2 || callsign.length > 8) {
       throw new ApiError(400, 'Invalid callsign')
     }
-    // Share the privacy check and callsign cache with the on-demand route.
-    // A current flight can have times even when the route text is unavailable.
+    // Use a single privacy-checked plan for both the clocks and the map.
     const plans = await getFlightPlans(callsign, { purpose: 'route' })
     const current = plans?.current
     const headers = { ...rateLimitHeaders, 'Cache-Control': 'private, no-store' }
     if (!current) return NextResponse.json(null, { headers })
-    // Static callsign routes can point to an earlier leg. Include current
-    // endpoints for the direct line without looking up the filed waypoints.
-    const [origin, destination] = await Promise.all([
+    // Resolve waypoints locally only for the map. A missing FAA index must
+    // not prevent the clocks or the separate schedule comparison from loading.
+    const [origin, destination, filed] = await Promise.all([
       timingEndpoint(current.departure),
       timingEndpoint(current.destination),
+      current.route && request.nextUrl.searchParams.get('filed') === '1'
+        ? buildFiledRoute(current.departure, current.destination, current.route, plans.fetchedAt).catch(() => null)
+        : undefined,
     ])
     return NextResponse.json({
+      filed,
       originAirport: origin.airport,
       destinationAirport: destination.airport,
       origin: current.departure,

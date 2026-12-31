@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import type { AirlineSchedule } from '@/lib/services/airline-schedule';
+import type { FiledRoute } from '@/lib/services/filed-route';
 import type { FlightTimeZones } from '@/lib/aviation/airport-time-zones';
 import type { AirportData } from '@/lib/services/flight-lookup-service';
 
@@ -11,12 +12,13 @@ interface FlightTiming extends FlightTimeZones {
   destination: string;
   canCheckSchedule?: boolean;
   schedule?: AirlineSchedule;
+  filed?: FiledRoute | null;
   departed: string;
   estimatedArrival: string | null;
   fetchedAt: string;
 }
 
-type Leg = Pick<FlightTiming, 'origin' | 'destination' | 'originAirport' | 'destinationAirport'>;
+type Leg = Pick<FlightTiming, 'origin' | 'destination' | 'originAirport' | 'destinationAirport' | 'filed'>;
 
 function sameAirport(a: AirportData | null, b: AirportData | null) {
   return a?.icao === b?.icao && a?.iata === b?.iata && a?.name === b?.name
@@ -29,14 +31,24 @@ function flightKey(callsign: string, timing: FlightTiming) {
 
 // Each aircraft/callsign selection owns a fresh panel. A position update must
 // never issue another plan lookup. Recheck on the provider's five-minute cycle.
-export function useFlightTiming(callsign: string | null) {
-  const [reading, setReading] = useState<{ callsign: string; timing: FlightTiming | null }>();
-  const timing = reading?.callsign === callsign ? reading.timing : undefined;
+export function useFlightTiming(selected: string | null) {
+  const callsign = selected && /^[A-Z0-9]{2,8}$/.test(selected) ? selected : null;
+  const [reading, setReading] = useState<{
+    callsign: string;
+    timing: FlightTiming | null;
+    attempt: number;
+    error?: 'limited' | 'unavailable';
+  }>();
+  const [attempt, setAttempt] = useState(0);
+  const current = reading?.callsign === callsign ? reading : undefined;
+  const timing = current?.timing;
   // Keep the last known endpoints separate from the live clock. They let the
   // panel reject a conflicting standing route even after timing expires.
   const [leg, setLeg] = useState<Leg>();
+  // Keep the live clocks visible during a manual retry for this aircraft.
+  useEffect(() => () => setReading(undefined), [callsign]);
   useEffect(() => {
-    if (!callsign || !/^[A-Z0-9]{2,8}$/.test(callsign)) return;
+    if (!callsign) return;
     let pending: AbortController | undefined;
     let checked = -Infinity;
     const refresh = async () => {
@@ -49,21 +61,24 @@ export function useFlightTiming(callsign: string | null) {
       await Promise.resolve();
       if (controller.signal.aborted) return;
       try {
-        const response = await fetch(`/api/aviation/aircraft/timing?callsign=${callsign}`, {
+        const response = await fetch(`/api/aviation/aircraft/timing?callsign=${callsign}&filed=1`, {
           signal: controller.signal,
         });
         const data: FlightTiming | null = response.ok ? await response.json() : null;
         if (controller.signal.aborted) return;
         if (data) {
-          const { origin, destination, originAirport, destinationAirport } = data;
-          // A new timestamp alone must not refit the user's map.
+          const { origin, destination, originAirport, destinationAirport, filed } = data;
+          // The same route text and FAA cycle produce the same fixes. A new
+          // timestamp or ETA alone must not refit the user's map.
           setLeg(previous => previous?.origin === origin && previous.destination === destination
+            && previous.filed?.text === filed?.text && previous.filed?.cycle === filed?.cycle
             && sameAirport(previous.originAirport, originAirport) && sameAirport(previous.destinationAirport, destinationAirport)
-            ? previous : { origin, destination, originAirport, destinationAirport });
+            ? previous : { origin, destination, originAirport, destinationAirport, filed });
         }
-        setReading({ callsign, timing: data });
+        const error = response.status === 429 ? 'limited' : !response.ok || data?.filed === null ? 'unavailable' : undefined;
+        setReading({ callsign, timing: data, attempt, error });
       } catch {
-        if (!controller.signal.aborted) setReading({ callsign, timing: null });
+        if (!controller.signal.aborted) setReading({ callsign, timing: null, attempt, error: 'unavailable' });
       }
     };
     void refresh();
@@ -71,11 +86,10 @@ export function useFlightTiming(callsign: string | null) {
     document.addEventListener('visibilitychange', refresh);
     return () => {
       pending?.abort();
-      setReading(undefined);
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [callsign]);
+  }, [callsign, attempt]);
 
   // Show the clocks first. A changing ETA or position must not spend another
   // schedule request. Remember misses too, until the user explicitly retries.
@@ -106,6 +120,9 @@ export function useFlightTiming(callsign: string | null) {
   return {
     timing: callsign ? timing : null,
     leg,
+    routeStatus: !callsign || timing?.filed ? undefined
+      : current?.attempt !== attempt ? 'loading' : current.error ?? 'missing',
+    retryRoute: () => setAttempt(value => value + 1),
     schedule: result ?? undefined,
     scheduleMissing: result === null,
     retrySchedule: () => setLookup(undefined),
