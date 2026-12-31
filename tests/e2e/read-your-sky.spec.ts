@@ -97,6 +97,23 @@ test.describe('Read your sky recovery and entry', () => {
     expect(calls).toBeGreaterThan(beforeRetry)
   })
 
+  test('trace cloud estimate shows the layer without claiming clear skies on mobile', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.clock.setFixedTime(NOW)
+    await stubHomeHubApis(page)
+    const data = sky()
+    Object.assign(data.current, { total: null, layers: [1, 0, 0] })
+    await page.route('**/api/read-your-sky?**', route => route.fulfill({ json: data }))
+    await page.goto(SKY_URL)
+    await expect(page.getByRole('heading', { name: 'Cloud layers in the estimate' })).toBeVisible()
+    await expect(page.getByText(/Overall cloud coverage is unavailable/)).toBeVisible()
+    const illustration = page.getByRole('img', { name: /schematic low/ })
+    await expect(illustration.getByText('1%', { exact: true })).toBeVisible()
+    await expect(illustration.getByText('No cloud in this estimate')).toHaveCount(0)
+    await expect(page.getByRole('region', { name: 'Two-hour outlook' }).getByText('—', { exact: true })).toBeVisible()
+    await expect(page.getByText(/Cloud cover is forecast at 46%/)).toBeVisible()
+  })
+
   test('clear night, absent layers, missing outlook and stale responses stay honest', async ({ page }) => {
     await page.clock.setFixedTime(NOW)
     await stubHomeHubApis(page)
