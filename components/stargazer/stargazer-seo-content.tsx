@@ -1,5 +1,11 @@
+import { Suspense } from 'react'
 import Link from 'next/link'
+import { BEGINNER_TARGETS } from '@/lib/stargazer/beginner-targets'
 import { safeJsonLd } from '@/lib/utils'
+import StargazerContextLink from './StargazerContextLink'
+
+const equipmentNames = { eyes: 'Unaided eyes', binoculars: 'Binoculars', telescope: 'Telescope' }
+const GUIDE_TARGETS = BEGINNER_TARGETS.filter(target => target.kind === 'deep-sky')
 
 export const STARGAZER_FAQS = [
   {
@@ -93,6 +99,29 @@ export default function StargazerSeoContent() {
         </Link>
         .
       </p>
+
+      <nav aria-label="Beginner observing guides" className="mb-6">
+        <h3 className="mb-2 text-lg font-semibold text-primary">What can I see with my equipment?</h3>
+        <p>Start with the suggested equipment below. Each guide shows how high the target gets in your sky.</p>
+        <ul className="mt-3 grid gap-x-6 gap-y-3 sm:grid-cols-2">
+          {GUIDE_TARGETS.map(({ id, name, minimumEquipment }) => (
+            <li key={id}>
+              <Suspense fallback={
+                <Link href={`/stargazer/objects/${id}`} prefetch={false} className="text-primary underline">
+                  {name} ({id})
+                </Link>
+              }>
+                <StargazerContextLink objectId={id} className="text-primary underline">
+                  {name} ({id})
+                </StargazerContextLink>
+              </Suspense>
+              <span className="block text-xs">
+                {equipmentNames[minimumEquipment]}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </nav>
 
       <h3 className="mb-3 text-lg font-semibold text-primary">Stargazing FAQ</h3>
       <dl className="space-y-4">

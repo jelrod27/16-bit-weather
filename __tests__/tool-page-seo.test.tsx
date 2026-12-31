@@ -13,6 +13,7 @@ import path from 'path'
 import type { ReactElement, ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
+import { BEGINNER_TARGETS } from '@/lib/stargazer/beginner-targets'
 import NewsIndexPage from '@/app/news/page'
 import NewsQueryPage from '@/app/news/view/query/page'
 import AlertsSeoContent from '@/components/alerts/alerts-seo-content'
@@ -84,6 +85,17 @@ const SECTIONS: Array<{ name: string; element: ReactElement; minWords: number }>
 ]
 
 describe('tool page SEO sections', () => {
+  it('links every reviewed deep-sky guide from the initial Stargazer HTML', () => {
+    const markup = renderToStaticMarkup(<StargazerSeoContent />)
+    const targets = BEGINNER_TARGETS.filter(target => target.kind === 'deep-sky')
+    expect(targets.length).toBeGreaterThan(0)
+    for (const target of targets) {
+      expect(markup).toContain(`href="/stargazer/objects/${target.id}"`)
+      expect(visibleText(markup)).toContain(target.name)
+    }
+    expect(markup).not.toContain('/stargazer/objects/Moon')
+  })
+
   it('links directly to the turbulence map from the aviation explainer', () => {
     expect(renderToStaticMarkup(<AviationSeoContent />)).toContain('href="/travel/turbulence"')
   })

@@ -120,54 +120,40 @@ describe('Sitemap SEO', () => {
     }
   })
 
-  it('sitemap lastmod values are bucketed, not request-time now()', async () => {
-    const { startOfUtcHour, startOfUtcDay, startOfUtcWeek, startOfUtcMonth } = await import(
-      '@/lib/seo/sitemap-lastmod'
-    )
+  it('keeps guide revision dates stable across month boundaries and omits unknown dates', async () => {
     const { default: sitemap } = await import('../app/sitemap')
     jest.useFakeTimers()
-    jest.setSystemTime(new Date('2026-08-27T21:17:44.123Z'))
     try {
-      const entries = await sitemap()
-      const byPath = new Map(
-        entries.map((e: { url: string; lastModified?: Date | string }) => {
-          const pathname = new URL(e.url).pathname
-          const lastModified = e.lastModified instanceof Date ? e.lastModified : new Date(String(e.lastModified))
-          return [pathname, lastModified]
-        }),
-      )
-
-      expect(byPath.get('/')?.toISOString()).toBe(startOfUtcWeek().toISOString())
-      expect(byPath.get('/space-weather')?.toISOString()).toBe(startOfUtcHour().toISOString())
-      expect(byPath.get('/radar')?.toISOString()).toBe(startOfUtcMonth().toISOString())
-      expect(byPath.get('/warnings')?.toISOString()).toBe(startOfUtcMonth().toISOString())
-      expect(byPath.get('/tropical')?.toISOString()).toBe(startOfUtcDay().toISOString())
-      expect(byPath.get('/education/glossary')?.toISOString()).toBe(startOfUtcMonth().toISOString())
-      expect(byPath.get('/weather/boston-ma')?.toISOString()).toBe(startOfUtcMonth().toISOString())
+      for (const time of ['2026-12-31T23:59:00Z', '2027-01-01T00:01:00Z']) {
+        jest.setSystemTime(new Date(time))
+        const entries = await sitemap()
+        const dates = new Map(entries.map(entry => [new URL(entry.url).pathname, entry.lastModified]))
+        for (const path of ['/stargazer/objects/M31', '/stargazer/objects/NGC104', '/weather',
+          '/weather/boston-ma', '/weather/london', '/read-your-sky']) {
+          expect(dates.get(path)).toEqual('2026-12-25')
+        }
+        for (const path of ['/', '/radar', '/tropical', '/education/phenomena/haboob']) {
+          expect(dates.has(path)).toBe(true)
+          expect(dates.get(path)).toBeUndefined()
+        }
+        expect(dates.get('/space-weather')).toEqual(new Date(time.slice(0, 13) + ':00:00Z'))
+      }
     } finally {
       jest.useRealTimers()
     }
   })
 
-  it('dates a Guide page by its review, and an Entry without a Guide by the monthly bucket', async () => {
+  it('keeps editorial dates for reviewed guides and published posts', async () => {
     const { getGuideContent } = await import('@/lib/education/content')
-    const { startOfUtcMonth } = await import('@/lib/seo/sitemap-lastmod')
+    const { getAllPosts } = await import('@/lib/blog')
     const { default: sitemap } = await import('../app/sitemap')
     const entries = await sitemap()
-    const byPath = new Map(
-      entries.map((e: { url: string; lastModified?: Date | string }) => [
-        new URL(e.url).pathname,
-        e.lastModified instanceof Date ? e.lastModified : new Date(String(e.lastModified)),
-      ]),
-    )
-
+    const dates = new Map(entries.map(entry => [new URL(entry.url).pathname, entry.lastModified]))
     const cirrus = getGuideContent('cloud', 'cirrus')
-    expect(cirrus?.reviewed).toMatch(/^\d{4}-\d{2}-\d{2}$/)
-    expect(byPath.get('/education/cloud-types/cirrus')?.toISOString()).toBe(
-      new Date(`${cirrus!.reviewed}T00:00:00Z`).toISOString(),
-    )
-
-    expect(getGuideContent('phenomenon', 'haboob')).toBeNull()
-    expect(byPath.get('/education/phenomena/haboob')?.toISOString()).toBe(startOfUtcMonth().toISOString())
+    expect(dates.get('/education/cloud-types/cirrus')).toEqual(new Date(cirrus!.reviewed!))
+    const [latest] = getAllPosts()
+    const date = new Date(latest.updated || latest.date)
+    expect(dates.get('/blog')).toEqual(date)
+    expect(dates.get('/blog/' + latest.slug)).toEqual(date)
   })
 })
