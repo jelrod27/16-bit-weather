@@ -65,8 +65,9 @@ export function useRadarGlobe(
   // If the visible local map moves during startup, discard the pending globe.
   // Recreate it from the settled camera after the last gesture in the sequence.
   useLayoutEffect(() => {
+    if (!hasCamera || !enabled || interactive || mode !== 'auto') return
     const local = mapInstanceRef.current
-    if (!local || !hasCamera || !enabled || interactive || mode !== 'auto') return
+    if (!local) return
     let timer: number | undefined
     const start = () => {
       const view = local.getView()
