@@ -8,6 +8,12 @@ import { activeAreas, currentAdvisories, tickerSample } from '@/lib/aviation/wea
 import { mayShowFiling } from '@/lib/aviation/aircraft-privacy'
 import { getAircraftByCallsign } from '@/lib/aviation/aircraft-providers'
 import { resolveNasrRoute } from '@/lib/aviation/nasr'
+import { resolveAirport } from '@/lib/services/flight-lookup-service'
+
+jest.mock('@/lib/services/flight-lookup-service', () => {
+  const service = jest.requireActual<{ resolveAirport: typeof resolveAirport }>('@/lib/services/flight-lookup-service')
+  return { ...service, resolveAirport: jest.fn(service.resolveAirport) }
+})
 
 jest.mock('@/lib/services/weather-rate-limiter', () => ({
   rateLimitRequest: async () => ({ allowed: true, headers: {} }),
@@ -113,6 +119,21 @@ it('resolves an international airport zone without a matching FAA entry', async 
   }))
   expect(await (await timing('UAL817')).json()).toMatchObject({
     originAirport: null, departureTimeZone: 'Europe/London', arrivalTimeZone: null,
+  })
+})
+
+it('does not change FAA AAA to the Tahiti IATA zone if the airport index fails', async () => {
+  jest.spyOn(global, 'fetch').mockResolvedValueOnce(Response.json({
+    callsign: 'UAL818', current: { ...current, departure: 'AAA', destination: 'EGLL' },
+  }))
+  expect(await (await timing('UAL818')).json()).toMatchObject({
+    originAirport: { icao: 'KAAA' }, departureTimeZone: 'America/Chicago',
+  })
+  jest.mocked(resolveAirport)
+    .mockRejectedValueOnce(new Error('Index unavailable'))
+    .mockRejectedValueOnce(new Error('Index unavailable'))
+  expect(await (await timing('UAL818')).json()).toMatchObject({
+    originAirport: null, departureTimeZone: null, arrivalTimeZone: 'Europe/London',
   })
 })
 
