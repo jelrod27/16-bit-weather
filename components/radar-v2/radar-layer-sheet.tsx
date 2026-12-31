@@ -14,6 +14,7 @@ import { serializeRadarUrlParams, type RadarShareLayerState, type RadarTilePrefe
 
 interface RadarLayerSheetProps {
   open: boolean
+  layersButtonRef?: React.RefObject<HTMLButtonElement | null>
   rainfallLink?: string
   observations?: ReturnType<typeof useRadarObservation | typeof useRadarFlashes>[]
   national?: boolean
@@ -38,6 +39,7 @@ interface RadarLayerSheetProps {
 
 export function RadarLayerSheet({
   open,
+  layersButtonRef,
   geography,
   national,
   observations,
@@ -76,9 +78,11 @@ export function RadarLayerSheet({
             openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
           }}
           onCloseAutoFocus={(event) => {
-            if (openerRef.current?.isConnected) {
+            // Changing backgrounds can remount the desktop preset bar in the other map.
+            const opener = openerRef.current?.isConnected ? openerRef.current : layersButtonRef?.current
+            if (opener) {
               event.preventDefault()
-              openerRef.current.focus()
+              opener.focus()
             }
           }}
           className="fixed inset-x-0 bottom-0 z-[3000] mx-auto max-h-[85dvh] max-w-2xl overflow-y-auto overscroll-contain rounded-t-2xl border border-[var(--border-subtle)] bg-[var(--bg-elev)] p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-[var(--text)] shadow-2xl focus:outline-none"

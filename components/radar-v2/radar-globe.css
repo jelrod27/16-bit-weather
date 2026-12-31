@@ -1,0 +1,95 @@
+/* Keep the map continuous behind the floating controls, including during playback. */
+[data-radar-globe] {
+  --globe-shadow: 0 2px 8px #0b193922, 0 10px 34px #0b19391a;
+  font-family: var(--font-reading), system-ui, sans-serif;
+
+  & .radar-toolbar, & [data-radar-presets] > div, & [data-globe-controls] [role="group"] {
+    border-radius: 2rem;
+    border: 0;
+    box-shadow: var(--globe-shadow);
+  }
+
+  & .radar-toolbar :is(button, a), & [data-radar-presets] button, & [data-globe-controls] button {
+    border-radius: 100px;
+    border-color: transparent;
+  }
+
+  & [data-radar-header] > div { max-width: 46rem; }
+
+  & [data-radar-presets] {
+    position: absolute;
+    z-index: 1800;
+    top: calc(var(--radar-header, 5rem) + .75rem);
+    left: .75rem;
+  }
+
+  & [data-radar-presets] > div { padding: 3px; gap: 2px; }
+  & [data-radar-presets] [role="group"] { gap: 2px; }
+  & [data-radar-presets] button { background: transparent; color: var(--text); }
+  & [data-radar-presets] button[aria-pressed="true"] { background: var(--text); color: var(--bg-elev); }
+
+  & [data-radar-dock] {
+    width: min(42rem, calc(100% - 1rem));
+    margin-inline: auto;
+    bottom: calc(1.5rem + env(safe-area-inset-bottom));
+    filter: drop-shadow(0 6px 24px #03132938);
+  }
+
+  & [data-radar-dock] > div:not(:empty) { border-radius: 1.5rem; }
+  & [data-radar-player] { border: none; padding-bottom: .5rem; }
+  & [data-radar-player] > div { gap: 0; }
+  & [data-radar-player] button, & [data-radar-player] [role="group"] { border: none; border-radius: 100px; }
+  & [data-radar-play] {
+    background: var(--text);
+    color: var(--bg-elev);
+  }
+
+  @media (min-width: 640px) and (min-height: 550px) {
+    & [data-globe-controls] [role="group"] {
+      flex-direction: column;
+      align-items: end;
+      gap: .55rem;
+      background: transparent;
+      box-shadow: none;
+    }
+    & [data-globe-controls] button { background: var(--bg-elev); box-shadow: var(--globe-shadow); }
+    & [data-globe-controls] button:last-child { order: -1; padding-inline: 1rem; }
+  }
+
+  & [data-radar-legend] {
+    left: .75rem;
+    top: calc(var(--radar-header, 5rem) + 4.5rem);
+  }
+
+  @media (max-width: 820px) {
+    & [data-expand-globe="false"] { bottom: calc(var(--radar-dock, 10rem) + 2.25rem + env(safe-area-inset-bottom)); }
+  }
+  @media (max-width: 639px), (max-height: 550px) {
+    & [data-radar-legend] { display: none; }
+  }
+}
+
+/* The compact view keeps the same slider, weather status, and source links. */
+[data-radar-globe]:has([data-expand-globe="true"]) {
+  & :is([data-radar-header], [data-globe-controls], [data-radar-presets], [data-radar-nowcast]) { display: none; }
+  & [data-radar-legend] {
+    display: block;
+    top: max(.5rem, env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    max-height: 60%;
+    overflow-y: auto;
+  }
+  & [data-radar-dock] { width: min(30rem, calc(100% - 5rem)); }
+  & [data-radar-player] { padding: .45rem .875rem; }
+  & [data-playback-actions] > :not([data-radar-play], [data-playback-clock]), & [data-playback-track] > div:last-child { display: none; }
+  & [data-playback-actions] { justify-content: flex-start; flex-wrap: nowrap; }
+  & [data-radar-play] { min-width: 44px; background: none; color: var(--text); }
+  & [data-radar-play] span { position: absolute; clip-path: inset(50%); }
+  & [data-playback-clock] { flex: 1; flex-direction: row; flex-wrap: wrap; min-height: 0; gap: 0 .5rem; justify-content: flex-start; }
+  & [data-playback-track] { margin-left: 3rem; margin-top: -.75rem; }
+  & [data-radar-player] p { line-height: 1.1; }
+  @media (max-width: 660px) {
+    & [data-radar-dock] { margin-left: .5rem; }
+  }
+}

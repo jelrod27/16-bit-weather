@@ -116,15 +116,109 @@ test.describe('Globe radar prototype', () => {
     await expect(page.getByRole('slider', { name: 'Radar timeline' })).toHaveValue('7')
   })
 
-  test('switches maps when zoom crosses the globe threshold', async ({ page }) => {
-    await page.goto('/radar?lat=40.75&lon=-74&zoom=4')
+  test('opens the desktop US overview with full curvature and respects a shared close-up', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/radar?overview=us')
+    const canvas = page.locator('.maplibregl-canvas')
+    await expect(canvas).toBeVisible()
+    await expect.poll(async () => (await canvas.boundingBox())?.height).toBe(900)
+    await expect.poll(() => new URL(page.url()).searchParams.get('zoom')).toBe('4')
+    await page.getByRole('button', { name: 'Classic map' }).click()
+    await expect(canvas).toHaveCount(0)
+    await expect(page.locator('.ol-viewport .radar-precip-layer')).toBeVisible()
+
+    await page.goto('/radar?overview=us&zoom=6')
+    await expect(page.getByRole('button', { name: 'World', exact: true })).toBeVisible()
+    await expect(canvas).toHaveCount(0)
+    expect(new URL(page.url()).searchParams.get('zoom')).toBe('6')
+  })
+
+  test('returns focus to Layers when changing backgrounds leaves the globe', async ({ page }) => {
+    await page.route('https://tiles.openfreemap.org/planet', route => route.fulfill({
+      json: { tiles: ['https://tiles.openfreemap.org/planet/test/{z}/{x}/{y}.pbf'] },
+    }))
+    await page.route('https://tiles.openfreemap.org/planet/test/**', route => route.fulfill({ body: Buffer.alloc(0) }))
+    await page.goto('/radar?overview=us&zoom=3')
+    await expect(page.getByRole('button', { name: 'Classic map' })).toBeVisible()
+    const layers = page.getByRole('button', { name: 'Layers', exact: true })
+    await layers.click()
+    await page.getByLabel('Background').selectOption('dark')
+    await expect(page.locator('.maplibregl-canvas')).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(layers).toBeFocused()
+  })
+
+  for (const tileStatus of [200, 404, 500]) {
+    test(`keeps the globe open when late geography tiles return ${tileStatus}`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.clock.install()
+      const index = Promise.withResolvers<void>()
+      await page.route('https://tiles.openfreemap.org/planet', async route => {
+        await index.promise
+        await route.fulfill({ json: { tiles: ['https://tiles.openfreemap.org/planet/test/{z}/{x}/{y}.pbf'] } })
+      })
+      await page.route('https://tiles.openfreemap.org/planet/test/**', route => route.fulfill({
+        status: tileStatus, body: Buffer.alloc(0), contentType: 'application/x-protobuf',
+      }))
+      await page.goto('/radar?overview=us&zoom=3&frame=5')
+      const zoomIn = page.getByRole('button', { name: 'Zoom in', exact: true })
+      await expect(zoomIn).toBeEnabled({ timeout: 20000 })
+      const tile = page.waitForResponse('https://tiles.openfreemap.org/planet/test/**')
+      index.resolve()
+      expect((await tile).status()).toBe(tileStatus)
+      const attribution = page.getByRole('link', { name: 'OpenFreeMap', exact: true })
+      if (tileStatus === 200) {
+        await expect(attribution).toBeVisible()
+        await page.clock.fastForward(13000)
+        await expect(attribution).toBeVisible()
+      } else {
+        await expect(attribution).toHaveCount(0)
+      }
+      await expect(zoomIn).toBeEnabled()
+      await expect(page.getByRole('slider', { name: 'Radar timeline' })).toHaveValue('5')
+      if (tileStatus === 200) {
+        await page.getByRole('button', { name: 'Controls', exact: true }).click()
+        const background = page.getByLabel('Background')
+        await background.selectOption('dark')
+        await expect(page.locator('.maplibregl-canvas')).toHaveCount(0)
+        await expect(background).toBeEnabled()
+        await background.selectOption('light')
+        await expect(page.locator('.maplibregl-canvas')).toBeVisible()
+      }
+    })
+  }
+
+  test('keeps playback, rain scale and forecast state in the expanded view without vector data', async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 })
+    await page.route('https://tiles.openfreemap.org/planet', route => route.abort())
+    await page.goto('/radar?overview=us&zoom=3&frame=5')
+    await expect(page.getByRole('button', { name: 'Zoom in', exact: true })).toBeEnabled()
+    await page.getByRole('button', { name: 'Expand radar view' }).click()
+    await expect(page.getByTestId('radar-top-bar')).toBeHidden()
+    await expect(page.getByRole('link', { name: 'OpenFreeMap' })).toHaveCount(0)
+    await page.getByText('Rain', { exact: true }).click()
+    await expect(page.getByText('Rain intensity')).toBeVisible()
+    await page.getByText('Rain', { exact: true }).click()
+    const timeline = page.getByRole('slider', { name: 'Radar timeline' })
+    await timeline.fill('13')
+    await expect(page.getByTestId('radar-frame-status')).toContainText('Forecast')
+    await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('button', { name: 'Classic map' })).toBeVisible()
+    await expect(timeline).toHaveValue('13')
+  })
+
+  test('shows the globe at zoom 4 and returns to the flat map at zoom 5', async ({ page }) => {
+    await page.goto('/radar?lat=40.75&lon=-74&zoom=5')
     const canvas = page.locator('.maplibregl-canvas')
     await expect(page.getByRole('button', { name: 'World', exact: true })).toBeVisible()
     await page.locator('.ol-zoom-out').click()
     const controls = page.getByRole('group', { name: 'Radar map view' })
     await expect(canvas).toBeVisible()
+    await expect.poll(() => Number(new URL(page.url()).searchParams.get('zoom'))).toBeCloseTo(4)
     await controls.getByRole('button', { name: 'Zoom in' }).click()
     await expect(canvas).toHaveCount(0)
+    await expect.poll(() => Number(new URL(page.url()).searchParams.get('zoom'))).toBeCloseTo(5)
     await expect(page.locator('.ol-viewport .radar-precip-layer')).toBeVisible()
   })
 
@@ -148,6 +242,29 @@ test.describe('Globe radar prototype', () => {
     }
   })
 
+  test('does not buffer a healthy radar frame behind stalled geography', async ({ page }) => {
+    const release = Promise.withResolvers<void>()
+    await page.route('https://tiles.openfreemap.org/planet', route => route.fulfill({
+      json: { tiles: ['https://tiles.openfreemap.org/planet/test/{z}/{x}/{y}.pbf'] },
+    }))
+    await page.route('https://tiles.openfreemap.org/planet/test/**', async route => {
+      await release.promise
+      await route.abort()
+    })
+    try {
+      const tile = page.waitForRequest('https://tiles.openfreemap.org/planet/test/**')
+      await page.goto('/radar?overview=us&zoom=3')
+      await expect(page.getByRole('button', { name: 'Zoom in', exact: true })).toBeEnabled()
+      await tile
+      const radar = page.waitForResponse('**/api/radar/tile/v2/radar/1718837400/**')
+      await page.getByRole('slider', { name: 'Radar timeline' }).fill('5')
+      expect((await radar).ok()).toBe(true)
+      await expect(page.getByTestId('radar-frame-status')).not.toContainText(/Buffering|Loading/)
+      await expect(page.locator('.maplibregl-canvas')).toBeVisible()
+    } finally {
+      release.resolve()
+    }
+  })
   for (const failure of ['transient', 'persistent', 'widespread'] as const) {
     test(`handles ${failure} tile failures on the globe`, async ({ page }) => {
       await page.goto('/radar?lat=40.75&lon=-74&zoom=2')

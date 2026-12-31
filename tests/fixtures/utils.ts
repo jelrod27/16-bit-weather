@@ -772,5 +772,6 @@ export async function navigateToRadarPage(page: Page, location = 'New York, US')
 export async function waitForRadarToLoad(page: Page): Promise<void> {
   const radarContainer = page.locator('[data-radar-container]').first();
   await expect(radarContainer).toBeVisible({ timeout: 20000 });
-  await expect(radarContainer.locator('.ol-viewport')).toBeVisible({ timeout: 20000 });
+  // A wide overview can start on the globe with the classic map mounted but hidden.
+  await expect(radarContainer.locator('.ol-viewport:visible, .maplibregl-canvas:visible').first()).toBeVisible({ timeout: 20000 });
 }

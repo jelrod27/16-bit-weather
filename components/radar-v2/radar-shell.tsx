@@ -1,7 +1,9 @@
 'use client'
 
+import { useRef } from 'react'
 import Link from 'next/link'
 import 'ol/ol.css'
+import './radar-globe.css'
 import { formatLocationTimeWithZone } from '@/lib/format-location-time'
 import { cn } from '@/lib/utils'
 import { RadarGlobeControls } from '@/components/radar-v2/radar-globe-controls'
@@ -111,10 +113,18 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
     ? formatLocationTimeWithZone(selectedFrame.isoTime, resolvedTimeZone)
     : undefined
 
+  const layersButtonRef = useRef<HTMLButtonElement>(null)
+  const presets = (
+    <div data-radar-presets className="hidden sm:block">
+      <RadarPresetBar activePreset={activePreset} onPresetChange={handlePresetChange} layersButtonRef={layersButtonRef} onOpenLayers={() => setLayerSheetOpen(true)} />
+    </div>
+  )
+
   return (
     <div
       data-radar-container
       data-radar-v2
+      data-radar-globe={globe?.active || undefined}
       data-radar-widget={isWidget ? 'true' : undefined}
       className={cn('relative flex h-full min-h-0 w-full flex-col', isFullPage && 'bg-black')}
     >
@@ -142,6 +152,7 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
           />
         ) : null}
 
+        {globe?.active && frames.length > 0 && presets}
         {warningMessage && (
           <p role="status" className="absolute inset-x-3 top-24 z-[1900] mx-auto w-fit rounded bg-black/90 px-3 py-1 text-sm text-amber-200">
             {warningMessage}
@@ -153,7 +164,7 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
         ) : null}
 
         {isFullPage && metadata && frames.length > 0 && activeLayers.precipitation && !isForecastFrame ? (
-          <RadarPrecipLegend snowColorsEnabled={tilePreferences.snow} />
+          <RadarPrecipLegend snowColorsEnabled={tilePreferences.snow} globe={globe?.active} />
         ) : null}
 
         {isFullPage && metadata && frames.length > 0 && metadataError ? (
@@ -187,6 +198,7 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
         {isFullPage ? (
           <RadarLayerSheet
             open={layerSheetOpen}
+            layersButtonRef={layersButtonRef}
             geography={geography}
             national={props.national}
             onNavigate={suspendUrlSync}
@@ -258,13 +270,7 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
             ) : null}
             {frames.length > 0 ? (
               <>
-                <div className="hidden sm:block">
-                  <RadarPresetBar
-                    activePreset={activePreset}
-                    onPresetChange={handlePresetChange}
-                    onOpenLayers={() => setLayerSheetOpen(true)}
-                  />
-                </div>
+                {!globe?.active && presets}
                 {nowcast ? <RadarNowcastStrip nowcast={nowcast} /> : null}
                 <RadarPlayerDock
                   frameIndex={frameIndex}

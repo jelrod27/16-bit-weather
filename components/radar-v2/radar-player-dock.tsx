@@ -147,18 +147,20 @@ export function RadarPlayerDock({
   return (
     <div
       data-testid="radar-player-dock"
+      data-radar-player
       onClickCapture={() => setShowPlayHint(false)}
       onChangeCapture={() => setShowPlayHint(false)}
       className="pointer-events-auto border-t border-[var(--border-subtle)] bg-[var(--bg-elev)] px-3 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] text-[var(--text)] sm:pt-2 sm:pb-[max(0.5rem,env(safe-area-inset-bottom))]"
     >
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-0.5 sm:gap-2">
-        <div className="flex items-center gap-1.5 sm:flex-wrap sm:justify-center sm:gap-2">
+        <div data-playback-actions className="flex items-center gap-1.5 sm:flex-wrap sm:justify-center sm:gap-2">
           <button type="button" onClick={onSkipToStart} className={iconButtonClass} aria-label="Go to start">
             <SkipBack className="h-4 w-4" aria-hidden="true" />
           </button>
 
           <button
             type="button"
+            data-radar-play
             onClick={onPlayPause}
             aria-describedby={hintVisible ? hintId : undefined}
             className={cn(
@@ -170,7 +172,7 @@ export function RadarPlayerDock({
           >
             {buffering ? <LoaderCircle className="size-5 motion-safe:animate-spin" aria-hidden="true" />
               : isPlaying ? <Pause className="size-5 fill-current" aria-hidden="true" /> : <Play className="size-5 fill-current" aria-hidden="true" />}
-            {isPlaying ? 'Pause' : 'Play'}
+            <span>{isPlaying ? 'Pause' : 'Play'}</span>
           </button>
 
           <button type="button" onClick={onSkipToEnd} className={iconButtonClass} aria-label={hasForecastFrames ? 'Go to end of forecast' : 'Go to latest frame'} title={hasForecastFrames ? 'End of forecast' : 'Latest observation'}>
@@ -181,7 +183,7 @@ export function RadarPlayerDock({
             <RadarPlaybackSpeed speed={speed} onSpeedChange={onSpeedChange} />
           </div>
 
-          <div className="@container flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center text-center tabular-nums sm:w-44 sm:flex-none">
+          <div data-playback-clock className="@container flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center text-center tabular-nums sm:w-44 sm:flex-none">
             {frameTimeLabel ? <time dateTime={frameIsoTime} className="text-sm font-bold leading-4">{frameTimeLabel}</time> : null}
             <span
               data-testid="radar-frame-status"
@@ -236,7 +238,7 @@ export function RadarPlayerDock({
           ) : null}
         </div>
 
-        <div className="px-1">
+        <div data-playback-track className="px-1">
           <div className="relative">
             <div aria-hidden="true" className="absolute inset-x-2.5 top-1/2 flex h-1.5 -translate-y-1/2">
               <span className="rounded-full bg-primary" style={{ width: `${nowMarkerPercent ?? 100}%` }} />

@@ -1,5 +1,7 @@
 # Radar geography
 
+With `NEXT_PUBLIC_RADAR_GLOBE=true`, the light full-page radar blends into a globe below zoom 5. The US overview opens at zoom 4 or wider. Explicit shared zooms are preserved. The globe reuses the validated OpenFreeMap tile URL, supplements low-zoom city labels from the city catalog and falls back to the standard raster background without that URL. Precipitation stays below place names and above land and water. Expand radar view keeps the timeline and frame status. Escape restores the controls.
+
 The full-page map reads the OpenFreeMap planet index once per mount. A shared vector source paints land and roads below the weather and decluttered reference labels above it. The initial CARTO layer stays in place until the first batch of vector tiles loads. A failed request or 12-second startup timeout restores CARTO. Set NEXT_PUBLIC_RADAR_VECTOR_MAP=0 before building to disable the global vector pilot. The widget keeps CARTO.
 
 The map controls switch detailed geography and US counties independently. Share links preserve disabled options, zoom and a separate camera center in latitude,longitude order. The selected location still drives alerts and the pin. Labels and boundaries cannot open the weather inspector.

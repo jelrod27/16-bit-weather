@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { ParsedRadarUrlState } from '@/lib/radar'
 import { RADAR_VIEW_MAX_ZOOM, localRadarZoom, type RadarCamera } from '@/lib/radar/radar-camera'
 import { DEFAULT_RADAR_ZOOM } from '@/lib/radar'
-import { CARTO_VOYAGER_URL, GLOBE_ZOOM_LIMIT } from '@/components/radar-v2/radar-constants'
+import { CARTO_VOYAGER_URL, FULL_GLOBE_ZOOM, GLOBE_ZOOM_LIMIT } from '@/components/radar-v2/radar-constants'
 import { placeLabel } from '@/components/radar-v2/geography-styles'
 import { selectedLocationStyle } from '@/components/radar-v2/radar-styles'
 
@@ -25,8 +25,8 @@ import type { NWSAlertDetail } from '@/lib/services/nws-alerts-service'
 
 export const SELECTED_LOCATION_LAYER_NAME = 'selectedLocation'
 
-function fitNational(map: Map): void {
-  map.getView().fit([...fromLonLat([-125, 24]), ...fromLonLat([-66, 50])], { padding: [12, 10, 12, 10], maxZoom: 6 })
+function fitNational(map: Map, maxZoom = 6): void {
+  map.getView().fit([...fromLonLat([-125, 24]), ...fromLonLat([-66, 50])], { padding: [12, 10, 12, 10], maxZoom })
 }
 
 export interface RadarCoordinates {
@@ -224,8 +224,11 @@ export function useRadarMapEngine({
 
     mapInstanceRef.current = map
     if (national && !restored && initialView.current.zoom == null) {
+      // On wide screens a tight US fit crops the horizon before the globe is fully curved.
+      const basemap = initialView.current.tilePreferences.basemap
+      const showHorizon = globeEnabled && (!basemap || basemap === 'light')
       const fit = () => {
-        fitNational(map)
+        fitNational(map, showHorizon ? FULL_GLOBE_ZOOM : undefined)
         refitWarning.current = fit
       }
       fit()
