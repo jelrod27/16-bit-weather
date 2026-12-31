@@ -36,6 +36,9 @@ export function useFlightTiming(callsign: string | null) {
       pending?.abort();
       const controller = new AbortController();
       pending = controller;
+      // Skip the discarded mount during Strict Mode effect replay.
+      await Promise.resolve();
+      if (controller.signal.aborted) return;
       try {
         const response = await fetch(`/api/aviation/aircraft/timing?callsign=${callsign}`, {
           signal: controller.signal,

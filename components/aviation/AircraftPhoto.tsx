@@ -61,10 +61,13 @@ export default function AircraftPhoto({ aircraft, areaFlights }: AircraftPhotoPr
   useEffect(() => {
     if (!hex) return;
     const controller = new AbortController();
-    void fetch(`/api/aviation/aircraft/photo?hex=${encodeURIComponent(hex)}`, { signal: controller.signal })
+    // Give Strict Mode's mount cleanup a chance to cancel before sending.
+    void Promise.resolve()
+      .then(() => controller.signal.aborted ? null
+        : fetch(`/api/aviation/aircraft/photo?hex=${encodeURIComponent(hex)}`, { signal: controller.signal }))
       .then(async response => {
         // Don't multiply requests on service failures or throttling.
-        if (!response.ok) return;
+        if (!response?.ok) return;
         const data: { photos?: PhotoInfo[] } = await response.json();
         if (controller.signal.aborted) return;
         const item = data.photos?.[0];
