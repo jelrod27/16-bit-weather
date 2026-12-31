@@ -5,6 +5,7 @@ import { GET as getAlerts } from '@/app/api/aviation/alerts/route'
 import { routePlot } from '@/lib/aviation/live-map-geojson'
 import { activeAreas } from '@/lib/aviation/weather-areas'
 import { mayShowFiling } from '@/lib/aviation/aircraft-privacy'
+import { getAircraftByCallsign } from '@/lib/aviation/aircraft-providers'
 import { resolveNasrRoute } from '@/lib/aviation/nasr'
 
 jest.mock('@/lib/services/weather-rate-limiter', () => ({
@@ -31,6 +32,22 @@ afterEach(() => {
   jest.restoreAllMocks()
   if (originalKey == null) delete process.env.FREEFLIGHTMAP_API_KEY
   else process.env.FREEFLIGHTMAP_API_KEY = originalKey
+})
+
+it('shares a callsign lookup and falls back to adsb.fi when the primary feed is throttled', async () => {
+  jest.spyOn(console, 'warn').mockImplementation(() => {})
+  const upstream = jest.spyOn(global, 'fetch')
+    .mockResolvedValueOnce(new Response(null, { status: 429 }))
+    .mockResolvedValueOnce(Response.json({ ac: [
+      { hex: 'a55ef3', flight: 'UAL2644 ', r: 'N445UA', lat: 36, lon: -112 },
+    ] }))
+  const [selection, filing] = await Promise.all([getAircraftByCallsign('ual2644'), getAircraftByCallsign('UAL2644')])
+  expect(selection).toEqual(filing)
+  expect(filing).toMatchObject({
+    source: 'adsb.fi', degraded: true, aircraft: [{ callsign: 'UAL2644', registration: 'N445UA' }],
+  })
+  expect(upstream).toHaveBeenCalledTimes(2)
+  expect(String(upstream.mock.calls[1][0])).toBe('https://opendata.adsb.fi/api/v2/callsign/UAL2644')
 })
 
 it('uses a single server-side FreeFlightMap request and real FAA coordinates for repeated selections', async () => {

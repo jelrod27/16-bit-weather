@@ -9,6 +9,7 @@ import {
   type AircraftNearResponse,
   type AircraftSource,
 } from './aircraft-types';
+import { createTtlCache } from '@/lib/cache/ttl-cache';
 import { filterActiveFlights } from './active-aircraft';
 import {
   aviationUrl,
@@ -59,11 +60,11 @@ export function clampRadiusNm(radiusNm: number): number {
 async function fetchV2Ac(
   url: URL,
   source: AircraftSource,
+  options: { timeoutMs: number; maxRetries: number } = { timeoutMs: 8_000, maxRetries: 1 },
 ): Promise<Aircraft[]> {
   const res = await fetchAviationUpstream(url, {
-    timeoutMs: 8_000,
-    maxRetries: 1,
-    headers: { Accept: 'application/json' },
+    ...options,
+    headers: { Accept: 'application/json', 'User-Agent': '16BitWeather/1.0 (https://www.16bitweather.co)' },
   });
   if (!res.ok) {
     throw new Error(`${source} HTTP ${res.status}`);
@@ -71,6 +72,9 @@ async function fetchV2Ac(
   const json = (await res.json()) as { ac?: unknown };
   return normalizeAircraftList(json.ac, source);
 }
+
+// Move to the next feed on quota errors instead of immediately retrying the same one.
+const callsignOptions = { timeoutMs: 4000, maxRetries: 0 };
 
 export class AdsbLolProvider implements AircraftProvider {
   readonly name = 'adsb.lol' as const;
@@ -87,7 +91,7 @@ export class AdsbLolProvider implements AircraftProvider {
     const q = sanitizeCallsign(callsign);
     if (!q) return [];
     const url = aviationUrl('https://api.adsb.lol', `/v2/callsign/${q}`);
-    return fetchV2Ac(url, this.name);
+    return fetchV2Ac(url, this.name, callsignOptions);
   }
 }
 
@@ -112,6 +116,13 @@ export class AdsbFiProvider implements AircraftProvider {
       `/api/v2/lat/${lat}/lon/${lon}/dist/${radiusNm}`,
     );
     return fetchV2Ac(url, this.name);
+  }
+
+  async getByCallsign(callsign: string): Promise<Aircraft[]> {
+    const q = sanitizeCallsign(callsign);
+    if (!q) return [];
+    const url = aviationUrl('https://opendata.adsb.fi', `/api/v2/callsign/${q}`);
+    return fetchV2Ac(url, this.name, callsignOptions);
   }
 }
 
@@ -176,15 +187,25 @@ export async function getAircraftNear(
     : new Error('All aircraft providers failed');
 }
 
+type CallsignResult = { aircraft: Aircraft[]; source: AircraftSource; degraded: boolean };
+// Selection and filing lookup often arrive together. Only share the raw feed
+// briefly. Both consumers still apply the privacy filter on every request.
+const callsignCache = createTtlCache<CallsignResult>({ ttlMs: 3000, maxEntries: 200 });
+
 export async function getAircraftByCallsign(
   callsign: string,
   providers: AircraftProvider[] = defaultProviders,
-): Promise<{ aircraft: Aircraft[]; source: AircraftSource; degraded: boolean }> {
+): Promise<CallsignResult> {
   const q = sanitizeCallsign(callsign);
   if (!q) {
     return { aircraft: [], source: 'adsb.lol', degraded: false };
   }
 
+  if (providers !== defaultProviders) return fetchCallsign(q, providers);
+  return callsignCache.load(q, () => fetchCallsign(q, providers));
+}
+
+async function fetchCallsign(q: string, providers: AircraftProvider[]): Promise<CallsignResult> {
   const withCallsign = providers.filter((p) => typeof p.getByCallsign === 'function');
   const chain = withCallsign.length > 0 ? withCallsign : providers;
   let primaryFailed = false;
