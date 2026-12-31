@@ -114,12 +114,23 @@ export function useRadarGeography(
     // Slow connections still get the raster map while we wait for vector tiles.
     if (narrow) carto.setVisible(false)
     const showRaster = narrow ? window.setTimeout(() => carto.setVisible(true), 1200) : undefined
-    const timeout = window.setTimeout(fail, 12000)
+    const group = map.getLayerGroup()
+    let timeout = window.setTimeout(fail, 12000)
+    // Keep the index request bounded. Once it resolves, OpenLayers can only
+    // start loading tiles while its layer group is visible behind the controls.
+    const syncTileTimeout = () => {
+      window.clearTimeout(timeout)
+      if (group.getVisible()) timeout = window.setTimeout(fail, 12000)
+    }
+    function stopStartup() {
+      group.un('change:visible', syncTileTimeout)
+      window.clearTimeout(showRaster)
+      window.clearTimeout(timeout)
+    }
     function fail() {
       if (controller.signal.aborted) return
       controller.abort()
-      window.clearTimeout(showRaster)
-      window.clearTimeout(timeout)
+      stopStartup()
       terrain.setVisible(false)
       labels.setVisible(false)
       states.setVisible(false)
@@ -132,8 +143,7 @@ export function useRadarGeography(
       // Swap both halves together so embedded and vector place names never overlap.
       if (--pending > 0 || settled || controller.signal.aborted) return
       settled = true
-      window.clearTimeout(showRaster)
-      window.clearTimeout(timeout)
+      stopStartup()
       carto.setVisible(false)
       labels.setVisible(true)
       setReady(true)
@@ -147,6 +157,8 @@ export function useRadarGeography(
       const template = planetTemplate(await result.json())
       if (controller.signal.aborted) return
       setVectorTiles(template)
+      group.on('change:visible', syncTileTimeout)
+      if (!group.getVisible()) syncTileTimeout()
       source.setUrl(template)
       map?.addLayer(terrain)
       map?.addLayer(states)
@@ -154,8 +166,7 @@ export function useRadarGeography(
     }
     void start().catch(fail)
     return () => {
-      window.clearTimeout(showRaster)
-      window.clearTimeout(timeout)
+      stopStartup()
       controller.abort()
       source.un('tileloadstart', started)
       source.un('tileloadend', loaded)

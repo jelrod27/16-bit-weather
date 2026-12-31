@@ -176,6 +176,15 @@ test.describe('Globe radar prototype', () => {
       }
       await expect(zoomIn).toBeEnabled()
       await expect(page.getByRole('slider', { name: 'Radar timeline' })).toHaveValue('5')
+      if (tileStatus === 200) {
+        await page.getByRole('button', { name: 'Controls', exact: true }).click()
+        const background = page.getByLabel('Background')
+        await background.selectOption('dark')
+        await expect(page.locator('.maplibregl-canvas')).toHaveCount(0)
+        await expect(background).toBeEnabled()
+        await background.selectOption('light')
+        await expect(page.locator('.maplibregl-canvas')).toBeVisible()
+      }
     })
   }
 
