@@ -8,6 +8,7 @@
  * routes are reserved for explicit demo requests.
  */
 
+import { flightTimeZones, type FlightTimeZones } from '@/lib/aviation/airport-time-zones';
 import { AIRLINES, type AirlineData } from '@/lib/aviation/airlines';
 import { createTtlCache } from '@/lib/cache/ttl-cache';
 import { findNasrAirport } from '@/lib/aviation/nasr';
@@ -37,7 +38,7 @@ export interface LivePosition {
   fetchedAt: number;
 }
 
-export interface FlightLookupResult {
+export interface FlightLookupResult extends FlightTimeZones {
   flightNumber: string;
   airline: AirlineData;
   departure: AirportData;
@@ -352,6 +353,7 @@ export async function lookupFlight(
   const result: FlightLookupResult = {
     flightNumber: airlineCode + flightNum,
     airline, departure, arrival,
+    ...flightTimeZones(departure.icao, arrival.icao),
     source: 'freeflightmap',
     mock: false,
     fetchedAt: plans?.fetchedAt,

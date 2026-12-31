@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 
+import type { FlightTimeZones } from '@/lib/aviation/airport-time-zones';
 import type { AirportData } from '@/lib/services/flight-lookup-service';
 
-interface FlightTiming {
+interface FlightTiming extends FlightTimeZones {
   originAirport: AirportData | null;
   destinationAirport: AirportData | null;
   origin: string;

@@ -218,6 +218,7 @@ describe('FreeFlightMap schedule lookup', () => {
     expect(body).toMatchObject({ success: true, data: {
       departure: { icao: 'KDEN' }, arrival: { icao: 'KCLT' }, status: 'active',
       departed: current.departed, estimatedArrival: current.estimatedArrival, mock: false,
+      departureTimeZone: 'America/Denver', arrivalTimeZone: 'America/New_York',
     } });
     expect(JSON.stringify(body)).not.toContain('private-test-key');
     expect((await search('AA123&mock=1')).headers.get('X-Flight-Source')).toBe('mock');
@@ -240,6 +241,7 @@ describe('FreeFlightMap schedule lookup', () => {
     const response = await search();
     expect(await response.json()).toMatchObject({ data: {
       status: 'scheduled', estimatedDeparture: upcoming.estimatedDeparture, estimatedArrival: upcoming.estimatedArrival,
+      departureTimeZone: 'America/New_York', arrivalTimeZone: 'America/New_York',
       departure: { iata: 'JFK' }, arrival: { icao: 'KBTV', lat: expect.any(Number), city: expect.stringMatching(/BURLINGTON/i) },
     } });
   });

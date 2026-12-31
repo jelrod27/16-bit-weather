@@ -212,13 +212,13 @@ export default function AircraftSelectionPanel({
         )}
         {showTiming && (
           <>
-            <FlightProgress departed={timing.departed} estimatedArrival={timing.estimatedArrival} />
-            <p className="mt-2 flex flex-wrap justify-between gap-x-2 text-xs text-muted-foreground">
-              <span>Departed {new Date(timing.departed).toISOString().slice(11, 16)} UTC</span>
-              <span>
-                {route?.filed ? 'Checked' : <a className="underline" href="https://freeflightmap.com/api" target="_blank" rel="noopener noreferrer">FreeFlightMap</a>}
-                {' '}{timing.fetchedAt.slice(11, 16)} UTC
-              </span>
+            <FlightProgress departed={timing.departed} estimatedArrival={timing.estimatedArrival}
+              departureTimeZone={timing.departureTimeZone} arrivalTimeZone={timing.arrivalTimeZone} />
+            <p className="mt-2 text-xs text-muted-foreground">
+              {!route?.filed && (
+                <><a className="underline" href="https://freeflightmap.com/api" target="_blank" rel="noopener noreferrer">FreeFlightMap</a> · </>
+              )}
+              Checked {timing.fetchedAt.slice(11, 16)} UTC
             </p>
           </>
         )}

@@ -356,11 +356,13 @@ test.describe('/aviation', () => {
       checks++;
       return route.fulfill({ json: {
         origin: 'KLAX', destination: 'KSJC', departed: stamp(-75), estimatedArrival: stamp(45), fetchedAt: stamp(0),
+        departureTimeZone: 'America/Los_Angeles', arrivalTimeZone: 'America/Los_Angeles',
         destinationAirport: { icao: 'KSJC', iata: '', name: 'San Jose International', lat: 37.36, lon: -121.93 },
       } });
     });
     await page.goto('/aviation?flight=UAL2096', { waitUntil: 'domcontentloaded' });
     const panel = page.getByTestId('aircraft-selection-panel');
+    await expect(panel.locator('time[title="America/Los_Angeles"]')).toHaveCount(2);
     await expect(panel.getByText('1h 15m')).toBeVisible();
     await expect(panel.getByText('45m')).toBeVisible();
     await expect(panel.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '62');
@@ -379,6 +381,7 @@ test.describe('/aviation', () => {
     await page.route('**/api/aviation/flight-lookup**', route => route.fulfill({ json: {
       success: true, data: {
         ...SAMPLE_FLIGHT_LOOKUP.data, source: 'freeflightmap', mock: false, status: 'active',
+        departureTimeZone: 'America/Los_Angeles', arrivalTimeZone: 'America/New_York',
         departed: new Date(now - 60 * 60_000).toISOString(), estimatedArrival: new Date(now + 120 * 60_000).toISOString(),
       },
     } satisfies FlightLookupResponse }));
@@ -387,6 +390,8 @@ test.describe('/aviation', () => {
     await page.getByTestId('flight-number-input').fill('AA123');
     await page.getByTestId('flight-number-input').press('Enter');
     const progress = page.getByRole('group', { name: 'Flight progress' });
+    await expect(progress.locator('time[title="America/Los_Angeles"]')).toHaveText(/P[SD]T/);
+    await expect(progress.locator('time[title="America/New_York"]')).toHaveText(/E[SD]T/);
     await expect(progress.getByText('1h 0m')).toBeVisible();
     await expect(progress.getByText('2h 0m')).toBeVisible();
   });
@@ -554,6 +559,7 @@ test.describe('/aviation', () => {
         success: true,
         data: {
           ...SAMPLE_FLIGHT_LOOKUP.data, source: 'freeflightmap', mock: false,
+          departureTimeZone: 'America/Los_Angeles', arrivalTimeZone: 'America/New_York',
           estimatedDeparture: '2026-12-31T21:15:00Z', estimatedArrival: '2027-01-01T02:45:00Z',
         },
       } satisfies FlightLookupResponse });
@@ -564,8 +570,9 @@ test.describe('/aviation', () => {
     await input.fill('AA123');
     await input.press('Enter');
     await expect(page.getByText('Upcoming filing')).toBeVisible();
-    await expect(page.getByText(/Dec 31.*21:15 UTC/)).toBeVisible();
-    await expect(page.getByText(/Jan 1.*02:45 UTC/)).toBeVisible();
+    await expect(page.getByText('1:15 PM PST')).toHaveAttribute('datetime', '2026-12-31T21:15:00Z');
+    await expect(page.getByText('9:45 PM EST')).toHaveAttribute('datetime', '2027-01-01T02:45:00Z');
+    await expect(page.getByRole('term').filter({ hasText: /Est. (departure|arrival).*Dec 31/ })).toHaveCount(2);
     await expect(page.getByRole('link', { name: 'FreeFlightMap' })).toBeVisible();
     await expect(page.getByTestId('arrival-input')).toHaveValue('KJFK');
     await input.fill('AA999');

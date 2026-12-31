@@ -20,6 +20,7 @@ import { themeTokens } from '@/lib/theme-tokens';
 import type { FlightLookupResult } from '@/lib/services/flight-lookup-service';
 import { resolveRouteAirport } from '@/lib/aviation/route-airport';
 import { fetchWithTimeout } from '@/lib/fetch-with-timeout';
+import AirportClock from './AirportClock';
 import FlightProgress from './FlightProgress';
 
 const FlightNumberInput = dynamic(() => import('./FlightNumberInput'), {
@@ -45,16 +46,17 @@ function FlightTimes({ flight }: { flight: FlightData }) {
   const departure = flight.departed ?? flight.estimatedDeparture;
   return (
     <div className="mt-3 space-y-1 font-mono text-xs">
-      <div className="flex flex-wrap gap-x-4 gap-y-1">
-        <strong>{flight.status === 'active' ? 'Current filing' : flight.status === 'due' ? 'Departure unconfirmed' : 'Upcoming filing'}</strong>
-        {departure && (
-          <span>{flight.departed ? 'Departed' : 'Est. departure'} <time dateTime={departure}>{utc.format(new Date(departure))} UTC</time></span>
-        )}
-        {!activeDeparture && flight.estimatedArrival && (
-          <span>Est. arrival <time dateTime={flight.estimatedArrival}>{utc.format(new Date(flight.estimatedArrival))} UTC</time></span>
-        )}
-      </div>
-      {activeDeparture && <FlightProgress departed={activeDeparture} estimatedArrival={flight.estimatedArrival} />}
+      <strong>{flight.status === 'active' ? 'Current filing' : flight.status === 'due' ? 'Departure unconfirmed' : 'Upcoming filing'}</strong>
+      {activeDeparture ? (
+        <FlightProgress departed={activeDeparture} estimatedArrival={flight.estimatedArrival}
+          departureTimeZone={flight.departureTimeZone} arrivalTimeZone={flight.arrivalTimeZone} />
+      ) : (
+        <dl className="grid grid-cols-2 gap-x-2 [&>:last-child]:text-right">
+          <AirportClock label={flight.departed ? 'Departed' : 'Est. departure'}
+            instant={departure} timeZone={flight.departureTimeZone} />
+          <AirportClock label="Est. arrival" instant={flight.estimatedArrival} timeZone={flight.arrivalTimeZone} />
+        </dl>
+      )}
       <p className="text-muted-foreground">
         <a className="underline" href="https://freeflightmap.com/api" target="_blank" rel="noopener noreferrer">FreeFlightMap</a>
         {flight.fetchedAt && <> · Checked {utc.format(new Date(flight.fetchedAt))} UTC</>} · Plans may change.
