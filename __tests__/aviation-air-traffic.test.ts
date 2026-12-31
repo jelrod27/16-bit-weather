@@ -50,6 +50,21 @@ it('shares a callsign lookup and falls back to adsb.fi when the primary feed is 
   expect(String(upstream.mock.calls[1][0])).toBe('https://opendata.adsb.fi/api/v2/callsign/UAL2644')
 })
 
+it.each([
+  ['TST41', false, { hex: 'a11111' }],
+  ['TST42', true, { lat: 36, lon: -112, r: 'N101' }],
+] as const)('withholds %s if a matching raw row cannot be checked after normalization', async (callsign, fallback, row) => {
+  jest.spyOn(console, 'warn').mockImplementation(() => {})
+  const upstream = jest.spyOn(global, 'fetch')
+  if (fallback) upstream.mockResolvedValueOnce(new Response(null, { status: 429 }))
+  upstream.mockResolvedValueOnce(Response.json({ ac: [
+    { hex: 'a22222', flight: callsign, r: 'N102', lat: 36, lon: -112 },
+    { ...row, flight: callsign.toLowerCase() + ' ' },
+  ] }))
+  expect((await getAircraftByCallsign(callsign)).aircraft).toEqual([])
+  expect(upstream).toHaveBeenCalledTimes(fallback ? 2 : 1)
+})
+
 it('uses a single server-side FreeFlightMap request and real FAA coordinates for repeated selections', async () => {
   const upstream = jest.spyOn(global, 'fetch').mockResolvedValueOnce(Response.json({ callsign: 'UAL2096', current }))
   const result = await filed()

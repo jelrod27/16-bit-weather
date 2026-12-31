@@ -60,17 +60,17 @@ export function clampRadiusNm(radiusNm: number): number {
 async function fetchV2Ac(
   url: URL,
   source: AircraftSource,
-  options: { timeoutMs: number; maxRetries: number } = { timeoutMs: 8_000, maxRetries: 1 },
+  callsign?: string,
 ): Promise<Aircraft[]> {
   const res = await fetchAviationUpstream(url, {
-    ...options,
+    ...(callsign ? callsignOptions : { timeoutMs: 8_000, maxRetries: 1 }),
     headers: { Accept: 'application/json', 'User-Agent': '16BitWeather/1.0 (https://www.16bitweather.co)' },
   });
   if (!res.ok) {
     throw new Error(`${source} HTTP ${res.status}`);
   }
   const json = (await res.json()) as { ac?: unknown };
-  return normalizeAircraftList(json.ac, source);
+  return normalizeAircraftList(json.ac, source, callsign);
 }
 
 // Move to the next feed on quota errors instead of immediately retrying the same one.
@@ -91,7 +91,7 @@ export class AdsbLolProvider implements AircraftProvider {
     const q = sanitizeCallsign(callsign);
     if (!q) return [];
     const url = aviationUrl('https://api.adsb.lol', `/v2/callsign/${q}`);
-    return fetchV2Ac(url, this.name, callsignOptions);
+    return fetchV2Ac(url, this.name, q);
   }
 }
 
@@ -122,7 +122,7 @@ export class AdsbFiProvider implements AircraftProvider {
     const q = sanitizeCallsign(callsign);
     if (!q) return [];
     const url = aviationUrl('https://opendata.adsb.fi', `/api/v2/callsign/${q}`);
-    return fetchV2Ac(url, this.name, callsignOptions);
+    return fetchV2Ac(url, this.name, q);
   }
 }
 
