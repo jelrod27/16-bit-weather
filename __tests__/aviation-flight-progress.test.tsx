@@ -61,3 +61,16 @@ it('labels only unknown or unsupported zones in UTC', () => {
   expect(screen.getByText('11:00 PM UTC')).toBeVisible();
   expect(screen.getByText('8:00 PM EST')).toBeVisible();
 });
+
+it.each(['2026-12-31T22:59:00Z', '2027-01-02T00:00:00Z'])(
+  'keeps the filed departure visible without an unreliable countdown at %s',
+  now => {
+    jest.setSystemTime(new Date(now));
+    render(<FlightProgress departed={departed} estimatedArrival={arrival}
+      departureTimeZone="America/Los_Angeles" arrivalTimeZone="America/Denver" />);
+    expect(screen.getByText('3:00 PM PST')).toHaveAttribute('datetime', departed);
+    expect(screen.queryByText('In air')).toBeNull();
+    expect(screen.queryByText('Est. left')).toBeNull();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+  },
+);

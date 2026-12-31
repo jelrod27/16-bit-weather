@@ -32,9 +32,11 @@ export default function FlightProgress({
   const start = Date.parse(departed);
   const end = Date.parse(estimatedArrival ?? '');
   const elapsed = now - start;
-  if (!Number.isFinite(elapsed) || elapsed < 0 || elapsed > 86_400_000) return null;
+  // The viewer's clock can be skewed or the page may have stayed open
+  // overnight. Keep the filing visible even when progress is unreliable.
+  const showProgress = elapsed >= 0 && elapsed <= 86_400_000;
   const hasEta = end > now;
-  const progress = hasEta ? Math.min(99, Math.floor(100 * elapsed / (end - start))) : null;
+  const progress = showProgress && hasEta ? Math.min(99, Math.floor(100 * elapsed / (end - start))) : null;
 
   return (
     <div className="mt-3 border-t border-border pt-2 text-xs tabular-nums" role="group" aria-label="Flight progress">
@@ -49,16 +51,18 @@ export default function FlightProgress({
           <div className="h-full rounded-full bg-primary" style={{ width: progress + '%' }} />
         </div>
       )}
-      <dl className="mt-2 flex flex-wrap justify-between gap-2">
-        <div className="flex items-baseline gap-1">
-          <dt className="text-muted-foreground">In air</dt>
-          <dd className="font-semibold">{duration(Math.floor(elapsed / 60_000))}</dd>
-        </div>
-        {hasEta && <div className="flex items-baseline gap-1">
-          <dt className="text-muted-foreground">Est. left</dt>
-          <dd className="font-semibold">{duration(Math.ceil((end - now) / 60_000))}</dd>
-        </div>}
-      </dl>
+      {showProgress && (
+        <dl className="mt-2 flex flex-wrap justify-between gap-2">
+          <div className="flex items-baseline gap-1">
+            <dt className="text-muted-foreground">In air</dt>
+            <dd className="font-semibold">{duration(Math.floor(elapsed / 60_000))}</dd>
+          </div>
+          {hasEta && <div className="flex items-baseline gap-1">
+            <dt className="text-muted-foreground">Est. left</dt>
+            <dd className="font-semibold">{duration(Math.ceil((end - now) / 60_000))}</dd>
+          </div>}
+        </dl>
+      )}
     </div>
   );
 }
