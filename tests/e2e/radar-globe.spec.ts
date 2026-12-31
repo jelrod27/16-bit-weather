@@ -133,6 +133,52 @@ test.describe('Globe radar prototype', () => {
     expect(new URL(page.url()).searchParams.get('zoom')).toBe('6')
   })
 
+  test('returns focus to Layers when changing backgrounds leaves the globe', async ({ page }) => {
+    await page.route('https://tiles.openfreemap.org/planet', route => route.fulfill({
+      json: { tiles: ['https://tiles.openfreemap.org/planet/test/{z}/{x}/{y}.pbf'] },
+    }))
+    await page.route('https://tiles.openfreemap.org/planet/test/**', route => route.fulfill({ body: Buffer.alloc(0) }))
+    await page.goto('/radar?overview=us&zoom=3')
+    await expect(page.getByRole('button', { name: 'Classic map' })).toBeVisible()
+    const layers = page.getByRole('button', { name: 'Layers', exact: true })
+    await layers.click()
+    await page.getByLabel('Background').selectOption('dark')
+    await expect(page.locator('.maplibregl-canvas')).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(layers).toBeFocused()
+  })
+
+  for (const tileStatus of [200, 500]) {
+    test(`keeps the globe open when late geography tiles return ${tileStatus}`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.clock.install()
+      const index = Promise.withResolvers<void>()
+      await page.route('https://tiles.openfreemap.org/planet', async route => {
+        await index.promise
+        await route.fulfill({ json: { tiles: ['https://tiles.openfreemap.org/planet/test/{z}/{x}/{y}.pbf'] } })
+      })
+      await page.route('https://tiles.openfreemap.org/planet/test/**', route => route.fulfill({
+        status: tileStatus, body: Buffer.alloc(0), contentType: 'application/x-protobuf',
+      }))
+      await page.goto('/radar?overview=us&zoom=3&frame=5')
+      const zoomIn = page.getByRole('button', { name: 'Zoom in', exact: true })
+      await expect(zoomIn).toBeEnabled({ timeout: 20000 })
+      const tile = page.waitForResponse('https://tiles.openfreemap.org/planet/test/**')
+      index.resolve()
+      expect((await tile).status()).toBe(tileStatus)
+      const attribution = page.getByRole('link', { name: 'OpenFreeMap', exact: true })
+      if (tileStatus === 200) {
+        await expect(attribution).toBeVisible()
+        await page.clock.fastForward(13000)
+        await expect(attribution).toBeVisible()
+      } else {
+        await expect(attribution).toHaveCount(0)
+      }
+      await expect(zoomIn).toBeEnabled()
+      await expect(page.getByRole('slider', { name: 'Radar timeline' })).toHaveValue('5')
+    })
+  }
+
   test('keeps playback, rain scale and forecast state in the expanded view without vector data', async ({ page }) => {
     await page.setViewportSize({ width: 844, height: 390 })
     await page.route('https://tiles.openfreemap.org/planet', route => route.abort())

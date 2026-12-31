@@ -1,5 +1,6 @@
 'use client'
 
+import { useRef } from 'react'
 import Link from 'next/link'
 import 'ol/ol.css'
 import './radar-globe.css'
@@ -112,9 +113,10 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
     ? formatLocationTimeWithZone(selectedFrame.isoTime, resolvedTimeZone)
     : undefined
 
+  const layersButtonRef = useRef<HTMLButtonElement>(null)
   const presets = (
     <div data-radar-presets className="hidden sm:block">
-      <RadarPresetBar activePreset={activePreset} onPresetChange={handlePresetChange} onOpenLayers={() => setLayerSheetOpen(true)} />
+      <RadarPresetBar activePreset={activePreset} onPresetChange={handlePresetChange} layersButtonRef={layersButtonRef} onOpenLayers={() => setLayerSheetOpen(true)} />
     </div>
   )
 
@@ -196,6 +198,7 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
         {isFullPage ? (
           <RadarLayerSheet
             open={layerSheetOpen}
+            layersButtonRef={layersButtonRef}
             geography={geography}
             national={props.national}
             onNavigate={suspendUrlSync}

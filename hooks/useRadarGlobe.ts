@@ -34,6 +34,8 @@ export function useRadarGlobe(
   const [mode, setMode] = useState<'auto' | 'classic' | 'failed'>('auto')
   const [renderer, setRenderer] = useState<RadarGlobe | null>(null)
   const [tileHealth, setTileHealth] = useState<RadarTileHealth>('healthy')
+  const [geographyFailed, setGeographyFailed] = useState(false)
+  const globeTemplate = geographyFailed ? undefined : vectorTiles
   const [loading, setLoading] = useState(false)
   const loadingRef = useRef(false)
   const container = useRef<HTMLDivElement>(null)
@@ -79,6 +81,7 @@ export function useRadarGlobe(
         },
         onMove: camera => { if (!disposed) move(camera) },
         onInspect: props => setInspector(props ? radarInspectorFor(props) : null),
+        onGeographyError: () => { if (!disposed) setGeographyFailed(true) },
         onError: fail,
       })
     }).catch(fail)
@@ -89,6 +92,7 @@ export function useRadarGlobe(
       loadingRef.current = false
       setTileHealth('healthy')
       setLoading(false)
+      setGeographyFailed(false)
       setRenderer(null)
     }
   }, [active, setInspector])
@@ -104,8 +108,10 @@ export function useRadarGlobe(
   const { activeLayers, alertsGeoJson, spcGeoJson, stormReports, metadata, opacity, tilePreferences } = overlay
   const path = overlay.frames[overlay.frameIndex]?.tilePath
   useEffect(() => {
-    if (renderer && active) renderer.updateGeography(vectorTiles, tilePreferences.states !== false)
-  }, [renderer, active, vectorTiles, tilePreferences.states])
+    // Removing the optional vector source restores the raster without resetting the camera.
+    if (!vectorTiles) setGeographyFailed(false)
+    if (renderer && active) renderer.updateGeography(globeTemplate, tilePreferences.states !== false)
+  }, [renderer, active, vectorTiles, globeTemplate, tilePreferences.states])
 
   useEffect(() => {
     if (!renderer || !active) return
@@ -122,7 +128,7 @@ export function useRadarGlobe(
 
   if (!enabled) return undefined
   return {
-    active, container, renderer: active ? renderer : null, tileHealth, loading, loadingRef, vectorMap: !!vectorTiles,
+    active, container, renderer: active ? renderer : null, tileHealth, loading, loadingRef, vectorMap: !!globeTemplate,
     failed: mode === 'failed',
     classic: () => setMode('classic'),
     world() {

@@ -214,5 +214,7 @@ export function useRadarGeography(
     }
   }, [base, ready, mapRef])
 
-  return { fallback, countyError, backgroundError, vectorTiles: detailed && !fallback ? vectorTiles : undefined }
+  // The hidden classic map can time out without loading a tile. The globe
+  // uses the same validated URL but loads and monitors its own tiles.
+  return { fallback, countyError, backgroundError, vectorTiles: detailed ? vectorTiles : undefined }
 }

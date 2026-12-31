@@ -16,6 +16,7 @@ interface GlobeOptions {
   zoom: number
   onReady: (globe: RadarGlobe) => void
   onError: () => void
+  onGeographyError: () => void
   marker?: RadarCenter | null
   onMove: (camera: RadarCamera) => void
   onLoading: (loading: boolean) => void
@@ -71,6 +72,10 @@ function trackRasterFailures(map: GlobeMap, options: GlobeOptions): (id: string)
   map.on('error', event => {
     // The generic error type omits the tile manager's extra event fields.
     const { sourceId, tile } = event as ErrorEvent & { sourceId?: string; tile?: Tile }
+    if (sourceId === 'geography') {
+      options.onGeographyError()
+      return
+    }
     if (!sourceId || !tile || !['base', 'precip', 'coverage'].includes(sourceId)) {
       options.onError()
       return

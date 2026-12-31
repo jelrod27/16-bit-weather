@@ -250,7 +250,7 @@ export function useRadarController({
     },
     isFullPage,
     isWidget,
-    geography,
+    geography: globe?.active && geography.vectorTiles ? { ...geography, fallback: !globe.vectorMap } : geography,
     measure,
     observations: [satellite, lightning, flashes],
     tilePreferences: overlay.tilePreferences,
