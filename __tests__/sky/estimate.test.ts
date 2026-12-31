@@ -114,28 +114,28 @@ describe('local sky evidence', () => {
     expect(formatSkyTime(Date.parse('2026-10-10T07:30Z'), 'America/Los_Angeles')).toContain('Oct 10')
   })
 
-  it('handles a clear night without implying visible stars and detects inconsistent clear/layer data', () => {
+  it('handles a clear night without implying visible stars', () => {
     const raw = provider()
     Object.assign(raw.current, { cloud_cover: 0, cloud_cover_low: 0, cloud_cover_mid: 0, cloud_cover_high: 0, is_day: 0 })
     const reading = describeSky(readSkyEstimate(raw, NOW, null)!.current)
     expect(reading.description).toContain('No cloud is shown')
     expect(reading.description).toContain('after dark')
-    raw.current.cloud_cover_high = 50
-    expect(readSkyEstimate(raw, NOW, null)).toBeNull()
   })
 
-  it('retains trace cloud layers without claiming a contradictory clear sky', () => {
+  it.each([
+    [1, 0, 0],
+    [2, 0, 0],
+    [0, 0, 50],
+    [null, 5, 0],
+  ])('retains layers [%s, %s, %s] without claiming a contradictory clear sky', (low, mid, high) => {
     const raw = provider()
-    Object.assign(raw.current, { cloud_cover: 0, cloud_cover_low: 1, cloud_cover_mid: 0, cloud_cover_high: 0 })
+    Object.assign(raw.current, { cloud_cover: 0, cloud_cover_low: low, cloud_cover_mid: mid, cloud_cover_high: high })
     const sky = readSkyEstimate(raw, NOW, NOW)!
     expect(sky.current.total).toBeNull()
-    expect(sky.current.layers).toEqual([1, 0, 0])
+    expect(sky.current.layers).toEqual([low, mid, high])
     expect(describeSky(sky.current).description).toContain('Overall cloud coverage is unavailable')
     expect(describeSky(sky.current).description).not.toContain('No cloud is shown')
     expect(describeSkyOutlook(sky, NOW).text).toContain('Cloud cover is forecast at 46%')
-    raw.current.cloud_cover_low = 2
-    expect(readSkyEstimate(raw, NOW, NOW)).toBeNull()
-    raw.current.cloud_cover_low = 1
     raw.current.time = (NOW - 31 * 60_000) / 1000
     expect(readSkyEstimate(raw, NOW, NOW)).toBeNull()
   })

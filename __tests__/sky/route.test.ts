@@ -53,20 +53,25 @@ describe('Read your sky API boundary', () => {
     expect(variables.length).toBeLessThanOrEqual(10)
   })
 
-  test('returns partial fresh NYC sky data when total is zero but a layer reports 1%', async () => {
+  test.each([
+    { lat: '40.7128', lon: '-74.0060', timezone: 'America/New_York', low: 1 },
+    { lat: '38', lon: '-89', timezone: 'America/Chicago', low: 2 },
+    { lat: '37', lon: '-91', timezone: 'America/Chicago', low: 5 },
+  ])('returns a fresh partial estimate when the total is zero but low cover is $low%', async ({ lat, lon, timezone, low }) => {
     const now = Math.floor(Date.now() / 1000)
     fetchMock.mockResolvedValueOnce({ ok: true, headers: new Headers(), json: async () => ({
-      timezone: 'America/New_York',
+      timezone,
       current_units: { time: 'unixtime', cloud_cover: '%', cloud_cover_low: '%', cloud_cover_mid: '%', cloud_cover_high: '%' },
-      current: { time: now, cloud_cover: 0, cloud_cover_low: 1, cloud_cover_mid: 0, cloud_cover_high: 0 },
+      current: { time: now, cloud_cover: 0, cloud_cover_low: low, cloud_cover_mid: 0, cloud_cover_high: 0 },
       hourly_units: { time: 'unixtime', cloud_cover: '%' },
       hourly: { time: [now + 3600], cloud_cover: [5] },
     }) } as Response)
-    const response = await GET(request({ lat: '40.7128', lon: '-74.0060' }))
+    const response = await GET(request({ lat, lon }))
     expect(response.status).toBe(200)
     const data = await response.json()
     expect(data.current.total).toBeNull()
-    expect(data.current.layers).toEqual([1, 0, 0])
+    expect(data.current.layers).toEqual([low, 0, 0])
+    expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(data.hours).toEqual([{ time: (now + 3600) * 1000, total: 5 }])
     expect(response.headers.get('Cache-Control')).toBe('no-store')
   })
