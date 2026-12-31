@@ -109,6 +109,29 @@ function getRadarTileFetchKey(preferences: RadarTilePreferences, tileSize: numbe
   return `${tileSize}:${preferences.smooth}:${preferences.snow}`
 }
 
+export function radarTileGrid(tilePath: string, metadata: RadarMetadata, tilePreferences: RadarTilePreferences): {
+  radarTemplate: string
+  tileSize: number
+  isIemFrame: boolean
+} {
+  const isIemFrame = isIemHrrrTilePath(tilePath)
+  const tileSize = isIemFrame ? IEM_HRRR_TILE_SIZE : metadata.rainviewer.tileSize
+
+  const radarTemplate = isIemFrame
+    ? buildIemHrrrTileTemplate(tilePath, { snow: tilePreferences.snow })
+    : buildRainViewerRadarTileTemplate(
+        metadata.rainviewer.host,
+        tilePath,
+        {
+          size: metadata.rainviewer.tileSize,
+          colorScheme: RAINVIEWER_TILE_COLOR_PARAM,
+          smooth: tilePreferences.smooth,
+          snow: tilePreferences.snow,
+        },
+      )
+  return { radarTemplate, tileSize, isIemFrame }
+}
+
 export function useRadarOverlayLoader({
   national,
   now = Date.now(),
@@ -385,21 +408,7 @@ export function useRadarOverlayLoader({
       return
     }
 
-    const isIemFrame = isIemHrrrTilePath(currentFrame.tilePath)
-    const tileSize = isIemFrame ? IEM_HRRR_TILE_SIZE : metadata.rainviewer.tileSize
-
-    const radarTemplate = isIemFrame
-      ? buildIemHrrrTileTemplate(currentFrame.tilePath, { snow: tilePreferences.snow })
-      : buildRainViewerRadarTileTemplate(
-          metadata.rainviewer.host,
-          currentFrame.tilePath,
-          {
-            size: metadata.rainviewer.tileSize,
-            colorScheme: RAINVIEWER_TILE_COLOR_PARAM,
-            smooth: tilePreferences.smooth,
-            snow: tilePreferences.snow,
-          },
-        )
+    const { radarTemplate, tileSize, isIemFrame } = radarTileGrid(currentFrame.tilePath, metadata, tilePreferences)
     // Keep the paused image on screen when resuming. Switch to the smaller
     // playback grid on the next frame, then restore detail immediately on pause.
     const keepDetail = radarLayerRef.current?.getSource()?.getKey() === radarTemplate

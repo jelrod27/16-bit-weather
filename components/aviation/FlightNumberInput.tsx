@@ -16,47 +16,22 @@ import { LoadingSpinner } from '@/components/ui/loading-state';
 import { fetchWithTimeout } from '@/lib/fetch-with-timeout';
 import { cn } from '@/lib/utils';
 import { themeTokens } from '@/lib/theme-tokens';
+import type { FlightLookupResult } from '@/lib/services/flight-lookup-service';
 import { useDemoMode } from '@/hooks/useDemoMode';
 
-export interface FlightData {
-  flightNumber: string;
-  airline: {
-    name: string;
-    iata: string;
-    icao: string;
-  };
-  departure: {
-    icao: string;
-    iata: string;
-    name: string;
-    city: string;
-    lat: number;
-    lon: number;
-  };
-  arrival: {
-    icao: string;
-    iata: string;
-    name: string;
-    city: string;
-    lat: number;
-    lon: number;
-  };
-  status: string;
-  /** Set when the route was synthesized rather than fetched from a live provider. */
-  mock?: boolean;
-}
+export type FlightData = FlightLookupResult;
 
 interface FlightNumberInputProps {
   /** Invalidate a lookup when the user chooses a newer manual route. */
   routeRevision?: number;
   onFlightFound: (data: FlightData) => void;
-  onError?: (error: string) => void;
+  onSearchStart?: () => void;
   className?: string;
 }
 
 export default function FlightNumberInput({
   onFlightFound,
-  onError,
+  onSearchStart,
   className,
   routeRevision = 0,
 }: FlightNumberInputProps): React.JSX.Element {
@@ -79,13 +54,13 @@ export default function FlightNumberInput({
     if (!trimmed) {
       const errMsg = 'Please enter a flight number';
       setError(errMsg);
-      onError?.(errMsg);
       return;
     }
 
     requestRef.current?.abort();
     const controller = new AbortController();
     requestRef.current = controller;
+    onSearchStart?.();
     setIsSearching(true);
     setError(null);
 
@@ -99,7 +74,6 @@ export default function FlightNumberInput({
       if (!response.ok || !result.success) {
         const errMsg = result.error || 'Flight not found. Check the number and try again.';
         setError(errMsg);
-        onError?.(errMsg);
         return;
       }
 
@@ -110,11 +84,10 @@ export default function FlightNumberInput({
       console.error('Flight lookup error:', err);
       const errMsg = 'Unable to search. Please try again.';
       setError(errMsg);
-      onError?.(errMsg);
     } finally {
       if (!controller.signal.aborted) setIsSearching(false);
     }
-  }, [flightNumber, demoMode, onFlightFound, onError]);
+  }, [flightNumber, demoMode, onFlightFound, onSearchStart]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -213,6 +186,7 @@ export default function FlightNumberInput({
           <input
             type="checkbox"
             checked={demoMode}
+            disabled={isSearching}
             onChange={(e) => setDemoMode(e.target.checked)}
             className="accent-primary"
             data-testid="aviation-demo-mode-toggle"
@@ -232,12 +206,13 @@ export default function FlightNumberInput({
           )}
         </span>
         <span className="opacity-60 text-[10px]">
-          {demoMode ? 'Forcing mock data' : 'Use real data when available'}
+          {demoMode ? 'Forcing mock data' : 'Use filed plans'}
         </span>
       </label>
 
-      <div className={cn('text-xs font-mono opacity-50', themeClasses.text)}>
-        Supported airlines: AA, UA, DL, WN, B6, AS, NK, F9, G4, HA. Without an AeroAPI key configured, all routes are synthesized for demonstration.
+      <div className={cn('text-xs font-mono opacity-75', themeClasses.text)}>
+        Search AA, UA, DL, WN, B6, AS, NK, F9, G4 or HA by operating flight number.
+        FreeFlightMap shows current and upcoming filed plans only.
       </div>
     </div>
   );

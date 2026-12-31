@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { ParsedRadarUrlState } from '@/lib/radar'
 import { RADAR_VIEW_MAX_ZOOM, localRadarZoom, type RadarCamera } from '@/lib/radar/radar-camera'
 import { DEFAULT_RADAR_ZOOM } from '@/lib/radar'
-import { CARTO_VOYAGER_URL } from '@/components/radar-v2/radar-constants'
+import { CARTO_VOYAGER_URL, GLOBE_ZOOM_LIMIT } from '@/components/radar-v2/radar-constants'
 import { placeLabel } from '@/components/radar-v2/geography-styles'
 import { selectedLocationStyle } from '@/components/radar-v2/radar-styles'
 
@@ -56,6 +56,8 @@ export interface UseRadarMapEngineProps {
 export interface UseRadarMapEngineResult {
   mapRef: RefObject<HTMLDivElement | null>
   camera: RadarCamera | null
+  moveCamera: (camera: RadarCamera) => void
+  restoreClassicView: () => void
   showRadarArea: (area: 'local' | 'regional' | 'national') => void
   mapInstanceRef: RefObject<Map | null>
   radarLayerRef: RefObject<TileLayer<XYZ> | null>
@@ -100,6 +102,21 @@ function getTrustedWeatherLink(uri: unknown): string | null {
     return null
   } catch {
     return null
+  }
+}
+
+export function radarInspectorFor(props: Record<string, unknown>): RadarInspectorState {
+  return {
+    warningId: props.event && typeof props.id === 'string' ? props.id : undefined,
+    title: String(props.event ?? props.LABEL2 ?? props.category ?? 'Weather feature'),
+    body: [
+      props.headline,
+      props.areaDesc,
+      props.instruction,
+      props.comments,
+      props.location && props.state ? `${props.location}, ${props.state}` : null,
+    ].filter(Boolean).map(String).join('\n\n') || 'No additional details available.',
+    link: getTrustedWeatherLink(props.uri),
   }
 }
 
@@ -167,6 +184,7 @@ export function useRadarMapEngine({
       : 39.8283
 
     const target = mapRef.current
+    const globeEnabled = isFullPage && process.env.NEXT_PUBLIC_RADAR_GLOBE === 'true'
     const restored = isFullPage ? initialView.current.center : null
     const zoom = isFullPage
       ? initialView.current.zoom ?? localRadarZoom(initialLat, target.clientWidth || 390)
@@ -199,6 +217,7 @@ export function useRadarMapEngine({
         center: fromLonLat(restored ? [restored.longitude, restored.latitude] : [initialLon, initialLat]),
         zoom,
         minZoom: 1,
+        multiWorld: globeEnabled && zoom < GLOBE_ZOOM_LIMIT,
         maxZoom: RADAR_VIEW_MAX_ZOOM,
       }),
     })
@@ -238,18 +257,7 @@ export function useRadarMapEngine({
         return
       }
       const props = feature.getProperties() as Record<string, unknown>
-      setInspector({
-        warningId: props.event && typeof props.id === 'string' ? props.id : undefined,
-        title: String(props.event ?? props.LABEL2 ?? props.category ?? 'Weather feature'),
-        body: [
-          props.headline,
-          props.areaDesc,
-          props.instruction,
-          props.comments,
-          props.location && props.state ? `${props.location}, ${props.state}` : null,
-        ].filter(Boolean).map(String).join('\n\n') || 'No additional details available.',
-        link: getTrustedWeatherLink(props.uri),
-      })
+      setInspector(radarInspectorFor(props))
     })
 
     const header = target.parentElement?.querySelector<HTMLElement>('[data-radar-header]')
@@ -263,6 +271,10 @@ export function useRadarMapEngine({
       const bottom = Math.min(dock?.offsetHeight ?? 0, Math.max(0, target.clientHeight - top - 80))
       if (view.padding?.[0] === top && view.padding?.[2] === bottom) return
       target.style.setProperty('--radar-dock', bottom + 'px')
+      if (globeEnabled) {
+        target.parentElement?.style.setProperty('--radar-header', top + 'px')
+        target.parentElement?.style.setProperty('--radar-dock', bottom + 'px')
+      }
       // OpenLayers adjusts the logical center when padding changes. Retain the user's pan.
       view.padding = [top, 0, bottom, 0]
       if (center) view.setCenter(center)
@@ -284,6 +296,26 @@ export function useRadarMapEngine({
       locationFeatureRef.current = null
     }
   }, [isFullPage, national])
+
+  // Only the hidden view tracking the globe can move beyond the projected
+  // world. OpenLayers sets its viewport constraints when constructing a View.
+  function setGlobeTracking(tracking: boolean): void {
+    const map = mapInstanceRef.current
+    if (!map) return
+    const view = map.getView()
+    if (view.get('multiWorld') === tracking) return
+    const next = new View({
+      center: view.getCenter(),
+      zoom: view.getZoom(),
+      padding: view.padding,
+      rotation: view.getRotation(),
+      minZoom: 1,
+      maxZoom: RADAR_VIEW_MAX_ZOOM,
+      multiWorld: tracking,
+    })
+    map.setView(next)
+    next.on('change:resolution', () => { refitWarning.current = null })
+  }
 
   function showRadarArea(area: 'local' | 'regional' | 'national'): void {
     const map = mapInstanceRef.current
@@ -377,6 +409,15 @@ export function useRadarMapEngine({
     mapInstanceRef,
     camera,
     showRadarArea,
+    restoreClassicView: () => setGlobeTracking(false),
+    moveCamera({ latitude, longitude, zoom }) {
+      setGlobeTracking(zoom < GLOBE_ZOOM_LIMIT)
+      const view = mapInstanceRef.current?.getView()
+      if (!view) return
+      refitWarning.current = null
+      view.setCenter(fromLonLat([longitude, latitude]))
+      view.setZoom(zoom)
+    },
     radarLayerRef,
     coverageLayerRef,
     inspector,

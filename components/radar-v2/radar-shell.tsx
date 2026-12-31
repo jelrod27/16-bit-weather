@@ -4,6 +4,7 @@ import Link from 'next/link'
 import 'ol/ol.css'
 import { formatLocationTimeWithZone } from '@/lib/format-location-time'
 import { cn } from '@/lib/utils'
+import { RadarGlobeControls } from '@/components/radar-v2/radar-globe-controls'
 import { RadarInspector } from '@/components/radar-v2/radar-inspector'
 import { RadarLayerSheet } from '@/components/radar-v2/radar-layer-sheet'
 import { RadarNowcastStrip } from '@/components/radar-v2/radar-nowcast-strip'
@@ -46,6 +47,7 @@ interface RadarShellProps {
 
 function RadarShell(props: RadarShellProps): React.JSX.Element {
   const {
+    globe,
     mapRef,
     showRadarArea,
     geography,
@@ -117,7 +119,15 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
       className={cn('relative flex h-full min-h-0 w-full flex-col', isFullPage && 'bg-black')}
     >
       <div className={cn('relative min-h-0 flex-1 h-full', !isFullPage && 'min-h-[280px]')}>
-        <div ref={mapRef} tabIndex={isFullPage ? 0 : undefined} aria-label="Radar map" className={cn('h-full w-full', isFullPage ? 'bg-black' : 'rounded-lg bg-[#e8e4dc]')} />
+        <div ref={mapRef} inert={!!globe?.renderer} tabIndex={isFullPage ? 0 : undefined} aria-label="Radar map" className={cn('h-full w-full', globe?.active && 'invisible', isFullPage ? 'bg-black' : 'rounded-lg bg-[#e8e4dc]')} />
+
+        {globe && (
+          <RadarGlobeControls
+            globe={globe}
+            national={props.national}
+            onReset={() => showRadarArea(props.national ? 'national' : 'local')}
+          />
+        )}
 
         {isFullPage && locationName && onLocationSearch && shareConfig ? (
           <RadarTopBar

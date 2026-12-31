@@ -1,0 +1,197 @@
+/** @jest-environment node */
+import { NextRequest } from 'next/server'
+import { GET as getFiled } from '@/app/api/aviation/aircraft/filed-route/route'
+import { GET as getAlerts } from '@/app/api/aviation/alerts/route'
+import { routePlot } from '@/lib/aviation/live-map-geojson'
+import { activeAreas, currentAdvisories, tickerSample } from '@/lib/aviation/weather-areas'
+import { mayShowFiling } from '@/lib/aviation/aircraft-privacy'
+import { getAircraftByCallsign } from '@/lib/aviation/aircraft-providers'
+import { resolveNasrRoute } from '@/lib/aviation/nasr'
+
+jest.mock('@/lib/services/weather-rate-limiter', () => ({
+  rateLimitRequest: async () => ({ allowed: true, headers: {} }),
+}))
+jest.mock('@/lib/aviation/aircraft-privacy', () => ({ mayShowFiling: jest.fn() }))
+jest.mock('@/lib/error-utils', () => ({ captureError: jest.fn(), logRouteError: jest.fn() }))
+
+const originalKey = process.env.FREEFLIGHTMAP_API_KEY
+const current = {
+  departure: 'KLAX', destination: 'KDEN', basis: 'filed', route: 'KLAX..LAS..KDEN',
+  departed: new Date(Date.now() - 3600000).toISOString(),
+  estimatedArrival: new Date(Date.now() + 3600000).toISOString(),
+}
+const endpoints = { origin: { lat: 34, lon: -118 }, destination: { lat: 40, lon: -105 } }
+const filed = (callsign = 'UAL2096') => getFiled(new NextRequest(
+  'http://localhost/api/aviation/aircraft/filed-route?registration=N17401&callsign=' + callsign))
+
+beforeEach(() => {
+  process.env.FREEFLIGHTMAP_API_KEY = 'test-key'
+  jest.mocked(mayShowFiling).mockResolvedValue(true)
+})
+afterEach(() => {
+  jest.restoreAllMocks()
+  if (originalKey == null) delete process.env.FREEFLIGHTMAP_API_KEY
+  else process.env.FREEFLIGHTMAP_API_KEY = originalKey
+})
+
+it('shares a callsign lookup and falls back to adsb.fi when the primary feed is throttled', async () => {
+  jest.spyOn(console, 'warn').mockImplementation(() => {})
+  const upstream = jest.spyOn(global, 'fetch')
+    .mockResolvedValueOnce(new Response(null, { status: 429 }))
+    .mockResolvedValueOnce(Response.json({ ac: [
+      { hex: 'a55ef3', flight: 'UAL2644 ', r: 'N445UA', lat: 36, lon: -112 },
+    ] }))
+  const [selection, filing] = await Promise.all([getAircraftByCallsign('ual2644'), getAircraftByCallsign('UAL2644')])
+  expect(selection).toEqual(filing)
+  expect(filing).toMatchObject({
+    source: 'adsb.fi', degraded: true, aircraft: [{ callsign: 'UAL2644', registration: 'N445UA' }],
+  })
+  expect(upstream).toHaveBeenCalledTimes(2)
+  expect(String(upstream.mock.calls[1][0])).toBe('https://opendata.adsb.fi/api/v2/callsign/UAL2644')
+})
+
+it.each([
+  ['TST41', false, { hex: 'a11111' }],
+  ['TST42', true, { lat: 36, lon: -112, r: 'N101' }],
+] as const)('withholds %s if a matching raw row cannot be checked after normalization', async (callsign, fallback, row) => {
+  jest.spyOn(console, 'warn').mockImplementation(() => {})
+  const upstream = jest.spyOn(global, 'fetch')
+  if (fallback) upstream.mockResolvedValueOnce(new Response(null, { status: 429 }))
+  upstream.mockResolvedValueOnce(Response.json({ ac: [
+    { hex: 'a22222', flight: callsign, r: 'N102', lat: 36, lon: -112 },
+    { ...row, flight: callsign.toLowerCase() + ' ' },
+  ] }))
+  expect((await getAircraftByCallsign(callsign)).aircraft).toEqual([])
+  expect(upstream).toHaveBeenCalledTimes(fallback ? 2 : 1)
+})
+
+it('uses a single server-side FreeFlightMap request and real FAA coordinates for repeated selections', async () => {
+  const upstream = jest.spyOn(global, 'fetch').mockResolvedValueOnce(Response.json({ callsign: 'UAL2096', current }))
+  const result = await filed()
+  expect(result.status).toBe(200)
+  expect((await filed()).status).toBe(200)
+  expect(upstream).toHaveBeenCalledTimes(1)
+  expect(upstream).toHaveBeenCalledWith('https://api.freeflightmap.com/v1/routes/UAL2096', expect.objectContaining({
+    headers: expect.objectContaining({ 'X-API-Key': 'test-key' }),
+  }))
+  const data = await result.json()
+  expect(JSON.stringify(data)).not.toContain('test-key')
+  expect(data).toMatchObject({ origin: 'KLAX', destination: 'KDEN', text: current.route,
+    originAirport: { icao: 'KLAX' }, destinationAirport: { icao: 'KDEN' }, unresolved: [] })
+  const plot = routePlot(endpoints, data.fixes)
+  expect(plot.coordinates).toEqual([[-118, 34], [-115.1598, 36.0797], [-105, 40]])
+  expect(plot.data.features[0].properties.kind).toBe('filed')
+  expect(routePlot(endpoints).data.features[0].properties.kind).toBe('estimated')
+  expect(routePlot().data.features).toEqual([])
+})
+
+it('rejects invalid, unconfigured and withheld lookups, including cache hits', async () => {
+  const upstream = jest.spyOn(global, 'fetch')
+  expect((await filed('../UAL')).status).toBe(400)
+  expect((await filed('TOOLONG123')).status).toBe(400)
+  delete process.env.FREEFLIGHTMAP_API_KEY
+  expect((await filed()).status).toBe(503)
+  process.env.FREEFLIGHTMAP_API_KEY = 'test-key'
+  jest.mocked(mayShowFiling).mockResolvedValueOnce(false)
+  expect((await filed()).status).toBe(404)
+  // The legacy registration parameter must never reach the privacy gate.
+  expect(mayShowFiling).toHaveBeenLastCalledWith('UAL2096')
+  expect(upstream).not.toHaveBeenCalled()
+})
+
+it.each([
+  ['FL1', null], ['FL2', { ...current, basis: 'recorded' }],
+  ['FL3', { ...current, departed: current.estimatedArrival }],
+  ['FL4', { ...current, estimatedArrival: current.departed }],
+  ['FL5', { ...current, route: null }], ['FL6', { ...current, departed: '2020-01-01T00:00:00Z' }],
+  ['FL7', current],
+] as const)('never substitutes past, typical, future or unmatched plans for %s', async (callsign, plan) => {
+  jest.spyOn(global, 'fetch').mockResolvedValueOnce(Response.json({
+    callsign: callsign === 'FL7' ? 'OTH123' : callsign, current: plan, latest: current, usual: [current], upcoming: [current],
+  }))
+  expect((await filed(callsign)).status).toBe(404)
+})
+
+it('reports throttling without falling back to paid calls or exposing the upstream body', async () => {
+  const upstream = jest.spyOn(global, 'fetch').mockResolvedValueOnce(new Response('private', { status: 429 }))
+  const result = await filed('UAL100')
+  expect(result.status).toBe(429)
+  expect(await result.text()).not.toContain('private')
+  expect(upstream).toHaveBeenCalledTimes(1)
+})
+
+it('resolves direct fixes and expands a uniquely matched airway in both directions', async () => {
+  const forward = await resolveNasrRoute('KLAX', 'KDEN', 'KLAX..HEC.J60.HVE..KDEN')
+  const reverse = await resolveNasrRoute('KDEN', 'KLAX', 'KDEN DCT HVE J60 HEC DCT KLAX')
+  expect(forward.fixes.map(fix => fix?.name)).toEqual(['HEC', 'BLD', 'BCE', 'HVE'])
+  expect(reverse.fixes).toEqual([...forward.fixes].reverse())
+  expect((await resolveNasrRoute('KLAX', 'KDEN', 'KLAX..KDEN')).fixes).toEqual([])
+})
+
+it('recognizes destination time suffixes without discarding unknown route segments', async () => {
+  const route = await resolveNasrRoute('KSFO', 'KORD', 'KSFO.TRUKN2.TIPRE.Q126.BRAFF..LEFAM..IRK.BENKY6.KORD/0341')
+  expect(route.unresolved).toEqual(['TRUKN2', 'BENKY6'])
+  expect(route.fixes.filter(Boolean)).toHaveLength(13)
+  const direct = await resolveNasrRoute('KSFO', 'KORD', 'KSFO..IRK..ORD/0341')
+  expect(direct.unresolved).toEqual([])
+  expect(direct.fixes.map(fix => fix?.name)).toEqual(['IRK'])
+  expect((await resolveNasrRoute('KSFO', 'KORD', 'KSFO..ZZZZZ/0341')).unresolved).toEqual(['ZZZZZ/0341'])
+})
+
+it('breaks geometry at unknown fixes, procedures and airways with unmatched endpoints', async () => {
+  const route = await resolveNasrRoute('KLAX', 'KDEN', 'KLAX.EXAMP1.LAS..DAG..ZZZZZ..HEC.J60.DEN..KDEN')
+  expect(route.unresolved).toEqual(['EXAMP1', 'ZZZZZ', 'J60'])
+  const plot = routePlot(endpoints, route.fixes)
+  expect(plot.fixCount).toBe(4)
+  expect(plot.data.features.filter(f => f.geometry.type === 'LineString').map(f => f.geometry.coordinates))
+    .toEqual([[[-115.1598, 36.0797], [-116.57817, 34.96246]], [[-104.66074, 39.81251], [-105, 40]]])
+})
+
+it('uses the short side of the dateline for route bounds', () => {
+  expect(routePlot(null, [
+    { lat: 38, lon: 179, name: 'A' }, { lat: 39, lon: -179, name: 'B' },
+  ]).coordinates).toEqual([[179, 38], [181, 39]])
+})
+
+it('maps every valid area from both feeds, separately from the capped ticker, and hides expired areas', async () => {
+  const now = Date.now()
+  const coords = [{ lat: 39, lon: -104 }, { lat: 40, lon: -102 }, { lat: 39, lon: -101 }]
+  const sigmets = Array.from({ length: 12 }, (_, index) => ({
+    hazard: 'TURB', icaoId: 'KKCI', seriesId: String(index), coords,
+    validTimeFrom: now / 1000 - 600, validTimeTo: now / 1000 + 600,
+  }))
+  jest.spyOn(global, 'fetch')
+    .mockResolvedValueOnce(Response.json([...sigmets, { ...sigmets[0], coords: [] }]))
+    .mockResolvedValueOnce(Response.json([{
+      hazard: 'ICE', severity: 'MOD', geometryType: 'AREA', forecastHour: 0, coords,
+      validTime: new Date(now - 60000).toISOString(), expireTime: now / 1000 + 3600,
+    }]))
+  const { alerts, weather } = await (await getAlerts(new NextRequest(
+    'http://localhost/api/aviation/alerts?map=1'))).json()
+  expect(alerts).toHaveLength(14)
+  expect(tickerSample(alerts)).toHaveLength(11)
+  expect(alerts[0].geometry).toBeUndefined()
+  expect(weather.complete).toBe(false)
+  expect(activeAreas(weather, now).areas).toHaveLength(13)
+  expect(weather.areas[0].geometry.coordinates[0]).toEqual([[-104, 39], [-102, 40], [-101, 39], [-104, 39]])
+  expect(activeAreas(weather, now + 700000).areas).toHaveLength(1)
+})
+
+it('advances the map and terminal together across validity and freshness boundaries', () => {
+  const now = Date.parse('2026-12-31T03:00:00Z')
+  const alert = {
+    id: 'test', type: 'SIGMET', severity: 'severe', hazard: 'Turbulence', region: 'KKCI', text: '',
+    validFrom: '2026-12-31 03:01Z', validTo: '2026-12-31 03:05Z',
+  } as const
+  const weather = {
+    complete: true,
+    areas: [{ type: 'Feature' as const, properties: alert, geometry: { type: 'Polygon' as const, coordinates: [] } }],
+  }
+  const read = (minutes: number) => currentAdvisories([alert], weather, now, now + minutes * 60_000)
+  expect(read(0)).toMatchObject({ alerts: [], weather: { areas: [] }, coverage: 'Incomplete coverage' })
+  expect(read(1)).toEqual({ alerts: [alert], weather, coverage: null })
+  expect(read(5)).toMatchObject({ alerts: [], weather: { areas: [] }, coverage: 'Incomplete coverage' })
+  expect(read(11)).toEqual({ alerts: [], weather: null, coverage: 'Stale data hidden' })
+  expect(currentAdvisories([alert], weather, null, now).coverage).toBe('Advisories unavailable')
+  expect(currentAdvisories([], { areas: [], complete: true }, now, now).coverage).toBeNull()
+})

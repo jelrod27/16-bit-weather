@@ -1,6 +1,6 @@
 /**
  * ADS-B includes parked / gate aircraft and slow taxi traffic.
- * FlightAware-style sky maps show airborne + runway (high-speed ground) only.
+ * The live map shows airborne + runway (high-speed ground) only.
  * Airline "filed / scheduled" flights never appear on ADS-B until they broadcast.
  */
 
