@@ -1,10 +1,13 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { operatorName } from '@/lib/aviation/airlines';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Navigation2, Plane, X } from 'lucide-react';
+import { useFlightTiming } from '@/hooks/useFlightTiming';
+import { operatorName } from '@/lib/aviation/airlines';
 import { cn } from '@/lib/utils';
 import { findAirportByCode } from '@/lib/data/major-us-airports';
+import AircraftPhoto from './AircraftPhoto';
+import FlightProgress from './FlightProgress';
 import type { Aircraft } from '@/lib/aviation/aircraft-types';
 import type { FiledRoute } from '@/lib/services/filed-route';
 
@@ -30,15 +33,9 @@ export type RouteInfo = {
   source?: string;
 };
 
-type PhotoInfo = {
-  thumbnail: { src: string };
-  thumbnail_large?: { src: string };
-  link: string;
-  photographer: string;
-};
-
 export type AircraftSelectionPanelProps = {
   aircraft: Aircraft;
+  areaFlights: Aircraft[];
   trail: Array<{ lat: number; lon: number; at: number }>;
   onClose: () => void;
   onRouteResolved?: (route: RouteInfo) => void;
@@ -56,6 +53,7 @@ function filedAirport(
 
 export default function AircraftSelectionPanel({
   aircraft,
+  areaFlights,
   trail,
   onClose,
   onRouteResolved,
@@ -66,8 +64,27 @@ export default function AircraftSelectionPanel({
   const [selection] = useState(aircraft);
   const request = useRef<AbortController | null>(null);
   const [lookup, setLookup] = useState<'idle' | 'loading' | 'missing' | 'limited' | 'disabled' | 'error'>('idle');
-  const [route, setRoute] = useState<RouteInfo | null>(null);
-  const [photo, setPhoto] = useState<PhotoInfo | null>(null);
+  const [resolved, setResolved] = useState<RouteInfo | null>(null);
+  const timing = useFlightTiming(aircraft.onGround ? null : selection.callsign);
+  const route = useMemo<RouteInfo | null>(() => {
+    // The standing route may describe a different leg of a reused callsign.
+    // Prefer the current filing, but never replace a manually loaded route.
+    if (!timing || resolved?.filed) return resolved;
+    if (timing.origin === resolved?.originAirport?.icao
+      && timing.destination === resolved.destinationAirport?.icao) return resolved;
+    return {
+      origin: timing.origin,
+      destination: timing.destination,
+      originAirport: timing.originAirport ?? filedAirport(timing.origin, null, resolved?.originAirport),
+      destinationAirport: timing.destinationAirport ?? filedAirport(timing.destination, null, resolved?.destinationAirport),
+    };
+  }, [resolved, timing]);
+  const showTiming = timing && (!route?.filed ||
+    (route.origin === timing.origin && route.destination === timing.destination));
+
+  useEffect(() => {
+    onRouteResolved?.(route ?? { origin: null, destination: null });
+  }, [route, onRouteResolved]);
 
   useEffect(() => {
     let cancelled = false;
@@ -90,32 +107,18 @@ export default function AircraftSelectionPanel({
             airportCodes: data.airportCodes ?? null,
             source: data.source,
           };
-          setRoute(next);
-          onRouteResolved?.(next);
+          setResolved(previous => previous?.filed ? previous : next);
         })
         .catch(() => {
-          if (!cancelled) setRoute({ origin: null, destination: null });
+          if (!cancelled) setResolved(previous => previous ?? { origin: null, destination: null });
         });
     }
 
-    const photoRequest = new AbortController();
-    void fetch(`/api/aviation/aircraft/photo?hex=${encodeURIComponent(selection.icao24)}`, {
-      signal: photoRequest.signal,
-    })
-      .then((r) => r.ok ? r.json() : null)
-      .then((data: { photos?: PhotoInfo[] } | null) => {
-        if (!cancelled) setPhoto(data?.photos?.[0] ?? null);
-      })
-      .catch(() => {
-        if (!cancelled) setPhoto(null);
-      });
-
     return () => {
       cancelled = true;
-      photoRequest.abort();
       request.current?.abort();
     };
-  }, [selection, onRouteResolved]);
+  }, [selection]);
 
   async function loadFiledRoute(): Promise<void> {
     if (!selection.callsign || lookup === 'loading') return;
@@ -138,8 +141,7 @@ export default function AircraftSelectionPanel({
         originAirport: filedAirport(filed.origin, filed.originAirport, route?.originAirport),
         destinationAirport: filedAirport(filed.destination, filed.destinationAirport, route?.destinationAirport),
       };
-      setRoute(next);
-      onRouteResolved?.(next);
+      setResolved(next);
       setLookup('idle');
     } catch {
       if (!controller.signal.aborted) setLookup('error');
@@ -206,6 +208,21 @@ export default function AircraftSelectionPanel({
             {!route && selection.callsign ? 'Looking up airports…' : 'Route unknown for this callsign'}
           </p>
         )}
+        {showTiming && (
+          <>
+            <FlightProgress departed={timing.departed} estimatedArrival={timing.estimatedArrival} />
+            <p className="mt-2 flex flex-wrap justify-between gap-x-2 text-xs text-muted-foreground">
+              <span>Departed {new Date(timing.departed).toISOString().slice(11, 16)} UTC</span>
+              <span>
+                {route?.filed ? 'Checked' : <a className="underline" href="https://freeflightmap.com/api" target="_blank" rel="noopener noreferrer">FreeFlightMap</a>}
+                {' '}{timing.fetchedAt.slice(11, 16)} UTC
+              </span>
+            </p>
+          </>
+        )}
+        {!aircraft.onGround && route && !showTiming && timing !== undefined && (
+          <p className="mt-2 text-xs text-muted-foreground">No current flight times available.</p>
+        )}
       </div>
 
       <dl className="grid grid-cols-3 gap-x-1 gap-y-3 border-y border-border bg-muted/40 px-4 py-3 tabular-nums">
@@ -261,33 +278,7 @@ export default function AircraftSelectionPanel({
         {operator && <p className="text-xs text-muted-foreground">Operator inferred from callsign.</p>}
       </div>
 
-      {photo?.photographer && photo.link && photo.thumbnail?.src && (
-        <a
-          href={photo.link}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="group block border-t border-border p-3 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
-        >
-          {/* Planespotters requires direct browser loads of its unmodified thumbnails. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={photo.thumbnail_large?.src ?? photo.thumbnail.src}
-            alt={`Aircraft ${aircraft.registration || ident}`}
-            className="aspect-[3/2] w-full rounded bg-muted object-contain"
-            onError={() => {
-              if (photo.thumbnail_large && photo.thumbnail_large.src !== photo.thumbnail.src) {
-                setPhoto({ ...photo, thumbnail_large: undefined });
-              } else {
-                setPhoto(null);
-              }
-            }}
-          />
-          <span className="mt-2 flex flex-wrap justify-between gap-x-2 text-xs">
-            <span className="text-muted-foreground [overflow-wrap:anywhere]">© {photo.photographer}</span>
-            <span className="text-primary underline underline-offset-2 group-hover:no-underline">Planespotters.net ↗</span>
-          </span>
-        </a>
-      )}
+      <AircraftPhoto key={aircraft.typeCode} aircraft={aircraft} areaFlights={areaFlights} />
     </aside>
   );
 }

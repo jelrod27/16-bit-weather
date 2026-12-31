@@ -196,6 +196,7 @@ test.describe('/aviation', () => {
         }),
       }),
     );
+    await page.route('**/api/aviation/aircraft/timing**', route => route.fulfill({ json: null }));
     await page.route('**/api/aviation/aircraft/photo**', (route) =>
       route.fulfill({ status: 200, body: JSON.stringify({ photos: [] }) }),
     );
@@ -310,6 +311,84 @@ test.describe('/aviation', () => {
     await image.dispatchEvent('error');
     await expect(image).toHaveCount(0);
     await expect(panel.getByRole('button', { name: 'Load filed route' })).toBeVisible();
+  });
+
+  test('tries only the same airline and type after a miss and identifies the substitute photo', async ({ page }) => {
+    const selected = SAMPLE_AIRCRAFT.aircraft[0];
+    const aircraft = [
+      selected,
+      { ...selected, callsign: 'DAL101', registration: 'N101', icao24: 'aa0111' },
+      { ...selected, callsign: 'UAL102', registration: 'N102', icao24: 'aa0222', typeCode: 'B38M' },
+      { ...selected, callsign: 'UAL103', registration: 'N103', icao24: 'aa0333' },
+      { ...selected, callsign: 'UAL104', registration: 'N104', icao24: 'aa0444' },
+    ];
+    await page.route(/\/api\/aviation\/aircraft\?/, route => route.fulfill({
+      json: { ...SAMPLE_AIRCRAFT, aircraft, count: aircraft.length },
+    }));
+    const lookups: string[] = [];
+    const src = 'https://t.plnspttrs.net/01/fleet_t.jpg';
+    const link = 'https://www.planespotters.net/photo/2/example';
+    await page.route('**/api/aviation/aircraft/photo**', route => {
+      const hex = new URL(route.request().url()).searchParams.get('hex') ?? '';
+      lookups.push(hex);
+      return route.fulfill({ json: { photos: hex === 'aa0444'
+        ? [{ thumbnail: { src }, link, photographer: 'Fleet Photographer' }] : [] } });
+    });
+    await page.route(src, route => route.fulfill({
+      contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120"></svg>',
+    }));
+    await page.goto('/aviation', { waitUntil: 'domcontentloaded' });
+    await page.getByRole('region', { name: 'Area flights' }).getByRole('button', { name: /UAL2096/ }).click();
+    const panel = page.getByTestId('aircraft-selection-panel');
+    const example = panel.getByRole('link', { name: /© Fleet Photographer/ });
+    await expect(example).toHaveAttribute('href', link);
+    await expect(example.getByText('Fleet example · United Airlines B39M')).toBeVisible();
+    await expect(example.getByRole('img')).toHaveJSProperty('naturalWidth', 200);
+    await expect(example.getByRole('img')).not.toHaveAttribute('alt', /N17401/);
+    expect(lookups).toEqual(['a12a7b', 'aa0333', 'aa0444']);
+  });
+
+  test('shows elapsed and remaining flight time on selection without loading route geometry', async ({ page }) => {
+    const now = Date.now();
+    const stamp = (minutes: number) => new Date(now + minutes * 60_000).toISOString();
+    let checks = 0;
+    await page.route('**/api/aviation/aircraft/timing?callsign=UAL2096', route => {
+      checks++;
+      return route.fulfill({ json: {
+        origin: 'KLAX', destination: 'KSJC', departed: stamp(-75), estimatedArrival: stamp(45), fetchedAt: stamp(0),
+        destinationAirport: { icao: 'KSJC', iata: '', name: 'San Jose International', lat: 37.36, lon: -121.93 },
+      } });
+    });
+    await page.goto('/aviation?flight=UAL2096', { waitUntil: 'domcontentloaded' });
+    const panel = page.getByTestId('aircraft-selection-panel');
+    await expect(panel.getByText('1h 15m')).toBeVisible();
+    await expect(panel.getByText('45m')).toBeVisible();
+    await expect(panel.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '62');
+    await expect(panel.getByText(/Destination KSJC/)).toBeVisible();
+    await expect(panel.getByText('San Jose International')).toBeVisible();
+    await expect(page.getByText('Estimated direct route')).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Load filed route' })).toBeVisible();
+    await page.setViewportSize({ width: 375, height: 844 });
+    await expect(panel.getByText('Est. arrival')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(checks).toBe(1);
+  });
+
+  test('includes the live countdown in an active flight-number lookup', async ({ page }) => {
+    const now = Date.now();
+    await page.route('**/api/aviation/flight-lookup**', route => route.fulfill({ json: {
+      success: true, data: {
+        ...SAMPLE_FLIGHT_LOOKUP.data, source: 'freeflightmap', mock: false, status: 'active',
+        departed: new Date(now - 60 * 60_000).toISOString(), estimatedArrival: new Date(now + 120 * 60_000).toISOString(),
+      },
+    } satisfies FlightLookupResponse }));
+    await openDetailConsole(page);
+    await page.getByRole('button', { name: /Flight Route Lookup/i }).click();
+    await page.getByTestId('flight-number-input').fill('AA123');
+    await page.getByTestId('flight-number-input').press('Enter');
+    const progress = page.getByRole('group', { name: 'Flight progress' });
+    await expect(progress.getByText('1h 0m')).toBeVisible();
+    await expect(progress.getByText('2h 0m')).toBeVisible();
   });
 
   test('matches the exact callsign for a flight number and rejects unrelated search results', async ({ page }) => {

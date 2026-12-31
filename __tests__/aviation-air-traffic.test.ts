@@ -1,5 +1,6 @@
 /** @jest-environment node */
 import { NextRequest } from 'next/server'
+import { GET as getTiming } from '@/app/api/aviation/aircraft/timing/route'
 import { GET as getFiled } from '@/app/api/aviation/aircraft/filed-route/route'
 import { GET as getAlerts } from '@/app/api/aviation/alerts/route'
 import { routePlot } from '@/lib/aviation/live-map-geojson'
@@ -83,6 +84,36 @@ it('uses a single server-side FreeFlightMap request and real FAA coordinates for
   expect(plot.data.features[0].properties.kind).toBe('filed')
   expect(routePlot(endpoints).data.features[0].properties.kind).toBe('estimated')
   expect(routePlot().data.features).toEqual([])
+})
+
+const timing = (callsign: string) => getTiming(new NextRequest(
+  'http://localhost/api/aviation/aircraft/timing?callsign=' + callsign))
+
+it('uses the current public leg only, shares the filing cache and rechecks privacy on timing requests', async () => {
+  const callsign = 'UAL812'
+  const fetcher = jest.spyOn(global, 'fetch').mockResolvedValueOnce(Response.json({ callsign, current }))
+  const response = await timing('ual812')
+  expect(response.headers.get('cache-control')).toBe('private, no-store')
+  expect(await response.json()).toEqual({
+    origin: 'KLAX', destination: 'KDEN', departed: current.departed,
+    estimatedArrival: current.estimatedArrival, fetchedAt: expect.any(String),
+    originAirport: expect.objectContaining({ icao: 'KLAX', lat: expect.any(Number) }),
+    destinationAirport: expect.objectContaining({ icao: 'KDEN', lon: expect.any(Number) }),
+  })
+  expect((await filed(callsign)).status).toBe(200)
+  jest.mocked(mayShowFiling).mockResolvedValueOnce(false)
+  expect(await (await timing(callsign)).json()).toBeNull()
+  expect(fetcher).toHaveBeenCalledTimes(1)
+})
+
+it('keeps a valid departure without route text or ETA and ignores past and future legs', async () => {
+  const fetcher = jest.spyOn(global, 'fetch')
+    .mockResolvedValueOnce(Response.json({ callsign: 'UAL814', current: { ...current, route: null, estimatedArrival: null } }))
+    .mockResolvedValueOnce(Response.json({ callsign: 'UAL815', latest: current, upcoming: [current] }))
+  expect((await timing('../ABC')).status).toBe(400)
+  expect(await (await timing('UAL814')).json()).toMatchObject({ departed: current.departed, estimatedArrival: null })
+  expect(await (await timing('UAL815')).json()).toBeNull()
+  expect(fetcher).toHaveBeenCalledTimes(2)
 })
 
 it('rejects invalid, unconfigured and withheld lookups, including cache hits', async () => {

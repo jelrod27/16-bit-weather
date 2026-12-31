@@ -20,6 +20,7 @@ import { themeTokens } from '@/lib/theme-tokens';
 import type { FlightLookupResult } from '@/lib/services/flight-lookup-service';
 import { resolveRouteAirport } from '@/lib/aviation/route-airport';
 import { fetchWithTimeout } from '@/lib/fetch-with-timeout';
+import FlightProgress from './FlightProgress';
 
 const FlightNumberInput = dynamic(() => import('./FlightNumberInput'), {
   loading: () => (
@@ -40,6 +41,7 @@ const utc = new Intl.DateTimeFormat('en-US', {
 });
 
 function FlightTimes({ flight }: { flight: FlightData }) {
+  const activeDeparture = flight.status === 'active' && !flight.livePosition?.onGround && flight.departed;
   const departure = flight.departed ?? flight.estimatedDeparture;
   return (
     <div className="mt-3 space-y-1 font-mono text-xs">
@@ -48,10 +50,11 @@ function FlightTimes({ flight }: { flight: FlightData }) {
         {departure && (
           <span>{flight.departed ? 'Departed' : 'Est. departure'} <time dateTime={departure}>{utc.format(new Date(departure))} UTC</time></span>
         )}
-        {flight.estimatedArrival && (
+        {!activeDeparture && flight.estimatedArrival && (
           <span>Est. arrival <time dateTime={flight.estimatedArrival}>{utc.format(new Date(flight.estimatedArrival))} UTC</time></span>
         )}
       </div>
+      {activeDeparture && <FlightProgress departed={activeDeparture} estimatedArrival={flight.estimatedArrival} />}
       <p className="text-muted-foreground">
         <a className="underline" href="https://freeflightmap.com/api" target="_blank" rel="noopener noreferrer">FreeFlightMap</a>
         {flight.fetchedAt && <> · Checked {utc.format(new Date(flight.fetchedAt))} UTC</>} · Plans may change.

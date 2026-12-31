@@ -44,7 +44,9 @@ Open [http://localhost:3000](http://localhost:3000). Forecast browsing, radar, s
 
 ## Aviation filed routes and flight numbers
 
-Set the server-only `FREEFLIGHTMAP_API_KEY` in `.env.local` or deployment settings and restart the app. [Get a free key](https://freeflightmap.com/myaccount#api) for [non-commercial use under FreeFlightMap’s terms](https://freeflightmap.com/api#rules). On `/aviation`, select an aircraft and choose **Load filed route**. In **Flight Route Lookup**, search by operating flight number (AA123 or AAL123). Both features use the same key and five-minute callsign cache.
+Set the server-only `FREEFLIGHTMAP_API_KEY` in `.env.local` or deployment settings and restart the app. [Get a free key](https://freeflightmap.com/myaccount#api) for [non-commercial use under FreeFlightMap’s terms](https://freeflightmap.com/api#rules). On `/aviation`, selecting an airborne flight checks for a current departure and estimated arrival. **Load filed route** adds the route geometry. In **Flight Route Lookup**, search by operating flight number (AA123 or AAL123). These lookups share the same key and five-minute callsign cache. Elapsed time and progress use the filed departure and ETA, independent of when you opened the map.
+
+Aircraft photos use the selected ICAO24 address first. When a photo is missing, a labeled fleet example can come from up to two other aircraft with the same inferred operator and ICAO type in the public traffic feed. The link and photographer credit belong to the displayed photo.
 
 - The [FreeFlightMap routes API](https://freeflightmap.com/api#route) supplies the current filed trip or, if absent, the earliest upcoming filing. Estimates appear in UTC. Coverage depends on filed plans and FAA airport coverage. Flights without a published filing may be missing. Demo mode is the only source of synthetic flights. Manual airport entry works without a key.
 - The map requests the current filing by callsign. An absent filing leaves the estimated route labeled. The weather brief scores the direct airport corridor. All displays are educational and unsuitable for flight planning or navigation.
