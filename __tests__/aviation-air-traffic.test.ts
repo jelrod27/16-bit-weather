@@ -115,10 +115,20 @@ it('uses the current public leg only, shares the filing cache and rechecks priva
     originAirport: expect.objectContaining({ icao: 'KLAX', lat: expect.any(Number) }),
     destinationAirport: expect.objectContaining({ icao: 'KDEN', lon: expect.any(Number) }),
   })
-  expect((await filed(callsign)).status).toBe(200)
+  const selected = await (await timing(callsign + '&filed=1')).json()
+  expect(selected.filed).toEqual(await (await filed(callsign)).json())
+  expect(selected.filed.fixes).toEqual([expect.objectContaining({ name: 'LAS' })])
   jest.mocked(mayShowFiling).mockResolvedValueOnce(false)
-  expect(await (await timing(callsign)).json()).toBeNull()
+  expect(await (await timing(callsign + '&filed=1')).json()).toBeNull()
   expect(fetcher).toHaveBeenCalledTimes(1)
+})
+
+it('keeps current flight times when no route text was filed', async () => {
+  const callsign = 'UAL982'
+  jest.spyOn(global, 'fetch').mockResolvedValueOnce(Response.json({ callsign, current: { ...current, route: null } }))
+  const data = await (await timing(callsign + '&filed=1')).json()
+  expect(data.departed).toBe(current.departed)
+  expect(data.filed).toBeUndefined()
 })
 
 it('returns an independently matched airline schedule only for a public active leg', async () => {

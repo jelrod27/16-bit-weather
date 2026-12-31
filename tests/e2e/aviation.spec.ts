@@ -310,7 +310,7 @@ test.describe('/aviation', () => {
     await expect(image).toHaveJSProperty('naturalWidth', 200);
     await image.dispatchEvent('error');
     await expect(image).toHaveCount(0);
-    await expect(panel.getByRole('button', { name: 'Load filed route' })).toBeVisible();
+    await expect(panel.getByText(/No current public filing/)).toBeVisible();
   });
 
   test('tries only the same airline and type after a miss and identifies the substitute photo', async ({ page }) => {
@@ -348,7 +348,7 @@ test.describe('/aviation', () => {
     expect(lookups).toEqual(['a12a7b', 'aa0333', 'aa0444']);
   });
 
-  test('shows progress and automatic schedule comparisons on selection without loading route geometry', async ({ page }) => {
+  test('shows progress and automatic schedule comparisons even if there is no route geometry', async ({ page }) => {
     const now = Date.now();
     const stamp = (minutes: number) => new Date(now + minutes * 60_000).toISOString();
     let checks = 0;
@@ -375,7 +375,7 @@ test.describe('/aviation', () => {
     await expect(panel.getByText(/Destination KSJC/)).toBeVisible();
     await expect(panel.getByText('San Jose International')).toBeVisible();
     await expect(page.getByText('Estimated direct route')).toBeVisible();
-    await expect(panel.getByRole('button', { name: 'Load filed route' })).toBeVisible();
+    await expect(panel.getByText(/No route published/)).toBeVisible();
     await page.setViewportSize({ width: 375, height: 844 });
     await expect(panel.getByText('Est. arrival')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -448,7 +448,7 @@ test.describe('/aviation', () => {
     await expect(page.getByTestId('aircraft-selection-panel').getByText('UAL2096')).toBeVisible();
   });
 
-  test('inspects weather without losing the flight and loads filed fixes only on demand', async ({ page }) => {
+  test('plots the filing on selection and keeps it while inspecting weather', async ({ page }) => {
     const now = Date.now();
     const area = {
       type: 'Feature',
@@ -462,19 +462,30 @@ test.describe('/aviation', () => {
     await page.route('**/api/aviation/alerts**', route => route.fulfill({
       json: { ...SAMPLE_ALERTS, timestamp: new Date(now).toISOString(), weather: { complete: true, areas: [area] } },
     }));
-    let lookups = 0;
-    await page.route('**/api/aviation/aircraft/filed-route**', route => {
-      lookups++;
+    const lookups: string[] = [];
+    page.on('request', request => {
+      if (request.url().includes('/aircraft/filed-route?')) lookups.push(request.url());
+    });
+    await page.route('**/api/aviation/aircraft/timing**', route => {
+      lookups.push(new URL(route.request().url()).search);
       return route.fulfill({ json: {
-        origin: 'KLAX', destination: 'KDEN', text: 'KLAX..LAS..KDEN',
-        cycle: '2026-12-24', unresolved: [],
-        fixes: [{ name: 'LAS', lat: 36, lon: -115 }], fetchedAt: new Date(now).toISOString(),
+        origin: 'KLAX', destination: 'KDEN', departed: new Date(now - 600000).toISOString(),
+        fetchedAt: new Date(now).toISOString(),
+        filed: {
+          origin: 'KLAX', destination: 'KDEN', text: 'KLAX..LAS..KDEN',
+          cycle: '2026-12-24', unresolved: [],
+          fixes: [{ name: 'LAS', lat: 36, lon: -115 }], fetchedAt: new Date(now).toISOString(),
+        },
       } });
     });
-    await page.goto('/aviation?flight=UAL2096', { waitUntil: 'domcontentloaded' });
+    await page.goto('/aviation', { waitUntil: 'domcontentloaded' });
     const map = page.getByRole('region', { name: 'Live aircraft map' });
-    await expect(map.getByText('Estimated direct route')).toBeVisible();
-    expect(lookups).toBe(0);
+    const flight = page.getByRole('region', { name: 'Area flights' }).getByRole('button', { name: /UAL2096/ });
+    await expect(flight).toBeVisible();
+    expect(lookups).toEqual([]);
+    await flight.click();
+    await expect(map.getByText(/Filed route · 1 fix/)).toBeVisible();
+    await expect(page.getByRole('button', { name: /filed route/i })).toHaveCount(0);
     const selector = map.getByRole('combobox', { name: 'Inspect weather advisory' });
     await selector.focus();
     await selector.press('ArrowDown');
@@ -482,7 +493,6 @@ test.describe('/aviation', () => {
     await expect(map.getByText('SIGMET · Turbulence')).toBeVisible();
     await map.getByRole('button', { name: 'Dismiss', exact: true }).click();
     await expect(map.getByText('SIGMET · Turbulence')).toBeHidden();
-    await page.getByRole('button', { name: 'Load filed route' }).click();
     await expect(page.getByText('KLAX..LAS..KDEN')).toBeVisible();
     await expect(page.getByRole('link', { name: 'FreeFlightMap' })).toBeVisible();
     await expect(page.getByText('FAA NASR · 2026-12-24')).toBeVisible();
@@ -498,31 +508,34 @@ test.describe('/aviation', () => {
     await map.getByRole('checkbox', { name: /SIGMET/ }).uncheck();
     await expect(map.getByText('SIGMET · Turbulence')).toBeHidden();
     await expect(page.getByText('KLAX..LAS..KDEN')).toBeVisible();
-    expect(lookups).toBe(1);
+    expect(lookups).toEqual(['?callsign=UAL2096&filed=1']);
     await page.getByRole('button', { name: 'Close selection' }).click();
     await expect(map.getByText(/Filed route ·/)).toBeHidden();
   });
 
   test('labels gaps when a filed procedure cannot be resolved', async ({ page }) => {
-    await page.route('**/api/aviation/aircraft/filed-route**', route =>
+    await page.route('**/api/aviation/aircraft/timing**', route =>
       route.fulfill({ json: {
-        origin: 'KLAX', destination: 'KDEN', text: 'KLAX.EXAMP1.LAS..KDEN',
-        cycle: '2026-12-24', unresolved: ['EXAMP1'], fetchedAt: new Date().toISOString(),
-        fixes: [null, { name: 'LAS', lat: 36.0797, lon: -115.1598 }],
+        origin: 'KLAX', destination: 'KDEN', departed: new Date(Date.now() - 600000).toISOString(),
+        fetchedAt: new Date().toISOString(),
+        filed: {
+          origin: 'KLAX', destination: 'KDEN', text: 'KLAX.EXAMP1.LAS..KDEN',
+          cycle: '2026-12-24', unresolved: ['EXAMP1'], fetchedAt: new Date().toISOString(),
+          fixes: [null, { name: 'LAS', lat: 36.0797, lon: -115.1598 }],
+        },
       } }));
     await page.goto('/aviation?flight=UAL2096', { waitUntil: 'domcontentloaded' });
-    await page.getByRole('button', { name: 'Load filed route' }).click();
     await expect(page.getByText('Map gaps at EXAMP1')).toBeVisible();
     await expect(page.getByText('Partial filed route · 1 fix')).toBeVisible();
     await expect(page.getByText('Estimated direct route')).toBeHidden();
   });
 
   test('keeps the estimate explicit if a filing cannot be retrieved', async ({ page }) => {
-    await page.route('**/api/aviation/aircraft/filed-route**', route =>
+    await page.route('**/api/aviation/aircraft/timing**', route =>
       route.fulfill({ status: 503, json: { error: 'Unavailable' } }));
     await page.goto('/aviation?flight=UAL2096', { waitUntil: 'domcontentloaded' });
-    await page.getByRole('button', { name: 'Load filed route' }).click();
     await expect(page.getByText(/Filed route unavailable/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Retry filed route' })).toBeVisible();
     await expect(page.getByText('Estimated direct route')).toBeVisible();
     await expect(page.getByText(/Advisories unavailable/)).toBeVisible();
   });
