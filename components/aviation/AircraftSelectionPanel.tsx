@@ -1,11 +1,14 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { findAirportByCode } from '@/lib/data/major-us-airports';
 import type { Aircraft } from '@/lib/aviation/aircraft-types';
+import type { FiledRoute } from '@/lib/services/filed-route';
 
 export type RouteInfo = {
+  filed?: FiledRoute;
   origin: string | null;
   destination: string | null;
   originAirport?: {
@@ -39,6 +42,15 @@ export type AircraftSelectionPanelProps = {
   className?: string;
 };
 
+function filedAirport(
+  code: string,
+  position: FiledRoute['originAirport'],
+  previous: RouteInfo['originAirport'],
+): RouteInfo['originAirport'] {
+  const airport = previous?.icao === code ? previous : findAirportByCode(code);
+  return position ? { name: null, iata: null, ...airport, ...position } : airport ?? null;
+}
+
 export default function AircraftSelectionPanel({
   aircraft,
   trail,
@@ -46,20 +58,22 @@ export default function AircraftSelectionPanel({
   onRouteResolved,
   className,
 }: AircraftSelectionPanelProps) {
+  // The parent keys this panel by aircraft and callsign. Polling positions
+  // must not restart route/photo lookups or replace a requested flight plan.
+  const [selection] = useState(aircraft);
+  const request = useRef<AbortController | null>(null);
+  const [lookup, setLookup] = useState<'idle' | 'loading' | 'missing' | 'limited' | 'disabled' | 'error'>('idle');
   const [route, setRoute] = useState<RouteInfo | null>(null);
   const [photo, setPhoto] = useState<PhotoInfo | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    setRoute(null);
-    setPhoto(null);
-
-    const callsign = aircraft.callsign;
+    const callsign = selection.callsign;
     if (callsign) {
       const params = new URLSearchParams({
         callsign,
-        lat: String(aircraft.lat),
-        lon: String(aircraft.lon),
+        lat: String(selection.lat),
+        lon: String(selection.lon),
       });
       void fetch(`/api/aviation/aircraft/route?${params}`)
         .then((r) => r.json())
@@ -81,7 +95,7 @@ export default function AircraftSelectionPanel({
         });
     }
 
-    void fetch(`/api/aviation/aircraft/photo?hex=${encodeURIComponent(aircraft.icao24)}`)
+    void fetch(`/api/aviation/aircraft/photo?hex=${encodeURIComponent(selection.icao24)}`)
       .then((r) => r.json())
       .then((data: { photos?: Array<{ thumbnail?: { src?: string }; link?: string }> }) => {
         if (cancelled) return;
@@ -97,8 +111,39 @@ export default function AircraftSelectionPanel({
 
     return () => {
       cancelled = true;
+      request.current?.abort();
     };
-  }, [aircraft.icao24, aircraft.callsign, aircraft.lat, aircraft.lon, onRouteResolved]);
+  }, [selection, onRouteResolved]);
+
+  async function loadFiledRoute(): Promise<void> {
+    if (!selection.callsign || lookup === 'loading') return;
+    const controller = new AbortController();
+    request.current = controller;
+    setLookup('loading');
+    const params = new URLSearchParams({ callsign: selection.callsign });
+    if (selection.registration) params.set('registration', selection.registration);
+    try {
+      const response = await fetch(`/api/aviation/aircraft/filed-route?${params}`, { signal: controller.signal });
+      if (controller.signal.aborted) return;
+      if (!response.ok) {
+        setLookup(response.status === 404 ? 'missing' : response.status === 429 ? 'limited'
+          : response.status === 503 ? 'disabled' : 'error');
+        return;
+      }
+      const filed: FiledRoute = await response.json();
+      if (controller.signal.aborted) return;
+      const next: RouteInfo = {
+        origin: filed.origin, destination: filed.destination, filed,
+        originAirport: filedAirport(filed.origin, filed.originAirport, route?.originAirport),
+        destinationAirport: filedAirport(filed.destination, filed.destinationAirport, route?.destinationAirport),
+      };
+      setRoute(next);
+      onRouteResolved?.(next);
+      setLookup('idle');
+    } catch {
+      if (!controller.signal.aborted) setLookup('error');
+    }
+  }
 
   const stats = useMemo(
     () => [
@@ -122,7 +167,7 @@ export default function AircraftSelectionPanel({
   return (
     <aside
       className={cn(
-        'flex h-full flex-col border border-border bg-card/95 font-mono text-sm shadow-lg backdrop-blur',
+        'flex min-w-0 flex-col border border-border bg-card/95 font-mono text-sm shadow-lg backdrop-blur',
         className,
       )}
       data-testid="aircraft-selection-panel"
@@ -174,7 +219,38 @@ export default function AircraftSelectionPanel({
             )}
           </>
         ) : (
-          <p className="text-xs text-muted-foreground">Route unknown for this callsign</p>
+          <p className="text-xs text-muted-foreground">
+            {!route && selection.callsign ? 'Looking up airports…' : 'Route unknown for this callsign'}
+          </p>
+        )}
+        {route?.filed ? (
+          <div className="space-y-1 text-xs" role="status">
+            <p className="font-semibold">
+              Filed route · <a className="underline" href="https://freeflightmap.com/api" target="_blank" rel="noopener noreferrer">FreeFlightMap</a>
+            </p>
+            <p className="font-mono [overflow-wrap:anywhere]">{route.filed.text}</p>
+            {route.filed.unresolved.length > 0 && (
+              <p className="[overflow-wrap:anywhere]">Map gaps at {route.filed.unresolved.join(', ')}</p>
+            )}
+            <p className="text-muted-foreground">FAA NASR · {route.filed.cycle}</p>
+            <p className="text-muted-foreground">
+              Retrieved {route.filed.fetchedAt.slice(11, 16)} UTC by callsign. Plans can lag by five minutes.
+              The weather brief uses the direct airport corridor.
+            </p>
+          </div>
+        ) : route && selection.callsign && (
+          <div className="space-y-1 text-xs">
+            <button type="button" disabled={lookup === 'loading'} onClick={loadFiledRoute}
+              className="min-h-11 w-full rounded border border-primary px-2 font-semibold text-primary hover:bg-primary/10 disabled:opacity-60">
+              {lookup === 'loading' ? 'Checking FreeFlightMap…' : 'Load filed route'}
+            </button>
+            <p role="status" className="text-muted-foreground">
+              {lookup === 'error' ? 'Filed route unavailable. Try again later.'
+                : lookup === 'limited' ? 'Lookup limit reached. Try again in a minute.'
+                : lookup === 'disabled' ? 'Filed route unavailable. FreeFlightMap is not configured.'
+                : lookup === 'missing' ? 'No current public filing for this callsign.' : ''}
+            </p>
+          </div>
         )}
         <p className="text-[10px] text-muted-foreground">Live trail points: {trail.length}</p>
       </div>

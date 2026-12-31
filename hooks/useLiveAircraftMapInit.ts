@@ -5,17 +5,19 @@ import {
   GeolocateControl,
   Map as MapLibreMap,
   NavigationControl,
+  setWorkerUrl,
 } from 'maplibre-gl'
 import {
   AIRCRAFT_ICON_ID,
   AIRCRAFT_LABEL_LAYER_ID,
   AIRCRAFT_LAYER_ID,
-  CARTO_VOYAGER_STYLE,
+  AIRCRAFT_MAP_STYLE,
   DEFAULT_CENTER,
   DEFAULT_ZOOM,
   emptyLineCollection,
   toFeatureCollection,
 } from '@/lib/aviation/live-map-geojson'
+import { AREA_COLORS } from '@/lib/aviation/weather-areas'
 import { loadAirplaneIcon } from '@/lib/aviation/airplane-icon'
 import type { Aircraft } from '@/lib/aviation/aircraft-types'
 
@@ -24,6 +26,7 @@ type UseLiveAircraftMapInitArgs = {
   mapRef: MutableRefObject<MapLibreMap | null>
   aircraftByIdRef: MutableRefObject<Map<string, Aircraft>>
   onSelectRef: MutableRefObject<((aircraft: Aircraft | null) => void) | undefined>
+  onInspect: (ids: string[]) => void
   setMapReady: (ready: boolean) => void
 }
 
@@ -32,17 +35,20 @@ export function useLiveAircraftMapInit({
   mapRef,
   aircraftByIdRef,
   onSelectRef,
+  onInspect,
   setMapReady,
 }: UseLiveAircraftMapInitArgs) {
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return
 
+    // The default relative URL cannot resolve MapLibre's worker in a Next bundle.
+    setWorkerUrl(new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url).href)
     const map = new MapLibreMap({
       container: containerRef.current,
-      style: CARTO_VOYAGER_STYLE,
+      style: AIRCRAFT_MAP_STYLE,
       center: DEFAULT_CENTER,
       zoom: DEFAULT_ZOOM,
-      attributionControl: { compact: true },
+      attributionControl: { compact: false },
       dragRotate: false,
       pitchWithRotate: false,
     })
@@ -67,6 +73,22 @@ export function useLiveAircraftMapInit({
         }
         if (cancelled || !mapRef.current) return
 
+        map.addSource('advisories', { type: 'geojson', data: emptyLineCollection() })
+        for (const type of ['AIRMET', 'SIGMET'] as const) {
+          const color = AREA_COLORS[type]
+          map.addLayer({
+            id: type, type: 'fill', source: 'advisories',
+            filter: ['==', ['get', 'type'], type],
+            paint: { 'fill-color': color, 'fill-opacity': 0.16 },
+          })
+          map.addLayer({
+            id: type + '-edge', type: 'line', source: 'advisories',
+            filter: ['==', ['get', 'type'], type],
+            paint: { 'line-color': color, 'line-width': 1.6, 'line-opacity': 0.85,
+              ...(type === 'AIRMET' && { 'line-dasharray': [4, 2] }) },
+          })
+        }
+
         map.addSource('route-line', {
           type: 'geojson',
           data: emptyLineCollection(),
@@ -89,12 +111,31 @@ export function useLiveAircraftMapInit({
           id: 'route-line',
           type: 'line',
           source: 'route-line',
+          filter: ['==', ['get', 'kind'], 'estimated'],
           paint: {
             'line-color': '#0284c7',
             'line-width': 3,
             'line-opacity': 0.85,
             'line-dasharray': [2, 1],
           },
+        })
+        map.addLayer({
+          id: 'filed-route', type: 'line', source: 'route-line',
+          filter: ['==', ['get', 'kind'], 'filed'],
+          paint: { 'line-color': '#0456ad', 'line-width': 3.5 },
+        })
+        map.addLayer({
+          id: 'filed-fixes', type: 'circle', source: 'route-line',
+          filter: ['==', ['geometry-type'], 'Point'],
+          paint: { 'circle-color': '#ffffff', 'circle-stroke-color': '#0456ad',
+            'circle-stroke-width': 2, 'circle-radius': 3 },
+        })
+        map.addLayer({
+          id: 'filed-labels', type: 'symbol', source: 'route-line', minzoom: 4,
+          filter: ['==', ['geometry-type'], 'Point'],
+          layout: { 'text-field': ['get', 'label'], 'text-size': 11, 'text-offset': [0, -1.2],
+            'text-font': ['Noto Sans Regular'] },
+          paint: { 'text-color': '#043469', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 },
         })
         map.addLayer({
           id: 'trail-line',
@@ -133,7 +174,7 @@ export function useLiveAircraftMapInit({
             'text-field': ['get', 'label'],
             'text-size': 11,
             'text-offset': [0, 1.4],
-            'text-font': ['Open Sans Bold', 'Arial Unicode MS Bold'],
+            'text-font': ['Noto Sans Bold'],
           },
           paint: {
             'text-color': '#0f172a',
@@ -180,7 +221,7 @@ export function useLiveAircraftMapInit({
             'text-optional': true,
             'text-allow-overlap': false,
             'text-ignore-placement': false,
-            'text-font': ['Open Sans Regular', 'Arial Unicode MS Regular'],
+            'text-font': ['Noto Sans Regular'],
           },
           paint: {
             'text-color': '#0f172a',
@@ -203,8 +244,14 @@ export function useLiveAircraftMapInit({
     })
 
     map.on('click', (e) => {
-      const hits = map.queryRenderedFeatures(e.point, { layers: [AIRCRAFT_LAYER_ID] })
-      if (hits.length === 0) onSelectRef.current?.(null)
+      if (!map.getLayer(AIRCRAFT_LAYER_ID)) return
+      const hits = map.queryRenderedFeatures(e.point, { layers: [AIRCRAFT_LAYER_ID, 'SIGMET', 'AIRMET'] })
+      if (hits.some(hit => hit.layer.id === AIRCRAFT_LAYER_ID)) {
+        onInspect([])
+        return
+      }
+      onInspect(hits.map(hit => hit.properties.id))
+      if (!hits.length) onSelectRef.current?.(null)
     })
 
     map.on('mouseenter', AIRCRAFT_LAYER_ID, () => {
@@ -220,5 +267,5 @@ export function useLiveAircraftMapInit({
       map.remove()
       mapRef.current = null
     }
-  }, [aircraftByIdRef, containerRef, mapRef, onSelectRef, setMapReady])
+  }, [aircraftByIdRef, containerRef, mapRef, onInspect, onSelectRef, setMapReady])
 }

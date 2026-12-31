@@ -4,21 +4,14 @@
  * Copyright (C) 2025 16-Bit Weather
  * Licensed under Fair Source License, Version 0.9
  *
- * Provider-agnostic flight schedule + live position lookup.
- *
- * Fallback chain:
- *   1. FlightAware AeroAPI (real schedule data; HTTPS, x-apikey header).
- *      Replaced AviationStack on 2026-05-10 — that vendor's free tier only
- *      supported HTTP, which transmitted the access_key in cleartext URLs.
- *   2. OpenSky Network (live position by callsign — enrichment only, not gating)
- *   3. Mock (synthesized routes — last resort, response carries `mock: true`)
- *
- * Server-side cache keeps us under provider quotas. The cache lives in-process,
- * so warm Vercel functions share it; cold starts repopulate.
+ * Flight-number lookup from current and upcoming filings. Synthetic
+ * routes are reserved for explicit demo requests.
  */
 
 import { createTtlCache } from '@/lib/cache/ttl-cache';
-import { tryIncrementAeroApiUsage } from './aeroapi-usage';
+import { findNasrAirport } from '@/lib/aviation/nasr';
+import { findAirportByCode } from '@/lib/data/major-us-airports';
+import { getFlightPlans, resetPlansForTests } from './freeflightmap';
 
 export interface AirlineData {
   name: string;
@@ -35,12 +28,7 @@ export interface AirportData {
   lon: number;
 }
 
-export type FlightStatus =
-  | 'scheduled'
-  | 'active'
-  | 'landed'
-  | 'cancelled'
-  | 'diverted';
+export type FlightStatus = 'scheduled' | 'due' | 'active';
 
 export interface LivePosition {
   lat: number;
@@ -60,18 +48,13 @@ export interface FlightLookupResult {
   status: FlightStatus;
   livePosition?: LivePosition;
   /** Which provider returned the schedule data. */
-  source: 'aeroapi' | 'mock';
+  source: 'freeflightmap' | 'mock';
+  departed?: string;
+  estimatedDeparture?: string;
+  estimatedArrival?: string;
+  fetchedAt?: string;
   /** True when route data is synthesized rather than from a live provider. */
   mock: boolean;
-}
-
-export interface FlightProvider {
-  readonly name: 'aeroapi' | 'mock';
-  isAvailable(): boolean;
-  lookupFlight(
-    airlineCode: string,
-    flightNum: string,
-  ): Promise<FlightLookupResult | null>;
 }
 
 export const AIRLINES: Record<string, AirlineData> = {
@@ -110,10 +93,18 @@ export const AIRPORTS: Record<string, AirportData> = {
   CLT: { icao: 'KCLT', iata: 'CLT', name: 'Charlotte Douglas International', city: 'Charlotte', lat: 35.2144, lon: -80.9473 },
 };
 
-const AIRPORTS_BY_IATA = AIRPORTS;
-const AIRPORTS_BY_ICAO: Record<string, AirportData> = Object.fromEntries(
-  Object.values(AIRPORTS).map((a) => [a.icao, a]),
-);
+async function resolveAirport(code: string): Promise<AirportData | null> {
+  const airport = await findNasrAirport(code);
+  if (!airport) return null;
+  const hub = findAirportByCode(airport.icao);
+  // A local FAA identifier is not necessarily an IATA code.
+  return {
+    ...airport,
+    name: hub?.name ?? airport.name,
+    city: hub?.city ?? airport.city,
+    iata: hub?.iata ?? '',
+  };
+}
 
 export interface ParsedFlightNumber {
   airlineCode: string;
@@ -122,180 +113,22 @@ export interface ParsedFlightNumber {
 
 export function parseFlightNumber(input: string): ParsedFlightNumber | null {
   const cleaned = input.replace(/\s+/g, '').toUpperCase();
-  const match = cleaned.match(/^([A-Z]{2})(\d{1,4})$/);
+  const match = cleaned.match(/^([A-Z]{2,3}|B6|F9|G4)(\d{1,4})$/);
   if (!match) return null;
-  return { airlineCode: match[1], flightNum: match[2] };
+  const airlineCode = match[1].length === 3
+    ? Object.values(AIRLINES).find(airline => airline.icao === match[1])?.iata
+    : match[1];
+  return airlineCode ? { airlineCode, flightNum: String(Number(match[2])) } : null;
 }
 
-const SCHEDULE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 const POSITION_TTL_MS = 60 * 1000; // 1 minute
 
-const scheduleCache = createTtlCache<FlightLookupResult>({ ttlMs: SCHEDULE_TTL_MS });
 const positionCache = createTtlCache<LivePosition>({ ttlMs: POSITION_TTL_MS });
 
 /** Test helper — clears all cached state. */
 export function _resetCacheForTests(): void {
-  scheduleCache.clear();
+  resetPlansForTests();
   positionCache.clear();
-}
-
-// Auth: x-apikey header (NEVER in URL — that was the AviationStack bug).
-// Endpoint: GET /flights/{ident}?ident_type=designator&max_pages=1
-// Spec:    https://www.flightaware.com/commercial/aeroapi/resources/aeroapi-openapi.yml
-//
-// Spending guard: AeroAPI charges the credit card on file once the free
-// credit is exhausted (no vendor-side cap). lib/services/aeroapi-usage.ts
-// tracks per-UTC-month usage in Supabase and gates each call. When the cap
-// is hit (or the cap-check RPC fails for any reason), this provider returns
-// null and the outer cascade serves mock data — fail-closed.
-//
-// Quota / auth failures (401/402/429/5xx) log a warn and return null so the
-// outer cascade falls through to MockProvider — UI shows the existing
-// "MOCK DATA" badge instead of a broken page. The usage counter is NOT
-// decremented on these failures — they consumed something on FlightAware's
-// side even when they fail, and over-counting is the safe direction.
-
-interface AeroApiAirport {
-  code_icao?: string | null;
-  code_iata?: string | null;
-}
-
-interface AeroApiFlight {
-  ident?: string | null;
-  ident_iata?: string | null;
-  operator?: string | null;
-  operator_iata?: string | null;
-  operator_icao?: string | null;
-  flight_number?: string | null;
-  cancelled?: boolean;
-  diverted?: boolean;
-  origin?: AeroApiAirport | null;
-  destination?: AeroApiAirport | null;
-  status?: string | null;
-}
-
-interface AeroApiFlightsResponse {
-  flights?: AeroApiFlight[];
-}
-
-const AEROAPI_BASE_URL = 'https://aeroapi.flightaware.com/aeroapi';
-const AEROAPI_TIMEOUT_MS = 8000;
-
-function mapAeroApiStatus(flight: AeroApiFlight): FlightStatus {
-  // Boolean flags take precedence — they're the most authoritative signal.
-  if (flight.diverted === true) return 'diverted';
-  const raw = (flight.status || '').toLowerCase();
-  if (raw.includes('arrived') || raw.includes('landed') || raw.includes('gate arrival')) return 'landed';
-  if (raw.includes('en route') || raw.includes('airborne') || raw.includes('taxi')) return 'active';
-  return 'scheduled';
-}
-
-function airportFromAeroApi(
-  raw: AeroApiAirport | null | undefined,
-): AirportData | null {
-  if (!raw) return null;
-  const iata = raw.code_iata?.toUpperCase();
-  const icao = raw.code_icao?.toUpperCase();
-  if (iata && AIRPORTS_BY_IATA[iata]) return AIRPORTS_BY_IATA[iata];
-  if (icao && AIRPORTS_BY_ICAO[icao]) return AIRPORTS_BY_ICAO[icao];
-  return null;
-}
-
-class AeroApiProvider implements FlightProvider {
-  readonly name = 'aeroapi' as const;
-
-  constructor(
-    private readonly apiKey: string | undefined,
-    private readonly fetchImpl: typeof fetch = globalThis.fetch,
-  ) {}
-
-  isAvailable(): boolean {
-    return Boolean(this.apiKey);
-  }
-
-  async lookupFlight(
-    airlineCode: string,
-    flightNum: string,
-  ): Promise<FlightLookupResult | null> {
-    if (!this.apiKey) return null;
-
-    // App-side monthly cap: atomic check-and-increment via Supabase RPC.
-    // Increment fires BEFORE the fetch so a fetch failure still consumes
-    // a slot — over-count is the safe direction, under-count means we
-    // could blow past the cap. RPC failure / Supabase down also returns
-    // !allowed (fail-closed). See lib/services/aeroapi-usage.ts.
-    const usage = await tryIncrementAeroApiUsage();
-    if (!usage.allowed) {
-      return null;
-    }
-
-    const flightIata = `${airlineCode}${flightNum}`;
-    const url = `${AEROAPI_BASE_URL}/flights/${encodeURIComponent(flightIata)}?ident_type=designator&max_pages=1`;
-
-    let json: AeroApiFlightsResponse;
-    try {
-      const res = await this.fetchImpl(url, {
-        headers: { 'x-apikey': this.apiKey },
-        signal: AbortSignal.timeout(AEROAPI_TIMEOUT_MS),
-      });
-      if (!res.ok) {
-        // 401 = bad key; 402 = quota credit exhausted; 429 = rate limit hit.
-        // All three should fall through to MockProvider, not surface as 5xx.
-        if (res.status === 401 || res.status === 402 || res.status === 429) {
-          console.warn(
-            `[flight-lookup] AeroAPI ${res.status} (auth/quota/rate) for ${flightIata}; falling back to mock`,
-          );
-        } else {
-          console.warn(`[flight-lookup] AeroAPI returned ${res.status} for ${flightIata}`);
-        }
-        return null;
-      }
-      json = (await res.json()) as AeroApiFlightsResponse;
-    } catch (err) {
-      console.warn(`[flight-lookup] AeroAPI fetch failed:`, err);
-      return null;
-    }
-
-    // Pick the first non-cancelled leg whose airports both resolve in our
-    // curated AIRPORTS table. Mirrors the AviationStack behavior of dropping
-    // unknown airports rather than rendering with lat=0,lon=0.
-    const flights = json.flights ?? [];
-    let chosen: { flight: AeroApiFlight; departure: AirportData; arrival: AirportData } | null = null;
-    for (const flight of flights) {
-      if (flight.cancelled === true) continue;
-      const departure = airportFromAeroApi(flight.origin);
-      const arrival = airportFromAeroApi(flight.destination);
-      if (departure && arrival) {
-        chosen = { flight, departure, arrival };
-        break;
-      }
-    }
-    if (!chosen) return null;
-
-    const { flight, departure, arrival } = chosen;
-    const operatorIata = flight.operator_iata?.toUpperCase() || airlineCode;
-    const operatorIcao = flight.operator_icao?.toUpperCase();
-    const airline: AirlineData = AIRLINES[operatorIata] ?? AIRLINES[airlineCode] ?? {
-      name: flight.operator || operatorIata,
-      iata: operatorIata,
-      icao: operatorIcao || operatorIata,
-    };
-
-    const flightNumber =
-      (flight.operator_iata && flight.flight_number)
-        ? `${flight.operator_iata.toUpperCase()}${flight.flight_number}`
-        : (flight.ident_iata?.toUpperCase() || flight.ident?.toUpperCase() || flightIata);
-
-    return {
-      flightNumber,
-      airline,
-      departure,
-      arrival,
-      status: mapAeroApiStatus(flight),
-      source: 'aeroapi',
-      mock: false,
-    };
-  }
 }
 
 interface MockRoute {
@@ -347,43 +180,25 @@ const MOCK_ROUTES: Record<string, MockRoute> = {
 
 function generateMockRoute(flightNum: string): MockRoute {
   const num = parseInt(flightNum, 10);
-  const keys = Object.keys(AIRPORTS_BY_IATA);
+  const keys = Object.keys(AIRPORTS);
   const depIndex = num % keys.length;
   let arrIndex = (num * 7 + 3) % keys.length;
   if (arrIndex === depIndex) arrIndex = (arrIndex + 1) % keys.length;
   return { departure: keys[depIndex], arrival: keys[arrIndex] };
 }
 
-class MockProvider implements FlightProvider {
-  readonly name = 'mock' as const;
-
-  isAvailable(): boolean {
-    return true;
-  }
-
-  async lookupFlight(
-    airlineCode: string,
-    flightNum: string,
-  ): Promise<FlightLookupResult | null> {
-    const airline = AIRLINES[airlineCode];
-    if (!airline) return null;
-
-    const formatted = `${airlineCode}${flightNum}`;
-    const route = MOCK_ROUTES[formatted] ?? generateMockRoute(flightNum);
-    const departure = AIRPORTS_BY_IATA[route.departure];
-    const arrival = AIRPORTS_BY_IATA[route.arrival];
-    if (!departure || !arrival) return null;
-
-    return {
-      flightNumber: formatted,
-      airline,
-      departure,
-      arrival,
-      status: 'scheduled',
-      source: 'mock',
-      mock: true,
-    };
-  }
+function demoFlight(airline: AirlineData, flightNum: string): FlightLookupResult {
+  const flightNumber = airline.iata + flightNum;
+  const route = MOCK_ROUTES[flightNumber] ?? generateMockRoute(flightNum);
+  return {
+    flightNumber,
+    airline,
+    departure: AIRPORTS[route.departure],
+    arrival: AIRPORTS[route.arrival],
+    status: 'scheduled',
+    source: 'mock',
+    mock: true,
+  };
 }
 
 // State vector tuple per https://openskynetwork.github.io/opensky-api/rest.html
@@ -469,12 +284,8 @@ export async function fetchLivePosition(
 }
 
 export interface LookupOptions {
-  /** When false, skip OpenSky live position enrichment. Default: true */
+  /** Optional position enrichment for callers with a separate position feed. */
   includeLivePosition?: boolean;
-  /** Override providers (test injection). */
-  providers?: FlightProvider[];
-  /** Override fetch (test injection). */
-  fetchImpl?: typeof fetch;
   /** When true, ignore cache for this lookup. */
   bypassCache?: boolean;
   /**
@@ -497,13 +308,6 @@ export interface LookupError {
 export type LookupOutcome =
   | { ok: true; result: FlightLookupResult }
   | { ok: false; error: LookupError };
-
-function defaultProviders(fetchImpl: typeof fetch = globalThis.fetch): FlightProvider[] {
-  return [
-    new AeroApiProvider(process.env.AEROAPI_KEY, fetchImpl),
-    new MockProvider(),
-  ];
-}
 
 export async function lookupFlight(
   rawFlightNumber: string,
@@ -532,63 +336,52 @@ export async function lookupFlight(
     };
   }
 
-  // Demo-mode lookups bypass cache entirely so toggling on/off shows the
-  // change immediately, and we never want a live result to satisfy a mock
-  // request (or vice versa).
-  const cacheKey = `flight:${airlineCode}${flightNum}`;
-  if (!options.bypassCache && !options.forceMock) {
-    const cached = scheduleCache.get(cacheKey);
-    if (cached) return { ok: true, result: cached };
+  const airline = AIRLINES[airlineCode];
+  if (options.forceMock) return { ok: true, result: demoFlight(airline, flightNum) };
+
+  const plans = await getFlightPlans(airline.icao + flightNum, { bypassCache: options.bypassCache });
+  const leg = plans?.current ?? plans?.next;
+  if (!leg) {
+    return {
+      ok: false,
+      error: {
+        code: 'FLIGHT_NOT_FOUND',
+        message: 'No current or upcoming filed plan found. Check the operating flight number or enter airports manually.',
+      },
+    };
   }
 
-  const fetchImpl = options.fetchImpl ?? globalThis.fetch;
-  const allProviders = options.providers ?? defaultProviders(fetchImpl);
-  const providers = options.forceMock
-    ? allProviders.filter((p) => p.name === 'mock')
-    : allProviders;
-
-  for (const provider of providers) {
-    if (!provider.isAvailable()) continue;
-    try {
-      const result = await provider.lookupFlight(airlineCode, flightNum);
-      if (result) {
-        // Only cache when the result came from a real provider. The mock
-        // path is now reachable from transient AeroAPI failures (cap hit,
-        // 401/402/429, RPC failure) — caching that mock would pin
-        // synthetic data for SCHEDULE_TTL_MS even after the underlying
-        // condition cleared. Same condition we already use to skip live-
-        // position enrichment on mock results.
-        if (!options.forceMock && !result.mock) {
-          scheduleCache.set(cacheKey, result);
-        }
-
-        if (options.includeLivePosition !== false && !result.mock) {
-          const livePosition = await fetchLivePosition(
-            result.airline.icao,
-            flightNum,
-            fetchImpl,
-          ).catch(() => null);
-          if (livePosition) {
-            const enriched = { ...result, livePosition };
-            if (!options.forceMock && !result.mock) {
-              scheduleCache.set(cacheKey, enriched);
-            }
-            return { ok: true, result: enriched };
-          }
-        }
-
-        return { ok: true, result };
-      }
-    } catch (err) {
-      console.warn(`[flight-lookup] Provider ${provider.name} threw:`, err);
-    }
+  const [departure, arrival] = await Promise.all([
+    resolveAirport(leg.departure),
+    resolveAirport(leg.destination),
+  ]);
+  if (!departure || !arrival || departure.icao === arrival.icao) {
+    return {
+      ok: false,
+      error: {
+        code: 'FLIGHT_NOT_FOUND',
+        message: `The filed route ${leg.departure} to ${leg.destination} needs two distinct airports in the FAA database.`,
+      },
+    };
   }
 
-  return {
-    ok: false,
-    error: {
-      code: 'FLIGHT_NOT_FOUND',
-      message: 'Flight not found. Check the flight number and try again.',
-    },
+  const result: FlightLookupResult = {
+    flightNumber: airlineCode + flightNum,
+    airline, departure, arrival,
+    source: 'freeflightmap',
+    mock: false,
+    fetchedAt: plans?.fetchedAt,
+    estimatedArrival: leg.estimatedArrival ?? undefined,
+    ...('departed' in leg
+      ? { status: 'active', departed: leg.departed }
+      : {
+          status: leg.state === 'due' || Date.parse(leg.estimatedDeparture) <= Date.now() ? 'due' : 'scheduled',
+          estimatedDeparture: leg.estimatedDeparture,
+        }),
   };
+  if (options.includeLivePosition && result.status === 'active') {
+    const position = await fetchLivePosition(airline.icao, flightNum).catch(() => null);
+    if (position) result.livePosition = position;
+  }
+  return { ok: true, result };
 }

@@ -1,4 +1,5 @@
 import { sampleGreatCircle } from '@/lib/aviation/route-corridor'
+import type { RouteFix } from '@/lib/aviation/nasr'
 import type { Aircraft } from '@/lib/aviation/aircraft-types'
 import { cartoVoyagerTileUrls } from '@/lib/maps/carto-basemap'
 import type { MapOptions } from 'maplibre-gl'
@@ -26,27 +27,26 @@ export const MOVE_FETCH_DEBOUNCE_MS = 400
 export const DEFAULT_CENTER: [number, number] = [-98.35, 39.5]
 export const DEFAULT_ZOOM = 5
 
-/**
- * Same light Carto Voyager basemap as radar. Glyphs still come from
- * OpenFreeMap for callsign / airport labels.
- * CSP: connect-src must allow *.basemaps.cartocdn.com + tiles.openfreemap.org.
- */
-export const CARTO_VOYAGER_STYLE: MapStyleSpec = {
+// Match the travel advisory map's fallback when CARTO has no configured key.
+const hasCartoKey = Boolean(process.env.NEXT_PUBLIC_CARTO_API_KEY?.trim())
+export const AIRCRAFT_MAP_STYLE: MapStyleSpec = {
   version: 8,
   sources: {
-    carto: {
+    basemap: {
       type: 'raster',
-      tiles: cartoVoyagerTileUrls(),
+      tiles: hasCartoKey ? cartoVoyagerTileUrls() : ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+      maxzoom: hasCartoKey ? 20 : 19,
       tileSize: 256,
-      attribution: '© CARTO © OpenStreetMap contributors',
+      attribution: (hasCartoKey ? '© <a href="https://carto.com/">CARTO</a> ' : '')
+        + '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     },
   },
   glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
   layers: [
     {
-      id: 'carto-basemap',
+      id: 'basemap',
       type: 'raster',
-      source: 'carto',
+      source: 'basemap',
     },
   ],
 }
@@ -88,28 +88,54 @@ export function emptyLineCollection(): FeatureCollection {
   return { type: 'FeatureCollection', features: [] }
 }
 
-export function routeLineCollection(
-  endpoints: RouteMapEndpoints | null | undefined,
-): FeatureCollection {
-  if (!endpoints) return emptyLineCollection()
-  const samples = sampleGreatCircle(
-    { lat: endpoints.origin.lat, lon: endpoints.origin.lon },
-    { lat: endpoints.destination.lat, lon: endpoints.destination.lon },
-    48,
-  )
-  return {
-    type: 'FeatureCollection',
-    features: [
-      {
-        type: 'Feature',
-        properties: { kind: 'planned' },
-        geometry: {
-          type: 'LineString',
-          coordinates: samples.map((p) => [p.lon, p.lat]),
-        },
-      },
-    ],
+interface RoutePlot {
+  data: FeatureCollection
+  coordinates: Array<[number, number]>
+  fixCount: number
+  hasLine: boolean
+}
+
+export function routePlot(
+  endpoints?: RouteMapEndpoints | null,
+  fixes?: (RouteFix | null)[],
+): RoutePlot {
+  const data = emptyLineCollection()
+  const coordinates: Array<[number, number]> = []
+  const points = fixes
+    ? (endpoints ? [endpoints.origin, ...fixes, endpoints.destination] : fixes)
+    : endpoints ? sampleGreatCircle(endpoints.origin, endpoints.destination, 48) : []
+  let segment: Array<[number, number]> = []
+  let fixCount = 0
+  let hasLine = false
+  for (const point of points) {
+    // A missing fix or procedure separates independent stretches of the filing.
+    if (!point) {
+      segment = []
+      continue
+    }
+    const { lon, lat } = point
+    const prev = coordinates.at(-1)
+    const lng = prev ? lon + 360 * Math.round((prev[0] - lon) / 360) : lon
+    const pair: [number, number] = [lng, lat]
+    if (segment.length && prev?.[0] === lng && prev[1] === lat) continue
+    segment.push(pair)
+    coordinates.push(pair)
+    if (segment.length === 2) {
+      hasLine = true
+      data.features.push({
+        type: 'Feature', properties: { kind: fixes ? 'filed' : 'estimated' },
+        geometry: { type: 'LineString', coordinates: segment },
+      })
+    }
+    if ('name' in point && typeof point.name === 'string') {
+      fixCount++
+      data.features.push({
+        type: 'Feature', properties: { label: point.name },
+        geometry: { type: 'Point', coordinates: pair },
+      })
+    }
   }
+  return { data, coordinates, fixCount, hasLine }
 }
 
 export function airportPointsCollection(
@@ -156,9 +182,4 @@ export function trailLineCollection(
       },
     ],
   }
-}
-
-export function routeKey(endpoints: RouteMapEndpoints | null | undefined): string | null {
-  if (!endpoints) return null
-  return `${endpoints.origin.lat},${endpoints.origin.lon}->${endpoints.destination.lat},${endpoints.destination.lon}`
 }

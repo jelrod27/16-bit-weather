@@ -88,10 +88,6 @@ describe('supabase clients fail fast when the project is paused', () => {
     expect(read(relativePath)).toContain('supabaseTimedFetch')
   })
 
-  it('reuses the timed service-role factory for AeroAPI usage accounting', () => {
-    expect(read('lib/services/aeroapi-usage.ts')).toContain('createServiceRoleSupabaseClient')
-  })
-
   it('pings supabase daily so a free-tier pause is less likely', () => {
     const vercel = JSON.parse(read('vercel.json')) as {
       crons: Array<{ path: string; schedule: string }>

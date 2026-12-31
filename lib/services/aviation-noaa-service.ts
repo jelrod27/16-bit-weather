@@ -7,7 +7,8 @@
  * (which is fragile when NEXT_PUBLIC_BASE_URL is misconfigured on Vercel and
  * would otherwise spawn 30 cold-start serverless invocations per board refresh).
  */
-import type { NwsGeometry } from '@/lib/services/nws-alerts-service';
+import type { Polygon } from 'geojson';
+import type { WeatherAreas } from '@/lib/aviation/weather-areas';
 import { parseGairmetRing } from '@/lib/aviation/turbulence';
 import type { LatLon } from '@/lib/aviation/route-corridor';
 import { distanceKmToNwsGeometry } from '@/lib/services/nws-alert-geometry';
@@ -30,7 +31,7 @@ export interface NoaaAlert {
   validTo: string;
   text: string;
   rawText: string;
-  geometry?: NwsGeometry;
+  geometry?: Polygon;
 }
 
 interface AWCAlert {
@@ -249,9 +250,11 @@ const HAZARD_MAP: Record<string, string> = {
   CONVECTIVE: 'Convective Activity',
   IFR: 'Instrument Flight Rules',
   MTN_OBSCN: 'Mountain Obscuration',
+  MT_OBSC: 'Mountain Obscuration',
   ASH: 'Volcanic Ash',
   LLWS: 'Low-Level Wind Shear',
   'SFC WND': 'Surface Wind',
+  SFC_WND: 'Surface Wind',
   MTW: 'Mountain Wave',
 };
 
@@ -296,6 +299,10 @@ export function awcAlertId(type: 'SIGMET' | 'AIRMET', alert: AWCAlert): string {
 export async function fetchAviationAlertsFromNOAA(scope: 'display' | 'board' = 'display'): Promise<NoaaAlert[]> {
   const { alerts } = await fetchAdvisoryFeeds();
   if (scope === 'board') return alerts;
+  return tickerAlerts(alerts);
+}
+
+function tickerAlerts(alerts: NoaaAlert[]): NoaaAlert[] {
   const counts = { SIGMET: 0, AIRMET: 0 };
   return alerts.filter(alert => ++counts[alert.type] <= 10).map(alert => ({ ...alert, geometry: undefined }));
 }
@@ -315,7 +322,21 @@ export async function fetchAviationAdvisories(corridor: LatLon[]): Promise<Aviat
   return { alerts, complete: feeds.complete && corridor.length > 0 };
 }
 
-async function fetchAdvisoryFeeds(): Promise<AviationAdvisories> {
+/** The ticker is capped, but the map needs every valid polygon from the same snapshot. */
+export async function fetchAviationMapAlerts(): Promise<{ alerts: NoaaAlert[]; weather: WeatherAreas }> {
+  const { alerts, complete } = await fetchAdvisoryFeeds(true);
+  const areas: WeatherAreas['areas'] = [];
+  for (const { geometry, id, type, hazard, validFrom, validTo } of alerts) {
+    if (!geometry) continue;
+    areas.push({
+      type: 'Feature', geometry,
+      properties: { id, type, hazard, validFrom: validFrom.replace(' ', 'T'), validTo: validTo.replace(' ', 'T') },
+    });
+  }
+  return { alerts: tickerAlerts(alerts), weather: { areas, complete: complete && areas.length === alerts.length } };
+}
+
+async function fetchAdvisoryFeeds(forMap = false): Promise<AviationAdvisories> {
   // The domestic airsigmet endpoint only returns SIGMETs, even with type=airmet.
   const [sigmetRes, airmetRes] = await Promise.allSettled([
     fetchWithTimeout(`${NOAA_AIRSIGMET}?format=json`),
@@ -396,7 +417,10 @@ async function fetchAdvisoryFeeds(): Promise<AviationAdvisories> {
           complete = false;
           continue;
         }
+        // Keep the existing station-based SIGMET scoring path independent of map geometry.
+        const ring = forMap ? parseGairmetRing(alert.coords) : null;
         alerts.push({
+          ...(ring && { geometry: { type: 'Polygon' as const, coordinates: [ring] } }),
           id: awcAlertId(type, alert),
           type,
           severity: mapSeverity(type, alert.hazard, alert.severity),

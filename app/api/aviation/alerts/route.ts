@@ -12,7 +12,7 @@
 
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
-import { fetchAviationAlertsFromNOAA } from '@/lib/services/aviation-noaa-service';
+import { fetchAviationAlertsFromNOAA, fetchAviationMapAlerts } from '@/lib/services/aviation-noaa-service';
 import { logRouteError } from '@/lib/error-utils'
 import { withApiRoute } from '@/lib/api/with-api-route'
 
@@ -21,13 +21,15 @@ const SOURCE = 'NOAA Aviation Weather Center';
 export async function GET(request: NextRequest) {
   return withApiRoute(request, async ({ rateLimitHeaders }) => {
   try {
-    const alerts = await fetchAviationAlertsFromNOAA();
+    const snapshot = request.nextUrl.searchParams.get('map') === '1'
+      ? await fetchAviationMapAlerts()
+      : { alerts: await fetchAviationAlertsFromNOAA() };
     return NextResponse.json(
       {
-        alerts,
+        ...snapshot,
         timestamp: new Date().toISOString(),
         source: SOURCE,
-        count: alerts.length,
+        count: snapshot.alerts.length,
       },
       {
         headers: {

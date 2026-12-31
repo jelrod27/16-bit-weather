@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { getAircraftByCallsign } from '@/lib/aviation/aircraft-providers';
+import { publicAircraft } from '@/lib/aviation/aircraft-privacy'
 import { logRouteError } from '@/lib/error-utils'
 import { withApiRoute } from '@/lib/api/with-api-route'
 
@@ -16,12 +17,13 @@ export async function GET(request: NextRequest) {
       }
 
       const result = await getAircraftByCallsign(q);
+      const aircraft = await publicAircraft(result.aircraft);
       return NextResponse.json(
         {
-          aircraft: result.aircraft,
+          aircraft,
           source: result.source,
           degraded: result.degraded,
-          count: result.aircraft.length,
+          count: aircraft.length,
         },
         {
           headers: {
