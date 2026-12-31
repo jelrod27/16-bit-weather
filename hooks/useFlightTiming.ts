@@ -23,10 +23,15 @@ function sameAirport(a: AirportData | null, b: AirportData | null) {
     && a?.lat === b?.lat && a?.lon === b?.lon;
 }
 
+function flightKey(callsign: string, timing: FlightTiming) {
+  return [callsign, timing.origin, timing.destination, timing.departed].join('/');
+}
+
 // Each aircraft/callsign selection owns a fresh panel. A position update must
 // never issue another plan lookup. Recheck on the provider's five-minute cycle.
 export function useFlightTiming(callsign: string | null) {
-  const [timing, setTiming] = useState<FlightTiming | null>();
+  const [reading, setReading] = useState<{ callsign: string; timing: FlightTiming | null }>();
+  const timing = reading?.callsign === callsign ? reading.timing : undefined;
   // Keep the last known endpoints separate from the live clock. They let the
   // panel reject a conflicting standing route even after timing expires.
   const [leg, setLeg] = useState<Leg>();
@@ -56,9 +61,9 @@ export function useFlightTiming(callsign: string | null) {
             && sameAirport(previous.originAirport, originAirport) && sameAirport(previous.destinationAirport, destinationAirport)
             ? previous : { origin, destination, originAirport, destinationAirport });
         }
-        setTiming(data);
+        setReading({ callsign, timing: data });
       } catch {
-        if (!controller.signal.aborted) setTiming(null);
+        if (!controller.signal.aborted) setReading({ callsign, timing: null });
       }
     };
     void refresh();
@@ -66,35 +71,43 @@ export function useFlightTiming(callsign: string | null) {
     document.addEventListener('visibilitychange', refresh);
     return () => {
       pending?.abort();
-      setTiming(undefined);
+      setReading(undefined);
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', refresh);
     };
   }, [callsign]);
-  // Keep the requested timetable across ETA refreshes, but never reuse it
-  // when the operating number moves on to a different flight.
-  const [lookup, setLookup] = useState<{
-    leg: string;
-    result: AirlineSchedule | 'loading' | 'missing';
-  }>();
-  const legKey = timing && [callsign, timing.origin, timing.destination, timing.departed].join('/');
-  const status = lookup?.leg === legKey ? lookup?.result : undefined;
-  async function checkSchedule() {
-    if (!callsign || !timing?.canCheckSchedule || !legKey || status === 'loading') return;
-    setLookup({ leg: legKey, result: 'loading' });
-    let schedule: AirlineSchedule | undefined;
-    try {
-      const params = new URLSearchParams({ callsign, schedule: '1' });
-      const response = await fetch('/api/aviation/aircraft/timing?' + params, { signal: AbortSignal.timeout(15000) });
-      const data: FlightTiming | null = response.ok ? await response.json() : null;
-      if (data && data.origin === timing.origin && data.destination === timing.destination && data.departed === timing.departed) {
-        schedule = data.schedule;
+
+  // Show the clocks first. A changing ETA or position must not spend another
+  // schedule request. Remember misses too, until the user explicitly retries.
+  const [lookup, setLookup] = useState<{ leg: string; result: AirlineSchedule | null }>();
+  const legKey = callsign && timing?.canCheckSchedule ? flightKey(callsign, timing) : null;
+  const result = lookup?.leg === legKey ? lookup.result : undefined;
+  useEffect(() => {
+    if (!callsign || !legKey || result !== undefined) return;
+    const controller = new AbortController();
+    const params = new URLSearchParams({ callsign, schedule: '1' });
+    const loadSchedule = async () => {
+      let schedule: AirlineSchedule | undefined;
+      try {
+        const response = await fetch('/api/aviation/aircraft/timing?' + params, {
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
+        });
+        const data: FlightTiming | null = response.ok ? await response.json() : null;
+        if (data && flightKey(callsign, data) === legKey) schedule = data.schedule;
+      } catch {
+        // Keep the live clocks and offer a retry when the comparison fails.
       }
-    } catch {
-      // Keep showing the current clocks if the optional comparison fails.
-    }
-    setLookup(previous => previous?.leg === legKey ? { leg: legKey, result: schedule ?? 'missing' } : previous);
-  }
-  const schedule = typeof status === 'object' ? status : undefined;
-  return { timing: callsign ? timing : null, leg, schedule, checkSchedule, scheduleStatus: status };
+      if (!controller.signal.aborted) setLookup({ leg: legKey, result: schedule ?? null });
+    };
+    void loadSchedule();
+    return () => controller.abort();
+  }, [callsign, legKey, result]);
+
+  return {
+    timing: callsign ? timing : null,
+    leg,
+    schedule: result ?? undefined,
+    scheduleMissing: result === null,
+    retrySchedule: () => setLookup(undefined),
+  };
 }

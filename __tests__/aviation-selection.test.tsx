@@ -90,13 +90,33 @@ it('lets a user retry a missed schedule without reselecting the aircraft', async
   const leg = { ...current, canCheckSchedule: true };
   times.mockResolvedValueOnce(response(leg))
     .mockResolvedValueOnce(response(null, false))
+    .mockResolvedValueOnce(response(leg))
     .mockResolvedValueOnce(response({ ...leg, schedule: { provider: 'aviationstack', departure: '2026-12-31T22:45:00Z', arrival: current.estimatedArrival } }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Check airline schedule' }));
+  expect(screen.queryByRole('button', { name: 'Check airline schedule' })).toBeNull();
   await screen.findByText(/Airline schedule unavailable/);
   expect(screen.getByRole('progressbar')).toBeVisible();
+  await refresh();
   fireEvent.click(screen.getByRole('button', { name: 'Retry schedule' }));
   expect(await screen.findByText('15 min late')).toBeVisible();
   expect(screen.queryByText(/Airline schedule unavailable/)).toBeNull();
   expect(screen.getByRole('link', { name: 'Aviationstack schedule' })).toHaveAttribute('href', 'https://aviationstack.com/');
-  expect(times).toHaveBeenCalledTimes(3);
+  expect(times).toHaveBeenCalledTimes(4);
+});
+
+it('shows the flight clocks immediately and fills in the schedule without a second click', async () => {
+  const { times, update } = select();
+  const pending = Promise.withResolvers<Response>();
+  const leg = { ...current, canCheckSchedule: true };
+  times.mockResolvedValueOnce(response(leg)).mockReturnValueOnce(pending.promise);
+  expect(await screen.findByRole('progressbar')).toBeVisible();
+  expect(screen.getByText('Checking schedule…')).toBeVisible();
+  expect(screen.queryByRole('button', { name: /schedule/i })).toBeNull();
+  update({ altitudeFt: 15500 });
+  await act(async () => pending.resolve(response({ ...leg, schedule: {
+    provider: 'oag', departure: '2026-12-31T22:45:00Z', arrival: '2027-01-01T01:05:00Z',
+  } })));
+  expect(screen.getByText('15 min late')).toBeVisible();
+  expect(screen.getByText('5 min early')).toBeVisible();
+  expect(screen.getByRole('link', { name: 'OAG schedule' })).toBeVisible();
+  expect(times).toHaveBeenCalledTimes(2);
 });
