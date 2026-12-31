@@ -113,8 +113,14 @@ const nextConfig = {
         ],
       },
       {
-        // Cache all static media files (path-to-regexp with regex parameter)
-        source: '/:path*.:ext(svg|jpg|jpeg|png|webp|avif|woff|woff2|ttf|ico)',
+        // HRRR can redirect a failed image request to IEM. Never send the page URL.
+        source: '/api/radar/tile/iem/:path*',
+        headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
+      },
+      {
+        // Forecast PNGs are dynamic. Let the route control caching, including
+        // no-store on a temporary redirect or failure.
+        source: '/:path((?!api/radar/tile/iem/).*).:ext(svg|jpg|jpeg|png|webp|avif|woff|woff2|ttf|ico)',
         headers: [
           {
             key: 'Cache-Control',

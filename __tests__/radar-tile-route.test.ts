@@ -15,6 +15,12 @@ jest.mock('@/lib/services/weather-rate-limiter', () => ({
 
 const PATH = 'v2/radar/abc123/256/4/3/6/2/1_1.png'
 const HRRR = 'iem/hrrr::REFP-F0150-202612082000/5/5/12.png'
+const MAP_REQUEST = {
+  Accept: 'image/webp,*/*',
+  'Sec-Fetch-Site': 'same-origin',
+  'Sec-Fetch-Mode': 'cors',
+  'Sec-Fetch-Dest': 'image',
+}
 const START = new Date('2026-11-08T12:00:00Z')
 const PNG = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])
 
@@ -25,8 +31,8 @@ describe('radar tile proxy', () => {
   let fetchMock: jest.MockedFunction<typeof fetch>
   const originalFetch = global.fetch
 
-  function request(path = PATH): ReturnType<typeof get> {
-    return get(new NextRequest(`http://localhost/api/radar/tile/${path}`), {
+  function request(path = PATH, headers: Record<string, string> = {}): ReturnType<typeof get> {
+    return get(new NextRequest(`http://localhost/api/radar/tile/${path}`, { headers }), {
       params: Promise.resolve({ path: path.split('/') }),
     })
   }
@@ -100,7 +106,7 @@ describe('radar tile proxy', () => {
       const signal = options!.signal!
       signal.addEventListener('abort', () => reject(signal.reason), { once: true })
     }))
-    const pending = request(path)
+    const pending = request(path, MAP_REQUEST)
     await jest.advanceTimersByTimeAsync(stale ? 1500 : 8000)
     const response = await pending
     expect(response.status).toBe(stale ? 200 : 502)
@@ -381,9 +387,62 @@ describe('radar tile proxy', () => {
     }))
   })
 
-  it.each([404, 429])('does not retry an HTTP %i from IEM', async status => {
+  it('recovers a globe tile directly after both IEM requests stall without redirecting API clients', async () => {
+    fetchMock.mockImplementation((_url, options) => new Promise((_resolve, reject) => {
+      const signal = options!.signal!
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+    }))
+    const tile = 'iem/hrrr::REFP-F0120-202612310300/3/1/2.png'
+    const globe = request(tile, { ...MAP_REQUEST, 'Sec-Fetch-Dest': 'empty' })
+    const api = request(tile)
+    await jest.advanceTimersByTimeAsync(9500)
+    const response = await globe
+    expect(response.status).toBe(307)
+    expect(response.headers.get('location')).toBe(
+      'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/hrrr::REFP-F0120-202612310300/3/1/2.png',
+    )
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    expect(response.headers.get('referrer-policy')).toBe('no-referrer')
+    expect(response.headers.get('X-RateLimit-Remaining')).toBe('1199')
+    expect((await api).status).toBe(502)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('preserves the classic map product and retries through the proxy on the next load', async () => {
+    const tile = HRRR.replace('REFP', 'REFD')
+    fetchMock.mockRejectedValueOnce(new TypeError('fetch failed')).mockRejectedValueOnce(new TypeError('fetch failed'))
+    const response = await request(tile, MAP_REQUEST)
+    expect(response.status).toBe(307)
+    expect(response.headers.get('location')).toBe(
+      'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/hrrr::REFD-F0150-202612082000/5/5/12.png',
+    )
+    fetchMock.mockResolvedValueOnce(new Response(PNG))
+    expect((await request(tile, MAP_REQUEST)).status).toBe(200)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+
+  it.each([
+    ['Sec-Fetch-Site', 'cross-site'],
+    ['Sec-Fetch-Mode', 'navigate'],
+    ['Sec-Fetch-Dest', 'document'],
+    ['Accept', 'application/json'],
+    ['Authorization', 'test'],
+    ['Sentry-Trace', 'test'],
+    ['Baggage', 'test'],
+    ['Traceparent', 'test'],
+    ['Tracestate', 'test'],
+    ['X-Vercel-Protection-Bypass', 'test'],
+    ['X-Vercel-Trusted-OIDC-IdP-Token', 'test'],
+  ])('does not forward a request with %s outside the map request policy', async (header, value) => {
+    fetchMock.mockRejectedValue(new TypeError('fetch failed'))
+    const response = await request(HRRR, { ...MAP_REQUEST, [header]: value })
+    expect(response.status).toBe(502)
+    expect(response.headers.has('location')).toBe(false)
+  })
+
+  it.each([404, 429, 503])('does not retry or redirect an HTTP %i from IEM', async status => {
     fetchMock.mockResolvedValue(new Response(null, { status }))
-    expect((await request(HRRR)).status).toBe(status === 404 ? 404 : 502)
+    expect((await request(HRRR, MAP_REQUEST)).status).toBe(status === 404 ? 404 : 502)
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 

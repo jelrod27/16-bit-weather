@@ -3,7 +3,7 @@ import { isAbortError } from '@/lib/abort-error'
 // Server requests may finish and populate the cache after autoplay moves on.
 export const TILE_FETCH_TIMEOUT_MS = 8000
 
-function isTransportFailure(error: unknown): boolean {
+export function isHrrrTransportFailure(error: unknown): boolean {
   return isAbortError(error) || (
     typeof error === 'object' && error !== null && 'name' in error &&
     (error.name === 'TypeError' || error.name === 'TimeoutError')
@@ -33,7 +33,7 @@ export async function withHrrrTransportRetry<T>(
       result = await Promise.race([first, delay])
     } catch (error) {
       // Never start a second request in response to an HTTP rejection.
-      if (signal.aborted || !isTransportFailure(error)) throw error
+      if (signal.aborted || !isHrrrTransportFailure(error)) throw error
       return await attempt(signal)
     }
     if (result !== stalled) return result
@@ -42,7 +42,7 @@ export async function withHrrrTransportRetry<T>(
     } catch (error) {
       // Preserve the upstream status or timeout for the route's diagnostics.
       if (error instanceof AggregateError) {
-        throw error.errors.find(reason => !isTransportFailure(reason)) ?? error.errors[0]
+        throw error.errors.find(reason => !isHrrrTransportFailure(reason)) ?? error.errors[0]
       }
       throw error
     }
