@@ -104,13 +104,16 @@ async function fetchTileOnce(upstream: string, signal: AbortSignal): Promise<Cac
 async function fetchUpstreamTile(upstream: string, key: string): Promise<CachedTile> {
   const forecast = upstream.startsWith(IEM_TILE_BASE)
   if (!forecast || tileCache.getStale(key)) {
-    // Fall back to the same forecast tile before the player skips this frame.
-    const timeout = forecast ? HRRR_TILE_STALL_MS : TILE_FETCH_TIMEOUT_MS
     const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), timeout)
+    const timer = setTimeout(() => controller.abort(), TILE_FETCH_TIMEOUT_MS)
+    // The fallback can expire or be evicted while the refresh is in flight.
+    const stallTimer = forecast ? setTimeout(() => {
+      if (tileCache.getStale(key)) controller.abort()
+    }, HRRR_TILE_STALL_MS) : undefined
     try {
       return await fetchTileOnce(upstream, controller.signal)
     } finally {
+      clearTimeout(stallTimer)
       clearTimeout(timer)
     }
   }

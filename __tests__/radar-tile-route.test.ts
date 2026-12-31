@@ -115,6 +115,25 @@ describe('radar tile proxy', () => {
     }))
   })
 
+  it('keeps the refresh running if the forecast fallback expires before the stall check', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(PNG))
+    await request(HRRR)
+    jest.advanceTimersByTime(60 * 60_000 - 1000)
+
+    const fresh = new Uint8Array([...PNG, 1])
+    fetchMock.mockImplementationOnce((_url, options) => new Promise((resolve, reject) => {
+      const signal = options!.signal!
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+      setTimeout(() => resolve(new Response(fresh)), 2000)
+    }))
+    const pending = request(HRRR)
+    await jest.advanceTimersByTimeAsync(2000)
+    const response = await pending
+    expect(response.status).toBe(200)
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(fresh)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
   it('keeps transport failures observable', async () => {
     const failure = new Error('connection failed')
     fetchMock.mockRejectedValue(failure)
