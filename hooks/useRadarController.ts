@@ -214,7 +214,7 @@ export function useRadarController({
     && !selectedWarning && !satellite.enabled && !lightning.enabled && !flashes.enabled
     && !measure.picking && !measure.distance && !measure.spacing
     && (!overlay.tilePreferences.basemap || overlay.tilePreferences.basemap === 'light')
-  const globe = useRadarGlobe(canShowGlobe, map, overlay, markerLocation, geography.vectorTiles)
+  const globe = useRadarGlobe(canShowGlobe, map, overlay, markerLocation, geography.vectorTiles, locationName)
   const url = useRadarUrlState({
     isFullPage,
     metadata: overlay.metadata,
@@ -250,7 +250,10 @@ export function useRadarController({
     },
     isFullPage,
     isWidget,
-    geography: globe?.active && geography.vectorTiles ? { ...geography, fallback: !globe.vectorMap } : geography,
+    geography: globe?.active ? {
+      ...geography, countyError: globe.countyError,
+      fallback: geography.vectorTiles ? !globe.vectorMap : geography.fallback,
+    } : geography,
     measure,
     observations: [satellite, lightning, flashes],
     tilePreferences: overlay.tilePreferences,

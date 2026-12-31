@@ -1,6 +1,7 @@
 import type { FeatureLike } from 'ol/Feature'
 import { Fill, Stroke, Circle as CircleStyle } from 'ol/style'
 import { Style } from 'ol/style'
+import { RADAR_MAP } from '@/lib/radar/radar-geography'
 
 export function alertStyle(feature: FeatureLike, part: 'fill' | 'outline'): Style {
   const severity = String(feature.get('severity') ?? 'Minor')
@@ -42,14 +43,14 @@ export const selectedLocationStyle: Style[] = [
     image: new CircleStyle({
       radius: 7,
       fill: new Fill({ color: 'rgba(255, 255, 255, 0.96)' }),
-      stroke: new Stroke({ color: '#0f172a', width: 2.5 }),
+      stroke: new Stroke({ color: RADAR_MAP.pinRing, width: 2.5 }),
     }),
   }),
   new Style({
     image: new CircleStyle({
       radius: 3,
       declutterMode: 'none',
-      fill: new Fill({ color: '#1d4ed8' }),
+      fill: new Fill({ color: RADAR_MAP.pin }),
     }),
   }),
 ]

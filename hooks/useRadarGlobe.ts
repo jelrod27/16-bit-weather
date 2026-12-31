@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { GLOBE_ZOOM_LIMIT } from '@/components/radar-v2/radar-constants'
 import { buildRainViewerCoverageTileTemplate } from '@/lib/radar/rainviewer'
 import { radarInspectorFor } from './useRadarMapEngine'
@@ -12,7 +12,12 @@ import type { UseRadarOverlayLoaderResult } from './useRadarOverlayLoader'
 
 export interface RadarGlobeState {
   active: boolean
+  visible: boolean
   failed: boolean
+  countyError: boolean
+  counties: boolean
+  zoomIn: () => void
+  zoomOut: () => void
   vectorMap: boolean
   container: RefObject<HTMLDivElement | null>
   renderer: RadarGlobe | null
@@ -30,17 +35,20 @@ export function useRadarGlobe(
   overlay: UseRadarOverlayLoaderResult,
   marker?: RadarCoordinates | null,
   vectorTiles?: string,
+  markerName?: string,
 ): RadarGlobeState | undefined {
   const [mode, setMode] = useState<'auto' | 'classic' | 'failed'>('auto')
+  const [visible, setVisible] = useState(false)
   const [renderer, setRenderer] = useState<RadarGlobe | null>(null)
   const [tileHealth, setTileHealth] = useState<RadarTileHealth>('healthy')
+  const [countyError, setCountyError] = useState(false)
   const [geographyFailed, setGeographyFailed] = useState(false)
   const globeTemplate = geographyFailed ? undefined : vectorTiles
   const [loading, setLoading] = useState(false)
   const loadingRef = useRef(false)
   const container = useRef<HTMLDivElement>(null)
   const active = enabled && mode === 'auto' && !!map.camera && map.camera.zoom < GLOBE_ZOOM_LIMIT
-  const currentView = useEffectEvent(() => ({ camera: map.camera, marker }))
+  const currentView = useEffectEvent(() => ({ camera: map.camera, marker, markerName }))
   const move = useEffectEvent((camera: NonNullable<typeof map.camera>) => {
     if (active) map.moveCamera(camera)
   })
@@ -54,7 +62,7 @@ export function useRadarGlobe(
   useEffect(() => {
     if (!active || !container.current) return
     const target = container.current
-    const { camera, marker } = currentView()
+    const { camera, marker, markerName } = currentView()
     if (!camera) return
     let disposed = false
     let remove: (() => void) | undefined
@@ -68,7 +76,7 @@ export function useRadarGlobe(
         container: target,
         center: [camera.longitude, camera.latitude],
         zoom: camera.zoom,
-        marker,
+        marker, markerName, getPadding: () => mapInstanceRef.current?.getView().padding,
         onReady: globe => {
           window.clearTimeout(timeout)
           if (!disposed) setRenderer(globe)
@@ -81,6 +89,7 @@ export function useRadarGlobe(
         },
         onMove: camera => { if (!disposed) move(camera) },
         onInspect: props => setInspector(props ? radarInspectorFor(props) : null),
+        onCountyError: () => { if (!disposed) setCountyError(true) },
         onGeographyError: () => { if (!disposed) setGeographyFailed(true) },
         onError: fail,
       })
@@ -93,25 +102,40 @@ export function useRadarGlobe(
       setTileHealth('healthy')
       setLoading(false)
       setGeographyFailed(false)
+      setCountyError(false)
       setRenderer(null)
+      setVisible(false)
     }
-  }, [active, setInspector])
+  }, [active, setInspector, mapInstanceRef])
 
-  // Avoid requesting the same playback tiles on the obscured map.
-  useEffect(() => {
-    if (!renderer || !active) return
-    const group = mapInstanceRef.current?.getLayerGroup()
-    group?.setVisible(false)
-    return () => { group?.setVisible(true) }
-  }, [renderer, active, mapInstanceRef])
+  // Leave the local canvas in place for the short dissolve, then stop
+  // requesting playback tiles on the obscured map. Restore it before paint.
+  useLayoutEffect(() => {
+    if (!visible || !active) return
+    const local = mapInstanceRef.current
+    const group = local?.getLayerGroup()
+    // Slow WebGL startup can delay the compositor beyond a fixed timer.
+    // Reduced motion has no transition, so the empty list settles immediately.
+    const transitions = container.current?.parentElement?.getAnimations() ?? []
+    let disposed = false
+    void Promise.allSettled(transitions.map(animation => animation.finished)).then(() => {
+      if (!disposed) group?.setVisible(false)
+    })
+    return () => {
+      disposed = true
+      group?.setVisible(true)
+      local?.renderSync()
+    }
+  }, [visible, active, mapInstanceRef])
 
   const { activeLayers, alertsGeoJson, spcGeoJson, stormReports, metadata, opacity, tilePreferences } = overlay
+  const counties = tilePreferences.counties !== false
   const path = overlay.frames[overlay.frameIndex]?.tilePath
   useEffect(() => {
     // Removing the optional vector source restores the raster without resetting the camera.
     if (!vectorTiles) setGeographyFailed(false)
-    if (renderer && active) renderer.updateGeography(globeTemplate, tilePreferences.states !== false)
-  }, [renderer, active, vectorTiles, globeTemplate, tilePreferences.states])
+    if (renderer && active) renderer.updateGeography(globeTemplate, tilePreferences.states !== false, counties)
+  }, [renderer, active, vectorTiles, globeTemplate, tilePreferences.states, counties])
 
   useEffect(() => {
     if (!renderer || !active) return
@@ -126,10 +150,33 @@ export function useRadarGlobe(
     if (renderer && active) renderer.updateOverlays(activeLayers, alertsGeoJson, spcGeoJson, stormReports)
   }, [renderer, active, activeLayers, alertsGeoJson, spcGeoJson, stormReports])
 
+  // Keep the local map behind the incoming globe until the first weather
+  // frame is painted. Slow optional tiles must never hold up interaction.
+  useEffect(() => {
+    if (!renderer || !active) return
+    const reveal = () => setVisible(true)
+    const cancel = renderer.onFirstPaint(reveal)
+    const timeout = window.setTimeout(reveal, 1200)
+    return () => {
+      window.clearTimeout(timeout)
+      cancel()
+    }
+  }, [renderer, active])
+
   if (!enabled) return undefined
+  function zoomBy(delta: number) {
+    const view = mapInstanceRef.current?.getView()
+    const zoom = view?.getZoom()
+    if (!view || zoom == null) return
+    const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 250
+    view.animate({ zoom: view.getConstrainedZoom(zoom + delta), duration })
+  }
   return {
-    active, container, renderer: active ? renderer : null, tileHealth, loading, loadingRef, vectorMap: !!globeTemplate,
+    active, visible: active && visible, container, renderer: active ? renderer : null, tileHealth, loading, loadingRef, vectorMap: !!globeTemplate,
     failed: mode === 'failed',
+    counties, countyError: counties && countyError,
+    zoomIn: active ? () => renderer?.zoomIn() : () => zoomBy(1),
+    zoomOut: active ? () => renderer?.zoomOut() : () => zoomBy(-1),
     classic: () => setMode('classic'),
     world() {
       if (!map.camera) return

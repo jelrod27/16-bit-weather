@@ -3,6 +3,13 @@
   --globe-shadow: 0 2px 8px #0b193922, 0 10px 34px #0b19391a;
   font-family: var(--font-reading), system-ui, sans-serif;
 
+  /* Both projections use the same accessible zoom buttons. */
+  &[data-radar-v2]:not([data-radar-widget]) .ol-zoom { display: none; }
+  &[data-radar-v2]:not([data-radar-widget]) .ol-attribution {
+    bottom: calc(var(--radar-dock, 10rem) + 2rem + env(safe-area-inset-bottom));
+  }
+  & [data-globe-controls] button:last-child { min-width: 7.5rem; }
+
   & .radar-toolbar, & [data-radar-presets] > div, & [data-globe-controls] [role="group"] {
     border-radius: 2rem;
     border: 0;
@@ -61,7 +68,13 @@
     top: calc(var(--radar-header, 5rem) + 4.5rem);
   }
 
+  @media (max-width: 359px) {
+    /* Reserve both lines of the time and loading status while scrubbing. */
+    & [data-playback-clock] { min-height: 68px; }
+    & [data-playback-actions] { gap: 2px; }
+  }
   @media (max-width: 820px) {
+    &[data-radar-v2]:not([data-radar-widget]) .ol-attribution { right: 4rem; }
     & [data-expand-globe="false"] { bottom: calc(var(--radar-dock, 10rem) + 2.25rem + env(safe-area-inset-bottom)); }
   }
   @media (max-width: 639px), (max-height: 550px) {

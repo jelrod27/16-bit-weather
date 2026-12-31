@@ -13,9 +13,10 @@ The [2025 Census cartographic file](https://www2.census.gov/geo/tiger/GENZ2025/s
 ```sh
 npx --yes mapshaper@0.8.23 /tmp/cb_2025_us_county_500k.shp -filter-fields GEOID,NAMELSAD -simplify dp interval=150m keep-shapes -points inner + name=labels -lines 'where=B != null' 'each=border=A.NAMELSAD + " / " + B.NAMELSAD' target=cb_2025_us_county_500k name=edges -filter-fields border target=edges -o target=edges,labels format=topojson quantization=1000000 /tmp/pairs.json
 node scripts/build-radar-counties.mjs /tmp/pairs.json
+node scripts/build-radar-county-overview.mjs
 ```
 
-The generator preserves one interior label per GEOID and writes shared edges once, excluding coastline outlines. The client requests only indexed z5 vector tiles above map zoom 7. Treat these simplified boundaries as orientation aids. They do not determine which alerts are in effect. For another vintage, update the output directory, attribution, expected count and tile URL together. Verify the tile index and inspect county equivalents and borders before release.
+The generator preserves one interior label per GEOID and writes shared edges once, excluding coastline outlines. The globe and local map share simplified z2 outlines from zoom 3.5 through zoom 7 for the northern and western hemispheres where most US counties lie. Both hide the outlines at world scale. Above zoom 7 the local map uses the indexed z5 tiles with detailed borders and names, including island territories. Treat these simplified boundaries as orientation aids. They do not determine which alerts are in effect. For another vintage, update the output directory, attribution, expected count and tile URL together. Verify the tile index and inspect county equivalents and borders before release.
 
 [OpenFreeMap attribution](https://openfreemap.org/quick_start/) and [OpenMapTiles schema](https://openmaptiles.org/docs/schema/).
 

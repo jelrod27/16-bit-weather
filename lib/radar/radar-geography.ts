@@ -2,6 +2,16 @@ import countyTiles from './county-tiles.json'
 
 export const HIGHWAY_WIDTH = 1.75
 
+// Shared between the local OpenLayers view and the curved overview.
+export const RADAR_MAP = {
+  land: '#eeeee6', water: '#abcddd', park: '#dae6d1', highway: '#cf924a', primary: '#c5ad8b',
+  border: '#65606e', state: '#283655', county: '#4b4459', label: '#10283e',
+  pin: '#1d4ed8', pinRing: '#0f172a',
+} as const
+
+export const COUNTY_OVERVIEW = '/maps/counties-2025/overview-{x}-{y}.pbf'
+export const COUNTY_ATTRIBUTION = 'Counties: U.S. Census Bureau (2025)'
+
 const countyCoverage = new Set(countyTiles)
 
 export function countyTileUrl([zoom, x, y]: number[]): string | undefined {

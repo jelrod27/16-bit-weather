@@ -2,6 +2,7 @@ import { Map as GlobeMap, setWorkerUrl } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { FULL_GLOBE_ZOOM, GLOBE_ZOOM_LIMIT, HAS_CARTO_KEY, OSM_TILE_URL } from '@/components/radar-v2/radar-constants'
 import { cartoVoyagerTileUrls } from '@/lib/maps/carto-basemap'
+import { RADAR_MAP } from './radar-geography'
 import { HRRR_BOUNDS } from './hrrr/coverage'
 import { createGlobeGeography, FIRST_REFERENCE_LAYER } from './globe-geography'
 import type { RadarCamera, RadarCenter } from './radar-camera'
@@ -17,6 +18,9 @@ interface GlobeOptions {
   onReady: (globe: RadarGlobe) => void
   onError: () => void
   onGeographyError: () => void
+  onCountyError: () => void
+  markerName?: string
+  getPadding: () => number[] | undefined
   marker?: RadarCenter | null
   onMove: (camera: RadarCamera) => void
   onLoading: (loading: boolean) => void
@@ -31,10 +35,11 @@ export interface RadarGrid {
 }
 
 export interface RadarGlobe {
-  updateGeography: (template: string | undefined, states: boolean) => void
+  updateGeography: ReturnType<typeof createGlobeGeography>
   updateTiles: (radar: RadarGrid | null, coverage: string | null, coverageSize: number, opacity: number) => void
   updateOverlays: (layers: RadarShareLayerState, alerts: RadarFeatureCollection | null,
     outlook: RadarFeatureCollection | null, reports: RadarStormReport[]) => void
+  onFirstPaint: (callback: () => void) => () => void
   zoomIn: () => void
   zoomOut: () => void
 }
@@ -72,6 +77,10 @@ function trackRasterFailures(map: GlobeMap, options: GlobeOptions): (id: string)
   map.on('error', event => {
     // The generic error type omits the tile manager's extra event fields.
     const { sourceId, tile } = event as ErrorEvent & { sourceId?: string; tile?: Tile }
+    if (sourceId === 'counties') {
+      options.onCountyError()
+      return
+    }
     if (sourceId === 'geography') {
       options.onGeographyError()
       return
@@ -109,7 +118,9 @@ function trackRasterFailures(map: GlobeMap, options: GlobeOptions): (id: string)
   map.on('sourcedata', ({ sourceId, coord, tile, isSourceLoaded }) => {
     // MapLibre reports HTTP 404 through sourcedata instead of error. A
     // missing weather tile must not clear the failure for its own retry.
-    if (tile?.state === 'errored' && (sourceId === 'precip' || sourceId === 'coverage')) {
+    if (sourceId === 'counties' && tile?.state === 'loaded' && !tile.latestFeatureIndex) {
+      options.onCountyError()
+    } else if (tile?.state === 'errored' && (sourceId === 'precip' || sourceId === 'coverage')) {
       reportTileFailure(sourceId, tile)
     } else if (coord) {
       forget(sourceId + ':' + coord.canonical.key)
@@ -171,6 +182,18 @@ export function createRadarGlobe(options: GlobeOptions): () => void {
     },
   })
 
+  // Match the local map's padded center near the handoff. At world scale
+  // the whole planet stays centered in the viewport.
+  function paddingFor(zoom: number) {
+    const [top = 0, , bottom = 0] = options.getPadding() ?? []
+    const weight = Math.max(0, Math.min(1, zoom - (FULL_GLOBE_ZOOM - 2)))
+    return { top: weight * top, bottom: weight * bottom }
+  }
+  map.setPadding(paddingFor(map.getZoom()))
+  function zoomBy(delta: number) {
+    const zoom = map.getZoom() + delta
+    map.easeTo({ zoom, padding: paddingFor(zoom) })
+  }
   const clearFailures = trackRasterFailures(map, options)
   map.on('webglcontextlost', onError)
   map.on('moveend', () => {
@@ -236,8 +259,12 @@ export function createRadarGlobe(options: GlobeOptions): () => void {
           }]) : [],
       })
     },
-    zoomIn: () => map.zoomIn(),
-    zoomOut: () => map.zoomOut(),
+    onFirstPaint(callback) {
+      map.once('idle', callback)
+      return () => { map.off('idle', callback) }
+    },
+    zoomIn: () => zoomBy(1),
+    zoomOut: () => zoomBy(-1),
   }
 
   map.once('load', () => {
@@ -272,8 +299,24 @@ export function createRadarGlobe(options: GlobeOptions): () => void {
       })
       map.addLayer({
         id: 'marker', source: 'marker', type: 'circle',
-        paint: { 'circle-radius': 7, 'circle-color': '#747781', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 },
+        paint: { 'circle-radius': 6, 'circle-color': '#fff', 'circle-stroke-color': RADAR_MAP.pinRing, 'circle-stroke-width': 2.5 },
       })
+      map.addLayer({
+        id: 'marker-dot', source: 'marker', type: 'circle',
+        paint: { 'circle-radius': 3, 'circle-color': RADAR_MAP.pin },
+      })
+      const label = options.markerName?.split(',')[0].trim()
+      if (label && label.length <= 36 && /\p{L}/u.test(label)) {
+        map.addLayer({
+          id: 'marker-name', source: 'marker', type: 'symbol',
+          layout: {
+            visibility: 'none', 'text-field': label, 'text-font': ['Noto Sans Bold'],
+            'text-size': ['interpolate', ['linear'], ['zoom'], 1, 12, 3, 17],
+            'text-offset': [0, -1.4], 'text-padding': 20,
+          },
+          paint: { 'text-color': RADAR_MAP.label, 'text-halo-color': '#fff', 'text-halo-width': 2 },
+        })
+      }
     }
     options.onReady(globe)
   })

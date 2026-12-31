@@ -3,18 +3,18 @@ import Point from 'ol/geom/Point'
 import RenderFeature from 'ol/render/Feature'
 import { Fill, Stroke, Style, Text } from 'ol/style'
 import type { RadarTilePreferences } from '@/lib/radar/radar-url-state'
-import { HIGHWAY_WIDTH, placeSize, roadNumber } from '@/lib/radar/radar-geography'
+import { HIGHWAY_WIDTH, RADAR_MAP, placeSize, roadNumber } from '@/lib/radar/radar-geography'
 
 function line(color: string, width: number, lineDash?: number[]): Style {
   return new Style({ stroke: new Stroke({ color, width, lineDash }) })
 }
 
-const water = new Style({ fill: new Fill({ color: '#abcddd' }) })
-const park = new Style({ fill: new Fill({ color: '#dae6d1' }) })
+const water = new Style({ fill: new Fill({ color: RADAR_MAP.water }) })
+const park = new Style({ fill: new Fill({ color: RADAR_MAP.park }) })
 const river = line('#a4c8da', 1.5)
-const border = line('#65606e', 1.6)
-const highway = line('#cf924a', HIGHWAY_WIDTH)
-const states = [line('rgba(255,255,255,0.94)', 3.6), line('#283655', 1.9)]
+const border = line(RADAR_MAP.border, 1.6)
+const highway = line(RADAR_MAP.highway, HIGHWAY_WIDTH)
+const states = [line('rgba(255,255,255,0.94)', 3.6), line(RADAR_MAP.state, 1.9)]
 const darkWater = new Style({ fill: new Fill({ color: '#122438' }) })
 const darkPark = new Style({ fill: new Fill({ color: '#223e39' }) })
 const darkBorder = line('#efedf7', 1.6)
@@ -22,10 +22,11 @@ const darkBorder = line('#efedf7', 1.6)
 export function stateStyle(feature: FeatureLike): Style[] | undefined {
   if (feature.get('layer') === 'boundary' && Number(feature.get('admin_level')) === 4 && !feature.get('maritime')) return states
 }
-const majorRoad = line('#c5ad8b', 1.7)
+const majorRoad = line(RADAR_MAP.primary, 1.7)
 const secondary = line('#c2c2b8', 1.2)
 const street = line('#d6d5ca', 0.8)
-const county = [line('rgba(255,255,255,0.72)', 2.6), line('#4b4459', 1.25, [6, 4])]
+export const countyOverviewStyle = line(RADAR_MAP.county, 0.8)
+const county = [line('rgba(255,255,255,0.72)', 2.6), line(RADAR_MAP.county, 1.25, [6, 4])]
 
 function zoomLevel(resolution: number): number {
   return Math.log2(156543.03392804097 / resolution)
@@ -53,7 +54,7 @@ export function placeLabel(text: string, size: number, offsetY = 0, outline = 0)
   return new Style({
     text: new Text({
       text, offsetY, font: 'bold ' + size + 'px Arial, sans-serif',
-      fill: new Fill({ color: '#10283e' }),
+      fill: new Fill({ color: RADAR_MAP.label }),
       stroke: new Stroke({ color: '#fff', width: 4 + outline * 1.5 }),
       padding: [3, 5, 3, 5],
     }),
