@@ -427,6 +427,10 @@ describe('radar tile proxy', () => {
     ['Sec-Fetch-Dest', 'document'],
     ['Accept', 'application/json'],
     ['Authorization', 'test'],
+    ['Sentry-Trace', 'test'],
+    ['Baggage', 'test'],
+    ['Traceparent', 'test'],
+    ['Tracestate', 'test'],
     ['X-Vercel-Protection-Bypass', 'test'],
     ['X-Vercel-Trusted-OIDC-IdP-Token', 'test'],
   ])('does not forward a request with %s outside the map request policy', async (header, value) => {

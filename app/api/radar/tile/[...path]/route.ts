@@ -136,6 +136,10 @@ function isMapTileRequest(request: NextRequest): boolean {
     && headers.get('sec-fetch-mode') === 'cors'
     && (destination === 'image' || destination === 'empty')
     && !headers.has('authorization')
+    && !headers.has('sentry-trace')
+    && !headers.has('baggage')
+    && !headers.has('traceparent')
+    && !headers.has('tracestate')
     && !headers.has('x-vercel-protection-bypass')
     && !headers.has('x-vercel-trusted-oidc-idp-token')
 }

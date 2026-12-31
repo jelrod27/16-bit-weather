@@ -27,6 +27,9 @@ async function initSentryLazy() {
       dsn: sentryDsn,
       dataCollection: SENTRY_DATA_COLLECTION,
       tracesSampleRate: 0,
+      // Sentry also matches same-origin pathnames. Keep trace headers off
+      // HRRR requests because a browser may follow a redirect to IEM.
+      tracePropagationTargets: [/^\/(?!\/|api\/radar\/tile\/iem\/)/],
       replaysSessionSampleRate: 0,
       replaysOnErrorSampleRate: 0,
       debug: false,

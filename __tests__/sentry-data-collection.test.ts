@@ -63,6 +63,13 @@ describe('Sentry 11 privacy configuration', () => {
         replaysOnErrorSampleRate: 0,
       }));
       expect(sentry.init).toHaveBeenCalledTimes(1);
+      const [target] = jest.mocked(sentry.init).mock.calls[0][0]?.tracePropagationTargets ?? [];
+      expect(target).toBeInstanceOf(RegExp);
+      expect('/api/radar/metadata').toMatch(target);
+      expect('/api/radar/tile/v2/radar/abc123/256/4/3/6/2/1_1.png').toMatch(target);
+      expect('/api/radar/tile/iem/hrrr::REFP-F0120-202612310300/3/1/2.png').not.toMatch(target);
+      expect('https://mesonet.agron.iastate.edu/cache/').not.toMatch(target);
+      expect('//example.org/').not.toMatch(target);
     });
   });
 });
