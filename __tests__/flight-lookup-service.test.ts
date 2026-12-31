@@ -231,6 +231,20 @@ describe('FreeFlightMap schedule lookup', () => {
     expect(upstream).toHaveBeenCalledTimes(2);
   });
 
+  test('returns a late filing without waiting for the optional schedule', async () => {
+    process.env.AVIATIONSTACK_API_KEY = 'schedule-only';
+    const start = Date.now();
+    const now = jest.spyOn(Date, 'now').mockReturnValue(start);
+    const fetcher = jest.spyOn(global, 'fetch').mockImplementationOnce(async () => {
+      now.mockReturnValue(start + 14_000);
+      return Response.json({ callsign: 'AAL111', current });
+    }).mockResolvedValueOnce(Response.json({ data: [] }));
+    const result = await (await search('AA111')).json();
+    expect(result.data.departed).toBe(current.departed);
+    expect(result.data.schedule).toBeUndefined();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
   test('keeps estimates on a schedule outage and never queries for a withheld flight', async () => {
     process.env.AVIATIONSTACK_API_KEY = 'schedule-only';
     const fetcher = jest.spyOn(global, 'fetch')

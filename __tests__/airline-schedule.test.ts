@@ -99,3 +99,17 @@ it.each([
   }] }));
   expect(await airlineSchedule(icao, 'KLAX', 'KDAL', start)).toBeUndefined();
 });
+
+it('briefly backs off after a failed provider request without caching a miss for an hour', async () => {
+  const now = jest.spyOn(Date, 'now').mockReturnValue(1000);
+  const fetcher = jest.spyOn(global, 'fetch')
+    .mockResolvedValueOnce(new Response(null, { status: 429 }))
+    .mockResolvedValueOnce(Response.json({ data: [{ ...leg, flight: { icao: 'SWA44' } }] }));
+  const check = () => airlineSchedule('SWA44', 'KLAX', 'KDAL', departure);
+  expect(await check()).toBeUndefined();
+  expect(await check()).toBeUndefined();
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  now.mockReturnValue(31_000);
+  expect(await check()).toBeDefined();
+  expect(fetcher).toHaveBeenCalledTimes(2);
+});

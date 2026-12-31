@@ -271,6 +271,8 @@ export async function fetchLivePosition(
 }
 
 export interface LookupOptions {
+  /** Include time spent in the API rate limiter in the lookup budget. */
+  startedAt?: number;
   /** Optional position enrichment for callers with a separate position feed. */
   includeLivePosition?: boolean;
   /** When true, ignore cache for this lookup. */
@@ -300,6 +302,7 @@ export async function lookupFlight(
   rawFlightNumber: string,
   options: LookupOptions = {},
 ): Promise<LookupOutcome> {
+  const startedAt = options.startedAt ?? Date.now();
   const parsed = parseFlightNumber(rawFlightNumber);
   if (!parsed) {
     return {
@@ -356,8 +359,12 @@ export async function lookupFlight(
     flightNumber: airlineCode + flightNum,
     airline, departure, arrival,
     ...flightTimeZones(departure.icao, arrival.icao),
-    schedule: await airlineSchedule(airline.icao + flightNum, departure.icao, arrival.icao,
-      'departed' in leg ? leg.departed : leg.estimatedDeparture),
+    // The browser aborts at 15s. Reserve 2.5s for the provider and 1.5s
+    // for transit, returning the filing alone when the lookup is already slow.
+    schedule: Date.now() - startedAt < 11_000
+      ? await airlineSchedule(airline.icao + flightNum, departure.icao, arrival.icao,
+          'departed' in leg ? leg.departed : leg.estimatedDeparture)
+      : undefined,
     source: 'freeflightmap',
     mock: false,
     fetchedAt: plans?.fetchedAt,

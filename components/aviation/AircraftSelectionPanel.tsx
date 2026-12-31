@@ -225,14 +225,14 @@ export default function AircraftSelectionPanel({
             </p>
             {timing.canCheckSchedule && !schedule && (
               <div aria-live="polite" className="mt-1 text-xs">
-                {scheduleStatus === 'missing' ? (
-                  <p className="text-muted-foreground">Airline schedule unavailable for this flight.</p>
-                ) : (
-                  <button type="button" className="min-h-11 font-semibold text-primary underline underline-offset-4"
-                    disabled={scheduleStatus === 'loading'} onClick={checkSchedule}>
-                    {scheduleStatus === 'loading' ? 'Checking schedule…' : 'Check airline schedule'}
-                  </button>
+                {scheduleStatus === 'missing' && (
+                  <p className="text-muted-foreground">Airline schedule unavailable. Try again shortly.</p>
                 )}
+                <button type="button" className="min-h-11 font-semibold text-primary underline underline-offset-4"
+                  disabled={scheduleStatus === 'loading'} onClick={checkSchedule}>
+                  {scheduleStatus === 'loading' ? 'Checking schedule…'
+                    : scheduleStatus === 'missing' ? 'Retry schedule' : 'Check airline schedule'}
+                </button>
               </div>
             )}
           </>

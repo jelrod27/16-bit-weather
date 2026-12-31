@@ -20,7 +20,7 @@ const row = z.object({
   arrival: endpoint,
 });
 const response = z.object({ data: z.array(row.nullable().catch(null)) });
-const schedules = createTtlCache<z.infer<typeof response>['data']>({ ttlMs: 60 * 60_000, maxEntries: 250 });
+const schedules = createTtlCache<z.infer<typeof response>['data']>({ ttlMs: 60 * 60_000, maxEntries: 250, now: () => Date.now() });
 
 async function fetchSchedule(callsign: string, key: string) {
   const url = new URL('https://api.apilayer.net/aviationstack/v1/flights');
@@ -73,7 +73,11 @@ export async function airlineSchedule(
   if (!key || !origin || !destination || !canCheckSchedule(callsign, origin, destination)) return;
   const flight = callsign.slice(0, 3) + Number(callsign.slice(3));
   try {
-    const rows = await schedules.load(flight, () => fetchSchedule(flight, key));
+    const rows = await schedules.load(flight, () => fetchSchedule(flight, key)).catch(() => {
+      // Avoid repeating an upstream failure on each search. Successful
+      // timetables keep the longer cache lifetime.
+      return schedules.set(flight, [], 10_000);
+    });
     const { departureTimeZone, arrivalTimeZone } = flightTimeZones(origin, destination);
     let match: AirlineSchedule | undefined;
     for (const item of rows) {
