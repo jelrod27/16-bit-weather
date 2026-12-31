@@ -214,7 +214,7 @@ export function createRadarGlobe(options: GlobeOptions): () => void {
   }
 
   const globe: RadarGlobe = {
-    updateGeography: createGlobeGeography(map),
+    updateGeography: createGlobeGeography(map, options.onGeographyError),
     updateTiles(radar, coverage, coverageSize, opacity) {
       updateRaster('coverage', coverage, coverageSize, 0.45)
       updateRaster('precip', radar?.radarTemplate ?? null, radar?.tileSize ?? coverageSize, opacity, radar?.isIemFrame)

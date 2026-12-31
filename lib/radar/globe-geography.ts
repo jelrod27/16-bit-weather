@@ -75,12 +75,17 @@ const references: LayerSpecification[] = [
 
 export const FIRST_REFERENCE_LAYER = references[0].id
 
-export function createGlobeGeography(map: GlobeMap): (template: string | undefined, states: boolean) => void {
+export function createGlobeGeography(map: GlobeMap, onGeographyError: () => void): (template: string | undefined, states: boolean) => void {
   let current: string | undefined
   map.on('sourcedata', event => {
-    if (current && event.sourceId === source && event.isSourceLoaded && event.tile?.state === 'loaded') {
-      map.setLayoutProperty('basemap', 'visibility', 'none')
+    if (!current || event.sourceId !== source || event.tile?.state !== 'loaded') return
+    // MapLibre treats a vector 404 as loaded, but only decoded tiles (even
+    // empty ones) have a feature index. Keep the raster for missing tiles.
+    if (!event.tile.latestFeatureIndex) {
+      onGeographyError()
+      return
     }
+    if (event.isSourceLoaded) map.setLayoutProperty('basemap', 'visibility', 'none')
   })
   return (template, states) => {
     if (current !== template) {

@@ -148,7 +148,7 @@ test.describe('Globe radar prototype', () => {
     await expect(layers).toBeFocused()
   })
 
-  for (const tileStatus of [200, 500]) {
+  for (const tileStatus of [200, 404, 500]) {
     test(`keeps the globe open when late geography tiles return ${tileStatus}`, async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 844 })
       await page.clock.install()
