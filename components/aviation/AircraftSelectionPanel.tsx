@@ -121,7 +121,6 @@ export default function AircraftSelectionPanel({
     request.current = controller;
     setLookup('loading');
     const params = new URLSearchParams({ callsign: selection.callsign });
-    if (selection.registration) params.set('registration', selection.registration);
     try {
       const response = await fetch(`/api/aviation/aircraft/filed-route?${params}`, { signal: controller.signal });
       if (controller.signal.aborted) return;

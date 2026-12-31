@@ -7,11 +7,10 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   return withApiRoute(request, async ({ rateLimitHeaders }) => {
     const params = request.nextUrl.searchParams
     const callsign = sanitizeCallsign(params.get('callsign') ?? '')
-    const registration = params.get('registration')?.trim().toUpperCase() ?? ''
-    if (!callsign || callsign.length < 2 || callsign.length > 8 || !/^[A-Z0-9-]{0,12}$/.test(registration)) {
-      throw new ApiError(400, 'Invalid callsign or registration')
+    if (!callsign || callsign.length < 2 || callsign.length > 8) {
+      throw new ApiError(400, 'Invalid callsign')
     }
-    const route = await lookupFiledRoute(callsign, registration)
+    const route = await lookupFiledRoute(callsign)
     return NextResponse.json(route, {
       headers: { ...rateLimitHeaders, 'Cache-Control': 'private, no-store' },
     })

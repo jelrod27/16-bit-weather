@@ -339,7 +339,7 @@ export async function lookupFlight(
   const airline = AIRLINES[airlineCode];
   if (options.forceMock) return { ok: true, result: demoFlight(airline, flightNum) };
 
-  const plans = await getFlightPlans(airline.icao + flightNum, { bypassCache: options.bypassCache });
+  const plans = await getFlightPlans(airline.icao + flightNum, { purpose: 'schedule', bypassCache: options.bypassCache });
   const leg = plans?.current ?? plans?.next;
   if (!leg) {
     return {

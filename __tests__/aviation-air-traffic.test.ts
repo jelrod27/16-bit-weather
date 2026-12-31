@@ -62,6 +62,8 @@ it('rejects invalid, unconfigured and withheld lookups, including cache hits', a
   process.env.FREEFLIGHTMAP_API_KEY = 'test-key'
   jest.mocked(mayShowFiling).mockResolvedValueOnce(false)
   expect((await filed()).status).toBe(404)
+  // The legacy registration parameter must never reach the privacy gate.
+  expect(mayShowFiling).toHaveBeenLastCalledWith('UAL2096')
   expect(upstream).not.toHaveBeenCalled()
 })
 

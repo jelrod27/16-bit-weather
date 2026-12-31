@@ -221,7 +221,7 @@ describe('FreeFlightMap schedule lookup', () => {
     } });
     expect(JSON.stringify(body)).not.toContain('private-test-key');
     expect((await search('AA123&mock=1')).headers.get('X-Flight-Source')).toBe('mock');
-    expect((await lookupFiledRoute('AAL123', 'N123')).origin).toBe('KDEN');
+    expect((await lookupFiledRoute('AAL123')).origin).toBe('KDEN');
     jest.mocked(mayShowSchedule).mockResolvedValueOnce(false);
     expect((await search()).status).toBe(404);
     expect(upstream).toHaveBeenCalledTimes(1);

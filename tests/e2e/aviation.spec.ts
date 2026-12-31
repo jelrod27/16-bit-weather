@@ -291,6 +291,13 @@ test.describe('/aviation', () => {
     const map = page.getByRole('region', { name: 'Live aircraft map' });
     await expect(map.getByText('Estimated direct route')).toBeVisible();
     expect(lookups).toBe(0);
+    const selector = map.getByRole('combobox', { name: 'Inspect weather advisory' });
+    await selector.focus();
+    await selector.press('ArrowDown');
+    await selector.press('Enter');
+    await expect(map.getByText('SIGMET · Turbulence')).toBeVisible();
+    await map.getByRole('button', { name: 'Dismiss', exact: true }).click();
+    await expect(map.getByText('SIGMET · Turbulence')).toBeHidden();
     await page.getByRole('button', { name: 'Load filed route' }).click();
     await expect(page.getByText('KLAX..LAS..KDEN')).toBeVisible();
     await expect(page.getByRole('link', { name: 'FreeFlightMap' })).toBeVisible();

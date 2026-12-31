@@ -9,8 +9,8 @@ export interface FiledRoute extends RouteGeometry {
   fetchedAt: string
 }
 
-export async function lookupFiledRoute(callsign: string, registration: string): Promise<FiledRoute> {
-  const plans = await getFlightPlans(callsign, { registration })
+export async function lookupFiledRoute(callsign: string): Promise<FiledRoute> {
+  const plans = await getFlightPlans(callsign, { purpose: 'route' })
   if (!plans?.current?.route) throw new ApiError(404, 'No matching public flight plan')
   const { departure, destination, route } = plans.current
   return {

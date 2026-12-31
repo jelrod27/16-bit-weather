@@ -1,6 +1,9 @@
 /** @jest-environment node */
 import { mayShowSchedule, mayShowFiling, publicAircraft, withheld } from '@/lib/aviation/aircraft-privacy'
+import { getAircraftByCallsign } from '@/lib/aviation/aircraft-providers'
 import type { Aircraft } from '@/lib/aviation/aircraft-types'
+
+jest.mock('@/lib/aviation/aircraft-providers', () => ({ getAircraftByCallsign: jest.fn() }))
 
 const original = process.env.FREEFLIGHTMAP_API_KEY
 const traffic = [
@@ -45,8 +48,18 @@ it('refuses stale and truncated lists and checks filings and traffic against the
   await expect(publicAircraft(traffic)).rejects.toThrow(/out of date/)
   await expect(publicAircraft(traffic)).rejects.toThrow(/Incomplete/)
   expect(await publicAircraft(traffic)).toEqual([traffic[1]])
-  expect(await mayShowFiling('TST10', 'N101')).toBe(false)
-  expect(await mayShowFiling('TST20', 'N102')).toBe(true)
+  const live = jest.mocked(getAircraftByCallsign)
+  live.mockResolvedValue({ aircraft: traffic, source: 'adsb.lol', degraded: false })
+  expect(await mayShowFiling('TST10')).toBe(false)
+  expect(await mayShowFiling('TST20')).toBe(true)
+  expect(await mayShowFiling('TST2')).toBe(false)
+  expect(await mayShowFiling('TST30')).toBe(false)
+  for (const registration of [null, 'N101']) {
+    live.mockResolvedValueOnce({
+      aircraft: [traffic[1], { ...traffic[1], registration }], source: 'adsb.lol', degraded: false,
+    })
+    expect(await mayShowFiling('TST20')).toBe(false)
+  }
   expect(await mayShowSchedule('LN101')).toBe(false)
   expect(await mayShowSchedule('TST20')).toBe(true)
   expect(upstream).toHaveBeenCalledTimes(5)

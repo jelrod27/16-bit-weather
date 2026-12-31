@@ -63,13 +63,13 @@ async function fetchPlans(callsign: string, key: string): Promise<Plans | null> 
   return data.callsign === callsign ? { data, fetchedAt: new Date().toISOString() } : null
 }
 
-export async function getFlightPlans(callsign: string, options: { registration?: string, bypassCache?: boolean } = {}) {
+export async function getFlightPlans(callsign: string, options: { purpose: 'route' | 'schedule', bypassCache?: boolean }) {
   const key = process.env.FREEFLIGHTMAP_API_KEY?.trim()
   if (!key) throw new ApiError(503, 'FreeFlightMap is not configured. Enter airports manually or enable Demo mode.')
   try {
-    const allowed = options.registration === undefined
+    const allowed = options.purpose === 'schedule'
       ? await mayShowSchedule(callsign)
-      : await mayShowFiling(callsign, options.registration)
+      : await mayShowFiling(callsign)
     if (!allowed) return null
     const result = await plans.load(callsign, () => fetchPlans(callsign, key), undefined, options.bypassCache)
     if (!result) return null

@@ -41,6 +41,22 @@ describe('Aviation route recovery', () => {
     expect(resolveRouteAirport('XYZ', flightAirport)).toBeNull();
     expect(resolveRouteAirport('ABC', { ...flightAirport, lat: NaN })).toBeNull();
   });
+  it('keeps coordinates for the unchanged non-hub airport after a manual edit', async () => {
+    const onRouteSearch = jest.fn();
+    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, data: {
+      flightNumber: 'AA123', airline: { name: 'American Airlines' },
+      departure: { icao: 'KBTV', iata: 'BTV', city: 'Burlington', lat: 44.47, lon: -73.15 },
+      arrival: { icao: 'KJFK', iata: 'JFK', city: 'New York', lat: 40.64, lon: -73.78 },
+    } }) } as Response);
+    render(<FlightRouteLookup onRouteSearch={onRouteSearch} />);
+    fireEvent.change(screen.getByTestId('flight-number-input'), { target: { value: 'AA123' } });
+    fireEvent.click(screen.getByTestId('flight-search-button'));
+    await waitFor(() => expect(onRouteSearch).toHaveBeenCalledWith('KBTV', 'KJFK'));
+    fireEvent.change(screen.getByTestId('arrival-input'), { target: { value: 'KDEN' } });
+    expect(screen.queryByText('AA123')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('search-route-button'));
+    await waitFor(() => expect(onRouteSearch).toHaveBeenCalledWith('KBTV', 'KDEN'));
+  });
   it('ignores a pending flight-number result after the user submits a newer manual route', async () => {
     let finish!: (response: Response) => void;
     fetchMock.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));

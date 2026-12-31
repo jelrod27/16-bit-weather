@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { createTtlCache } from '@/lib/cache/ttl-cache'
+import { getAircraftByCallsign } from './aircraft-providers'
 import type { Aircraft } from './aircraft-types'
 
 // The independent ADS-B feeds are not guaranteed to apply the same filter
@@ -49,9 +50,14 @@ export async function publicAircraft(aircraft: Aircraft[]): Promise<Aircraft[]> 
   return aircraft.filter(a => !withheld(names, a.callsign, a.registration))
 }
 
-export async function mayShowFiling(callsign: string, registration: string): Promise<boolean> {
+export async function mayShowFiling(callsign: string): Promise<boolean> {
+  // A plan is keyed only by callsign. Every exact match from the live feed
+  // must be public, even when the flight plan itself is already cached.
+  const { aircraft } = await getAircraftByCallsign(callsign)
+  const matches = aircraft.filter(a => a.callsign === callsign)
+  if (!matches.length) return false
   const names = await lists.load('industry', loadList)
-  return !withheld(names, callsign, registration)
+  return matches.every(a => !withheld(names, callsign, a.registration))
 }
 
 // Flight-number searches have no associated ADS-B registration.

@@ -72,6 +72,21 @@ export default function WeatherLayers({
         NOAA AWC · US SIGMETs &amp; CONUS G-AIRMETs
         {fetchedAt ? ` · ${new Date(fetchedAt).toISOString().slice(11, 16)} UTC` : ''} · {status}
       </p>
+      {visible.length > 0 && (
+        <select
+          className="mt-2 min-h-11 w-full min-w-0 rounded border border-border bg-card px-2 text-sm"
+          aria-label="Inspect weather advisory"
+          value={details.length === 1 ? details[0].properties.id : ''}
+          onChange={event => onInspect(event.target.value ? [event.target.value] : [])}
+        >
+          <option value="">Choose an advisory for details</option>
+          {visible.map(({ properties: p }, index) => (
+            <option key={p.id} value={p.id}>
+              {index + 1}. {p.type === 'AIRMET' ? 'G-AIRMET' : 'SIGMET'} — {p.hazard} · Expires {p.validTo.slice(11, 16)} UTC
+            </option>
+          ))}
+        </select>
+      )}
       {details.length > 0 && (
         <div className="mt-2 flex justify-between gap-2 border-t border-border pt-2 text-xs">
           <ul aria-live="polite" className="space-y-1">
