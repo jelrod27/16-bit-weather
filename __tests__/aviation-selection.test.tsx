@@ -90,12 +90,13 @@ it('lets a user retry a missed schedule without reselecting the aircraft', async
   const leg = { ...current, canCheckSchedule: true };
   times.mockResolvedValueOnce(response(leg))
     .mockResolvedValueOnce(response(null, false))
-    .mockResolvedValueOnce(response({ ...leg, schedule: { departure: '2026-12-31T22:45:00Z', arrival: current.estimatedArrival } }));
+    .mockResolvedValueOnce(response({ ...leg, schedule: { provider: 'aviationstack', departure: '2026-12-31T22:45:00Z', arrival: current.estimatedArrival } }));
   fireEvent.click(await screen.findByRole('button', { name: 'Check airline schedule' }));
   await screen.findByText(/Airline schedule unavailable/);
   expect(screen.getByRole('progressbar')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Retry schedule' }));
   expect(await screen.findByText('15 min late')).toBeVisible();
   expect(screen.queryByText(/Airline schedule unavailable/)).toBeNull();
+  expect(screen.getByRole('link', { name: 'Aviationstack schedule' })).toHaveAttribute('href', 'https://aviationstack.com/');
   expect(times).toHaveBeenCalledTimes(3);
 });

@@ -42,6 +42,7 @@
     "__tests__/city-prefetch.test.tsx",
     "__tests__/alert-feed-failure.test.tsx",
     "__tests__/aviation-alert-ticker.test.tsx",
+    "__tests__/airline-schedule.test.ts",
     "__tests__/flight-lookup-service.test.ts",
     "__tests__/aviation-air-traffic.test.ts",
     "__tests__/aviation-aircraft-photo.test.ts",

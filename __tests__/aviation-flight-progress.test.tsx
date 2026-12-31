@@ -76,7 +76,7 @@ it.each(['2026-12-31T22:59:00Z', '2027-01-02T00:00:00Z'])(
 );
 
 it('compares each airport independently and leaves a missing ETA unclassified', () => {
-  const schedule = { departure: '2026-12-31T22:35:00Z', arrival: '2027-01-01T01:05:00Z' };
+  const schedule = { provider: 'oag' as const, departure: '2026-12-31T22:35:00Z', arrival: '2027-01-01T01:05:00Z' };
   const props = { schedule, departed, departureTimeZone: 'America/Los_Angeles', arrivalTimeZone: 'America/Denver' };
   const { rerender } = render(<FlightProgress {...props} estimatedArrival={arrival} />);
   expect(screen.getByText('2:35 PM PST')).toHaveAttribute('datetime', schedule.departure);
@@ -93,7 +93,7 @@ it('uses elapsed minutes across a clock change and shows the scheduled day if di
   jest.setSystemTime(new Date('2026-03-08T07:30:00Z'));
   render(<FlightProgress departed="2026-03-08T07:05:00Z" estimatedArrival="2026-03-09T04:00:30Z"
     departureTimeZone="America/New_York" arrivalTimeZone="America/New_York"
-    schedule={{ departure: '2026-03-08T06:55:00Z', arrival: '2026-03-09T03:55:00Z' }} />);
+    schedule={{ provider: 'oag', departure: '2026-03-08T06:55:00Z', arrival: '2026-03-09T03:55:00Z' }} />);
   expect(screen.getByText('10 min late')).toBeVisible();
   expect(screen.getByText('Scheduled · Mar 8')).toBeVisible();
   expect(screen.getByText('5 min late')).toBeVisible();

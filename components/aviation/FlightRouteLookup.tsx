@@ -22,6 +22,7 @@ import { resolveRouteAirport } from '@/lib/aviation/route-airport';
 import { fetchWithTimeout } from '@/lib/fetch-with-timeout';
 import AirportClock from './AirportClock';
 import FlightProgress from './FlightProgress';
+import ScheduleSource from './ScheduleSource';
 
 const FlightNumberInput = dynamic(() => import('./FlightNumberInput'), {
   loading: () => (
@@ -61,7 +62,7 @@ function FlightTimes({ flight }: { flight: FlightData }) {
       )}
       <p className="text-muted-foreground">
         <a className="underline" href="https://freeflightmap.com/api" target="_blank" rel="noopener noreferrer">FreeFlightMap</a>
-        {flight.schedule && <> · <a className="underline" href="https://aviationstack.com/" target="_blank" rel="noopener noreferrer">Aviationstack schedule</a></>}
+        {flight.schedule && <> · <ScheduleSource provider={flight.schedule.provider} /></>}
         {flight.fetchedAt && <> · Checked {utc.format(new Date(flight.fetchedAt))} UTC</>} · Plans may change.
       </p>
     </div>

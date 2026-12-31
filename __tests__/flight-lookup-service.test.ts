@@ -26,6 +26,7 @@ beforeEach(() => {
   _resetCacheForTests();
   jest.mocked(mayShowSchedule).mockResolvedValue(true);
   process.env = { ...ORIGINAL_ENV };
+  delete process.env.OAG_API_KEY;
   delete process.env.AVIATIONSTACK_API_KEY;
   delete process.env.FREEFLIGHTMAP_API_KEY;
   delete process.env.OPENSKY_USERNAME;

@@ -46,7 +46,7 @@ export interface FlightLookupResult extends FlightTimeZones {
   arrival: AirportData;
   status: FlightStatus;
   livePosition?: LivePosition;
-  /** Which provider returned the schedule data. */
+  /** Source of the filing. The optional timetable identifies its own provider. */
   source: 'freeflightmap' | 'mock';
   schedule?: AirlineSchedule;
   departed?: string;

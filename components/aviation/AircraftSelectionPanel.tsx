@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import { findAirportByCode } from '@/lib/data/major-us-airports';
 import AircraftPhoto from './AircraftPhoto';
 import FlightProgress from './FlightProgress';
+import ScheduleSource from './ScheduleSource';
 import type { Aircraft } from '@/lib/aviation/aircraft-types';
 import type { FiledRoute } from '@/lib/services/filed-route';
 
@@ -219,7 +220,7 @@ export default function AircraftSelectionPanel({
                 <><a className="underline" href="https://freeflightmap.com/api" target="_blank" rel="noopener noreferrer">FreeFlightMap</a> · </>
               )}
               {schedule && (
-                <><a className="underline" href="https://aviationstack.com/" target="_blank" rel="noopener noreferrer">Aviationstack schedule</a> · </>
+                <><ScheduleSource provider={schedule.provider} /> · </>
               )}
               Checked {timing.fetchedAt.slice(11, 16)} UTC
             </p>
