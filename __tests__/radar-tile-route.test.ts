@@ -101,10 +101,13 @@ describe('radar tile proxy', () => {
       signal.addEventListener('abort', () => reject(signal.reason), { once: true })
     }))
     const pending = request(path)
-    await jest.advanceTimersByTimeAsync(8000)
+    await jest.advanceTimersByTimeAsync(stale ? 1500 : 8000)
     const response = await pending
     expect(response.status).toBe(stale ? 200 : 502)
-    if (stale) expect(new Uint8Array(await response.arrayBuffer())).toEqual(PNG)
+    if (stale) {
+      expect(new Uint8Array(await response.arrayBuffer())).toEqual(PNG)
+      expect(response.headers.get('cache-control')).toContain('max-age=60,')
+    }
     expect(fetchMock).toHaveBeenCalledTimes(stale ? 2 : 1)
     expect(sentry.captureException).not.toHaveBeenCalled()
     expect(sentry.addBreadcrumb).toHaveBeenCalledWith(expect.objectContaining({
@@ -194,6 +197,23 @@ describe('radar tile proxy', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  it.each(['3/8/1', '2/1/4', '13/0/0'])('rejects invalid HRRR coordinates %s', async coords => {
+    expect((await request(HRRR.replace('5/5/12', coords))).status).toBe(400)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it.each(['REFP', 'REFD'])('returns transparent imagery outside %s coverage without fetching or retrying', async product => {
+    const response = await request(`iem/hrrr::${product}-F0135-202612310200/3/0/0.png`)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toBe('image/png')
+    expect(response.headers.get('X-RateLimit-Remaining')).toBe('1199')
+    const image = Buffer.from(await response.arrayBuffer())
+    expect(image.subarray(0, PNG.length)).toEqual(Buffer.from(PNG))
+    expect(image.readUInt32BE(16)).toBe(1)
+    expect(image.readUInt32BE(20)).toBe(1)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it('proxies allowlisted IEM HRRR future reflectivity tiles through the same cache', async () => {
     const iemPath = 'iem/hrrr::REFP-F0150-202612082000/5/5/12.png'
     fetchMock.mockResolvedValueOnce(new Response(PNG, { headers: { 'Content-Type': 'image/png' } }))
@@ -217,7 +237,7 @@ describe('radar tile proxy', () => {
     expect(sentry.captureException).not.toHaveBeenCalled()
   })
 
-  it('recovers a stalled cold future tile within the original deadline and shares recovery', async () => {
+  it('shares recovery for a stalled cold future tile', async () => {
     fetchMock.mockImplementationOnce((_url, options) => new Promise((_resolve, reject) => {
       options!.signal!.addEventListener('abort', () => reject(options!.signal!.reason))
     })).mockResolvedValueOnce(new Response(PNG))
@@ -233,7 +253,8 @@ describe('radar tile proxy', () => {
   })
 
   it.each([5, 6, 7, 8, 9, 12])('shares early recovery for a stalled HRRR tile at zoom %i', async zoom => {
-    const path = `iem/hrrr::REFP-F0240-202612082000/${zoom}/5/12.png`
+    const scale = 2 ** (zoom - 5)
+    const path = `iem/hrrr::REFP-F0240-202612082000/${zoom}/${5 * scale}/${12 * scale}.png`
     fetchMock.mockImplementationOnce((_url, options) => new Promise((_resolve, reject) => {
       options!.signal!.addEventListener('abort', () => reject(options!.signal!.reason))
     })).mockResolvedValueOnce(new Response(PNG))
@@ -282,7 +303,23 @@ describe('radar tile proxy', () => {
     expect(sentry.captureException).not.toHaveBeenCalled()
   })
 
-  it.each([false, true])('stops stalled HRRR loads at the original deadline (early failure: %s)', async earlyFailure => {
+  it('caches a recovery tile arriving after the original eight-second cutoff', async () => {
+    fetchMock.mockImplementationOnce((_url, options) => new Promise((_resolve, reject) => {
+      options!.signal!.addEventListener('abort', () => reject(options!.signal!.reason))
+    })).mockImplementationOnce(() => new Promise(resolve => {
+      setTimeout(() => resolve(new Response(PNG)), 7000)
+    }))
+    const pending = request(HRRR)
+    await jest.advanceTimersByTimeAsync(8500)
+    for (const response of [await pending, await request(HRRR)]) {
+      expect(response.status).toBe(200)
+      expect(new Uint8Array(await response.arrayBuffer())).toEqual(PNG)
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(fetchMock.mock.calls[0][1]?.signal?.aborted).toBe(true)
+  })
+
+  it.each([false, true])('stops stalled HRRR loads after 9.5 seconds (early failure: %s)', async earlyFailure => {
     if (earlyFailure) {
       fetchMock.mockImplementationOnce(() => new Promise((_resolve, reject) => {
         setTimeout(() => reject(new TypeError('fetch failed')), 1200)
@@ -292,8 +329,12 @@ describe('radar tile proxy', () => {
       options!.signal!.addEventListener('abort', () => reject(options!.signal!.reason))
     }))
     const pending = request(HRRR)
-    await jest.advanceTimersByTimeAsync(8000)
-    expect((await pending).status).toBe(502)
+    await jest.advanceTimersByTimeAsync(9499)
+    expect(fetchMock.mock.calls[1][1]?.signal?.aborted).toBe(false)
+    await jest.advanceTimersByTimeAsync(1)
+    const response = await pending
+    expect(response.status).toBe(502)
+    expect(response.headers.get('cache-control')).toBe('no-store')
     expect(fetchMock).toHaveBeenCalledTimes(2)
     expect(sentry.addBreadcrumb).toHaveBeenCalledWith(expect.objectContaining({
       category: 'upstream-timeout', data: expect.objectContaining({ tile: HRRR, staleFallback: false }),

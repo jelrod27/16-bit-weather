@@ -6,9 +6,21 @@ import {
   isIemHrrrTilePath,
   normalizeHrrrRunMetadata,
 } from '@/lib/radar/hrrr'
+import { hrrrTileIntersectsCoverage } from '@/lib/radar/hrrr/coverage'
 import { buildRadarMetadata } from '@/lib/radar/providers/registry'
 
 describe('NOAA HRRR future radar via IEM', () => {
+  it('keeps every overlapping world and edge tile at wide zooms', () => {
+    expect(hrrrTileIntersectsCoverage(0, 0, 0)).toBe(true)
+    const covered: string[] = []
+    for (let x = 0; x < 8; x++) {
+      for (let y = 0; y < 8; y++) {
+        if (hrrrTileIntersectsCoverage(3, x, y)) covered.push(`${x}/${y}`)
+      }
+    }
+    expect(covered).toEqual(['1/2', '1/3', '2/2', '2/3'])
+  })
+
   it('checks IEM CONUS HRRR coverage while excluding Calgary, Hawaii, Alaska, and overseas', () => {
     expect(isHrrrConusCoverage(37.7749, -122.4194)).toBe(true) // San Francisco
     expect(isHrrrConusCoverage(40.7128, -74.006)).toBe(true) // New York

@@ -21,6 +21,7 @@ import {
   reduceRadarRefreshState,
   shouldAutoplayRadar,
 } from '@/lib/radar'
+import { hrrrTileIntersectsCoverage } from '@/lib/radar/hrrr/coverage'
 import {
   buildIemHrrrTileTemplate,
   IEM_HRRR_MAX_NATIVE_ZOOM,
@@ -41,6 +42,7 @@ import {
 import { warningFrameMessage } from '@/lib/radar/warning-window'
 import { alertStyle, spcStyle, stormReportStyle } from '@/components/radar-v2/radar-styles'
 import { useRadarTileHealth } from '@/hooks/useRadarTileHealth'
+import type { RadarGrid } from '@/lib/radar/radar-globe'
 import type { RadarTileHealth } from '@/lib/radar/radar-tile-recovery'
 
 import type Map from 'ol/Map'
@@ -54,6 +56,15 @@ import Feature from 'ol/Feature'
 import Point from 'ol/geom/Point'
 import GeoJSON from 'ol/format/GeoJSON'
 import { fromLonLat } from 'ol/proj'
+
+// Filter after OpenLayers wraps the longitude. The same check applies to
+// next-frame preloads and survives setUrl() as the forecast advances.
+class HrrrSource extends XYZ {
+  override getTileCoordForTileUrlFunction(...args: Parameters<XYZ['getTileCoordForTileUrlFunction']>) {
+    const coord = super.getTileCoordForTileUrlFunction(...args)
+    return coord && hrrrTileIntersectsCoverage(coord[0], coord[1], coord[2]) ? coord : null
+  }
+}
 
 // Bound speculative work even on large displays and during pans.
 const MAX_FORECAST_TILES_AHEAD = 18
@@ -109,11 +120,7 @@ function getRadarTileFetchKey(preferences: RadarTilePreferences, tileSize: numbe
   return `${tileSize}:${preferences.smooth}:${preferences.snow}`
 }
 
-export function radarTileGrid(tilePath: string, metadata: RadarMetadata, tilePreferences: RadarTilePreferences): {
-  radarTemplate: string
-  tileSize: number
-  isIemFrame: boolean
-} {
+export function radarTileGrid(tilePath: string, metadata: RadarMetadata, tilePreferences: RadarTilePreferences): RadarGrid {
   const isIemFrame = isIemHrrrTilePath(tilePath)
   const tileSize = isIemFrame ? IEM_HRRR_TILE_SIZE : metadata.rainviewer.tileSize
 
@@ -426,7 +433,8 @@ export function useRadarOverlayLoader({
 
     const createRadarXyzSource = () => {
       const imageAttempts = new WeakMap<object, number>()
-      return new XYZ({
+      const Source = isIemFrame ? HrrrSource : XYZ
+      return new Source({
         url: radarTemplate,
         crossOrigin: 'anonymous',
         maxZoom: maxNativeZoom,

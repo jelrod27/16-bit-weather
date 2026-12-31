@@ -3,6 +3,8 @@ import { createTtlCache } from '@/lib/cache/ttl-cache'
 import { withHrrrTransportRetry } from './transport'
 import type { RadarFrame } from '@/lib/radar/radar-timestamps'
 
+export { isHrrrConusCoverage } from './coverage'
+
 export const IEM_HRRR_METADATA_URL = 'https://mesonet.agron.iastate.edu/data/gis/images/4326/hrrr/refp_0000.json'
 export const IEM_HRRR_TILE_SIZE = 256
 export const IEM_HRRR_MAX_NATIVE_ZOOM = 12
@@ -34,15 +36,6 @@ const hrrrRunCache = createTtlCache<HrrrRunMetadata>({
   maxEntries: 1,
   now: () => Date.now(),
 })
-
-/**
- * IEM delivered CONUS HRRR raster footprint (ends near 50°N / -126°W to -66°W).
- * Covers lower-48 US and nearby southern Canada (e.g. Toronto, Vancouver) while
- * excluding Calgary (~51°N), Alaska, and Hawaii so they fall back to observed radar.
- */
-export function isHrrrConusCoverage(latitude: number, longitude: number): boolean {
-  return latitude >= 21.5 && latitude <= 49.9 && longitude >= -126 && longitude <= -66
-}
 
 export function formatHrrrInitStamp(date: Date): string {
   const yyyy = String(date.getUTCFullYear()).padStart(4, '0')
