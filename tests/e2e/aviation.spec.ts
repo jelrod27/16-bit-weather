@@ -284,6 +284,34 @@ test.describe('/aviation', () => {
     }).toPass({ timeout: 12000 });
   });
 
+  test('links the credited photo and falls back to the small thumbnail if the large image fails', async ({ page }) => {
+    const link = 'https://www.planespotters.net/photo/1/test-plane?utm_source=api';
+    const small = 'https://t.plnspttrs.net/01/aircraft_t.jpg';
+    const large = 'https://t.plnspttrs.net/01/aircraft_280.jpg';
+    await page.route('**/api/aviation/aircraft/photo?hex=a12a7b', route => route.fulfill({
+      json: { photos: [{
+        photographer: 'Test Photographer', link,
+        thumbnail: { src: small }, thumbnail_large: { src: large },
+      }] },
+    }));
+    await page.route(large, route => route.fulfill({ status: 404 }));
+    await page.route(small, route => route.fulfill({
+      contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120"></svg>',
+    }));
+    const failedLarge = page.waitForResponse(large);
+    await page.goto('/aviation?flight=UAL2096', { waitUntil: 'domcontentloaded' });
+    expect((await failedLarge).status()).toBe(404);
+    const panel = page.getByTestId('aircraft-selection-panel');
+    const source = panel.getByRole('link', { name: /© Test Photographer/ });
+    await expect(source).toHaveAttribute('href', link);
+    const image = source.getByRole('img', { name: 'Aircraft N17401' });
+    await expect(image).toHaveAttribute('src', small);
+    await expect(image).toHaveJSProperty('naturalWidth', 200);
+    await image.dispatchEvent('error');
+    await expect(image).toHaveCount(0);
+    await expect(panel.getByRole('button', { name: 'Load filed route' })).toBeVisible();
+  });
+
   test('matches the exact callsign for a flight number and rejects unrelated search results', async ({ page }) => {
     const other = { ...SAMPLE_AIRCRAFT.aircraft[0], icao24: 'a12345', callsign: 'UAL2096A' };
     await page.route('**/api/aviation/aircraft/callsign**', route => route.fulfill({
