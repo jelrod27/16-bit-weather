@@ -65,20 +65,22 @@ export default function AircraftSelectionPanel({
   const request = useRef<AbortController | null>(null);
   const [lookup, setLookup] = useState<'idle' | 'loading' | 'missing' | 'limited' | 'disabled' | 'error'>('idle');
   const [resolved, setResolved] = useState<RouteInfo | null>(null);
-  const timing = useFlightTiming(aircraft.onGround ? null : selection.callsign);
+  const { timing, leg } = useFlightTiming(aircraft.onGround ? null : selection.callsign);
+  const hasTiming = !!timing;
   const route = useMemo<RouteInfo | null>(() => {
     // The standing route may describe a different leg of a reused callsign.
     // Prefer the current filing, but never replace a manually loaded route.
-    if (!timing || resolved?.filed) return resolved;
-    if (timing.origin === resolved?.originAirport?.icao
-      && timing.destination === resolved.destinationAirport?.icao) return resolved;
+    if (!leg || resolved?.filed) return resolved;
+    if (leg.origin === resolved?.originAirport?.icao
+      && leg.destination === resolved.destinationAirport?.icao) return resolved;
+    if (!hasTiming) return { origin: null, destination: null };
     return {
-      origin: timing.origin,
-      destination: timing.destination,
-      originAirport: timing.originAirport ?? filedAirport(timing.origin, null, resolved?.originAirport),
-      destinationAirport: timing.destinationAirport ?? filedAirport(timing.destination, null, resolved?.destinationAirport),
+      origin: leg.origin,
+      destination: leg.destination,
+      originAirport: leg.originAirport ?? filedAirport(leg.origin, null, resolved?.originAirport),
+      destinationAirport: leg.destinationAirport ?? filedAirport(leg.destination, null, resolved?.destinationAirport),
     };
-  }, [resolved, timing]);
+  }, [resolved, leg, hasTiming]);
   const showTiming = timing && (!route?.filed ||
     (route.origin === timing.origin && route.destination === timing.destination));
 
@@ -278,7 +280,7 @@ export default function AircraftSelectionPanel({
         {operator && <p className="text-xs text-muted-foreground">Operator inferred from callsign.</p>}
       </div>
 
-      <AircraftPhoto key={aircraft.typeCode} aircraft={aircraft} areaFlights={areaFlights} />
+      <AircraftPhoto aircraft={aircraft} areaFlights={areaFlights} />
     </aside>
   );
 }

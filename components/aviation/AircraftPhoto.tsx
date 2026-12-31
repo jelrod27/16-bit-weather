@@ -75,8 +75,10 @@ export default function AircraftPhoto({ aircraft, areaFlights }: AircraftPhotoPr
     return () => controller.abort();
   }, [hex]);
 
-  if (!photo) return null;
+  // Type metadata can disappear or change between polls. Keep the original
+  // request budget for the selection, but never mislabel a fleet example.
   const example = attempt > 0;
+  if (!photo || (example && selected.typeCode !== aircraft.typeCode)) return null;
   const ident = aircraft.registration || aircraft.callsign || aircraft.icao24.toUpperCase();
   return (
     <a
