@@ -31,8 +31,10 @@ export type RouteInfo = {
 };
 
 type PhotoInfo = {
-  thumbnail?: string;
-  link?: string;
+  thumbnail: { src: string };
+  thumbnail_large?: { src: string };
+  link: string;
+  photographer: string;
 };
 
 export type AircraftSelectionPanelProps = {
@@ -96,15 +98,13 @@ export default function AircraftSelectionPanel({
         });
     }
 
-    void fetch(`/api/aviation/aircraft/photo?hex=${encodeURIComponent(selection.icao24)}`)
-      .then((r) => r.json())
-      .then((data: { photos?: Array<{ thumbnail?: { src?: string }; link?: string }> }) => {
-        if (cancelled) return;
-        const first = data.photos?.[0];
-        setPhoto({
-          thumbnail: first?.thumbnail?.src,
-          link: first?.link,
-        });
+    const photoRequest = new AbortController();
+    void fetch(`/api/aviation/aircraft/photo?hex=${encodeURIComponent(selection.icao24)}`, {
+      signal: photoRequest.signal,
+    })
+      .then((r) => r.ok ? r.json() : null)
+      .then((data: { photos?: PhotoInfo[] } | null) => {
+        if (!cancelled) setPhoto(data?.photos?.[0] ?? null);
       })
       .catch(() => {
         if (!cancelled) setPhoto(null);
@@ -112,6 +112,7 @@ export default function AircraftSelectionPanel({
 
     return () => {
       cancelled = true;
+      photoRequest.abort();
       request.current?.abort();
     };
   }, [selection, onRouteResolved]);
@@ -260,25 +261,32 @@ export default function AircraftSelectionPanel({
         {operator && <p className="text-xs text-muted-foreground">Operator inferred from callsign.</p>}
       </div>
 
-      {photo?.thumbnail && (
-        <div className="border-t border-border p-3">
+      {photo?.photographer && photo.link && photo.thumbnail?.src && (
+        <a
+          href={photo.link}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="group block border-t border-border p-3 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+        >
+          {/* Planespotters requires direct browser loads of its unmodified thumbnails. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={photo.thumbnail}
-            alt={aircraft.callsign ? `${aircraft.callsign} aircraft` : 'Aircraft'}
-            className="h-28 w-full rounded object-cover"
+            src={photo.thumbnail_large?.src ?? photo.thumbnail.src}
+            alt={`Aircraft ${aircraft.registration || ident}`}
+            className="aspect-[3/2] w-full rounded bg-muted object-contain"
+            onError={() => {
+              if (photo.thumbnail_large && photo.thumbnail_large.src !== photo.thumbnail.src) {
+                setPhoto({ ...photo, thumbnail_large: undefined });
+              } else {
+                setPhoto(null);
+              }
+            }}
           />
-          {photo.link && (
-            <a
-              href={photo.link}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-1 block text-[10px] text-primary underline"
-            >
-              Photo via Planespotters
-            </a>
-          )}
-        </div>
+          <span className="mt-2 flex flex-wrap justify-between gap-x-2 text-xs">
+            <span className="text-muted-foreground [overflow-wrap:anywhere]">© {photo.photographer}</span>
+            <span className="text-primary underline underline-offset-2 group-hover:no-underline">Planespotters.net ↗</span>
+          </span>
+        </a>
       )}
     </aside>
   );
