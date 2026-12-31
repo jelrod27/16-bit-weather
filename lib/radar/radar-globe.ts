@@ -197,8 +197,20 @@ export function createRadarGlobe(options: GlobeOptions): () => void {
   const clearFailures = trackRasterFailures(map, options)
   map.on('webglcontextlost', onError)
   map.on('moveend', () => {
-    const { lng, lat } = map.getCenter().wrap()
-    options.onMove({ longitude: lng, latitude: lat, zoom: map.getZoom() + 1 })
+    const zoom = map.getZoom() + 1
+    let center = map.getCenter()
+    if (zoom >= GLOBE_ZOOM_LIMIT) {
+      // Native gestures keep their starting padding. At the Mercator handoff,
+      // read the point beneath the local map's current padded center so the
+      // gesture stays anchored even if the header or playback dock resized.
+      const [top = 0, right = 0, bottom = 0, left = 0] = options.getPadding() ?? []
+      center = map.unproject([
+        (container.clientWidth + left - right) / 2,
+        (container.clientHeight + top - bottom) / 2,
+      ])
+    }
+    const { lng, lat } = center.wrap()
+    options.onMove({ longitude: lng, latitude: lat, zoom })
   })
   map.on('click', ({ point }) => {
     const feature = map.queryRenderedFeatures(point).find(item => ['alerts', 'outlook', 'reports'].includes(item.source))

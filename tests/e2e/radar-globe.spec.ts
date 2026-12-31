@@ -1,4 +1,5 @@
 import { hrrrTileIntersectsCoverage } from '../../lib/radar/hrrr/coverage'
+import { RADAR_MAP } from '../../lib/radar/radar-geography'
 import { test, expect } from './fixtures'
 import { setupStableApp, stubRadarApis } from '../fixtures/utils'
 
@@ -214,6 +215,8 @@ test.describe('Globe radar prototype', () => {
     await expect(page.getByRole('button', { name: 'World', exact: true })).toBeVisible()
     const controls = page.getByRole('group', { name: 'Radar map view' })
     const zoomOut = controls.getByRole('button', { name: 'Zoom out' })
+    // Measure after ResizeObserver replaces the initial 5rem header fallback.
+    await expect(controls).toHaveCSS('--radar-header', /^\d+px$/)
     const position = await zoomOut.boundingBox()
     await zoomOut.click()
     await expect(canvas).toBeVisible()
@@ -224,6 +227,38 @@ test.describe('Globe radar prototype', () => {
     await expect(canvas).toHaveCount(0)
     await expect.poll(() => Number(new URL(page.url()).searchParams.get('zoom'))).toBeCloseTo(5)
     await expect(page.locator('.ol-viewport .radar-precip-layer')).toBeVisible()
+  })
+
+  test('keeps the pin under a native zoom gesture through the mobile handoff', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/radar?lat=37.548&lon=-121.988&label=Fremont&zoom=2.25&frame=5')
+    await expect(page.getByRole('button', { name: 'Zoom in', exact: true })).toBeEnabled()
+    const globe = page.locator('.maplibregl-canvas')
+    await expect(globe).toBeVisible()
+
+    // Sample the middle of the pin in screen coordinates across both renderers.
+    const pinColor = Buffer.from(RADAR_MAP.pin.slice(1), 'hex')
+    const pinColorDifference = async () => {
+      const png = await page.screenshot({ clip: { x: 194, y: 421, width: 2, height: 2 }, scale: 'css' })
+      const rgb = await page.evaluate(async data => {
+        const image = new Image()
+        image.src = 'data:image/png;base64,' + data
+        await image.decode()
+        const context = document.createElement('canvas').getContext('2d')!
+        context.drawImage(image, 0, 0)
+        return Array.from(context.getImageData(0, 0, 1, 1).data.slice(0, 3))
+      }, png.toString('base64'))
+      return Math.max(...rgb.map((channel, i) => Math.abs(channel - pinColor[i])))
+    }
+    await expect.poll(pinColorDifference).toBeLessThan(10)
+    // Cross the boundary with native gestures, without using the zoom buttons.
+    for (const zoom of [3.25, 4.25, 5.25]) {
+      await page.mouse.dblclick(195, 422)
+      await expect.poll(() => Number(new URL(page.url()).searchParams.get('zoom'))).toBeCloseTo(zoom)
+      if (zoom < 5) await expect(globe).toBeVisible()
+      else await expect(globe).toHaveCount(0)
+      await expect.poll(pinColorDifference).toBeLessThan(10)
+    }
   })
 
   test('keeps the county preference and map controls across the mobile handoff', async ({ page }) => {
