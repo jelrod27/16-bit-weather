@@ -1,4 +1,5 @@
 import { hrrrTileIntersectsCoverage } from '../../lib/radar/hrrr/coverage'
+import { RADAR_MAP } from '../../lib/radar/radar-geography'
 import { test, expect } from './fixtures'
 import { setupStableApp, stubRadarApis } from '../fixtures/utils'
 
@@ -212,14 +213,110 @@ test.describe('Globe radar prototype', () => {
     await page.goto('/radar?lat=40.75&lon=-74&zoom=5')
     const canvas = page.locator('.maplibregl-canvas')
     await expect(page.getByRole('button', { name: 'World', exact: true })).toBeVisible()
-    await page.locator('.ol-zoom-out').click()
     const controls = page.getByRole('group', { name: 'Radar map view' })
+    const zoomOut = controls.getByRole('button', { name: 'Zoom out' })
+    // Measure after ResizeObserver has confirmed the header height.
+    await expect(controls).toHaveCSS('--radar-header', /^\d+px$/)
+    const position = await zoomOut.boundingBox()
+    await zoomOut.click()
     await expect(canvas).toBeVisible()
     await expect.poll(() => Number(new URL(page.url()).searchParams.get('zoom'))).toBeCloseTo(4)
+    await expect(zoomOut).toBeEnabled()
+    expect(await zoomOut.boundingBox()).toEqual(position)
     await controls.getByRole('button', { name: 'Zoom in' }).click()
     await expect(canvas).toHaveCount(0)
     await expect.poll(() => Number(new URL(page.url()).searchParams.get('zoom'))).toBeCloseTo(5)
     await expect(page.locator('.ol-viewport .radar-precip-layer')).toBeVisible()
+  })
+
+  test('keeps the pin under a native zoom gesture through the mobile handoff', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/radar?lat=37.548&lon=-121.988&label=Fremont&zoom=2.25&frame=5')
+    await expect(page.getByRole('button', { name: 'Zoom in', exact: true })).toBeEnabled()
+    const globe = page.locator('.maplibregl-canvas')
+    await expect(globe).toBeVisible()
+
+    // Sample the middle of the pin in screen coordinates across both renderers.
+    const pinColor = Buffer.from(RADAR_MAP.pin.slice(1), 'hex')
+    const pinColorDifference = async () => {
+      const png = await page.screenshot({ clip: { x: 194, y: 421, width: 2, height: 2 }, scale: 'css' })
+      const rgb = await page.evaluate(async data => {
+        const image = new Image()
+        image.src = 'data:image/png;base64,' + data
+        await image.decode()
+        const context = document.createElement('canvas').getContext('2d')!
+        context.drawImage(image, 0, 0)
+        return Array.from(context.getImageData(0, 0, 1, 1).data.slice(0, 3))
+      }, png.toString('base64'))
+      return Math.max(...rgb.map((channel, i) => Math.abs(channel - pinColor[i])))
+    }
+    await expect.poll(pinColorDifference).toBeLessThan(10)
+    // Cross the boundary with native gestures, without using the zoom buttons.
+    for (const zoom of [3.25, 4.25, 5.25]) {
+      await page.mouse.dblclick(195, 422)
+      await expect.poll(() => Number(new URL(page.url()).searchParams.get('zoom'))).toBeCloseTo(zoom)
+      if (zoom < 5) await expect(globe).toBeVisible()
+      else await expect(globe).toHaveCount(0)
+      await expect.poll(pinColorDifference).toBeLessThan(10)
+    }
+  })
+
+  test('keeps input on the visible map while the globe waits for county tiles', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    const tiles = Promise.withResolvers<void>()
+    await page.route('**/maps/counties-2025/overview-*.pbf', async route => {
+      await tiles.promise
+      await route.continue()
+    })
+    await page.goto('/radar?lat=37.548&lon=-121.988&label=Fremont&zoom=4&frame=5')
+    const local = page.locator('[aria-label="Radar map"]')
+    const longitude = () => Number(new URL(page.url()).searchParams.get('center')?.split(',')[1])
+    const canvas = page.locator('.maplibregl-canvas')
+    try {
+      await expect(page.getByRole('button', { name: 'Zoom in', exact: true })).toBeEnabled({ timeout: 20000 })
+      const target = await canvas.evaluate(element => {
+        const { left, top, width, height } = element.getBoundingClientRect()
+        const hit = document.elementFromPoint(left + width / 2, top + height / 2)
+        return { local: !!hit?.closest('.ol-viewport'), globeInert: !!element.closest('[inert]') }
+      })
+      expect(target).toEqual({ local: true, globeInert: true })
+      await local.focus()
+      await expect(local).toBeFocused()
+      await page.keyboard.press('ArrowRight')
+      await expect.poll(longitude).toBeGreaterThan(-121)
+    } finally {
+      tiles.resolve()
+    }
+    await expect(local).toHaveAttribute('inert', '')
+    await expect.poll(() => canvas.evaluate(element => !!element.closest('[inert]'))).toBe(false)
+    // A globe that opened on the old center would undo the pan on the next zoom.
+    const panned = longitude()
+    await page.getByRole('button', { name: 'Zoom in', exact: true }).click()
+    await expect.poll(() => Number(new URL(page.url()).searchParams.get('zoom'))).toBeCloseTo(5)
+    expect(longitude()).toBeCloseTo(panned, 2)
+  })
+
+  test('keeps the county preference and map controls across the mobile handoff', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const requests: string[] = []
+    page.on('request', request => {
+      if (request.url().includes('/maps/counties-2025/')) requests.push(request.url())
+    })
+    await page.goto('/radar?lat=37.548&lon=-121.988&label=Fremont&zoom=4&counties=0&frame=5')
+    const zoomIn = page.getByRole('button', { name: 'Zoom in', exact: true })
+    await expect(zoomIn).toBeEnabled()
+    const position = await zoomIn.boundingBox()
+    expect(requests).toEqual([])
+    await page.getByRole('button', { name: 'Controls', exact: true }).click()
+    await page.getByRole('checkbox', { name: /US county lines/ }).check()
+    await page.keyboard.press('Escape')
+    await expect.poll(() => requests.some(url => url.endsWith('/overview-0-1.pbf'))).toBe(true)
+    await zoomIn.click()
+    await expect(page.locator('.radar-county-overview canvas')).toBeVisible()
+    await expect(page.locator('.maplibregl-canvas')).toHaveCount(0)
+    expect(await zoomIn.boundingBox()).toEqual(position)
+    expect(requests.every(url => url.includes('overview-'))).toBe(true)
+    await expect(page.getByRole('slider', { name: 'Radar timeline' })).toHaveValue('5')
   })
 
   test('keeps the classic map within tile coverage after panning toward either pole', async ({ page }) => {

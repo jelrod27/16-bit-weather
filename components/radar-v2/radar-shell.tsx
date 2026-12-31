@@ -124,12 +124,12 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
     <div
       data-radar-container
       data-radar-v2
-      data-radar-globe={globe?.active || undefined}
+      data-radar-globe={globe ? true : undefined}
       data-radar-widget={isWidget ? 'true' : undefined}
       className={cn('relative flex h-full min-h-0 w-full flex-col', isFullPage && 'bg-black')}
     >
       <div className={cn('relative min-h-0 flex-1 h-full', !isFullPage && 'min-h-[280px]')}>
-        <div ref={mapRef} inert={!!globe?.renderer} tabIndex={isFullPage ? 0 : undefined} aria-label="Radar map" className={cn('h-full w-full', globe?.active && 'invisible', isFullPage ? 'bg-black' : 'rounded-lg bg-[#e8e4dc]')} />
+        <div ref={mapRef} inert={!!globe?.interactive} tabIndex={isFullPage ? 0 : undefined} aria-label="Radar map" className={cn('h-full w-full', isFullPage ? 'bg-black' : 'rounded-lg bg-[#e8e4dc]')} />
 
         {globe && (
           <RadarGlobeControls
@@ -152,9 +152,10 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
           />
         ) : null}
 
-        {globe?.active && frames.length > 0 && presets}
+        {globe && frames.length > 0 && presets}
         {warningMessage && (
-          <p role="status" className="absolute inset-x-3 top-24 z-[1900] mx-auto w-fit rounded bg-black/90 px-3 py-1 text-sm text-amber-200">
+          <p role="status" className={cn('pointer-events-none absolute inset-x-3 z-[1900] mx-auto w-fit rounded bg-black/90 px-3 py-1 text-sm text-amber-200',
+              globe ? 'top-[calc(var(--radar-header,5rem)+4.5rem)] sm:top-[calc(var(--radar-header,5rem)+8rem)]' : 'top-24')}>
             {warningMessage}
           </p>
         )}
@@ -164,7 +165,7 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
         ) : null}
 
         {isFullPage && metadata && frames.length > 0 && activeLayers.precipitation && !isForecastFrame ? (
-          <RadarPrecipLegend snowColorsEnabled={tilePreferences.snow} globe={globe?.active} />
+          <RadarPrecipLegend snowColorsEnabled={tilePreferences.snow} globe={!!globe} />
         ) : null}
 
         {isFullPage && metadata && frames.length > 0 && metadataError ? (
@@ -270,7 +271,7 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
             ) : null}
             {frames.length > 0 ? (
               <>
-                {!globe?.active && presets}
+                {!globe && presets}
                 {nowcast ? <RadarNowcastStrip nowcast={nowcast} /> : null}
                 <RadarPlayerDock
                   frameIndex={frameIndex}

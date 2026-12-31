@@ -65,7 +65,7 @@ test.describe('Radar precipitation rendering and recovery', () => {
     const params = () => new URL(page.url()).searchParams
     await expect.poll(() => Number(params().get('zoom'))).toBeGreaterThan(9)
     const localZoom = Number(params().get('zoom'))
-    await page.locator('.ol-zoom-out').click()
+    await page.locator('.ol-zoom-out:visible, [data-globe-controls] [aria-label="Zoom out"]').click()
     await expect.poll(() => Number(params().get('zoom'))).toBeCloseTo(localZoom - 1, 3)
     const start = params().get('center')
     await page.mouse.move(420, 285)
@@ -87,7 +87,7 @@ test.describe('Radar precipitation rendering and recovery', () => {
     expect(params().get('frame')).toBe('4')
 
     // Force a fresh moveend from the restored OpenLayers view. Zooming preserves its center.
-    await page.locator('.ol-zoom-in').click()
+    await page.locator('.ol-zoom-in:visible, [data-globe-controls] [aria-label="Zoom in"]').click()
     await expect.poll(() => {
       const current = params()
       return { center: current.get('center'), zoom: Number(current.get('zoom')) }
@@ -233,7 +233,7 @@ test.describe('Radar precipitation rendering and recovery', () => {
     await page.goto('/radar?lat=40.7&lon=-74&layers=precip&zoom=5')
     await waitForRadarToLoad(page)
     await expect(page.getByTestId('radar-tile-status')).toContainText(/retrying/i)
-    await page.getByRole('button', { name: '+', exact: true }).click()
+    await page.locator('.ol-zoom-in:visible, [data-globe-controls] [aria-label="Zoom in"]').click()
     await expect.poll(() => precipitationPixels(page)).toBeGreaterThan(1000)
     await expect(page.getByTestId('radar-tile-status')).toHaveCount(0)
   })

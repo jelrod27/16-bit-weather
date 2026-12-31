@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { Earth, LocateFixed, Map as MapIcon, Maximize2, Minimize2, Minus, Plus } from 'lucide-react'
+import { COUNTY_ATTRIBUTION } from '@/lib/radar/radar-geography'
 import { HAS_CARTO_KEY } from './radar-constants'
 import type { RadarGlobeState } from '@/hooks/useRadarGlobe'
 
@@ -41,9 +42,9 @@ export function RadarGlobeControls({ globe, national, onReset }: RadarGlobeContr
   const resetLabel = national ? 'Reset US view' : 'Return to selected location'
   return (
     <>
-      {active && <GlobeViewToggle />}
+      <GlobeViewToggle />
       {active && (
-        <div className="absolute inset-0 z-[100] overflow-hidden bg-[#02050b]">
+        <div inert={!globe.interactive} className="absolute inset-0 z-[100] overflow-hidden bg-[#02050b] motion-safe:transition-opacity motion-safe:duration-200" style={{ opacity: globe.visible ? 1 : 0 }}>
           <div
             ref={globe.container}
             className="h-full w-full [&_canvas]:drop-shadow-[0_0_52px_#81b6ff]"
@@ -56,7 +57,8 @@ export function RadarGlobeControls({ globe, national, onReset }: RadarGlobeContr
               backgroundSize: '113px 131px, 197px 157px, 73px 97px',
             }}
           />
-          <div className="absolute bottom-[max(0.125rem,env(safe-area-inset-bottom))] right-1 rounded bg-white/85 px-1 text-right text-[10px] text-slate-800">
+          <div className="absolute bottom-[max(0.125rem,env(safe-area-inset-bottom))] right-1 rounded bg-white/85 px-1 text-right text-[10px] leading-[11px] text-slate-800">
+            {globe.counties && <span title={COUNTY_ATTRIBUTION}>US Census · </span>}
             {globe.vectorMap && <>
               <a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a>
               {' © '}<a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">OpenMapTiles</a>{' '}
@@ -66,30 +68,21 @@ export function RadarGlobeControls({ globe, national, onReset }: RadarGlobeContr
           </div>
         </div>
       )}
-      <div data-globe-controls className={active
-        ? 'absolute right-3 top-[calc(var(--radar-header,5rem)+0.75rem)] z-[1800] flex flex-col items-end gap-2'
-        : 'absolute left-3 min-[1184px]:left-[68px] top-[calc(var(--radar-header,5rem)+0.5rem)] z-[1800] flex flex-col items-start gap-2'}>
+      <div data-globe-controls className="absolute right-3 top-[calc(var(--radar-header,5rem)+0.75rem)] z-[1800] flex flex-col items-end gap-2">
         <div role="group" aria-label="Radar map view" className="flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elev)] p-0.5 text-[var(--text)] shadow-lg">
-          {active ? (
-            <>
-              <button className={buttonClass} type="button" onClick={onReset} aria-label={resetLabel} title={resetLabel}>
-                <LocateFixed size={18} aria-hidden />
-              </button>
-              <button className={buttonClass} type="button" disabled={!renderer} onClick={renderer?.zoomIn} aria-label="Zoom in">
-                <Plus size={18} aria-hidden />
-              </button>
-              <button className={buttonClass} type="button" disabled={!renderer} onClick={renderer?.zoomOut} aria-label="Zoom out">
-                <Minus size={18} aria-hidden />
-              </button>
-              <button className={buttonClass} type="button" onClick={globe.classic}>
-                <MapIcon size={16} aria-hidden /> Classic map
-              </button>
-            </>
-          ) : (
-            <button className={buttonClass} type="button" onClick={globe.world}>
-              <Earth size={17} aria-hidden /> {failed ? 'Retry globe' : 'World'}
-            </button>
-          )}
+          <button className={buttonClass} type="button" onClick={onReset} aria-label={resetLabel} title={resetLabel}>
+            <LocateFixed size={18} aria-hidden />
+          </button>
+          <button className={buttonClass} type="button" disabled={active && !renderer} onClick={globe.zoomIn} aria-label="Zoom in">
+            <Plus size={18} aria-hidden />
+          </button>
+          <button className={buttonClass} type="button" disabled={active && !renderer} onClick={globe.zoomOut} aria-label="Zoom out">
+            <Minus size={18} aria-hidden />
+          </button>
+          <button className={buttonClass} type="button" onClick={active ? globe.classic : globe.world}>
+            {active ? <><MapIcon size={16} aria-hidden /> Classic map</> :
+              <><Earth size={17} aria-hidden /> {failed ? 'Retry globe' : 'World'}</>}
+          </button>
         </div>
         {(failed || (active && !renderer)) && (
           <p role="status" className="rounded-lg bg-[var(--bg-elev)] px-3 py-2 text-xs text-[var(--text)] shadow">

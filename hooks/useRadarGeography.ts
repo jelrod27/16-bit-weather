@@ -8,10 +8,10 @@ import TileLayer from 'ol/layer/Tile'
 import XYZ from 'ol/source/XYZ'
 import VectorTileLayer from 'ol/layer/VectorTile'
 import VectorTileSource from 'ol/source/VectorTile'
-import { countyStyle, referenceStyle, stateStyle, terrainStyle } from '@/components/radar-v2/geography-styles'
+import { countyOverviewStyle, countyStyle, referenceStyle, stateStyle, terrainStyle } from '@/components/radar-v2/geography-styles'
 import { RadarBasemapFormat } from '@/lib/radar/basemap-format'
 import { basemapLoader } from '@/lib/radar/basemap-loader'
-import { countyTileUrl, planetTemplate } from '@/lib/radar/radar-geography'
+import { COUNTY_ATTRIBUTION, COUNTY_OVERVIEW, RADAR_MAP, countyTileUrl, planetTemplate } from '@/lib/radar/radar-geography'
 import type { RadarTilePreferences } from '@/lib/radar/radar-url-state'
 
 const PLANET = 'https://tiles.openfreemap.org/planet'
@@ -57,7 +57,7 @@ export function useRadarGeography(
     if (!map || !counties) return
     const source = new VectorTileSource({
       format: new MVT(), transition: 0, maxZoom: 5, tileUrlFunction: countyTileUrl,
-      attributions: 'Counties: U.S. Census Bureau (2025)',
+      attributions: COUNTY_ATTRIBUTION,
     })
     // Cache the boundary strokes in tiles across weather frames. Hybrid mode
     // still declutters the text with the other geography labels.
@@ -65,10 +65,35 @@ export function useRadarGeography(
       source, className: 'radar-counties', minZoom: 7, zIndex: 600, renderMode: 'hybrid',
       declutter: 'geography', style: countyStyle,
     })
+    // Use only the simplified outlines at regional scales. The national
+    // overview should never need to download every detailed county tile.
+    const overview = new VectorTileSource({
+      format: new MVT(), transition: 0, maxZoom: 2, attributions: COUNTY_ATTRIBUTION,
+      tileUrlFunction: ([z, x, y]) => z === 2 && x < 2 && y < 2
+        ? COUNTY_OVERVIEW.replace('{x}', String(x)).replace('{y}', String(y)) : undefined,
+    })
+    const outlines = new VectorTileLayer({
+      source: overview, className: 'radar-county-overview', minZoom: 3.5, maxZoom: 7,
+      zIndex: 600, style: countyOverviewStyle,
+    })
+    // OpenLayers replaces the View when switching projections.
+    const fade = () => {
+      const zoom = map.getView().getZoom() ?? 0
+      outlines.setOpacity(Math.min(0.75, Math.max(0, (zoom - 3.5) * 0.25)))
+    }
+    fade()
+    map.on('moveend', fade)
     const failed = () => setCountyError(true)
+    overview.on('tileloaderror', failed)
+    map.addLayer(outlines)
     source.on('tileloaderror', failed)
     map.addLayer(layer)
     return () => {
+      map.un('moveend', fade)
+      overview.un('tileloaderror', failed)
+      map.removeLayer(outlines)
+      outlines.dispose()
+      overview.dispose()
       source.un('tileloaderror', failed)
       map.removeLayer(layer)
       layer.dispose()
@@ -92,7 +117,7 @@ export function useRadarGeography(
       maxZoom: 14, transition: 0, attributions: ATTRIBUTION,
     })
     const terrain = new VectorTileLayer({
-      source, className: 'radar-terrain', zIndex: -1, background: '#eeeee6',
+      source, className: 'radar-terrain', zIndex: -1, background: RADAR_MAP.land,
       style: (feature, resolution) => terrainStyle(feature, resolution, options.current.basemap),
     })
     const states = new VectorTileLayer({
@@ -192,7 +217,7 @@ export function useRadarGeography(
     stateLayer.current?.setVisible(ready && preferences.states !== false)
     const style = options.current.basemap
     const terrain = terrainLayer.current
-    const background = style === 'dark' ? '#303641' : style === 'satellite' || style === 'terrain' ? undefined : '#eeeee6'
+    const background = style === 'dark' ? '#303641' : style === 'satellite' || style === 'terrain' ? undefined : RADAR_MAP.land
     if (terrain && (previous.basemap !== style || terrain.getBackground() !== background)) {
       terrain.setBackground(background)
       terrain.changed()

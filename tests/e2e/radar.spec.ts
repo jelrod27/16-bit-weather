@@ -249,8 +249,8 @@ test.describe('Radar Map', () => {
     await waitForRadarToLoad(page);
     await expect(page.getByTestId('radar-top-bar')).toBeVisible();
     await expect(page.getByTestId('radar-player-dock')).toBeVisible();
-    await expect(page.locator('.ol-zoom-in')).toBeVisible();
-    await expect(page.locator('.ol-zoom-out')).toBeVisible();
+    await expect(page.locator('.ol-zoom-in:visible, [data-globe-controls] [aria-label="Zoom in"]')).toBeVisible();
+    await expect(page.locator('.ol-zoom-out:visible, [data-globe-controls] [aria-label="Zoom out"]')).toBeVisible();
     await expect(page.locator('.ol-attribution')).toBeVisible();
 
     for (const viewport of viewports) {
@@ -258,8 +258,8 @@ test.describe('Radar Map', () => {
 
       await expect.poll(async () => page.evaluate(() => {
         const topBar = document.querySelector('[data-testid="radar-top-bar"] > div > div')?.getBoundingClientRect();
-        const zoomIn = document.querySelector('.ol-zoom-in')?.getBoundingClientRect();
-        const zoomOut = document.querySelector('.ol-zoom-out')?.getBoundingClientRect();
+        const zoomIn = (document.querySelector('[data-globe-controls] [aria-label="Zoom in"]') ?? document.querySelector('.ol-zoom-in'))?.getBoundingClientRect();
+        const zoomOut = (document.querySelector('[data-globe-controls] [aria-label="Zoom out"]') ?? document.querySelector('.ol-zoom-out'))?.getBoundingClientRect();
         const attr = document.querySelector('.ol-attribution')?.getBoundingClientRect();
         const dock = document.querySelector('[data-testid="radar-player-dock"]')?.getBoundingClientRect();
         const presetBar = document.querySelector('[data-testid="radar-preset-bar"]')?.getBoundingClientRect();
@@ -274,7 +274,7 @@ test.describe('Radar Map', () => {
           zoomClearsDock: !intersects(zoomIn, dock) && !intersects(zoomOut, dock),
           attrClearsZoom: !intersects(attr, zoomIn) && !intersects(attr, zoomOut),
           attrClearsDock: attr.bottom <= dock.top,
-          attrClearsPresetBar: !presetBar || presetBar.height === 0 || attr.bottom <= presetBar.top,
+          attrClearsPresetBar: !presetBar || !intersects(attr, presetBar),
         };
       })).toEqual({
         ready: true,
