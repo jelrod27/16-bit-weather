@@ -58,7 +58,9 @@ During full-page playback, HRRR uses tiles up to zoom 8. This matches the pixel 
 
 Both maps request only HRRR tiles that overlap the forecast coverage area. The proxy returns a transparent PNG for valid tiles entirely outside that area so older clients can still decode them. Observed radar retains global coverage.
 
-For a cold HRRR tile, the proxy starts one recovery attempt after a 1.5-second stall or an earlier connection failure. Either request can supply the image within 9.5 seconds total. If the same tile is still available in the stale cache, a stalled refresh falls back to those bytes after 1.5 seconds. The player still skips delayed frames after three seconds.
+For a cold HRRR tile, the proxy starts one recovery attempt after a 1.5-second stall or an earlier connection failure. Either request can supply the image within 9.5 seconds total.
+
+When refreshing a cached HRRR tile, the proxy checks again after 1.5 seconds. If the same tile is still available within its one-hour limit, the proxy returns those bytes. If it expired or was evicted, the refresh keeps its full eight-second deadline. The player still skips delayed frames after three seconds.
 
 Search Sentry Logs for `Radar forecast fallback` to distinguish a cached HRRR run (`cached-run`) from a response with observations alone (`observed-only`). The log records the failure reason, frame count and refresh interval. Locations outside HRRR coverage normally receive observations alone and do not trigger a warning.
 
