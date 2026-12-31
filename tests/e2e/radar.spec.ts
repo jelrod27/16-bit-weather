@@ -9,6 +9,14 @@ import {
 // Keep first-visit checks one minute after the latest observation in stubRadarApis.
 const freshRadarTime = (1718841600 + 60) * 1000;
 
+test('forecast tile responses retain their own cache and referrer policies', async ({ request }) => {
+  // An out-of-coverage tile exercises the real route without contacting IEM.
+  const response = await request.get('/api/radar/tile/iem/hrrr::REFP-F0120-202612310300/3/0/0.png');
+  expect(response.status()).toBe(200);
+  expect(response.headers()['cache-control']).toContain('max-age=3600');
+  expect(response.headers()['referrer-policy']).toBe('no-referrer');
+});
+
 test.describe('Radar Map', () => {
   test.beforeEach(async ({ page }) => {
     await setupStableApp(page);

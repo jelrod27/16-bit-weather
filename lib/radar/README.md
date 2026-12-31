@@ -62,6 +62,8 @@ For a cold HRRR tile, the proxy starts one recovery attempt after a 1.5-second s
 
 When refreshing a cached HRRR tile, the proxy checks again after 1.5 seconds. If the same tile is still available within its one-hour limit, the proxy returns those bytes. If it expired or was evicted, the refresh keeps its full eight-second deadline. The player still skips delayed frames after three seconds.
 
+If the proxy exhausts its transport attempts and has no usable cached tile, a same-origin browser map request can follow a temporary redirect to [IEM's HRRR tile service](https://mesonet.agron.iastate.edu/GIS/model.phtml). The redirect preserves the product, run, lead time and coordinates. It carries no query string, is never cached and suppresses the page referrer. IEM receives the browser's IP address and tile path. An HTTP rejection from IEM, a rate limit or a RainViewer failure never triggers this fallback. A direct request can finish too late for playback.
+
 Search Sentry Logs for `Radar forecast fallback` to distinguish a cached HRRR run (`cached-run`) from a response with observations alone (`observed-only`). The log records the failure reason, frame count and refresh interval. Locations outside HRRR coverage normally receive observations alone and do not trigger a warning.
 
 A production Chromium fixture at zoom 16 near San Ramon, with the standard background, requested two native precipitation tiles across two observed frames at each viewport. Approximate Chromium heap snapshots were 15.2 MB at 390 × 780 and 17.1 MB at 1200 × 780. These are single browser samples with synthetic imagery, not device memory limits.

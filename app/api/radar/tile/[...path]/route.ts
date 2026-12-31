@@ -5,7 +5,7 @@ import { createTtlCache } from '@/lib/cache/ttl-cache'
 import { logRouteError } from '@/lib/error-utils'
 import { IEM_HRRR_MAX_NATIVE_ZOOM } from '@/lib/radar/hrrr'
 import { hrrrTileIntersectsCoverage } from '@/lib/radar/hrrr/coverage'
-import { TILE_FETCH_TIMEOUT_MS, withHrrrTransportRetry } from '@/lib/radar/hrrr/transport'
+import { isHrrrTransportFailure, TILE_FETCH_TIMEOUT_MS, withHrrrTransportRetry } from '@/lib/radar/hrrr/transport'
 import { withApiRoute } from '@/lib/api/with-api-route'
 
 const RAINVIEWER_TILE_HOST = 'https://tilecache.rainviewer.com'
@@ -125,6 +125,21 @@ async function fetchUpstreamTile(upstream: string, key: string): Promise<CachedT
   )
 }
 
+// OpenLayers loads anonymous images. MapLibre fetches the same tiles as
+// binary data. Keep navigations and non-browser API clients on the JSON path.
+function isMapTileRequest(request: NextRequest): boolean {
+  const { headers } = request
+  const destination = headers.get('sec-fetch-dest')
+  return request.method === 'GET'
+    && headers.get('accept')?.startsWith('image/') === true
+    && headers.get('sec-fetch-site') === 'same-origin'
+    && headers.get('sec-fetch-mode') === 'cors'
+    && (destination === 'image' || destination === 'empty')
+    && !headers.has('authorization')
+    && !headers.has('x-vercel-protection-bypass')
+    && !headers.has('x-vercel-trusted-oidc-idp-token')
+}
+
 export async function GET(
   request: NextRequest,
   context: { params: Promise<{ path: string[] }> },
@@ -182,6 +197,14 @@ export async function GET(
           'public, max-age=60, stale-while-revalidate=300',
           rateLimitHeaders,
         )
+      }
+      // After a transport failure the browser may still have a working path
+      // to IEM. Only redirect to the exact tile validated by resolveTile().
+      if (upstream.startsWith(IEM_TILE_BASE) && isHrrrTransportFailure(error) && isMapTileRequest(request)) {
+        return NextResponse.redirect(upstream, {
+          status: 307,
+          headers: { ...rateLimitHeaders, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' },
+        })
       }
       return NextResponse.json(
         { error: missing ? 'Radar tile unavailable' : 'Failed to fetch radar tile' },
