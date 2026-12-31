@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { ApiError, withApiRoute } from '@/lib/api/with-api-route'
+import { flightTimeZones } from '@/lib/aviation/airport-time-zones'
 import { sanitizeCallsign } from '@/lib/aviation/fetch-aviation-upstream'
 import { resolveAirport } from '@/lib/services/flight-lookup-service'
 import { getFlightPlans } from '@/lib/services/freeflightmap'
@@ -27,6 +28,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       destinationAirport,
       origin: current.departure,
       destination: current.destination,
+      ...flightTimeZones(originAirport?.icao ?? current.departure, destinationAirport?.icao ?? current.destination),
       departed: current.departed,
       estimatedArrival: current.estimatedArrival ?? null,
       fetchedAt: plans.fetchedAt,

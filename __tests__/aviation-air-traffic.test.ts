@@ -96,6 +96,7 @@ it('uses the current public leg only, shares the filing cache and rechecks priva
   expect(response.headers.get('cache-control')).toBe('private, no-store')
   expect(await response.json()).toEqual({
     origin: 'KLAX', destination: 'KDEN', departed: current.departed,
+    departureTimeZone: 'America/Los_Angeles', arrivalTimeZone: 'America/Denver',
     estimatedArrival: current.estimatedArrival, fetchedAt: expect.any(String),
     originAirport: expect.objectContaining({ icao: 'KLAX', lat: expect.any(Number) }),
     destinationAirport: expect.objectContaining({ icao: 'KDEN', lon: expect.any(Number) }),
@@ -104,6 +105,15 @@ it('uses the current public leg only, shares the filing cache and rechecks priva
   jest.mocked(mayShowFiling).mockResolvedValueOnce(false)
   expect(await (await timing(callsign)).json()).toBeNull()
   expect(fetcher).toHaveBeenCalledTimes(1)
+})
+
+it('resolves an international airport zone without a matching FAA entry', async () => {
+  jest.spyOn(global, 'fetch').mockResolvedValueOnce(Response.json({
+    callsign: 'UAL817', current: { ...current, departure: 'EGLL', destination: 'ZZZZ' },
+  }))
+  expect(await (await timing('UAL817')).json()).toMatchObject({
+    originAirport: null, departureTimeZone: 'Europe/London', arrivalTimeZone: null,
+  })
 })
 
 it('keeps a valid departure without route text or ETA and ignores past and future legs', async () => {
