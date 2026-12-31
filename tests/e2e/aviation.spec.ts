@@ -348,7 +348,7 @@ test.describe('/aviation', () => {
     expect(lookups).toEqual(['a12a7b', 'aa0333', 'aa0444']);
   });
 
-  test('shows elapsed and remaining flight time on selection without loading route geometry', async ({ page }) => {
+  test('shows progress and automatic schedule comparisons on selection without loading route geometry', async ({ page }) => {
     const now = Date.now();
     const stamp = (minutes: number) => new Date(now + minutes * 60_000).toISOString();
     let checks = 0;
@@ -364,12 +364,8 @@ test.describe('/aviation', () => {
     });
     await page.goto('/aviation?flight=UAL2096', { waitUntil: 'domcontentloaded' });
     const panel = page.getByTestId('aircraft-selection-panel');
-    const compare = panel.getByRole('button', { name: 'Check airline schedule' });
-    await expect(compare).toBeVisible();
-    expect(checks).toBe(1);
-    await expect(panel.getByText('20 min late')).toHaveCount(0);
-    await compare.click();
     await expect(panel.locator('time[title="America/Los_Angeles"]')).toHaveCount(4);
+    await expect(panel.getByRole('button', { name: /schedule/i })).toHaveCount(0);
     await expect(panel.getByText('20 min late')).toBeVisible();
     await expect(panel.getByText('5 min early')).toBeVisible();
     await expect(panel.getByRole('link', { name: 'OAG schedule' })).toBeVisible();

@@ -66,7 +66,7 @@ export default function AircraftSelectionPanel({
   const request = useRef<AbortController | null>(null);
   const [lookup, setLookup] = useState<'idle' | 'loading' | 'missing' | 'limited' | 'disabled' | 'error'>('idle');
   const [resolved, setResolved] = useState<RouteInfo | null>(null);
-  const { timing, leg, schedule, checkSchedule, scheduleStatus } = useFlightTiming(aircraft.onGround ? null : selection.callsign);
+  const { timing, leg, schedule, scheduleMissing, retrySchedule } = useFlightTiming(aircraft.onGround ? null : selection.callsign);
   const hasTiming = !!timing;
   const route = useMemo<RouteInfo | null>(() => {
     // The standing route may describe a different leg of a reused callsign.
@@ -226,14 +226,17 @@ export default function AircraftSelectionPanel({
             </p>
             {timing.canCheckSchedule && !schedule && (
               <div aria-live="polite" className="mt-1 text-xs">
-                {scheduleStatus === 'missing' && (
-                  <p className="text-muted-foreground">Airline schedule unavailable. Try again shortly.</p>
+                {scheduleMissing ? (
+                  <>
+                    <p className="text-muted-foreground">Airline schedule unavailable. Try again shortly.</p>
+                    <button type="button" className="min-h-11 font-semibold text-primary underline underline-offset-4"
+                      onClick={retrySchedule}>
+                      Retry schedule
+                    </button>
+                  </>
+                ) : (
+                  <p className="text-muted-foreground">Checking schedule…</p>
                 )}
-                <button type="button" className="min-h-11 font-semibold text-primary underline underline-offset-4"
-                  disabled={scheduleStatus === 'loading'} onClick={checkSchedule}>
-                  {scheduleStatus === 'loading' ? 'Checking schedule…'
-                    : scheduleStatus === 'missing' ? 'Retry schedule' : 'Check airline schedule'}
-                </button>
               </div>
             )}
           </>
