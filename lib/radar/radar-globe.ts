@@ -66,6 +66,10 @@ function trackRasterFailures(map: GlobeMap, options: GlobeOptions): (id: string)
       options.onError()
       return
     }
+    reportTileFailure(sourceId, tile)
+  })
+
+  function reportTileFailure(sourceId: string, tile: Tile) {
     const coord = tile.tileID.canonical
     const key = sourceId + ':' + coord.key
     const failure = failures.get(key)
@@ -86,9 +90,16 @@ function trackRasterFailures(map: GlobeMap, options: GlobeOptions): (id: string)
       failures.set(key, { source: sourceId, timer, unavailable: false })
     }
     publishHealth()
-  })
-  map.on('sourcedata', ({ sourceId, coord }) => {
-    if (coord) forget(sourceId + ':' + coord.canonical.key)
+  }
+
+  map.on('sourcedata', ({ sourceId, coord, tile }) => {
+    // MapLibre reports HTTP 404 through sourcedata instead of error. A
+    // missing weather tile must not clear the failure for its own retry.
+    if (tile?.state === 'errored' && (sourceId === 'precip' || sourceId === 'coverage')) {
+      reportTileFailure(sourceId, tile)
+    } else if (coord) {
+      forget(sourceId + ':' + coord.canonical.key)
+    }
   })
   // An errored tile still counts as idle in MapLibre. Let the player's
   // existing frame timeout bound the wait for recovery during playback.

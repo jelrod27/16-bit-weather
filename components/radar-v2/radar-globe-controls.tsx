@@ -6,13 +6,15 @@ import type { RadarGlobeState } from '@/hooks/useRadarGlobe'
 
 interface RadarGlobeControlsProps {
   globe: RadarGlobeState
-  onLocal: () => void
+  national?: boolean
+  onReset: () => void
 }
 
 const buttonClass = 'inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50'
 
-export function RadarGlobeControls({ globe, onLocal }: RadarGlobeControlsProps): React.JSX.Element {
+export function RadarGlobeControls({ globe, national, onReset }: RadarGlobeControlsProps): React.JSX.Element {
   const { active, renderer, failed } = globe
+  const resetLabel = national ? 'Reset US view' : 'Return to selected location'
   return (
     <>
       {active && (
@@ -39,7 +41,7 @@ export function RadarGlobeControls({ globe, onLocal }: RadarGlobeControlsProps):
         <div role="group" aria-label="Radar map view" className="flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elev)] p-0.5 text-[var(--text)] shadow-lg">
           {active ? (
             <>
-              <button className={buttonClass} type="button" onClick={onLocal} aria-label="Return to selected location" title="Return to selected location">
+              <button className={buttonClass} type="button" onClick={onReset} aria-label={resetLabel} title={resetLabel}>
                 <LocateFixed size={18} aria-hidden />
               </button>
               <button className={buttonClass} type="button" disabled={!renderer} onClick={renderer?.zoomOut} aria-label="Zoom out">

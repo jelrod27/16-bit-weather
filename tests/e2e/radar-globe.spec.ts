@@ -60,6 +60,29 @@ test.describe('Globe radar prototype', () => {
     await expect.poll(() => Number(new URL(page.url()).searchParams.get('zoom'))).toBeGreaterThan(4)
   })
 
+  test('resets the US overview without selecting the manifest placeholder on mobile', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/radar?overview=us&zoom=2')
+    await expect(page.getByRole('button', { name: 'Return to selected location' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Reset US view' }).click({ timeout: 10000 })
+    await expect(page.locator('.ol-viewport .radar-precip-layer')).toBeVisible()
+    await expect(page.locator('.maplibregl-canvas')).toHaveCount(0)
+    await expect.poll(() => Number(new URL(page.url()).searchParams.get('zoom'))).toBeGreaterThan(2)
+    expect(Number(new URL(page.url()).searchParams.get('zoom'))).toBeLessThan(4)
+  })
+
+  test('restores classic radar when a new precipitation frame returns missing tiles', async ({ page }) => {
+    await page.clock.setFixedTime((1718841600 + 60) * 1000)
+    await page.goto('/radar?lat=40.75&lon=-74&zoom=2&frame=5')
+    const controls = page.getByRole('group', { name: 'Radar map view' })
+    await expect(controls.getByRole('button', { name: 'Zoom in' })).toBeEnabled({ timeout: 20000 })
+    await page.route('**/api/radar/tile/**/radar/1718838600/**', route => route.fulfill({ status: 404 }))
+    await page.getByRole('slider', { name: 'Radar timeline' }).fill('7')
+    await expect(page.getByRole('button', { name: 'Retry globe' })).toBeVisible()
+    await expect(page.locator('.ol-viewport')).toBeVisible()
+    await expect(page.getByRole('slider', { name: 'Radar timeline' })).toHaveValue('7')
+  })
+
   test('switches maps when zoom crosses the globe threshold', async ({ page }) => {
     await page.goto('/radar?lat=40.75&lon=-74&zoom=4')
     const canvas = page.locator('.maplibregl-canvas')

@@ -121,7 +121,13 @@ function RadarShell(props: RadarShellProps): React.JSX.Element {
       <div className={cn('relative min-h-0 flex-1 h-full', !isFullPage && 'min-h-[280px]')}>
         <div ref={mapRef} inert={!!globe?.renderer} tabIndex={isFullPage ? 0 : undefined} aria-label="Radar map" className={cn('h-full w-full', globe?.active && 'invisible', isFullPage ? 'bg-black' : 'rounded-lg bg-[#e8e4dc]')} />
 
-        {globe && <RadarGlobeControls globe={globe} onLocal={() => showRadarArea('local')} />}
+        {globe && (
+          <RadarGlobeControls
+            globe={globe}
+            national={props.national}
+            onReset={() => showRadarArea(props.national ? 'national' : 'local')}
+          />
+        )}
 
         {isFullPage && locationName && onLocationSearch && shareConfig ? (
           <RadarTopBar
