@@ -124,6 +124,22 @@ describe('local sky evidence', () => {
     expect(readSkyEstimate(raw, NOW, null)).toBeNull()
   })
 
+  it('retains trace cloud layers without claiming a contradictory clear sky', () => {
+    const raw = provider()
+    Object.assign(raw.current, { cloud_cover: 0, cloud_cover_low: 1, cloud_cover_mid: 0, cloud_cover_high: 0 })
+    const sky = readSkyEstimate(raw, NOW, NOW)!
+    expect(sky.current.total).toBeNull()
+    expect(sky.current.layers).toEqual([1, 0, 0])
+    expect(describeSky(sky.current).description).toContain('Overall cloud coverage is unavailable')
+    expect(describeSky(sky.current).description).not.toContain('No cloud is shown')
+    expect(describeSkyOutlook(sky, NOW).text).toContain('Cloud cover is forecast at 46%')
+    raw.current.cloud_cover_low = 2
+    expect(readSkyEstimate(raw, NOW, NOW)).toBeNull()
+    raw.current.cloud_cover_low = 1
+    raw.current.time = (NOW - 31 * 60_000) / 1000
+    expect(readSkyEstimate(raw, NOW, NOW)).toBeNull()
+  })
+
   it('does not invent a trend when the intermediate hour changes but the final amount does not', () => {
     const sky = readSkyEstimate(provider(), NOW, null)!
     sky.hours[0].total = 20
