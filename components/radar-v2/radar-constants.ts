@@ -1,5 +1,9 @@
 export { CARTO_VOYAGER_XYZ_URL as CARTO_VOYAGER_URL } from '@/lib/maps/carto-basemap'
 
+export const HAS_CARTO_KEY = Boolean(process.env.NEXT_PUBLIC_CARTO_API_KEY?.trim())
+export const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+export const GLOBE_ZOOM_LIMIT = 4
+
 export const BASE_ANIMATION_INTERVAL_MS = 500
 export const LATEST_FRAME_DWELL_MS = 1500
 // Includes normal playback dwell, even at the end of the loop.
