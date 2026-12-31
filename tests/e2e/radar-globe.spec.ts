@@ -1,0 +1,102 @@
+import { test, expect } from './fixtures'
+import { setupStableApp, stubRadarApis } from '../fixtures/utils'
+
+test.describe('Globe radar prototype', () => {
+  test.skip(process.env.NEXT_PUBLIC_RADAR_GLOBE !== 'true', 'Run against a globe-enabled build')
+  test.beforeEach(async ({ page }) => {
+    await setupStableApp(page)
+    await stubRadarApis(page, { forecast: true })
+    await page.route(/^https:\/\/(?:[a-d]\.basemaps\.cartocdn\.com|tile\.openstreetmap\.org)\//, route => route.fulfill({
+      path: 'public/favicon-48x48.png', headers: { 'access-control-allow-origin': '*' },
+    }))
+    await page.route('**/api/weather/alerts**', route => route.fulfill({ json: {
+      type: 'FeatureCollection',
+      features: [{
+        type: 'Feature',
+        geometry: { type: 'Polygon', coordinates: [[[-75, 40], [-73, 40], [-73, 42], [-75, 42], [-75, 40]]] },
+        properties: {
+          event: 'Severe Thunderstorm Warning', id: 'alert-1', severity: 'Severe',
+          effective: '2024-06-19T18:00:00Z', expires: '2024-06-21T00:00:00Z',
+        },
+      }],
+    } }))
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+  })
+
+  test('zooms between the globe and a local alert while keeping frame and layer controls', async ({ page }) => {
+    await page.clock.setFixedTime((1718841600 + 60) * 1000)
+    const tiles: string[] = []
+    page.on('request', request => {
+      if (request.url().includes('/api/radar/tile/')) tiles.push(request.url())
+    })
+    await page.goto('/radar?lat=40.75&lon=-74&zoom=2&coverage=1&frame=5')
+    const canvas = page.locator('[data-radar-container] .maplibregl-canvas')
+    const zoomIn = page.getByRole('group', { name: 'Radar map view' }).getByRole('button', { name: 'Zoom in' })
+    await expect(zoomIn).toBeEnabled({ timeout: 20000 })
+    await expect(canvas).toBeVisible()
+    await expect.poll(() => tiles.some(url => url.includes('/coverage/0/'))).toBe(true)
+    await expect.poll(() => tiles.some(url => url.includes('/radar/1718837400/'))).toBe(true)
+
+    await expect(async () => {
+      await canvas.click()
+      await expect(page.getByRole('heading', { name: 'Severe Thunderstorm Warning' })).toBeVisible({ timeout: 500 })
+    }).toPass({ timeout: 10000 })
+    await page.getByRole('button', { name: 'Close details' }).click()
+    await page.getByRole('button', { name: 'Outlook', exact: true }).click()
+    await page.getByRole('slider', { name: 'Radar timeline' }).fill('7')
+    await expect.poll(() => tiles.some(url => url.includes('/radar/1718838600/'))).toBe(true)
+    await page.getByRole('slider', { name: 'Radar timeline' }).fill('13')
+    await expect.poll(() => tiles.some(url => url.includes('/iem/hrrr'))).toBe(true)
+    await page.getByRole('slider', { name: 'Radar timeline' }).fill('7')
+    await page.getByRole('button', { name: 'Classic map' }).click()
+    await expect(page.locator('.ol-viewport .radar-precip-layer')).toBeVisible()
+    await expect(canvas).toHaveCount(0)
+    await expect(page.getByRole('slider', { name: 'Radar timeline' })).toHaveValue('7')
+    await expect(page.getByRole('button', { name: 'Outlook', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await page.getByRole('button', { name: 'World', exact: true }).click()
+    await expect(zoomIn).toBeEnabled()
+    await page.getByRole('button', { name: 'Return to selected location' }).click()
+    await expect(canvas).toHaveCount(0)
+    await expect.poll(() => Number(new URL(page.url()).searchParams.get('zoom'))).toBeGreaterThan(4)
+  })
+
+  test('switches maps when zoom crosses the globe threshold', async ({ page }) => {
+    await page.goto('/radar?lat=40.75&lon=-74&zoom=4')
+    const canvas = page.locator('.maplibregl-canvas')
+    await expect(page.getByRole('button', { name: 'World', exact: true })).toBeVisible()
+    await page.locator('.ol-zoom-out').click()
+    const controls = page.getByRole('group', { name: 'Radar map view' })
+    await expect(canvas).toBeVisible()
+    await controls.getByRole('button', { name: 'Zoom in' }).click()
+    await expect(canvas).toHaveCount(0)
+    await expect(page.locator('.ol-viewport .radar-precip-layer')).toBeVisible()
+  })
+
+  test('falls back to a usable classic map without WebGL', async ({ page }) => {
+    await page.addInitScript(() => {
+      const getContext = HTMLCanvasElement.prototype.getContext
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...args: Parameters<typeof getContext>) {
+        return args[0] === 'webgl2' ? null : getContext.apply(this, args)
+      } as typeof getContext
+    })
+    await page.goto('/radar?lat=40.75&lon=-74&zoom=2&frame=3')
+    await expect(page.getByText('Globe unavailable. Showing the classic map.')).toBeVisible()
+    await expect(page.locator('.ol-viewport .radar-precip-layer')).toBeVisible()
+    await expect(page.getByRole('slider', { name: 'Radar timeline' })).toHaveValue('3')
+    await page.getByRole('button', { name: 'Play', exact: true }).click()
+    await expect(page.getByRole('slider', { name: 'Radar timeline' })).not.toHaveValue('3')
+  })
+
+  test('restores classic radar after context loss during mobile playback', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/radar?lat=40.75&lon=-74&zoom=2')
+    await expect(page.getByRole('group', { name: 'Radar map view' }).getByRole('button', { name: 'Zoom in' })).toBeEnabled({ timeout: 20000 })
+    await page.getByRole('button', { name: 'Play', exact: true }).click()
+    await page.locator('.maplibregl-canvas').evaluate((canvas: HTMLCanvasElement) => {
+      canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext()
+    })
+    await expect(page.getByRole('button', { name: 'Retry globe' })).toBeVisible()
+    await expect(page.locator('.ol-viewport .radar-precip-layer')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible()
+  })
+})

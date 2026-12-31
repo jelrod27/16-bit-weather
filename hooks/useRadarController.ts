@@ -24,6 +24,7 @@ import { useRadarMapEngine, type RadarCoordinates } from '@/hooks/useRadarMapEng
 import { useRadarObservation } from '@/hooks/useRadarObservation'
 import { useRadarFlashes } from '@/hooks/useRadarFlashes'
 import { useRadarMeasure } from '@/hooks/useRadarMeasure'
+import { useRadarGlobe, type RadarGlobeState } from '@/hooks/useRadarGlobe'
 import { useRadarGeography } from '@/hooks/useRadarGeography'
 import { useRadarNowcast } from '@/hooks/useRadarNowcast'
 import { useRadarOverlayLoader } from '@/hooks/useRadarOverlayLoader'
@@ -50,6 +51,7 @@ export interface UseRadarControllerProps {
 }
 
 export type UseRadarControllerResult = {
+  globe?: RadarGlobeState
   mapRef: RefObject<HTMLDivElement | null>
   showRadarArea: (area: 'local' | 'regional' | 'national') => void
   isFullPage: boolean
@@ -171,22 +173,6 @@ export function useRadarController({
   })
   const effectiveTimeZone = timeZone || nowcast?.timezone || undefined
 
-  const url = useRadarUrlState({
-    isFullPage,
-    metadata: overlay.metadata,
-    frames: overlay.frames,
-    activeLayers: overlay.activeLayers,
-    tilePreferences: overlay.tilePreferences,
-    camera: map.camera,
-    shareUrl: shareConfig?.url,
-    frameIndex: overlay.frameIndex,
-    setFrameIndex: overlay.setFrameIndex,
-    isPlaying: overlay.isPlaying,
-    setIsPlaying: overlay.setIsPlaying,
-    frameIndexRef: overlay.frameIndexRef,
-    isFrameLoadingRef: overlay.isFrameLoadingRef,
-  })
-
   const frames = overlay.frames ?? []
   const currentFrame = frames[overlay.frameIndex]
   const warningMessage = selectedWarning
@@ -223,6 +209,28 @@ export function useRadarController({
   const satellite = useRadarObservation('satellite', mapInstanceRef, map.camera, currentFrame?.timestamp ?? null, isForecastFrame)
   const lightning = useRadarObservation('lightning', mapInstanceRef, map.camera, currentFrame?.timestamp ?? null, isForecastFrame)
   const flashes = useRadarFlashes(mapInstanceRef, currentFrame?.timestamp ?? null, isForecastFrame)
+  // Detailed observations, measurements and warning links retain the classic map.
+  const canShowGlobe = process.env.NEXT_PUBLIC_RADAR_GLOBE === 'true' && isFullPage
+    && !selectedWarning && !satellite.enabled && !lightning.enabled && !flashes.enabled
+    && !measure.picking && !measure.distance && !measure.spacing
+    && (!overlay.tilePreferences.basemap || overlay.tilePreferences.basemap === 'light')
+  const globe = useRadarGlobe(canShowGlobe, map, overlay, markerLocation)
+  const url = useRadarUrlState({
+    isFullPage,
+    metadata: overlay.metadata,
+    frames: overlay.frames,
+    activeLayers: overlay.activeLayers,
+    tilePreferences: overlay.tilePreferences,
+    camera: map.camera,
+    shareUrl: shareConfig?.url,
+    frameIndex: overlay.frameIndex,
+    setFrameIndex: overlay.setFrameIndex,
+    isPlaying: overlay.isPlaying,
+    setIsPlaying: overlay.setIsPlaying,
+    frameIndexRef: overlay.frameIndexRef,
+    isFrameLoadingRef: globe?.renderer ? globe.loadingRef : overlay.isFrameLoadingRef,
+  })
+
   const isLiveFrame = latestObservedFrame
     ? currentFrame === latestObservedFrame
     : (currentFrame?.isLive ?? false)
@@ -233,8 +241,13 @@ export function useRadarController({
     : null
 
   return {
+    globe,
     mapRef: map.mapRef,
-    showRadarArea: map.showRadarArea,
+    showRadarArea(area) {
+      // The fitted US extent may itself fall below the globe threshold on a phone.
+      if (area === 'national') globe?.classic()
+      map.showRadarArea(area)
+    },
     isFullPage,
     isWidget,
     geography,
@@ -251,7 +264,7 @@ export function useRadarController({
     frames,
     metadataError: overlay.metadataError,
     tileHealth: overlay.tileHealth,
-    isFrameLoading: overlay.isFrameLoading ?? false,
+    isFrameLoading: globe?.renderer ? globe.loading : overlay.isFrameLoading ?? false,
     skippedFrame: url.skippedFrame,
     updatedLabel,
     activeLayers: overlay.activeLayers,
