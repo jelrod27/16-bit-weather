@@ -251,6 +251,61 @@ describe('runBitwatchIngest', () => {
     jest.mocked(fetchActiveAlertsDetail).mockReset().mockResolvedValue([tornado])
   })
 
+  describe('year boundary between the active snapshot and source history', () => {
+    const ends = '2027-01-01T00:15:00Z'
+    const opening = alert({
+      id: 'opening', event: 'Tornado Warning', sent: '2026-12-31T23:46:00Z', ends, expires: ends,
+      warningEventId: 'KLWX.TO.W.0023.2026', vtecRaw: ['/O.NEW.KLWX.TO.W.0023.261231T2346Z-270101T0015Z/'],
+    })
+    const continuation = alert({
+      id: 'continuation', event: opening.event, sent: '2027-01-01T00:00:00Z', ends, expires: ends,
+      warningEventId: 'KLWX.TO.W.0023.2027', messageType: 'Update', referenceIds: [opening.id],
+      vtecAction: 'CON', vtecRaw: ['/O.CON.KLWX.TO.W.0023.000000T0000Z-270101T0015Z/'],
+    })
+
+    async function ingest(time: string, active: NWSAlertDetail[], sourceAt = time) {
+      jest.mocked(fetchNwsAlertPages).mockResolvedValue([...active.filter(alert => alert.id !== opening.id), opening])
+      jest.mocked(fetchActiveAlertsDetail).mockImplementation(async options => {
+        options?.onCollection?.(sourceAt)
+        return active
+      })
+      const supabase = createSupabase({ watermark_sent: null, last_success_at: null, lease_until: null })
+      const result = await runBitwatchIngest(supabase as never, Date.parse(time))
+      expect(result.ok).toBe(true)
+      return {
+        rows: supabase.upserts.find(call => call.table === 'bitwatch_warning_events')?.rows,
+        state: supabase.upserts.find(call => call.table === 'bitwatch_ingest_state')?.rows[0],
+      }
+    }
+
+    it.each(['02', '06', '10'])('counts the linked midnight continuation once at 00:%s UTC', async minute => {
+      const { rows, state } = await ingest('2027-01-01T00:' + minute + ':43Z', [continuation])
+      expect(rows).toMatchObject([
+        { id: opening.warningEventId, display: { id: continuation.id, warningEventId: opening.warningEventId } },
+      ])
+      expect(state).toMatchObject({ activity: { complete: true, segments: 1, counts: { warning: 1 } } })
+      expect(continuation.warningEventId).toBe('KLWX.TO.W.0023.2027')
+    })
+
+    it('does not advance the source clock to recover the stale first attempt', async () => {
+      const sourceAt = '2027-01-01T00:02:30Z'
+      const { state } = await ingest('2027-01-01T00:05:43Z', [continuation], sourceAt)
+      expect(state).toMatchObject({ activity: { sourceAt, counts: { warning: 1 } } })
+    })
+
+    it('withholds certification if the continuation has no link to the opening', async () => {
+      const { state } = await ingest('2027-01-01T00:02:43Z', [{ ...continuation, referenceIds: [] }])
+      expect(state).toMatchObject({ activity: { complete: false } })
+    })
+
+    it('keeps a new January warning with a reused number separate', async () => {
+      const january = { ...opening, id: 'new', sent: continuation.sent, effective: continuation.sent,
+        warningEventId: continuation.warningEventId, vtecRaw: ['/O.NEW.KLWX.TO.W.0023.270101T0000Z-270101T0015Z/'] }
+      const { state } = await ingest('2027-01-01T00:02:43Z', [opening, january])
+      expect(state).toMatchObject({ activity: { complete: true, segments: 2, counts: { warning: 2 } } })
+    })
+  })
+
   it('publishes a timestamped empty national collection when there are no surviving events', async () => {
     const time = '2026-04-18T21:00:00Z'
     jest.mocked(fetchNwsAlertPages).mockResolvedValue([])

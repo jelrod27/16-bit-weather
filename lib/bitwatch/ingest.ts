@@ -116,6 +116,29 @@ export function foldSourceMessages(details: NWSAlertDetail[]): Map<string, Warni
   return events
 }
 
+// A zero-start continuation gets the sent year in the active feed, while
+// the message history can resolve it to the previous December. Only reuse
+// that identity for the same revision with a direct link to its opening.
+function alignContinuationYears(
+  active: NWSAlertDetail[], history: NWSAlertDetail[], events: Map<string, WarningEventRecord>,
+): NWSAlertDetail[] {
+  const messages = new Map(history.map(message => [message.id, message]))
+  return active.map(alert => {
+    if (alert.vtecAction !== 'CON' || alert.referenceIds?.length !== 1 || events.has(alert.warningEventId)) return alert
+    const opening = messages.get(alert.referenceIds[0])
+    if (!opening || opening.vtecAction !== 'NEW' || opening.sender !== alert.sender ||
+        opening.event !== alert.event || !(Date.parse(opening.sent) < Date.parse(alert.sent))) return alert
+    const origin = opening.warningEventId
+    const prior = events.get(origin)
+    if (prior?.status !== 'active' || prior.nwsId !== alert.id || prior.display.sent !== alert.sent ||
+        prior.display.vtecAction !== 'CON' || prior.display.referenceIds?.[0] !== opening.id) return alert
+    const actions = parseVtecFromParameters({ VTEC: alert.vtecRaw }, alert.description, alert.sent)
+    if (actions.length !== 1 || actions[0].eventId !== alert.warningEventId || actions[0].action !== 'CON' ||
+        !actions[0].startRaw.startsWith('000000') || origin.slice(0, -4) !== alert.warningEventId.slice(0, -4)) return alert
+    return { ...alert, warningEventId: origin }
+  })
+}
+
 export function reconcileWithActiveSnapshot(
   events: Map<string, WarningEventRecord>,
   active: NWSAlertDetail[],
@@ -392,7 +415,8 @@ export async function runBitwatchIngest(
     const collection = await fetchNwsAlertPages(harmWarningCollectionUrl(start))
     let sourceAt: string | null = null
     const active = await fetchActiveAlertsDetail({ onCollection: time => { sourceAt = time } })
-    const folded = reconcileWithActiveSnapshot(foldSourceMessages(collection), active, nowMs)
+    const events = foldSourceMessages(collection)
+    const folded = reconcileWithActiveSnapshot(events, alignContinuationYears(active, collection, events), nowMs)
     const activeEvents = [...folded.values()].filter(event => event.status === 'active')
     const foldedIds = [...folded.keys()]
 
