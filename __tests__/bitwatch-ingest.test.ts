@@ -5,6 +5,9 @@
 import { GET } from '@/app/api/weather/alerts/route'
 import { NextRequest } from 'next/server'
 import { createServiceRoleSupabaseClient } from '@/lib/supabase/service-role-client'
+import { coveringAlerts } from '@/lib/bitwatch/match'
+import { trackedWarnings } from '@/lib/services/severe-alert-monitor-shared'
+import { pointConfirmationKeys } from '@/lib/warnings/active-alerts'
 import { publishActivity } from '@/lib/warnings/activity-publication'
 import { createClient } from '@supabase/supabase-js'
 import {
@@ -285,6 +288,35 @@ describe('runBitwatchIngest', () => {
       ])
       expect(state).toMatchObject({ activity: { complete: true, segments: 1, counts: { warning: 1 } } })
       expect(continuation.warningEventId).toBe('KLWX.TO.W.0023.2027')
+    })
+
+    it('keeps a polygonless December warning active when the point feed has a later continuation', async () => {
+      const current = { ...continuation, ugc: ['VAC059'] }
+      const { rows } = await ingest('2027-01-01T00:02:43Z', [current])
+      const canonical = (rows?.[0] as { display: NWSAlertDetail }).display
+      const point = { ...current, id: 'next', sent: '2027-01-01T00:03:00Z', referenceIds: [current.id] }
+      const previous = new Set([opening.warningEventId])
+      const track = (revision: NWSAlertDetail) => {
+        const keys = new Set(pointConfirmationKeys(revision))
+        const matches = coveringAlerts(38.85, -77.3, [canonical], keys)
+        return { matches, ...trackedWarnings(matches, [canonical], previous, keys) }
+      }
+      for (const referenceIds of [[current.id], [opening.id]]) {
+        expect(track({ ...point, referenceIds })).toMatchObject({
+          matches: [canonical], currentIds: [opening.warningEventId], endedCandidates: [],
+        })
+      }
+      // A gap in CAP references cannot prove a match or an end.
+      expect(track({ ...point, referenceIds: [] })).toMatchObject({
+        matches: [], currentIds: [opening.warningEventId], endedCandidates: [],
+      })
+      for (const other of [
+        { ...point, ugc: ['VAC001'] },
+        { ...point, ugc: [] },
+        { ...point, vtecAction: 'NEW', vtecRaw: ['/O.NEW.KLWX.TO.W.0023.270101T0003Z-270101T0015Z/'] },
+      ]) {
+        expect(track(other)).toMatchObject({ matches: [], currentIds: [], endedCandidates: [opening.warningEventId] })
+      }
     })
 
     it('does not advance the source clock to recover the stale first attempt', async () => {
