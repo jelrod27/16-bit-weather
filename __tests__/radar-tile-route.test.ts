@@ -1,6 +1,7 @@
 /** @jest-environment node */
 
 import { NextRequest, NextResponse } from 'next/server'
+import buildCspHeader from '@/lib/security/csp.cjs'
 import type * as SentryModule from '@sentry/nextjs'
 import type { GET } from '@/app/api/radar/tile/[...path]/route'
 import type * as RateLimiterModule from '@/lib/services/weather-rate-limiter'
@@ -268,7 +269,7 @@ describe('radar tile proxy', () => {
     expect(response.status).toBe(200)
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(PNG)
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/hrrr::REFP-F0150-202612082000/5/5/12.png',
+      'https://iem.weather.im/cache/tile.py/1.0.0/hrrr::REFP-F0150-202612082000/5/5/12.png',
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     )
   })
@@ -398,9 +399,11 @@ describe('radar tile proxy', () => {
     await jest.advanceTimersByTimeAsync(9500)
     const response = await globe
     expect(response.status).toBe(307)
-    expect(response.headers.get('location')).toBe(
-      'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/hrrr::REFP-F0120-202612310300/3/1/2.png',
-    )
+    const destination = 'https://iem.weather.im/cache/tile.py/1.0.0/hrrr::REFP-F0120-202612310300/3/1/2.png'
+    expect(response.headers.get('location')).toBe(destination)
+    for (const [url] of fetchMock.mock.calls) expect(url).toBe(destination)
+    const connections = buildCspHeader(true).split('; ').find(rule => rule.startsWith('connect-src '))
+    expect(connections?.split(' ')).toContain('https://iem.weather.im/cache/tile.py/1.0.0/')
     expect(response.headers.get('cache-control')).toBe('no-store')
     expect(response.headers.get('referrer-policy')).toBe('no-referrer')
     expect(response.headers.get('X-RateLimit-Remaining')).toBe('1199')
@@ -414,7 +417,7 @@ describe('radar tile proxy', () => {
     const response = await request(tile, MAP_REQUEST)
     expect(response.status).toBe(307)
     expect(response.headers.get('location')).toBe(
-      'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/hrrr::REFD-F0150-202612082000/5/5/12.png',
+      'https://iem.weather.im/cache/tile.py/1.0.0/hrrr::REFD-F0150-202612082000/5/5/12.png',
     )
     fetchMock.mockResolvedValueOnce(new Response(PNG))
     expect((await request(tile, MAP_REQUEST)).status).toBe(200)

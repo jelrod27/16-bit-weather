@@ -61,6 +61,8 @@ During full-page playback, HRRR uses tiles up to zoom 8. This matches the pixel 
 
 Both maps request only HRRR tiles that overlap the forecast coverage area. The proxy returns a transparent PNG for valid tiles entirely outside that area so older clients can still decode them. Observed radar retains global coverage.
 
+The server requests HRRR run metadata and tiles directly from `iem.weather.im`, the [IEM Cloudflare endpoint](https://mesonet.agron.iastate.edu/onsite/news.phtml?tag=outage). This avoids a separate connection to the university host for its tile redirect. MapLibre's `connect-src` policy allows the tile service path for browser recovery.
+
 For a cold HRRR tile, the proxy starts one recovery attempt after a 1.5-second stall or an earlier connection failure. Either request can supply the image within 9.5 seconds total.
 
 When refreshing a cached HRRR tile, the proxy checks again after 1.5 seconds. If the same tile is still available within its one-hour limit, the proxy returns those bytes. If it expired or was evicted, the refresh keeps its full eight-second deadline. The player still skips delayed frames after three seconds.

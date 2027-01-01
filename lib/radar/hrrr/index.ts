@@ -5,7 +5,11 @@ import type { RadarFrame } from '@/lib/radar/radar-timestamps'
 
 export { isHrrrConusCoverage } from './coverage'
 
-export const IEM_HRRR_METADATA_URL = 'https://mesonet.agron.iastate.edu/data/gis/images/4326/hrrr/refp_0000.json'
+// IEM serves both resources here. The university tile endpoint adds a 301
+// and can time out before returning the redirect.
+const IEM_HRRR_ORIGIN = 'https://iem.weather.im'
+export const IEM_HRRR_METADATA_URL = `${IEM_HRRR_ORIGIN}/data/gis/images/4326/hrrr/refp_0000.json`
+export const IEM_HRRR_TILE_BASE = `${IEM_HRRR_ORIGIN}/cache/tile.py/1.0.0`
 export const IEM_HRRR_TILE_SIZE = 256
 export const IEM_HRRR_MAX_NATIVE_ZOOM = 12
 // A 256 px z8 tile has the same pixel spacing as a 512 px z7 observation.
