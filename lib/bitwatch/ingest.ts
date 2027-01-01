@@ -1,6 +1,6 @@
 import { matchingActivity, publishActivity } from '@/lib/warnings/activity-publication'
 import type { ActivitySnapshot } from '@/lib/warnings/activity'
-import { selectActiveAlerts } from '@/lib/warnings/active-alerts'
+import { continuationScope, selectActiveAlerts } from '@/lib/warnings/active-alerts'
 import { createHash } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { applySourceMessage, displaySegments, type WarningDisplay, type WarningEventRecord } from '@/lib/bitwatch/lifecycle'
@@ -116,14 +116,10 @@ export function foldSourceMessages(details: NWSAlertDetail[]): Map<string, Warni
   return events
 }
 
-// The opening can leave the overlap window before its continuation expires.
-// Carry only an exact revision fingerprint and its proven origin for the next
-// ingest. Never reuse an origin based on the event number alone.
-function continuationFingerprint(alert: NWSAlertDetail): string {
-  return createHash('sha256').update(JSON.stringify([
-    alert.id, alert.sender, alert.event, alert.sent, alert.warningEventId, alert.vtecRaw,
-    alert.referenceIds, alert.ugc, alert.affectedZones,
-  ])).digest('hex')
+// Carry a verified CAP identity across the moving overlap window. Only
+// the same message or a direct reference in the same scope can reuse it.
+function continuationFingerprint(scope: string, id: string): string {
+  return createHash('sha256').update(JSON.stringify([scope, id])).digest('hex')
 }
 
 function alignContinuationYears(
@@ -135,30 +131,35 @@ function alignContinuationYears(
   const hasPrevious = Object.keys(previous).length > 0
   const aligned = active.map(alert => {
     if (alert.vtecAction !== 'CON' || alert.referenceIds?.length !== 1) return alert
-    const opening = messages.get(alert.referenceIds[0])
-    if (!opening && !hasPrevious) return alert
-    const actions = parseVtecFromParameters({ VTEC: alert.vtecRaw }, alert.description, alert.sent)
-    if (actions.length !== 1 || actions[0].eventId !== alert.warningEventId || actions[0].action !== 'CON' ||
-        !actions[0].startRaw.startsWith('000000')) return alert
-    const key = continuationFingerprint(alert)
-    const origin = opening?.warningEventId ?? previous[key]
+    const reference = alert.referenceIds[0]
+    const parent = messages.get(reference)
+    if (!parent && !hasPrevious) return alert
+    const scope = continuationScope(alert)
+    if (!scope || scope.aligned) return alert
+    if (parent && (parent.sender !== alert.sender || parent.event !== alert.event ||
+        !(Date.parse(parent.sent) < Date.parse(alert.sent)))) return alert
+    const key = continuationFingerprint(scope.key, alert.id)
+    const parentKey = continuationFingerprint(scope.key, reference)
+    const opening = parent?.vtecAction === 'NEW'
+    const origin = opening ? parent.warningEventId : previous[key] ?? previous[parentKey]
     if (typeof origin !== 'string' || origin === alert.warningEventId || origin.slice(0, -4) !== alert.warningEventId.slice(0, -4)) return alert
     const raw = events.get(alert.warningEventId)
     const prior = events.get(origin)
-    if (opening) {
-      if (raw || opening.vtecAction !== 'NEW' || opening.sender !== alert.sender || opening.event !== alert.event ||
-          !(Date.parse(opening.sent) < Date.parse(alert.sent)) || prior?.status !== 'active' ||
-          prior.nwsId !== alert.id || prior.display.sent !== alert.sent || prior.display.vtecAction !== 'CON' ||
-          prior.display.referenceIds?.[0] !== opening.id) return alert
+    if (parent && !opening && continuationScope(parent)?.key !== scope.key) return alert
+    if (prior) {
+      if (raw || prior.status !== 'active' || prior.nwsId !== alert.id || prior.display.sent !== alert.sent ||
+          prior.display.vtecAction !== 'CON' || prior.display.referenceIds?.[0] !== reference) return alert
     } else {
-      // The same revision can now be folded under its sent year. Remove
-      // that duplicate only if no other revision or terminal action competes.
-      if (prior || history.some(item => item.warningEventId === alert.warningEventId && item.id !== alert.id)) return alert
-      if (raw && (raw.status !== 'active' || raw.terminalActions?.length ||
-          continuationFingerprint(raw.display) !== key)) return alert
+      // After the opening leaves history, folding can assign the sent year.
+      // Drop that duplicate only when no new or terminal event competes.
+      if (opening || history.some(item => item.warningEventId === alert.warningEventId &&
+          (item.vtecAction !== 'CON' || continuationScope(item)?.key !== scope.key))) return alert
+      if (raw && (raw.status !== 'active' || raw.terminalActions?.length || raw.nwsId !== alert.id ||
+          raw.display.sent !== alert.sent || raw.display.referenceIds?.[0] !== reference)) return alert
       if (raw) events.delete(alert.warningEventId)
     }
     origins[key] = origin
+    if (opening || previous[parentKey] === origin) origins[parentKey] = origin
     return { ...alert, warningEventId: origin }
   })
   return { aligned, origins }

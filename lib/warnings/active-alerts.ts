@@ -20,15 +20,21 @@ function segmentKeys(alert: SegmentIdentity): string[] {
 // A midnight continuation may be stored under the opening year while the
 // point feed only knows the sent year. Scope comparisons to the same raw
 // VTEC series, sent year, sender and full set of geographic segments.
-function continuationScope(alert: SegmentIdentity): { key: string; aligned: boolean } | undefined {
+export function continuationScope(alert: SegmentIdentity): { key: string; aligned: boolean } | undefined {
   if (!alert.warningEventId || alert.vtecAction !== 'CON' || !alert.sender || !alert.sent || !Number.isFinite(Date.parse(alert.sent))) return
   const actions = parseVtecFromParameters({ VTEC: alert.vtecRaw }, alert.description ?? '', alert.sent)
   const action = actions[0]
   if (actions.length !== 1 || action.action !== 'CON' || !action.startRaw.startsWith('000000') ||
       action.eventId.slice(0, -4) !== alert.warningEventId.slice(0, -4)) return
   const segments = segmentKeys({ ...alert, warningEventId: action.eventId }).sort()
-  if (segments.length === 1 && segments[0] === action.eventId) return
-  return { key: JSON.stringify([alert.sender, segments]), aligned: action.eventId !== alert.warningEventId }
+  // Without area identifiers only the identical CAP message can match.
+  const unzoned = segments.length === 1 && segments[0] === action.eventId
+  const key = JSON.stringify([alert.sender, segments, unzoned ? alert.id : null])
+  return { key, aligned: action.eventId !== alert.warningEventId }
+}
+
+function continuationKeys(alert: SegmentIdentity, scope: string): string[] {
+  return [alert.id, ...(alert.referenceIds ?? [])].filter(Boolean).map(id => `continuation:${scope}:${id}`)
 }
 
 /** Point confirmation may span CAP revisions, but never independent segments. */
@@ -40,9 +46,7 @@ export function pointConfirmationKeys(alert: SegmentIdentity): string[] {
   const scope = continuationScope(alert)
   if (scope) {
     if (!scope.aligned) keys.push(`unresolved-year:${scope.key}`)
-    for (const id of [alert.id, ...(alert.referenceIds ?? [])]) {
-      if (id) keys.push(`continuation:${scope.key}:${id}`)
-    }
+    keys.push(...continuationKeys(alert, scope.key))
   }
   return keys
 }
@@ -53,9 +57,9 @@ export function alignPointContinuations(local: NWSAlertDetail[], national: NWSAl
   if (!local.some(a => a.vtecAction === 'CON')) return local
   const origins = new Map<string, Set<string>>()
   for (const alert of national) {
-    if (!continuationScope(alert)?.aligned) continue
-    for (const key of pointConfirmationKeys(alert)) {
-      if (!key.startsWith('continuation:')) continue
+    const scope = continuationScope(alert)
+    if (!scope?.aligned) continue
+    for (const key of continuationKeys(alert, scope.key)) {
       const ids = origins.get(key) ?? new Set<string>()
       ids.add(alert.warningEventId)
       origins.set(key, ids)
@@ -63,7 +67,9 @@ export function alignPointContinuations(local: NWSAlertDetail[], national: NWSAl
   }
   if (!origins.size) return local
   return local.map(alert => {
-    const ids = new Set(pointConfirmationKeys(alert).flatMap(key => [...(origins.get(key) ?? [])]))
+    const scope = continuationScope(alert)
+    if (!scope || scope.aligned) return alert
+    const ids = new Set(continuationKeys(alert, scope.key).flatMap(key => [...(origins.get(key) ?? [])]))
     const [origin] = ids
     return ids.size === 1 ? { ...alert, warningEventId: origin } : alert
   })

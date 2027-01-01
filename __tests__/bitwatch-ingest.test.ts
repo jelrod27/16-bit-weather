@@ -335,6 +335,9 @@ describe('runBitwatchIngest', () => {
             { id: point.id, warningEventId: opening.warningEventId },
           ])
         }
+        const unzoned = { ...canonical, ugc: [] }
+        expect(mergePointWarnings([continuation], [unzoned], pin, false).records).toEqual([unzoned])
+        expect(mergePointWarnings([{ ...next, ugc: [] }], [unzoned], pin, false).records).toHaveLength(2)
         const other = { ...next, ugc: ['VAC001'] }
         const separate = mergePointWarnings([other], [canonical], pin, false)
         expect(separate.records).toHaveLength(2)
@@ -356,6 +359,26 @@ describe('runBitwatchIngest', () => {
       expect(supabase.upserts.find(call => call.table === 'bitwatch_warning_events')?.rows).toMatchObject([
         { id: opening.warningEventId, display: { id: continuation.id, warningEventId: opening.warningEventId } },
       ])
+    })
+
+    it('follows a direct reference to a verified continuation after the opening leaves history', async () => {
+      const first = { ...continuation, ugc: ['VAC059'] }
+      const { state } = await ingest('2027-01-01T00:02:43Z', [first])
+      const second = { ...first, id: 'second', referenceIds: [first.id], sent: '2027-01-01T00:04:00Z' }
+      const sharedOpening = { ...second, referenceIds: [opening.id] }
+      for (const history of [[first, second], [second], [sharedOpening]]) {
+        const supabase = createSupabase({
+          ...(state as NonNullable<Parameters<typeof createSupabase>[0]>),
+          watermark_sent: '2027-01-01T00:03:00Z', lease_until: null,
+        })
+        jest.mocked(fetchNwsAlertPages).mockResolvedValue(history)
+        jest.mocked(fetchActiveAlertsDetail).mockResolvedValue([history[history.length - 1]])
+        await runBitwatchIngest(supabase as never, Date.parse('2027-01-01T00:04:43Z'))
+        const events = supabase.upserts.find(call => call.table === 'bitwatch_warning_events')
+        expect(events?.rows).toMatchObject([
+          { id: opening.warningEventId, display: { id: second.id, warningEventId: opening.warningEventId } },
+        ])
+      }
     })
 
     it('does not advance the source clock to recover the stale first attempt', async () => {
