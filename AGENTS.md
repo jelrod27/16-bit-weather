@@ -21,6 +21,14 @@
 - **Database changes.** Read the [migration notes](supabase/migrations/README.md) before editing SQL. Preserve Supabase RLS and grants. Run `npm run test:security-db` for database security changes.
 - **Content automation.** Read the [newsletter runbook](scripts/newsletter/README.md) for blog and newsletter generation or the [Guide runbook](scripts/education/README.md) for education generation.
 
+## Weather workflows
+
+Use [Weather Mode](.agents/skills/weather-mode/SKILL.md) for multi-step work and handoffs. For a focused request go straight to the relevant skill.
+
+- [Worktrees](.agents/skills/weather-worktrees/SKILL.md) inventories checkouts with `npm run worktrees`. Add `-- --github --sizes` for PR and disk evidence.
+- [Verify](.agents/skills/weather-verify/SKILL.md) maps [user journeys to tests](.agents/skills/weather-verify/references/README.md). Update the relevant page with new or renamed Playwright specs. Run `npm run test:agents:weather` for the inventory and map checks.
+- [How](.agents/skills/weather-how/SKILL.md) traces today's [architecture](planning/architecture/). [Why](.agents/skills/weather-why/SKILL.md) looks up decisions and history. [Reflect](.agents/skills/weather-reflect/SKILL.md) captures reusable [lessons](planning/lessons/) from verified findings.
+
 ## Verify and close out
 
 - During edits, pass changed source paths to `npm run test:related -- lib/radar/glm.ts` to run Jest dependents in one process. Jest can miss dynamic imports, files read at runtime and configuration changes. Use explicit suites for those and broaden validation before review.
