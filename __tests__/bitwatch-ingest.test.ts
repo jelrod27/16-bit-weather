@@ -7,6 +7,7 @@ import { NextRequest } from 'next/server'
 import { createServiceRoleSupabaseClient } from '@/lib/supabase/service-role-client'
 import { coveringAlerts } from '@/lib/bitwatch/match'
 import { trackedWarnings } from '@/lib/services/severe-alert-monitor-shared'
+import { mergePointWarnings, splitLocalWarnings } from '@/lib/warnings/local-ranking'
 import { pointConfirmationKeys } from '@/lib/warnings/active-alerts'
 import { publishActivity } from '@/lib/warnings/activity-publication'
 import { createClient } from '@supabase/supabase-js'
@@ -317,6 +318,44 @@ describe('runBitwatchIngest', () => {
       ]) {
         expect(track(other)).toMatchObject({ matches: [], currentIds: [], endedCandidates: [opening.warningEventId] })
       }
+    })
+
+    it('keeps only the latest linked revision on the homepage and Warning Center', async () => {
+      const current = { ...continuation, ugc: ['VAC059'] }
+      const { rows } = await ingest('2027-01-01T00:02:43Z', [current])
+      const canonical = (rows?.[0] as { display: NWSAlertDetail }).display
+      const next = { ...current, id: 'next', sent: '2027-01-01T00:03:00Z', referenceIds: [current.id] }
+      const pin = { lat: 38.85, lon: -77.3 }
+      jest.useFakeTimers().setSystemTime(Date.parse('2027-01-01T00:04:00Z'))
+      try {
+        for (const point of [current, next]) {
+          const merged = mergePointWarnings([point], [canonical], pin, false)
+          expect(merged.records.map(a => a.id)).toEqual([point.id])
+          expect(splitLocalWarnings(merged.current, pin, merged.keys).onYou).toMatchObject([
+            { id: point.id, warningEventId: opening.warningEventId },
+          ])
+        }
+        const other = { ...next, ugc: ['VAC001'] }
+        const separate = mergePointWarnings([other], [canonical], pin, false)
+        expect(separate.records).toHaveLength(2)
+        expect(splitLocalWarnings(separate.current, pin, separate.keys).onYou).toEqual([other])
+      } finally {
+        jest.useRealTimers()
+      }
+    })
+
+    it('retains a proven origin when the opening leaves the overlap window', async () => {
+      const { state } = await ingest('2027-01-01T00:02:43Z', [continuation])
+      const supabase = createSupabase({
+        ...(state as NonNullable<Parameters<typeof createSupabase>[0]>),
+        watermark_sent: '2027-01-01T00:03:00Z', lease_until: null,
+      })
+      jest.mocked(fetchNwsAlertPages).mockResolvedValue([continuation])
+      const result = await runBitwatchIngest(supabase as never, Date.parse('2027-01-01T00:04:43Z'))
+      expect(result.ok).toBe(true)
+      expect(supabase.upserts.find(call => call.table === 'bitwatch_warning_events')?.rows).toMatchObject([
+        { id: opening.warningEventId, display: { id: continuation.id, warningEventId: opening.warningEventId } },
+      ])
     })
 
     it('does not advance the source clock to recover the stale first attempt', async () => {

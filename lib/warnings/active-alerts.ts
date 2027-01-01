@@ -47,6 +47,28 @@ export function pointConfirmationKeys(alert: SegmentIdentity): string[] {
   return keys
 }
 
+// Resolve the year before comparing revision times. Otherwise one CAP
+// message can survive under both its source and canonical event keys.
+export function alignPointContinuations(local: NWSAlertDetail[], national: NWSAlertDetail[]): NWSAlertDetail[] {
+  if (!local.some(a => a.vtecAction === 'CON')) return local
+  const origins = new Map<string, Set<string>>()
+  for (const alert of national) {
+    if (!continuationScope(alert)?.aligned) continue
+    for (const key of pointConfirmationKeys(alert)) {
+      if (!key.startsWith('continuation:')) continue
+      const ids = origins.get(key) ?? new Set<string>()
+      ids.add(alert.warningEventId)
+      origins.set(key, ids)
+    }
+  }
+  if (!origins.size) return local
+  return local.map(alert => {
+    const ids = new Set(pointConfirmationKeys(alert).flatMap(key => [...(origins.get(key) ?? [])]))
+    const [origin] = ids
+    return ids.size === 1 ? { ...alert, warningEventId: origin } : alert
+  })
+}
+
 /** A same-zone continuation without a shared CAP reference can defer an
  * end notice for an already tracked warning, but cannot start a delivery. */
 export function hasUnconfirmedPointContinuation(alert: SegmentIdentity, pointKeys: Set<string>): boolean {

@@ -116,27 +116,52 @@ export function foldSourceMessages(details: NWSAlertDetail[]): Map<string, Warni
   return events
 }
 
-// A zero-start continuation gets the sent year in the active feed, while
-// the message history can resolve it to the previous December. Only reuse
-// that identity for the same revision with a direct link to its opening.
+// The opening can leave the overlap window before its continuation expires.
+// Carry only an exact revision fingerprint and its proven origin for the next
+// ingest. Never reuse an origin based on the event number alone.
+function continuationFingerprint(alert: NWSAlertDetail): string {
+  return createHash('sha256').update(JSON.stringify([
+    alert.id, alert.sender, alert.event, alert.sent, alert.warningEventId, alert.vtecRaw,
+    alert.referenceIds, alert.ugc, alert.affectedZones,
+  ])).digest('hex')
+}
+
 function alignContinuationYears(
   active: NWSAlertDetail[], history: NWSAlertDetail[], events: Map<string, WarningEventRecord>,
-): NWSAlertDetail[] {
+  previous: Record<string, string> = {},
+): { aligned: NWSAlertDetail[]; origins: Record<string, string> } {
   const messages = new Map(history.map(message => [message.id, message]))
-  return active.map(alert => {
-    if (alert.vtecAction !== 'CON' || alert.referenceIds?.length !== 1 || events.has(alert.warningEventId)) return alert
+  const origins: Record<string, string> = {}
+  const hasPrevious = Object.keys(previous).length > 0
+  const aligned = active.map(alert => {
+    if (alert.vtecAction !== 'CON' || alert.referenceIds?.length !== 1) return alert
     const opening = messages.get(alert.referenceIds[0])
-    if (!opening || opening.vtecAction !== 'NEW' || opening.sender !== alert.sender ||
-        opening.event !== alert.event || !(Date.parse(opening.sent) < Date.parse(alert.sent))) return alert
-    const origin = opening.warningEventId
-    const prior = events.get(origin)
-    if (prior?.status !== 'active' || prior.nwsId !== alert.id || prior.display.sent !== alert.sent ||
-        prior.display.vtecAction !== 'CON' || prior.display.referenceIds?.[0] !== opening.id) return alert
+    if (!opening && !hasPrevious) return alert
     const actions = parseVtecFromParameters({ VTEC: alert.vtecRaw }, alert.description, alert.sent)
     if (actions.length !== 1 || actions[0].eventId !== alert.warningEventId || actions[0].action !== 'CON' ||
-        !actions[0].startRaw.startsWith('000000') || origin.slice(0, -4) !== alert.warningEventId.slice(0, -4)) return alert
+        !actions[0].startRaw.startsWith('000000')) return alert
+    const key = continuationFingerprint(alert)
+    const origin = opening?.warningEventId ?? previous[key]
+    if (typeof origin !== 'string' || origin === alert.warningEventId || origin.slice(0, -4) !== alert.warningEventId.slice(0, -4)) return alert
+    const raw = events.get(alert.warningEventId)
+    const prior = events.get(origin)
+    if (opening) {
+      if (raw || opening.vtecAction !== 'NEW' || opening.sender !== alert.sender || opening.event !== alert.event ||
+          !(Date.parse(opening.sent) < Date.parse(alert.sent)) || prior?.status !== 'active' ||
+          prior.nwsId !== alert.id || prior.display.sent !== alert.sent || prior.display.vtecAction !== 'CON' ||
+          prior.display.referenceIds?.[0] !== opening.id) return alert
+    } else {
+      // The same revision can now be folded under its sent year. Remove
+      // that duplicate only if no other revision or terminal action competes.
+      if (prior || history.some(item => item.warningEventId === alert.warningEventId && item.id !== alert.id)) return alert
+      if (raw && (raw.status !== 'active' || raw.terminalActions?.length ||
+          continuationFingerprint(raw.display) !== key)) return alert
+      if (raw) events.delete(alert.warningEventId)
+    }
+    origins[key] = origin
     return { ...alert, warningEventId: origin }
   })
+  return { aligned, origins }
 }
 
 export function reconcileWithActiveSnapshot(
@@ -301,6 +326,7 @@ async function endActiveEvents(
 }
 
 type IngestStateRow = {
+  activity?: { continuationOrigins?: Record<string, string> } | null
   watermark_sent: string | null
   last_success_at: string | null
   lease_until: string | null
@@ -387,7 +413,7 @@ export async function runBitwatchIngest(
   const nowIso = new Date(nowMs).toISOString()
   const { data: stateRow, error: stateReadError } = await supabase
     .from('bitwatch_ingest_state')
-    .select('watermark_sent, last_success_at, lease_until')
+    .select('watermark_sent, last_success_at, lease_until, activity')
     .eq('id', INGEST_ID)
     .maybeSingle()
 
@@ -416,7 +442,8 @@ export async function runBitwatchIngest(
     let sourceAt: string | null = null
     const active = await fetchActiveAlertsDetail({ onCollection: time => { sourceAt = time } })
     const events = foldSourceMessages(collection)
-    const folded = reconcileWithActiveSnapshot(events, alignContinuationYears(active, collection, events), nowMs)
+    const { aligned, origins } = alignContinuationYears(active, collection, events, state?.activity?.continuationOrigins)
+    const folded = reconcileWithActiveSnapshot(events, aligned, nowMs)
     const activeEvents = [...folded.values()].filter(event => event.status === 'active')
     const foldedIds = [...folded.keys()]
 
@@ -462,7 +489,7 @@ export async function runBitwatchIngest(
     const { error: doneError } = await supabase.from('bitwatch_ingest_state').upsert(
       {
         id: INGEST_ID,
-        activity: { ...activity, retained },
+        activity: { ...activity, retained, ...(Object.keys(origins).length ? { continuationOrigins: origins } : {}) },
         watermark_sent: watermark,
         last_success_at: nowIso,
         last_error: null,
