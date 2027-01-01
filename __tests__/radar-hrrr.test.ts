@@ -94,7 +94,7 @@ describe('NOAA HRRR future radar via IEM', () => {
     }
   })
 
-  it('keeps future frames available when a cold metadata connection stalls', async () => {
+  it('uses the direct IEM endpoint for both attempts when cold metadata stalls', async () => {
     const run = { model_init_utc: '2026-12-08T20:00:00Z' }
     const fetcher = jest.fn().mockImplementationOnce((_url, options) => new Promise((_resolve, reject) => {
       options.signal.addEventListener('abort', () => reject(options.signal.reason))
@@ -105,6 +105,9 @@ describe('NOAA HRRR future radar via IEM', () => {
       await jest.advanceTimersByTimeAsync(5000)
       expect(await pending).toEqual(normalizeHrrrRunMetadata(run))
       expect(fetcher).toHaveBeenCalledTimes(2)
+      for (const [url] of fetcher.mock.calls) {
+        expect(url).toBe('https://iem.weather.im/data/gis/images/4326/hrrr/refp_0000.json')
+      }
     } finally {
       jest.useRealTimers()
     }
@@ -147,7 +150,7 @@ describe('NOAA HRRR future radar via IEM', () => {
     }
     const fetchMock = jest.fn(async (input: RequestInfo | URL) => {
       const parsedUrl = new URL(String(input))
-      if (parsedUrl.hostname === 'mesonet.agron.iastate.edu') {
+      if (parsedUrl.hostname === 'iem.weather.im') {
         return {
           ok: true,
           json: async () => ({ model_init_utc: '2026-12-08T20:00:00Z' }),
