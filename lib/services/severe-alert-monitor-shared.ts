@@ -5,6 +5,7 @@ import {
   type DeliveryPhase,
 } from '@/lib/bitwatch/delivery-policy'
 import { loadCanonicalAlertBySlug } from '@/lib/bitwatch/ingest'
+import { hasUnconfirmedPointContinuation } from '@/lib/warnings/active-alerts'
 import { eventKey, matchProtectedPlace } from '@/lib/bitwatch/match'
 import { claimDelivery, markDeliveryAccepted } from '@/lib/bitwatch/outbox'
 import { getHubAlertsHref } from '@/lib/home/hub-links'
@@ -232,13 +233,12 @@ export function trackedWarnings(
   // only the event key so a superseded message cannot trigger an end notice.
   const liveKeys = coveringKeys(matches)
   const tracked = new Set(matches.map(eventKey))
-  if (pointActiveKeys === undefined) {
-    for (const alert of nationalAlerts) {
-      if (!alert.geometry && alreadyTracked(previous, alert)) {
-        tracked.add(eventKey(alert))
-        liveKeys.add(eventKey(alert))
-        liveKeys.add(alert.id)
-      }
+  for (const alert of nationalAlerts) {
+    if (alert.geometry || !alreadyTracked(previous, alert)) continue
+    if (pointActiveKeys === undefined || hasUnconfirmedPointContinuation(alert, pointActiveKeys)) {
+      tracked.add(eventKey(alert))
+      liveKeys.add(eventKey(alert))
+      liveKeys.add(alert.id)
     }
   }
   // Older rows stored both event and CAP ids. A superseded CAP id is absent

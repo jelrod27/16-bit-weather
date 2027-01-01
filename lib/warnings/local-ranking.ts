@@ -1,5 +1,5 @@
 import { extractAreaStates } from '@/lib/bitwatch/coverage'
-import { pointConfirmationKeys, selectActiveAlerts } from './active-alerts'
+import { alignPointContinuations, pointConfirmationKeys, selectActiveAlerts } from './active-alerts'
 import { matchProtectedPlace } from '@/lib/bitwatch/match'
 import { distanceKmToNwsGeometry, pointInNwsGeometry } from '@/lib/services/nws-alert-geometry'
 import { compareWarningImportance } from './priority'
@@ -38,13 +38,14 @@ export function mergePointWarnings(
   local: NWSAlertDetail[], national: NWSAlertDetail[],
   pin: { lat: number; lon: number } | null, retained: boolean,
 ) {
-  const keys = new Set(local.flatMap(pointConfirmationKeys))
+  const aligned = retained ? local : alignPointContinuations(local, national)
+  const keys = new Set(aligned.flatMap(pointConfirmationKeys))
   // During a cross-feed revision, discard only the ambiguous older segment.
   // Keep independent current hazards and never infer an empty pin from a partial set.
   let partial = false
   const current = retained || !national.length || !local.length
-    ? selectActiveAlerts(retained ? local : [...local, ...national])
-    : selectActiveAlerts([...local, ...national], Date.now(), () => { partial = true })
+    ? selectActiveAlerts(retained ? local : [...aligned, ...national])
+    : selectActiveAlerts([...aligned, ...national], Date.now(), () => { partial = true })
   if (partial && (!pin || !current.some(a => matchProtectedPlace(pin.lat, pin.lon, a, keys).covered))) {
     throw new Error('Updated local coverage is unavailable')
   }
@@ -55,7 +56,7 @@ export function mergePointWarnings(
   // A revision can expand an event to new zones. Do not convert the loss
   // of a previously confirmed segment into a report of zero matches.
   const currentKeys = new Set(current.flatMap(pointConfirmationKeys))
-  if (pin && local.some(a => !pointConfirmationKeys(a).some(key => currentKeys.has(key))) &&
+  if (pin && aligned.some(a => !pointConfirmationKeys(a).some(key => currentKeys.has(key))) &&
       !current.some(a => matchProtectedPlace(pin.lat, pin.lon, a, keys).covered)) {
     throw new Error('Local warning coverage changed')
   }

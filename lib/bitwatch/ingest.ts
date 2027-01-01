@@ -1,6 +1,6 @@
 import { matchingActivity, publishActivity } from '@/lib/warnings/activity-publication'
 import type { ActivitySnapshot } from '@/lib/warnings/activity'
-import { selectActiveAlerts } from '@/lib/warnings/active-alerts'
+import { continuationScope, selectActiveAlerts } from '@/lib/warnings/active-alerts'
 import { createHash } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { applySourceMessage, displaySegments, type WarningDisplay, type WarningEventRecord } from '@/lib/bitwatch/lifecycle'
@@ -114,6 +114,55 @@ export function foldSourceMessages(details: NWSAlertDetail[]): Map<string, Warni
     })
   }
   return events
+}
+
+// Carry a verified CAP identity across the moving overlap window. Only
+// the same message or a direct reference in the same scope can reuse it.
+function continuationFingerprint(scope: string, id: string): string {
+  return createHash('sha256').update(JSON.stringify([scope, id])).digest('hex')
+}
+
+function alignContinuationYears(
+  active: NWSAlertDetail[], history: NWSAlertDetail[], events: Map<string, WarningEventRecord>,
+  previous: Record<string, string> = {},
+): { aligned: NWSAlertDetail[]; origins: Record<string, string> } {
+  const messages = new Map(history.map(message => [message.id, message]))
+  const origins: Record<string, string> = {}
+  const hasPrevious = Object.keys(previous).length > 0
+  const aligned = active.map(alert => {
+    if (alert.vtecAction !== 'CON' || alert.referenceIds?.length !== 1) return alert
+    const reference = alert.referenceIds[0]
+    const parent = messages.get(reference)
+    if (!parent && !hasPrevious) return alert
+    const scope = continuationScope(alert)
+    if (!scope || scope.aligned) return alert
+    if (parent && (parent.sender !== alert.sender || parent.event !== alert.event ||
+        !(Date.parse(parent.sent) < Date.parse(alert.sent)))) return alert
+    const key = continuationFingerprint(scope.key, alert.id)
+    const parentKey = continuationFingerprint(scope.key, reference)
+    const opening = parent?.vtecAction === 'NEW'
+    const origin = opening ? parent.warningEventId : previous[key] ?? previous[parentKey]
+    if (typeof origin !== 'string' || origin === alert.warningEventId || origin.slice(0, -4) !== alert.warningEventId.slice(0, -4)) return alert
+    const raw = events.get(alert.warningEventId)
+    const prior = events.get(origin)
+    if (parent && !opening && continuationScope(parent)?.key !== scope.key) return alert
+    if (prior) {
+      if (raw || prior.status !== 'active' || prior.nwsId !== alert.id || prior.display.sent !== alert.sent ||
+          prior.display.vtecAction !== 'CON' || prior.display.referenceIds?.[0] !== reference) return alert
+    } else {
+      // After the opening leaves history, folding can assign the sent year.
+      // Drop that duplicate only when no new or terminal event competes.
+      if (opening || history.some(item => item.warningEventId === alert.warningEventId &&
+          (item.vtecAction !== 'CON' || continuationScope(item)?.key !== scope.key))) return alert
+      if (raw && (raw.status !== 'active' || raw.terminalActions?.length || raw.nwsId !== alert.id ||
+          raw.display.sent !== alert.sent || raw.display.referenceIds?.[0] !== reference)) return alert
+      if (raw) events.delete(alert.warningEventId)
+    }
+    origins[key] = origin
+    if (opening || previous[parentKey] === origin) origins[parentKey] = origin
+    return { ...alert, warningEventId: origin }
+  })
+  return { aligned, origins }
 }
 
 export function reconcileWithActiveSnapshot(
@@ -278,6 +327,7 @@ async function endActiveEvents(
 }
 
 type IngestStateRow = {
+  activity?: { continuationOrigins?: Record<string, string> } | null
   watermark_sent: string | null
   last_success_at: string | null
   lease_until: string | null
@@ -364,7 +414,7 @@ export async function runBitwatchIngest(
   const nowIso = new Date(nowMs).toISOString()
   const { data: stateRow, error: stateReadError } = await supabase
     .from('bitwatch_ingest_state')
-    .select('watermark_sent, last_success_at, lease_until')
+    .select('watermark_sent, last_success_at, lease_until, activity')
     .eq('id', INGEST_ID)
     .maybeSingle()
 
@@ -392,7 +442,9 @@ export async function runBitwatchIngest(
     const collection = await fetchNwsAlertPages(harmWarningCollectionUrl(start))
     let sourceAt: string | null = null
     const active = await fetchActiveAlertsDetail({ onCollection: time => { sourceAt = time } })
-    const folded = reconcileWithActiveSnapshot(foldSourceMessages(collection), active, nowMs)
+    const events = foldSourceMessages(collection)
+    const { aligned, origins } = alignContinuationYears(active, collection, events, state?.activity?.continuationOrigins)
+    const folded = reconcileWithActiveSnapshot(events, aligned, nowMs)
     const activeEvents = [...folded.values()].filter(event => event.status === 'active')
     const foldedIds = [...folded.keys()]
 
@@ -438,7 +490,7 @@ export async function runBitwatchIngest(
     const { error: doneError } = await supabase.from('bitwatch_ingest_state').upsert(
       {
         id: INGEST_ID,
-        activity: { ...activity, retained },
+        activity: { ...activity, retained, ...(Object.keys(origins).length ? { continuationOrigins: origins } : {}) },
         watermark_sent: watermark,
         last_success_at: nowIso,
         last_error: null,

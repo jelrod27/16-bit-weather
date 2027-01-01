@@ -1,3 +1,4 @@
+import { parseVtecFromParameters } from '@/lib/bitwatch/vtec'
 import type { NWSAlertDetail } from '@/lib/services/nws-alerts-service'
 
 function terminal(alert: NWSAlertDetail): boolean {
@@ -5,7 +6,8 @@ function terminal(alert: NWSAlertDetail): boolean {
 }
 
 type SegmentIdentity = Pick<NWSAlertDetail, 'id' | 'warningEventId'> &
-  Partial<Pick<NWSAlertDetail, 'ugc' | 'affectedZones'>>
+  Partial<Pick<NWSAlertDetail, 'ugc' | 'affectedZones' | 'vtecAction' | 'vtecRaw' | 'referenceIds' |
+    'sent' | 'description' | 'sender'>>
 
 function segmentKeys(alert: SegmentIdentity): string[] {
   const event = alert.warningEventId || alert.id
@@ -15,13 +17,69 @@ function segmentKeys(alert: SegmentIdentity): string[] {
   return areas.length ? [...new Set(areas)].map((area) => `${event}:${area}`) : [event]
 }
 
+// A midnight continuation may be stored under the opening year while the
+// point feed only knows the sent year. Scope comparisons to the same raw
+// VTEC series, sent year, sender and full set of geographic segments.
+export function continuationScope(alert: SegmentIdentity): { key: string; aligned: boolean } | undefined {
+  if (!alert.warningEventId || alert.vtecAction !== 'CON' || !alert.sender || !alert.sent || !Number.isFinite(Date.parse(alert.sent))) return
+  const actions = parseVtecFromParameters({ VTEC: alert.vtecRaw }, alert.description ?? '', alert.sent)
+  const action = actions[0]
+  if (actions.length !== 1 || action.action !== 'CON' || !action.startRaw.startsWith('000000') ||
+      action.eventId.slice(0, -4) !== alert.warningEventId.slice(0, -4)) return
+  const segments = segmentKeys({ ...alert, warningEventId: action.eventId }).sort()
+  // Without area identifiers only the identical CAP message can match.
+  const unzoned = segments.length === 1 && segments[0] === action.eventId
+  const key = JSON.stringify([alert.sender, segments, unzoned ? alert.id : null])
+  return { key, aligned: action.eventId !== alert.warningEventId }
+}
+
+function continuationKeys(alert: SegmentIdentity, scope: string): string[] {
+  return [alert.id, ...(alert.referenceIds ?? [])].filter(Boolean).map(id => `continuation:${scope}:${id}`)
+}
+
 /** Point confirmation may span CAP revisions, but never independent segments. */
 export function pointConfirmationKeys(alert: SegmentIdentity): string[] {
   const segments = segmentKeys(alert).sort()
   const event = alert.warningEventId || alert.id
-  return segments.length === 1 && segments[0] === event
-    ? [alert.id]
-    : [alert.id, `segment:${JSON.stringify(segments)}`]
+  if (segments.length === 1 && segments[0] === event) return [alert.id]
+  const keys = [alert.id, `segment:${JSON.stringify(segments)}`]
+  const scope = continuationScope(alert)
+  if (scope) {
+    if (!scope.aligned) keys.push(`unresolved-year:${scope.key}`)
+    keys.push(...continuationKeys(alert, scope.key))
+  }
+  return keys
+}
+
+// Resolve the year before comparing revision times. Otherwise one CAP
+// message can survive under both its source and canonical event keys.
+export function alignPointContinuations(local: NWSAlertDetail[], national: NWSAlertDetail[]): NWSAlertDetail[] {
+  if (!local.some(a => a.vtecAction === 'CON')) return local
+  const origins = new Map<string, Set<string>>()
+  for (const alert of national) {
+    const scope = continuationScope(alert)
+    if (!scope?.aligned) continue
+    for (const key of continuationKeys(alert, scope.key)) {
+      const ids = origins.get(key) ?? new Set<string>()
+      ids.add(alert.warningEventId)
+      origins.set(key, ids)
+    }
+  }
+  if (!origins.size) return local
+  return local.map(alert => {
+    const scope = continuationScope(alert)
+    if (!scope || scope.aligned) return alert
+    const ids = new Set(continuationKeys(alert, scope.key).flatMap(key => [...(origins.get(key) ?? [])]))
+    const [origin] = ids
+    return ids.size === 1 ? { ...alert, warningEventId: origin } : alert
+  })
+}
+
+/** A same-zone continuation without a shared CAP reference can defer an
+ * end notice for an already tracked warning, but cannot start a delivery. */
+export function hasUnconfirmedPointContinuation(alert: SegmentIdentity, pointKeys: Set<string>): boolean {
+  const scope = continuationScope(alert)
+  return !!scope?.aligned && pointKeys.has(`unresolved-year:${scope.key}`)
 }
 
 /** Resolve source revisions per geographic segment before checking validity.
