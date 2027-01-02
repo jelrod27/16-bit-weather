@@ -59,6 +59,29 @@ describe('weather/[city]/page generateMetadata', () => {
     expect(about.geo.latitude).toBe(latitude)
   })
 
+  it.each([
+    ['virginia-beach-va', 'best-time-to-visit', 'Best time to visit Virginia Beach', 'peak hurricane season'],
+    ['boston-ma', 'summer-humidity', 'Is Boston humid in summer?', 'July and August'],
+  ])('links directly to the featured answer in the initial %s guide', async (city, id, label, preview) => {
+    const html = document.createElement('div')
+    html.innerHTML = renderToStaticMarkup(await CityWeatherPage({ params: makeParams(city) }))
+    const link = html.querySelector(`a[href="#${id}"]`)
+    expect(link).toHaveTextContent(label)
+    expect(link?.parentElement).toHaveTextContent(preview)
+    expect(html.querySelectorAll(`#${id}`)).toHaveLength(1)
+    expect(html.querySelector(`details[open] #${id}`)).toHaveTextContent(label)
+  })
+
+  it('shows Sea-Tac precipitation amounts and wet-day criteria before the temperature table', async () => {
+    const html = document.createElement('div')
+    html.innerHTML = renderToStaticMarkup(await CityWeatherPage({ params: makeParams('seattle-wa') }))
+    const summary = html.querySelector('.climate-months table')?.previousElementSibling
+    expect(summary).toHaveTextContent('39.34 inches')
+    expect(summary).toHaveTextContent('November is the wettest month')
+    expect(summary).toHaveTextContent('156 days a year bring at least 0.01 inch')
+    expect(html.querySelector('.climate-months a')).toHaveAttribute('href', expect.stringContaining('USW00024233.csv'))
+  })
+
   it('shows a previously collapsed city’s seasonal comparison in the initial document', async () => {
     const html = document.createElement('div')
     html.innerHTML = renderToStaticMarkup(await CityWeatherPage({ params: makeParams('buffalo-ny') }))

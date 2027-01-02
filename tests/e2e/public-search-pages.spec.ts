@@ -2,6 +2,8 @@ import { test, expect } from './fixtures'
 
 const publicPages = [
   '/weather/london',
+  '/weather/seattle-wa',
+  '/blog/severe-storms-on-may-3-1999-a-supercell-thunderstorm-near-bridge-creek',
   '/read-your-sky',
   '/education/cloud-types/lenticular',
   '/education/phenomena/ball-lightning',
@@ -27,3 +29,18 @@ test.describe('Public search pages', () => {
     })
   }
 })
+
+for (const [slug, label, target] of [
+  ['virginia-beach-va', 'Best time to visit Virginia Beach', 'best-time-to-visit'],
+  ['boston-ma', 'Is Boston humid in summer?', 'summer-humidity'],
+]) {
+  test(`opens the featured climate answer on /weather/${slug}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(`/weather/${slug}`, { waitUntil: 'domcontentloaded' })
+    // The search control is mounted by the client after the static fallback.
+    await expect(page.locator('.forecast-location')).toBeVisible()
+    await page.getByRole('link', { name: label, exact: true }).click()
+    await expect(page.locator(`#${target}`)).toBeInViewport()
+    await expect(page.locator(`#${target}`)).toHaveText(label)
+  })
+}

@@ -161,6 +161,15 @@ export function BlogArticle({ post, relatedPosts }: BlogArticleProps) {
           <ShareButtons config={shareConfig} />
         </div>
 
+        {post.correction && (
+          <aside aria-label="Editorial correction" className="mb-6 border-l-2 border-primary pl-4 text-sm leading-relaxed">
+            <strong>Correction.</strong> {post.correction.text}{' '}
+            <a className="text-primary underline underline-offset-2" href={post.correction.url}>
+              {post.correction.source}
+            </a>
+          </aside>
+        )}
+
         <div className="prose-terminal">
           <ReactMarkdown
             remarkPlugins={[remarkGfm]}

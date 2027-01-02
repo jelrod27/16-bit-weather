@@ -25,6 +25,7 @@ jest.mock('@/components/share-buttons', () => ({
   ShareButtons: () => <div data-testid="share-buttons" />,
 }))
 
+import { getPostBySlug } from '@/lib/blog'
 import { BlogArticle } from '@/app/blog/[slug]/blog-article'
 import { allowedBlogUrl, resolveArticleMarkdownLink } from '@/lib/blog/allowed-hosts'
 
@@ -39,6 +40,18 @@ const basePost: BlogPost = {
   readTime: 3,
   content: 'Article body.\n\n## Source coverage\n\nCoverage details.',
 }
+
+it('keeps the Bridge Creek archive available with a corrected headline and measurement height', () => {
+  const post = getPostBySlug('severe-storms-on-may-3-1999-a-supercell-thunderstorm-near-bridge-creek')
+  expect(post).not.toBeNull()
+  render(<BlogArticle post={post!} relatedPosts={[]} />)
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('1999 Bridge Creek Tornado Wind Speed')
+  expect(post!.title.length).toBeLessThanOrEqual(60)
+  expect(post!.summary).toContain('302 mph')
+  const correction = screen.getByRole('complementary', { name: 'Editorial correction' })
+  expect(correction).toHaveTextContent('32 meters')
+  expect(within(correction).getByRole('link')).toHaveAttribute('href', 'https://doi.org/10.1175/BAMS-88-1-31')
+})
 
 describe('BlogArticle source coverage disclosure', () => {
   it('renders complete coverage in a disclosure', () => {

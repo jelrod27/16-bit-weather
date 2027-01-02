@@ -57,10 +57,11 @@ interface CityWeatherClientProps {
   catalogLocation?: GeocodedLocation
   citySlug: string
   heading?: ReactNode
+  visitTip?: ReactNode
   climateGuide?: ReactNode
 }
 
-export default function CityWeatherClient({ city, citySlug, catalogLocation, heading, climateGuide }: CityWeatherClientProps): JSX.Element {
+export default function CityWeatherClient({ city, citySlug, catalogLocation, heading, visitTip, climateGuide }: CityWeatherClientProps): JSX.Element {
   const router = useRouter()
   const searchParams = useSearchParams()
   const routedLocation = searchParams.get('location')?.trim()
@@ -156,6 +157,7 @@ export default function CityWeatherClient({ city, citySlug, catalogLocation, hea
               </a>
             )}
           </ForecastLocation>
+          {!routedLocation && visitTip}
 
           {/* Keep the guide below the initial viewport while weather loads.
               A fixed 480px slot lets it briefly paint on tall desktop screens

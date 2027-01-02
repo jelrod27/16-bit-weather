@@ -129,8 +129,11 @@ describe('Sitemap SEO', () => {
         const entries = await sitemap()
         const dates = new Map(entries.map(entry => [new URL(entry.url).pathname, entry.lastModified]))
         for (const path of ['/stargazer/objects/M31', '/stargazer/objects/NGC104', '/weather',
-          '/weather/boston-ma', '/weather/london', '/read-your-sky']) {
+          '/weather/denver-co', '/weather/london', '/read-your-sky']) {
           expect(dates.get(path)).toEqual('2026-12-25')
+        }
+        for (const path of ['/weather/boston-ma', '/weather/seattle-wa', '/weather/virginia-beach-va']) {
+          expect(dates.get(path)).toEqual('2027-01-01')
         }
         for (const path of ['/', '/radar', '/tropical', '/education/phenomena/haboob']) {
           expect(dates.has(path)).toBe(true)

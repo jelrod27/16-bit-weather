@@ -19,6 +19,14 @@ const quietScales = {
 const quietKp = { current: { value: 1, timeTag: '2026-11-08T01:00:00Z' }, forecast: null }
 
 describe('Space Weather overall status', () => {
+  it('points skywatchers to local viewing conditions even when the Kp feed is unavailable', () => {
+    render(<SolarCommandTerminal {...props} />)
+    const link = screen.getByRole('link', { name: 'local sky forecast' })
+    expect(link).toHaveAttribute('href', '/stargazer')
+    expect(link.parentElement).toHaveTextContent('Higher Kp can bring auroras')
+    expect(link.parentElement).toHaveTextContent('cloud cover and darkness')
+  })
+
   it('does not assert quiet while the condition feeds are loading', () => {
     render(<SolarCommandTerminal {...props} isLoading />)
     expect(screen.queryByText('QUIET', { exact: true })).not.toBeInTheDocument()

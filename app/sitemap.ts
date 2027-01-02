@@ -1,6 +1,6 @@
 import type { MetadataRoute } from 'next'
 import deepSkyCatalog from '@/data/deep-sky-catalog.json'
-import { cityData as cityMetadata } from '@/lib/cities'
+import { cityData as cityMetadata, getCityEnrichment } from '@/lib/cities'
 import { getAllPosts } from '@/lib/blog'
 import { SPACE_WEATHER_INTENTS, intentHref } from '@/lib/space-weather/intents'
 import { getGuideLastModified } from '@/lib/education/content'
@@ -95,7 +95,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // Climate copy is static; only the client-fetched forecast changes.
     const cityPages: MetadataRoute.Sitemap = [...Object.keys(cityMetadata || {}), 'london'].map(citySlug => ({
       url: `${baseUrl}/weather/${citySlug}`,
-      lastModified: GUIDE_REVISIONS.cityClimate,
+      lastModified: getCityEnrichment(citySlug)?.revised ?? GUIDE_REVISIONS.cityClimate,
       changeFrequency: 'monthly' as const,
       priority: 0.9,
     }))

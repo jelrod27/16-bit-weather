@@ -82,6 +82,7 @@ export default function CityClimateGuide({
   country = 'US',
 }: CityClimateGuideProps) {
   const unit = enrichment?.temperatureUnit ?? '°F';
+  const featuredFaq = enrichment?.faqs?.find(faq => faq.highlight);
   return (
     <details
       id="city-climate-guide"
@@ -120,6 +121,9 @@ export default function CityClimateGuide({
               <h3 className="forecast-title">Monthly averages</h3>
               <p className="text-sm text-muted-foreground">Daily high and low ({unit})</p>
             </div>
+            {enrichment.precipitationSummary && (
+              <p className="mb-3 text-sm leading-relaxed">{enrichment.precipitationSummary}</p>
+            )}
             <MonthlyRanges highs={enrichment.monthlyHighs} lows={enrichment.monthlyLows} location={fullLocation} unit={unit} />
             <TemperatureSummary climate={enrichment} />
             {enrichment.climateSource ? (
@@ -137,6 +141,14 @@ export default function CityClimateGuide({
             <header>
               <h3 className="forecast-title">Climate overview</h3>
               <p>{content.intro}</p>
+              {featuredFaq?.highlight && (
+                <p className="mt-3">
+                  <a href={`#${featuredFaq.highlight.id}`} className="font-semibold text-primary underline underline-offset-2">
+                    {featuredFaq.question}
+                  </a>{' '}
+                  {featuredFaq.highlight.preview}
+                </p>
+              )}
               {enrichment?.climateType && (
                 <p className="mt-3"><strong>Climate type</strong> · {enrichment.climateType}</p>
               )}
@@ -162,7 +174,7 @@ export default function CityClimateGuide({
         {enrichment?.bestTimeToVisit ? (
           <section className="grid gap-6 md:grid-cols-2">
             <div>
-              <h3 className="forecast-title">
+              <h3 className="forecast-title scroll-mt-24" id="best-time-to-visit">
                 Best time to visit {cityName}
               </h3>
               <p className="text-sm leading-relaxed">{enrichment.bestTimeToVisit}</p>
@@ -211,7 +223,7 @@ export default function CityClimateGuide({
             <div className="space-y-4">
               {enrichment.faqs.map((faq, i) => (
                 <div key={i}>
-                  <h4 className="font-semibold mb-1">{faq.question}</h4>
+                  <h4 id={faq.highlight?.id} className="font-semibold mb-1 scroll-mt-24">{faq.question}</h4>
                   <p className="text-sm leading-relaxed">{faq.answer}</p>
                 </div>
               ))}
