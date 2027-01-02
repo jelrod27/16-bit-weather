@@ -632,12 +632,15 @@ export interface CitySeoEnrichment {
   climateSource?: { label: string; url: string }
   /** Short recommendation of when weather is most pleasant. */
   bestTimeToVisit: string
+  visitPreview?: string
+  precipitationSummary?: string
+  revised?: string
   /** Notable weather hazards — used as chips in the UI. */
   severeRisks: string[]
   /** Short factoids that differentiate this city from template copy. */
   uniqueFacts: string[]
   /** FAQ questions and answers — powers FAQPage JSON-LD for featured snippets. */
-  faqs: { question: string; answer: string }[]
+  faqs: { question: string; answer: string; highlight?: { id: string; preview: string } }[]
 }
 
 export const cityEnrichments: Record<string, CitySeoEnrichment> = {
@@ -777,9 +780,11 @@ export const cityEnrichments: Record<string, CitySeoEnrichment> = {
     monthlyHighs: [48, 50, 54, 59, 66, 71, 77, 78, 72, 60, 52, 47],
     monthlyLows: [38, 38, 40, 43, 49, 53, 57, 57, 54, 47, 41, 37],
     climateSource: {
-      label: 'NOAA/NCEI · Seattle-Tacoma International Airport · 1991–2020 normals (°F, rounded)',
+      label: 'NOAA/NCEI · Seattle-Tacoma International Airport · 1991–2020 normals (precipitation and temperature)',
       url: 'https://www.ncei.noaa.gov/data/normals-monthly/1991-2020/access/USW00024233.csv',
     },
+    revised: '2027-01-01',
+    precipitationSummary: 'Seattle averages 39.34 inches of precipitation a year at Sea-Tac. November is the wettest month (6.31 inches), followed by January (5.78) and December (5.72). About 156 days a year bring at least 0.01 inch of precipitation. That count includes the water in melted snow.',
     bestTimeToVisit: 'July through early September — warm, dry, long days, and some of the best summer weather in the country. Book in advance; locals are outside.',
     severeRisks: ['Atmospheric rivers', 'Wildfire smoke', 'Windstorms', 'Ice storms', 'Landslides'],
     uniqueFacts: [
@@ -793,7 +798,7 @@ export const cityEnrichments: Record<string, CitySeoEnrichment> = {
       { question: 'What is Seattle weather like year round?', answer: 'Rain runs from October through May, with winter highs in the upper 40s°F and lows in the upper 30s°F. Spring warms slowly through the 50s and 60s°F. July and August are warm, dry and sunny at 77–78°F, and September stays pleasant near 72°F before the Pacific storm track returns in October.' },
       { question: 'What is Seattle weather like by month?', answer: 'In 1991–2020 Sea-Tac normals, average highs run 48°F in January, 54°F in March, 66°F in May, 77°F in July, 78°F in August, 60°F in October and 47°F in December. Every month from November through March averages a high below 55°F, and lows never average below 37°F.' },
       { question: 'How much rain does Seattle get a year?', answer: 'Seattle-Tacoma International Airport averages 39.34 inches of liquid-equivalent precipitation per year in 1991–2020 NOAA normals — less than New York, Atlanta, or Miami. Most falls from October through May in light, frequent rain, while July and August are the driest months.' },
-      { question: 'Does it really rain all the time in Seattle?', answer: 'Not really. Sea-Tac averages 39.34 inches of precipitation per year — less than NYC, Miami, or Atlanta. But it rains often in small amounts, with 150+ cloudy days per year from October through May.' },
+      { question: 'Does it really rain all the time in Seattle?', answer: 'Rain often falls in small amounts. Sea-Tac averages about 18 days with measurable precipitation in November and about five in July. The count includes days with at least 0.01 inch of rain or the water equivalent of snow.' },
       { question: 'When is the best time to visit Seattle?', answer: 'Mid-July through early September. Warm, dry, sunny weather with highs in the upper 70s°F, long daylight hours, and minimal rain. September is a quieter alternative.' },
       { question: 'Does Seattle get snow?', answer: 'Only occasionally. Seattle-Tacoma International Airport averages 6.3 inches of snow per year in 1991–2020 NOAA normals, usually in brief events. When snow does fall, the hilly streets make travel difficult.' },
       { question: 'How cold does Seattle get?', answer: 'Mild by US standards — winter highs average in the upper 40s°F and lows in the upper 30s°F. Hard freezes happen a few times per year but extended deep cold is rare.' },
@@ -1115,6 +1120,7 @@ export const cityEnrichments: Record<string, CitySeoEnrichment> = {
     ],
   },
   'boston-ma': {
+    revised: '2027-01-01',
     climateType: 'Humid continental (Köppen Dfa)',
     seasons: {
       spring: 'Spring comes late to Boston — March can still bring major snowstorms, April is cool and rainy, and May finally warms into the mid-60s°F. Cherry blossoms peak in mid-to-late April.',
@@ -1139,7 +1145,11 @@ export const cityEnrichments: Record<string, CitySeoEnrichment> = {
       { question: 'What is the climate in Boston Massachusetts?', answer: 'Boston has a humid continental climate (Köppen Dfa): cold snowy winters, warm humid summers, and 43.59 inches of precipitation a year at Logan Airport in 1991–2020 NOAA normals. The Atlantic coast moderates extremes but fuels nor\'easters.' },
       { question: 'What is Boston weather like year round?', answer: 'In 1991–2020 Logan normals, January averages a 37°F high and 23°F low with frequent snow; springs are cool and late; July peaks at an 82°F high and 66°F low with humidity; and October settles around 62°F with crisp foliage weather.' },
       { question: 'How cold does Boston get in winter?', answer: 'January is the coldest month, averaging a 37°F high and a 23°F low. Arctic outbreaks can push temperatures below zero, and coastal wind chills feel much colder during nor\'easters.' },
-      { question: 'Is Boston humid in summer?', answer: 'Yes — July and August are noticeably humid, with average overnight lows of 65–66°F and muggy stretches when southwest winds pull moisture up the coast. Onshore sea breezes occasionally offer relief near the harbor.' },
+      {
+        question: 'Is Boston humid in summer?',
+        highlight: { id: 'summer-humidity', preview: 'July and August are often muggy, especially overnight.' },
+        answer: 'Yes — July and August are noticeably humid, with average overnight lows of 65–66°F and muggy stretches when southwest winds pull moisture up the coast. Onshore sea breezes occasionally offer relief near the harbor.',
+      },
       { question: 'How cold is Boston compared with inland New England?', answer: 'Boston is usually a few degrees milder than inland Massachusetts because of the ocean, but wind and coastal flooding can make storms feel harsher along the shore.' },
       { question: 'When is the best time to visit Boston?', answer: 'Late September through mid-October delivers Boston\'s best weather — mild days in the 60s–70s°F, cool nights, sunshine, and peak fall foliage. Late spring (May–June) is also beautiful.' },
       { question: 'How much snow does Boston get?', answer: 'Boston Logan averages 49.2 inches of snow per year in 1991–2020 NOAA normals, but variability is extreme — some winters see under 15 inches while the historic 2014–15 winter dropped 110.6 inches.' },
@@ -1726,6 +1736,8 @@ export const cityEnrichments: Record<string, CitySeoEnrichment> = {
       label: 'NOAA/NCEI · Norfolk International Airport (Hampton Roads reference) · 1991–2020 normals (°F, rounded)',
       url: 'https://www.ncei.noaa.gov/data/normals-monthly/1991-2020/access/USW00013737.csv',
     },
+    revised: '2027-01-01',
+    visitPreview: 'September brings warm water and fewer crowds, but it also falls in peak hurricane season.',
     bestTimeToVisit: 'Late May through early October for beach weather. September is especially nice with warm ocean temperatures, lower crowds, and mild air.',
     severeRisks: ['Hurricanes', 'Nor\'easters', 'Coastal flooding', 'Severe thunderstorms', 'Beach erosion'],
     uniqueFacts: [

@@ -9,6 +9,7 @@
 
 import React, { useState, useEffect } from 'react';
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { Sun, Clock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { themeTokens } from '@/lib/theme-tokens';
@@ -156,6 +157,13 @@ export default function SolarCommandTerminal({
             <StatusCell label="S Scale" value={scales?.S?.scale?.toString() ?? '—'} color={scaleColor(scales?.S?.scale ?? 0)} />
             <StatusCell label="G Scale" value={scales?.G?.scale?.toString() ?? '—'} color={scaleColor(scales?.G?.scale ?? 0)} />
           </div>
+          <p className="mt-3 text-sm leading-relaxed text-foreground">
+            Higher Kp can bring auroras farther from the poles. Planning to watch a comet or an ISS pass? Check the{' '}
+            <Link href="/stargazer" prefetch={false} className="text-primary underline underline-offset-2">
+              local sky forecast
+            </Link>{' '}
+            for cloud cover and darkness.
+          </p>
         </CardContent>
       </Card>
 

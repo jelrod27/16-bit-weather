@@ -47,7 +47,23 @@ export interface BlogPost {
   key_phrases?: string[]
   images_used?: string[]
   keyTerms?: KeyTerm[]
+  correction?: { text: string; source: string; url: string }
 }
+
+// Editorial display copy for verified historical posts. The archived newsletter
+// and its publication record stay intact, including the original article body.
+const archiveEdits = new Map<string, Pick<BlogPost, 'title' | 'summary' | 'updated' | 'correction'>>([
+  ['severe-storms-on-may-3-1999-a-supercell-thunderstorm-near-bridge-creek', {
+    title: '1999 Bridge Creek Tornado Wind Speed and How It Was Measured',
+    summary: 'On May 3, 1999, mobile Doppler radar measured winds of 302 mph near Bridge Creek, Oklahoma. How did researchers calculate that speed?',
+    updated: '2027-01-01',
+    correction: {
+      text: 'The opening paragraph incorrectly describes a surface measurement. Mobile radar sampled winds 32 meters (105 feet) above ground. After accounting for the tornado’s motion, researchers calculated a peak speed of 135 meters per second, or about 302 mph.',
+      source: 'Wurman et al. (2007)',
+      url: 'https://doi.org/10.1175/BAMS-88-1-31',
+    },
+  }],
+])
 
 const BLOG_CACHE_TTL_MS = 5 * 60_000
 
@@ -99,6 +115,7 @@ export function getAllPosts(): BlogPost[] {
       heroImage: data.heroImage || '',
       readTime: data.readTime || Math.ceil(content.split(/\s+/).length / 200),
       content,
+      ...(data.publication_version ? undefined : archiveEdits.get(data.slug)),
       cadence: data.cadence,
       coverageStatus: data.coverage_status === 'partial' ? 'partial' : data.coverage_status === 'complete' ? 'complete' : undefined,
       topic_slug: data.topic_slug,

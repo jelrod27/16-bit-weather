@@ -136,6 +136,15 @@ export default async function CityWeatherPage({ params }: PageParams) {
     />
   ) : null
 
+  const visitTip = enrichment?.visitPreview && enrichment.bestTimeToVisit ? (
+    <p className="mb-3 text-sm leading-relaxed">
+      <a href="#best-time-to-visit" className="font-semibold text-primary underline underline-offset-2">
+        Best time to visit {cityInfo.name}
+      </a>
+      {' · '}{enrichment.visitPreview}
+    </p>
+  ) : null
+
   // Server-rendered so the page has its topic heading before the live card loads.
   const heading = (loading: boolean) => (
     <h1 style={loading ? { fontFamily: 'ui-monospace, monospace' } : undefined} className="mb-3 font-mono text-lg font-bold uppercase tracking-wider text-primary sm:text-xl">
@@ -162,6 +171,7 @@ export default async function CityWeatherPage({ params }: PageParams) {
             <ResponsiveContainer maxWidth="2xl" padding="md" className="pt-6">
               <div className="mb-7"><HomeLink /></div>
               {heading(true)}
+              {visitTip}
               {/* Keep the guide below the initial viewport while the live
                   forecast hydrates, so already-painted reading is not pushed
                   down. The anchor keeps the static guide reachable. */}
@@ -185,6 +195,7 @@ export default async function CityWeatherPage({ params }: PageParams) {
           } : undefined)}
           citySlug={citySlug}
           heading={heading(false)}
+          visitTip={visitTip}
           climateGuide={climateGuide}
         />
       </Suspense>
